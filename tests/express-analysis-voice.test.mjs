@@ -483,11 +483,11 @@ test('Express interview starts from the consented gesture only after the exact d
   const props={expressIntro:true,analysisSelection:{mode:'analysis',consent:true,voiceConsent:true,storageConsent:true,
    accountId:'test',sessionId:'draft-1',personaId:'mira',locale:'ru'}}
   const begin=runInNewContext(b+'\nstartPreparedAnalysis',{
-   propsRef:{current:props},startPreparedSession:(_,scope,analysis)=>{assert.equal(scope.protocolId,'draft-1');assert.equal(analysis,true);order.push('connect')}
+   propsRef:{current:props},startPreparedSession:(_,scope,analysis)=>{assert.equal(scope.protocolId,'draft-1');assert.equal(analysis,true);order.push('connect');return true}
   })
   const prep=runInNewContext(a+'\nprepare',{
    busy:{current:false},recorder:{current:null},owner:'test',ready:true,voice:'test-voice',voiceConsent,storageConsent,
-   coach:'mira',lang:'ru',attemptId:null,restored:null,ANALYSIS_SESSION_ID:'analysis',alive:{current:true},setSaveState:()=>assert.fail('unexpected error'),
+   coach:'mira',lang:'ru',attemptId:null,restored:null,ANALYSIS_SESSION_ID:'analysis',alive:{current:true},setSaveState:()=>assert.fail('unexpected error'),setConnectionEnded:()=>assert.fail('unexpected voice retry'),
    installRecord:()=>{order.push('draft');return {id:'draft-1'}},
    primeStandardVoiceOutput:()=>{order.push('prime');return {cancel:()=>order.push('release')}},
    persist:()=>{order.push('save');return Promise.resolve(result)},flushSync:fn=>fn(),voiceRef:{current:{startPreparedAnalysis:begin}}
