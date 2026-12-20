@@ -6,6 +6,7 @@ import {getAppConfig} from '@/lib/app/config'
 import {STANDARD_SCENARIO_RUNTIME_ROWS as rows} from '@/lib/coaching/scenario-modules/runtime-index.mjs'
 import {thematicScenarioVersion} from '@/lib/coaching/session-blueprint.mjs'
 import {compareStandardProtocolVersions,summarizeStandardProtocolRegistration} from '@/lib/coaching/studio-protocol-registration.mjs'
+import {openCoachStudio} from '@/lib/app/my-coach-studio-drafts'
 import {listSources} from './actions'
 import Editor from './editor'
 import styles from '../coaches/studio.module.css'
@@ -19,7 +20,7 @@ export default async function Page() {
   const heads=await transaction(getAppConfig(),actor,async db => (await db.query(
     "select session_id,release_id,version from app_private.protocol_template_heads order by session_id, release_id"
   )).rows).catch(()=>null)
-  const saved=await listSources()
+  const [saved,coaches]=await Promise.all([listSources(),openCoachStudio()])
   const registry=summarizeStandardProtocolRegistration(rows,heads)
   const parity=compareStandardProtocolVersions(rows,registry.registered,thematicScenarioVersion)
   return <main className={styles.page} data-hh-design="holistic-light">
@@ -43,7 +44,7 @@ export default async function Page() {
         <ul>{registry.ambiguous.map(row=><li key={row.id}>{row.title.ru} · {row.id}</li>)}</ul>
       </details>}
     </section>}
-    <Editor rows={rows} initial={saved.drafts ?? []} heads={heads}/>
+    <Editor rows={rows} initial={saved.drafts ?? []} heads={heads} coaches={coaches.drafts ?? []}/>
     {heads ? <details className={styles.panel}><summary>Все версии протоколов в работе ({heads.length})</summary>
       {heads.map(h=><p key={JSON.stringify(h)} style={{overflowWrap:'anywhere'}}>{h.session_id} · {h.release_id || 'основная'} · {h.version}</p>)}
     </details> : <p role="alert">Не удалось проверить протоколы.</p>}
