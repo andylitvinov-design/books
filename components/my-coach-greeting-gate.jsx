@@ -6,6 +6,7 @@ import {NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_LIVE_ID} from '@/lib/coaching/new-year-
 import {standardVoicePracticeEntry} from '@/lib/coaching/meditation-live-entry.mjs'
 import {newYearDreamVoiceHref} from '@/lib/coaching/new-year-dream-entry.mjs'
 import {standardVoiceNoticeVisible} from '@/lib/coaching/standard-voice-gesture.mjs'
+import {exactSmartStartVoiceGesture} from '@/lib/coaching/smart-start-standard-gesture.mjs'
 import {standardScenarioTopic,STANDARD_SCENARIO_SECONDS,isStandardScenarioGroup,STANDARD_SCENARIO_GROUP,STANDARD_PROGRAM_GROUPS} from '@/lib/coaching/standard-scenario-public.mjs'
 import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '@/lib/coaching/clarity-scenario-releases/active.mjs'
 import {BASIC_GOAL_MEASURED_RELEASE} from '@/lib/coaching/basic-coaching-measurements.mjs'
@@ -388,7 +389,16 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      return {program:'clarity',topic:selectedTopic}
    return null
  }
- function navigateSmartStart(id,sessionId,trusted,startVoice=false,playback=null){
+ function smartStartStandardNotice(choice){
+   const id=choice?.sessionId
+   if(id!==NEW_YEAR_DREAM_LIVE_ID||!standardVoiceNotice||!nativeOwner||nativeOwnerPending||
+      !accountSaving||!accountId||!resumeLookupReady||resumeBusy||resumeError)return null
+   const route=standardVoicePracticeEntry(id,lang,personaId)
+   if(route?.target!==id||route.href!==choice.href||choice.credits!==0)return null
+   const entry=resolvePrimaryCoachEntry({...entryInput(id),freshIntroduction:false},null)
+   return entry.kind==='new'?standardVoiceNotice:null
+ }
+ function navigateSmartStart(id,sessionId,trusted,startVoice=false,playback=null,standardEvent=null){
    if((trusted!==true&&!usableSmartStartPlayback(playback))||resumeBusy)return false
    if(!smartStartAllowed||smartStartScope?.key!==smartStartKey||smartStartVisit.current!==smartStartScope||
       entryPending||entryRecoveryVisible||gate.busy||chosen.current||switching.current||relaxBusy)return false
@@ -402,9 +412,16 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    if(accountSaving&&choice.sessionId&&(!resumeLookupReady||resumeError||!accountId))return false
    const voicePractice=standardVoicePracticeEntry(choice.sessionId,lang,personaId)
    if(voicePractice?.href){
-     // Smart Start has not collected consent for the next voice session. Use
-     // its normal admission page; do not hand off as an automatic text session.
-     if(startVoice!==false||voicePractice.target!==choice.sessionId||voicePractice.href!==choice.href)return false
+     if(voicePractice.target!==choice.sessionId||voicePractice.href!==choice.href)return false
+     if(startVoice===true){
+       if(playback||trusted!==true||!standardEvent)return false
+       const disclosure=smartStartStandardNotice(choice)
+       if(!exactSmartStartVoiceGesture({event:standardEvent,document,sessionId,
+          expectedSessionId:NEW_YEAR_DREAM_LIVE_ID,disclosure,ready:Boolean(disclosure)}))return false
+       if(chooseSession(sessionId,{startVoice:true,autoEnterModule:true,smartStartStandardEvent:standardEvent})!==true)return false
+       dismissSmartStart();return true
+     }
+     if(startVoice!==false)return false
      dismissSmartStart();router.push(voicePractice.href);return true
    }
    const native=smartStartNativeTarget(choice)
@@ -767,8 +784,12 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    }
    if(courseRunId&&!entry.boundStart)return
    // Read the scoped disclosure while the trusted interaction is still intact.
-   const standardVoiceTap=moduleTap&&options?.startVoice===true&&id===disclosedModuleId&&
-     standardVoiceNoticeVisible(document.getElementById(modularScenario?'hh-direct-module-voice':'hh-profile-live-voice-notice'))
+   const standardVoiceTap=moduleTap&&options?.startVoice===true&&(
+     id===disclosedModuleId&&standardVoiceNoticeVisible(document.getElementById(modularScenario?'hh-direct-module-voice':'hh-profile-live-voice-notice'))||
+     exactSmartStartVoiceGesture({event:options.smartStartStandardEvent,document,sessionId:id,
+        expectedSessionId:NEW_YEAR_DREAM_LIVE_ID,disclosure:standardVoiceNotice,
+        ready:Boolean(smartStartAllowed&&smartStartScope?.key===smartStartKey&&smartStartVisit.current===smartStartScope&&nativeOwner&&!nativeOwnerPending&&accountSaving&&accountId&&resumeLookupReady&&!resumeBusy&&!resumeError)}))
+   if(options?.smartStartStandardEvent&&!standardVoiceTap)return false
    chosen.current=true
    topicDialog.current?.close()
    audioRun.current++
@@ -785,6 +806,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      setAudioActive(false);setPhase('preview')
      if(started===false&&resumeControl&&savedSessions.length>0)setResumePickerOpen(true)
    }
+   return started===true||started==='pending'
  }
  function choosePrimarySession(startVoice=false){
     if((!greetingStarted&&!directCoaching)||chosen.current||switching.current||primaryDisabled)return
@@ -953,7 +975,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const quickCourseChooser=<MyCoachSessionMenu key={quickScope} lang={lang} title={quickTitle} entries={quickEntries} selectedId={quickEntry?.id} selectedSessionId={quickSession?.id} onChoose={chooseQuickFormat} onResume={portraitFeed&&accountSaving&&resumeControl&&(savedSessions.length>0||resumeCursor||resumeError)?()=>setResumePickerOpen(true):null} className={styles.courseHeading} triggerClassName={styles.videoLabel} onAllCourses={trigger=>{sheetTrigger.current=trigger;setDialogMode('courses');setSheetOpen(true)}}/>
  const smartStartActive=smartStartAllowed&&!entryRecoveryVisible&&smartStartScope?.key===smartStartKey
  if(smartStartActive&&!selectedNative)return <div className={styles.screen} data-my-coach-greeting-gate={personaId} data-greeting-phase="preview">
-   <MyCoachSmartStart key={smartStartKey} lang={lang} personaId={personaId} name={label} history={smartStartHistory} accountId={accountSaving&&(nativeOwner||resumeLookupReady&&!resumeBusy&&!resumeError)?accountId:null} textAvailable={smartTextAvailable} options={smartStartChoices} programTree={smartStartModel.tree} contextScenarioId={smartStartContext} voiceStartNotice={smartStartVoiceAllowed?nativeVoiceStartNotice(lang,personaId):null} canStartVoice={choice=>Boolean(smartStartNativeTarget(choice))} onDismiss={dismissSmartStart} onNavigate={navigateSmartStart}/>
+   <MyCoachSmartStart key={smartStartKey} lang={lang} personaId={personaId} name={label} history={smartStartHistory} accountId={accountSaving&&(nativeOwner||resumeLookupReady&&!resumeBusy&&!resumeError)?accountId:null} textAvailable={smartTextAvailable} options={smartStartChoices} programTree={smartStartModel.tree} contextScenarioId={smartStartContext} voiceStartNotice={smartStartVoiceAllowed?nativeVoiceStartNotice(lang,personaId):null} canStartVoice={choice=>Boolean(smartStartNativeTarget(choice))} standardVoiceNoticeFor={smartStartStandardNotice} onDismiss={dismissSmartStart} onNavigate={navigateSmartStart}/>
  </div>
  return <div className={styles.screen} data-my-coach-greeting-gate={personaId}
    data-greeting-phase={phase} data-coach-portrait-feed={portraitFeed?'true':undefined}>
