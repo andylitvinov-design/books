@@ -1,4 +1,5 @@
 'use client'
+import {bindNativeAudioRecovery} from '@/lib/coaching/native-audio-recovery.mjs'
 import {nativeLiveReplyGrace} from '@/lib/coaching/native-live-reply-grace.mjs'
 import {usableSmartStartPlayback} from '@/lib/coaching/smart-start-playback-grant.mjs'
 import {nextAttunedRelaxCue} from '@/lib/coaching/native-relax-attuned-pacing.mjs'
@@ -444,6 +445,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(r.node)r.node.onaudioprocess=null
   for(const node of [r.node,r.source,r.sink])try{node?.disconnect()}catch{}
   for(const track of r.stream?.getTracks()||[])try{track.stop()}catch{}
+  r.unbindAudioRecovery?.();r.unbindAudioRecovery=null
   try{r.player?.stop()}catch{}
   try{void r.context?.close().catch(()=>{})}catch{}
   try{restoreCoachIos27LiveDuplex(navigator)}catch{}
@@ -1798,7 +1800,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    let resampler=new GeminiLivePcmResampler(r.context.sampleRate)
    let captureHeld=false,captureGeneration=r.pauseGeneration,captureSocket=null
    r.player=new GeminiLivePcmPlayer(r.context,{
-    personaId:r.personaId,locale:r.locale,
+    personaId:r.personaId,locale:r.locale,bufferDuringInterruption:true,
     // Only scheduled assistant output from this exact fresh synthetic owner run.
     // Never connect the microphone, journal or reviewed customer-video layer here.
     onScheduledPcm:(samples,startAt,context)=>{
@@ -1810,6 +1812,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     onStart:()=>{if(current()&&!r.parked){if(!r.inputGate.playing){r.duplex.reset();r.player.setVolume(1)}r.inputGate.playbackStart();r.practiceCueWatchdog?.audible();r.practicePacer?.playbackStart(Date.now());publish(r,{phase:'speaking',micReady:false})}},onEnd:()=>{if(current()){if(r.earlyCompleted){stop(r);return}if(r.parkedAudioDrain){r.parkedAudioDrain.finish(true);return}r.inputGate.playbackEnd(performance.now());if(r.pendingRecovery)r.inputGate.notePhaseZeroProgress(performance.now());r.recoveryAck?.playbackEnd();if(r.ready&&!r.parked){r.practicePacer?.playbackEnd(Date.now());publish(r,{phase:r.resolvingRecovery||!r.entryReady&&!r.pendingRecovery?'thinking':'listening'})}}},onError:()=>{if(r.earlyCompleted||r.completionGate?.confirmed()){stop(r);return}if(r.parkedAudioDrain){r.parkedAudioDrain.finish(false);return}if(!r.parked)stop(r,'error','playback')}
    })
    r.player.setMuted(r.outputMuted)
+   r.unbindAudioRecovery=bindNativeAudioRecovery(r.context,r.player,{
+    active:()=>current()&&!r.parked&&!r.closed,
+    onError:()=>{if(r.earlyCompleted||r.completionGate?.confirmed())stop(r);else stop(r,'error','playback')},
+   })
    const capture=chunk=>{
     if(!current()||!r.ready||r.parked||r.resolvingRecovery||(!r.entryReady&&!r.pendingRecovery)||r.micMuted||r.socket?.readyState!==1||r.earlyCompleted||r.completionFarewellPending)return
     if(Date.now()>=r.expiresAtMs){finishProviderWindow(r);return}
