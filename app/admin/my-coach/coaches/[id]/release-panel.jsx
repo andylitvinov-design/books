@@ -14,6 +14,7 @@ const messages = {
   review_required: 'Сначала проверьте сохранённую ревизию и права на фото.',
   conflict: 'Версия изменилась. Откройте актуальную запись перед выпуском.',
   unavailable: 'Хранилище недоступно. Проверьте историю, прежде чем повторить выпуск.',
+  unconfirmed: 'Результат действия не подтверждён. Откройте карточку в другой вкладке и проверьте историю. Текущая форма и правки сохранены на экране.',
   slug_used: 'Этот ID уже занят действующим коучем.',
 }
 const actionLabels = {publish: 'Публикация', rollback: 'Откат', unpublish: 'Снятие'}
@@ -32,6 +33,10 @@ export default function ReleasePanel({draft, releases, enabled, operationId, bus
         setOperation(crypto.randomUUID())
       }
       return result
+    } catch {
+      // The server may have committed before a response was lost. Keep the
+      // operation ID and editor state until a confirmed receipt is returned.
+      return {status:'unconfirmed'}
     } finally {
       onBusy(false)
     }
