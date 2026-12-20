@@ -3,7 +3,7 @@ import {usableSmartStartPlayback} from '@/lib/coaching/smart-start-playback-gran
 import {coachGreetingPoster} from '@/lib/coaching/coach-greeting-loops.mjs'
 import {coachProfileHref,coachPresentationHref,coachPresentationFormat,resolveCoachPresentationFormat,DEFAULT_COACH_PRESENTATION_FORMAT} from '@/lib/coaching/coach-profile-navigation.mjs'
 import {NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_LIVE_ID} from '@/lib/coaching/new-year-dream-session.mjs'
-import {standardVoicePracticeEntry} from '@/lib/coaching/meditation-live-entry.mjs'
+import {hasVoicePracticeEntry,standardVoicePracticeEntry} from '@/lib/coaching/meditation-live-entry.mjs'
 import {newYearDreamVoiceHref} from '@/lib/coaching/new-year-dream-entry.mjs'
 import {standardVoiceNoticeVisible} from '@/lib/coaching/standard-voice-gesture.mjs'
 import {exactSmartStartVoiceGesture} from '@/lib/coaching/smart-start-standard-gesture.mjs'
@@ -391,7 +391,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  }
  function smartStartStandardNotice(choice){
    const id=choice?.sessionId
-   if(id!==NEW_YEAR_DREAM_LIVE_ID||!standardVoiceNotice||!nativeOwner||nativeOwnerPending||
+   if(!hasVoicePracticeEntry(id)||!standardVoiceNotice||!nativeOwner||nativeOwnerPending||
       !accountSaving||!accountId||!resumeLookupReady||resumeBusy||resumeError)return null
    const route=standardVoicePracticeEntry(id,lang,personaId)
    if(route?.target!==id||route.href!==choice.href||choice.credits!==0)return null
@@ -417,7 +417,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
        if(playback||trusted!==true||!standardEvent)return false
        const disclosure=smartStartStandardNotice(choice)
        if(!exactSmartStartVoiceGesture({event:standardEvent,document,sessionId,
-          expectedSessionId:NEW_YEAR_DREAM_LIVE_ID,disclosure,ready:Boolean(disclosure)}))return false
+          expectedSessionId:voicePractice.target,disclosure,ready:Boolean(disclosure)}))return false
        if(chooseSession(sessionId,{startVoice:true,autoEnterModule:true,smartStartStandardEvent:standardEvent})!==true)return false
        dismissSmartStart();return true
      }
@@ -787,7 +787,8 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    const standardVoiceTap=moduleTap&&options?.startVoice===true&&(
      id===disclosedModuleId&&standardVoiceNoticeVisible(document.getElementById(modularScenario?'hh-direct-module-voice':'hh-profile-live-voice-notice'))||
      exactSmartStartVoiceGesture({event:options.smartStartStandardEvent,document,sessionId:id,
-        expectedSessionId:NEW_YEAR_DREAM_LIVE_ID,disclosure:standardVoiceNotice,
+        expectedSessionId:hasVoicePracticeEntry(id)?standardVoicePracticeEntry(id,lang,personaId)?.target:null,
+        disclosure:smartStartStandardNotice(smartStartChoices.find(choice=>choice.sessionId===id)),
         ready:Boolean(smartStartAllowed&&smartStartScope?.key===smartStartKey&&smartStartVisit.current===smartStartScope&&nativeOwner&&!nativeOwnerPending&&accountSaving&&accountId&&resumeLookupReady&&!resumeBusy&&!resumeError)}))
    if(options?.smartStartStandardEvent&&!standardVoiceTap)return false
    chosen.current=true
