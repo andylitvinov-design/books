@@ -4,6 +4,9 @@ import {readStudioAuditionEntry, studioAuditionChoice} from '../lib/coaching/coa
 import {studioAuditionInstructions} from '../lib/coaching/coach-studio-audition-setup.mjs'
 import {studioVoices} from '../lib/coaching/coach-studio-voices.mjs'
 import {readCoachStudioDraft} from '../lib/coaching/coach-studio-draft.mjs'
+import {studioSource, checkStudioSource} from '../lib/coaching/studio-standard-draft.mjs'
+import {STANDARD_SCENARIO_RUNTIME_ROWS} from '../lib/coaching/scenario-modules/runtime-index.mjs'
+import {authoredStandardScenarioTemplates, standardScenarioCandidateTemplate} from '../lib/coaching/protocol-template-seed.mjs'
 import {issueOwnerNativeDirectToken} from '../lib/coaching/owner-native-direct-token.mjs'
 import {COACH_SKILL_KEYS} from '../lib/coaching/coach-skill-catalog.mjs'
 import {
@@ -24,6 +27,11 @@ test('Studio admits only the saved revision and rejects client supplied settings
     {...entry, voiceConsent: false}, {...entry, draftId: 'another-coach'},
   ]) assert.throws(() => readStudioAuditionEntry(invalid, 'owner'), /STUDIO_AUDITION_INVALID/)
   assert.throws(() => readStudioAuditionEntry(entry, null), /STUDIO_AUDITION_INVALID/)
+  const scenario = {id: '0cbd50e1-7e1f-48fd-a347-25e1e49125e8', revision: 2}
+  assert.deepEqual(readStudioAuditionEntry({...entry, scenario}, 'owner').scenario, scenario)
+  for (const invalid of [null, {...scenario, revision: 0}, {...scenario, templateVersion: 'injected'}]) {
+    assert.throws(() => readStudioAuditionEntry({...entry, scenario: invalid}, 'owner'), /STUDIO_AUDITION_INVALID/)
+  }
 })
 
 function fictionalDraft() {
@@ -77,5 +85,41 @@ test('a saved Studio audition locks the selected voice and language without disc
     assert.equal(token.audition.photoVersion, draft.media.version)
     assert.equal(token.voiceName, draft.content.voiceCandidates[locale])
     assert.doesNotMatch(JSON.stringify(token), /mission|private-image/)
+  }
+})
+
+test('a saved standard scenario builds the canonical protocol and pins the authored opening to the chosen coach', async () => {
+  const installed = new Map(authoredStandardScenarioTemplates().map(({template}) => [template.sessionId, template]))
+  for (const row of STANDARD_SCENARIO_RUNTIME_ROWS) assert.deepEqual(standardScenarioCandidateTemplate(row), installed.get(row.id))
+
+  const source = studioSource(STANDARD_SCENARIO_RUNTIME_ROWS.find(row => !row.interactions?.length))
+  source.slug = 'fictional_audition'
+  source.edition = 2
+  source.stages[0].fields[0].question = {
+    en: 'What would the fictional coach hear first?',
+    ru: 'Что вымышленный коуч услышит сначала?',
+    es: '¿Qué oiría primero el coach ficticio?',
+  }
+  const row = checkStudioSource(source, STANDARD_SCENARIO_RUNTIME_ROWS)
+  const template = standardScenarioCandidateTemplate(row)
+  const draft = fictionalDraft()
+  for (const locale of ['ru', 'en']) {
+    const {choice} = studioAuditionChoice(draft, locale)
+    choice.scenario = {id: '0cbd50e1-7e1f-48fd-a347-25e1e49125e8', revision: 4,
+      sessionId: row.id, templateVersion: template.templateVersion, title: row.title[locale]}
+    const instructions = studioAuditionInstructions(draft.content, choice, template)
+    assert.ok(instructions.includes(source.stages[0].fields[0].question[locale]))
+    assert.ok(!instructions.includes(source.stages[0].fields[0].question.es))
+    const now = Date.now()
+    const selection = {personaId: draft.slug, locale, courseSessionId: 'acquaintance_public', studioAudition: {choice, instructions}}
+    const token = await issueOwnerNativeDirectToken({
+      apiKey: 'AIza' + 'f'.repeat(36), model: 'gemini-3.1-flash-live-preview',
+    }, selection, 'acquaintance', now + 180000, {now, fetcher: async (_url, options) => {
+      assert.ok(JSON.parse(options.body).bidiGenerateContentSetup.systemInstruction.parts[0].text.includes(template.fields[0].question[locale]))
+      return {ok: true, json: async () => ({name: 'auth_tokens/fixture-studio-scenario-token'})}
+    }})
+    assert.deepEqual(token.audition.scenario, choice.scenario)
+    assert.equal(token.audition.voiceName, draft.content.voiceCandidates[locale])
+    assert.doesNotMatch(JSON.stringify(token), /first\?|услышит/)
   }
 })

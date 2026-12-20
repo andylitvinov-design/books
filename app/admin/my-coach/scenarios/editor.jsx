@@ -5,14 +5,22 @@ import {studioSource,checkStudioSource,appendStudioField,removeStudioField,first
 import {saveSource} from './actions'
 import styles from '../coaches/studio.module.css'
 
-export default function Editor({rows,heads,initial}) {
+export default function Editor({rows,heads,initial,coaches=[]}) {
   const [drafts,setDrafts]=useState(initial)
   const [draft,setDraft]=useState(null)
+  const [coachId,setCoachId]=useState('')
   const [lang,setLang]=useState('ru')
   const [busy,setBusy]=useState(false)
   const [message,setMessage]=useState('')
   const [preview,setPreview]=useState(null)
   const source=draft?.source
+  const coach=coaches.find(row=>row.id===coachId)
+  const auditionUrl=coach&&draft?.revision&&!draft.dirty&&['ru','en'].includes(lang)&&!source.interactions?.length
+    ? '/admin/my-coach/coaches/audition?'+new URLSearchParams({
+      draft:coach.id,revision:String(coach.revision),lang,
+      scenario:draft.id,scenarioRevision:String(draft.revision),
+    })
+    : null
   function open(item,row) {
     setDraft(item ?? {id:crypto.randomUUID(),revision:0,source:studioSource(row)})
     setMessage('')
@@ -125,6 +133,18 @@ export default function Editor({rows,heads,initial}) {
         download={(preview?.slug??'draft')+'-v'+source.edition+'.json'}>Скачать JSON</a></p>
     </fieldset>
     <p role="status">{busy?'Сохранение…':message}</p>
+    <h3>Закрытый предпросмотр запуска</h3>
+    <p>Проба охватывает приветствие и первый вопрос. Ответы не сохраняются, сценарий не публикуется.</p>
+    {coaches.length > 0 ? <label>Коуч
+      <select value={coachId} onChange={event=>setCoachId(event.target.value)}>
+        <option value="">Выберите сохранённого коуча</option>
+        {coaches.map(row=><option key={row.id} value={row.id}>{row.name?.[lang] || row.slug} · ред. {row.revision}</option>)}
+      </select>
+    </label> : <p>Для пробы нужен сохранённый черновик коуча.</p>}
+    {auditionUrl ? <p><a href={auditionUrl} target="_blank" rel="noopener noreferrer">Открыть голосовой предпросмотр</a></p> :
+      (!draft.revision || draft.dirty) ? <p>Сохраните ревизию сценария перед пробой.</p> :
+        lang==='es' ? <p>Закрытая голосовая проба доступна на RU и EN.</p> :
+          source.interactions?.length ? <p>Для интерактивных полей нужна проверка в полном сценарии.</p> : null}
     {preview?.stages.map(s=><div key={s.id}><strong>{s.label[lang]}</strong>
       {s.fields.map(f=><p key={f.id}>{f.question[lang]}</p>)}</div>)}
   </section>
