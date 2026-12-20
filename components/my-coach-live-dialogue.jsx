@@ -2994,7 +2994,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       if(clarityCourseDay(selectedCourseId)&&speechRef.current?.finishCourseSegment&&!await speechRef.current.finishCourseSegment(true)){
         setError(({ru:'Остановка не подтверждена. Откройте сохранённую сессию из Daybook после обновления страницы.',en:'Stop is unverified. Reopen the saved session from Daybook after refreshing.',es:'No se confirmó el cierre. Actualiza y abre la sesión guardada en Daybook.'})[lang]);return
       }
-      freezeActiveClock()
+      if(!writtenChatEntry)freezeActiveClock()
       speechRef.current?.stop?.()
       replayControllerRef.current?.abort()
       replayPlayerRef.current?.cancel()
@@ -3008,8 +3008,13 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         const revision=courseGateAttemptRef.current?null:courseGateRef.current?courseGateRef.current.revision:profileV3FaultRef.current?null:structured&&!structured.step.closed?structured.revision:queued?await autoSaveQueueRef.current?.flush():null
         if(!revision&&!window.confirm(({en:'Your latest private checkpoint could not be confirmed. Leave anyway? Cancel to retry.',
           ru:'Не удалось подтвердить сохранение последних данных. Всё равно выйти? Отмените, чтобы повторить.',
-          es:'No se pudo confirmar el último guardado privado. ¿Salir de todos modos? Cancela para reintentar.'})[lang]))return
+          es:'No se pudo confirmar el último guardado privado. ¿Salir de todos modos? Cancela para reintentar.'})[lang])){
+          // Cancelling a call must leave an active written conversation usable.
+          if(writtenChatEntry&&!paused)setPaused(false)
+          return
+        }
       }
+      if(writtenChatEntry)freezeActiveClock()
       window.location.assign(href)
     }finally{headerBackPendingRef.current=false}
   }
