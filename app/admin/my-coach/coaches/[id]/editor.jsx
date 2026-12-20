@@ -263,6 +263,19 @@ export default function Editor({initial, voices = {}, releases = [], cardsApprov
         {errors[photoState?.status] && <p>{errors[photoState.status]}</p>}
       </div>
     </form>}
+    {lastSaved.revision > 0 && <section className={styles.panel}>
+      <h2>Живая проба сохранённой ревизии {lastSaved.revision}</h2>
+      <ul>{Object.entries(lastSaved.auditions ?? {}).map(([lang, {choice, reason}]) => <li key={lang}>
+        {lang.toUpperCase()} · {choice ? <a href={'/admin/my-coach/coaches/audition?' +
+          new URLSearchParams({draft: lastSaved.id, revision: String(lastSaved.revision), lang})}
+          target="_blank" rel="noopener noreferrer">{'Открыть пробу: ' + choice.voiceName}</a> : {
+          voice_required: 'Выберите голос и сохраните черновик.',
+          photo_required: 'Загрузите фото и подтвердите права.',
+          passport_required: 'Заполните паспорт и все 49 оценок.',
+          language_unsupported: 'Этот язык недоступен в закрытом режиме Gemini Live.',
+        }[reason]}
+      </li>)}</ul>
+    </section>}
     {lastSaved.revision > 0 && <ReleasePanel draft={lastSaved} releases={releases} enabled={cardsApproved}
       operationId={operationId} busy={pending || uploading} onBusy={setReleasing} onDraft={setLastSaved}/>}
   </main>

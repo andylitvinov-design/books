@@ -42,7 +42,10 @@ const coachPublicVideoSources = [
 // The existing authenticated one-to-one coaching page supports voice dictation
 // and optional AI voice. Grant microphone only to these exact private pages;
 // all other Cabinet, reports and API routes remain denied.
-const privateCoachingVoiceSources = ["/en/app/coaching", "/ru/app/coaching", "/es/app/coaching"];
+const privateCoachingVoiceSources = [
+  "/en/app/coaching", "/ru/app/coaching", "/es/app/coaching",
+  "/admin/my-coach/coaches/audition",
+];
 // Same-origin permission only on voice entry and coaching pages; consent and
 // the explicit user gesture remain required. Camera and location stay denied.
 const publicMyCoachVoiceSources = [

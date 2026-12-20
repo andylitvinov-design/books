@@ -26,11 +26,14 @@ function clean(r){
   restoreCoachIos27LiveDuplex(navigator)
  }
 }
-export default function StagedCoachAudition({locale,initialPersonaId=null}){
+export default function StagedCoachAudition({locale,initialPersonaId=null,studioDraftId=null,studioChoice=null}){
+ const studio=Boolean(studioDraftId)
+ const selectedEndpoint=studio?'/api/admin/my-coach/coaches/audition':endpoint
  const t=words[locale]||words.en,active=useRef(null)
  const [access,setAccess]=useState(null),[choice,setChoice]=useState(''),[consent,setConsent]=useState(false)
- const [phase,setPhase]=useState('loading'),[error,setError]=useState('')
+ const [phase,setPhase]=useState(studio?'idle':'loading'),[error,setError]=useState('')
  useEffect(()=>{
+  if(studio)return()=>{clean(active.current);active.current=null}
   const controller=new AbortController()
   fetch(endpoint,{credentials:'same-origin',cache:'no-store',signal:controller.signal}).then(async response=>{
    if(!response.ok)throw Error()
@@ -40,10 +43,11 @@ export default function StagedCoachAudition({locale,initialPersonaId=null}){
    if(!controller.signal.aborted){setAccess({accountId:data.accountId,choices});setChoice(selectedId);setPhase('idle')}
   }).catch(()=>{if(!controller.signal.aborted)setPhase('denied')})
   return()=>{controller.abort();clean(active.current);active.current=null}
- },[locale,initialPersonaId])
- const selected=access?.choices.find(c=>c.personaId===choice)
+ },[locale,initialPersonaId,studio])
+ const selected=studio?studioChoice:access?.choices.find(c=>c.personaId===choice)
  const busy=['connecting','ready','speaking'].includes(phase)
- const denial=standardVoiceNotice(error.replace(/^NATIVE_TOKEN_/,'').toLowerCase(),locale)||
+ const stale=error==='NATIVE_TOKEN_STUDIO_REVISION_CHANGED'
+ const denial=(stale?(locale==='ru'?'Ревизия изменилась. Откройте актуальную версию.':'This revision changed. Reload the latest saved draft.'):null)||standardVoiceNotice(error.replace(/^NATIVE_TOKEN_/,'').toLowerCase(),locale)||
   (error==='MICROPHONE_PERMISSION'?(locale==='ru'?'Микрофон недоступен или разрешение отклонено.':'Microphone access is unavailable or was denied.'):null)
  function finish(r,next='ended',code=''){
   if(active.current!==r)return
@@ -67,11 +71,15 @@ export default function StagedCoachAudition({locale,initialPersonaId=null}){
    if(r.closed)return
    activateCoachIos27LiveDuplex(navigator)
    for(const track of r.stream.getAudioTracks())track.addEventListener('ended',()=>finish(r,'failed','MICROPHONE_ENDED'),{once:true})
-   const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',signal:r.abort.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'hh_staged_coach_audition_enter',accountId:access.accountId,personaId:selected.personaId,locale,adult:true,nonpersonalOnly:true,voiceConsent:true})})
+   const consentFields={adult:true,nonpersonalOnly:true,voiceConsent:true}
+   const entry=studio
+    ?{type:'hh_studio_coach_audition_enter',draftId:studioDraftId,revision:selected.revision,locale,...consentFields}
+    :{type:'hh_staged_coach_audition_enter',accountId:access.accountId,personaId:selected.personaId,locale,...consentFields}
+   const response=await fetch(selectedEndpoint,{method:'POST',credentials:'same-origin',cache:'no-store',signal:r.abort.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(entry)})
    const token=await response.json()
    if(!response.ok)throw Error(typeof token.error==='string'&&/^NATIVE_TOKEN_[A-Z_]+$/.test(token.error)?token.error:'TOKEN_UNAVAILABLE')
    if(r.closed)return
-   if(token.audition?.personaId!==selected.personaId||token.audition?.locale!==locale||token.audition?.voiceName!==selected.voiceName||token.audition?.presentationVersion!==selected.presentationVersion||token.voiceName!==selected.voiceName||!Number.isFinite(token.expiresAtMs)||token.sessionSeconds!==180||Date.now()>=token.connectUntilMs)throw Error('IDENTITY_MISMATCH')
+   if(token.audition?.personaId!==selected.personaId||token.audition?.locale!==locale||token.audition?.voiceName!==selected.voiceName||(studio?(token.audition.revision!==selected.revision||token.audition.photoVersion!==selected.photoVersion):token.audition.presentationVersion!==selected.presentationVersion)||token.voiceName!==selected.voiceName||!Number.isFinite(token.expiresAtMs)||token.sessionSeconds!==180||Date.now()>=token.connectUntilMs)throw Error('IDENTITY_MISMATCH')
    r.player=new GeminiLivePcmPlayer(r.context,{
     onStart:()=>{
      if(active.current!==r)return
@@ -123,13 +131,15 @@ export default function StagedCoachAudition({locale,initialPersonaId=null}){
   }catch(e){if(!r.closed)finish(r,'failed',typeof e?.message==='string'&&/^[A-Z_]{1,48}$/.test(e.message)?e.message:'AUDIO_OR_TOKEN')}
  }
  return <main style={{maxWidth:560,margin:'24px auto',padding:20,display:'grid',gap:16}}>
-  <h1>{t.title}</h1><p>{t.intro}</p>
+  {studio?<h1>{studioChoice.name} · {studioChoice.voiceName} · {locale.toUpperCase()}</h1>:<h1>{t.title}</h1>}<p>{t.intro}</p>
   {access&&<><label>{t.choose}<select disabled={busy} value={choice} onChange={e=>setChoice(e.target.value)} style={{display:'block',width:'100%',padding:12}}>{access.choices.map(c=><option key={c.personaId} value={c.personaId}>{c.name} · {c.voiceName} {c.presentationVersion}</option>)}</select></label>
   {selected&&!busy&&<label>{t.archive}<audio key={choice} controls preload="none" src={'/api/coaching/intro/'+locale+'/'+choice+'-'+selected.presentationVersion} style={{display:'block',width:'100%'}}/></label>}
+  </>}
+  {(access||studio)&&<>
   <label><input type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/> {t.consent}</label>
   {!busy?<button type="button" disabled={!consent||!selected} onClick={start} style={{padding:14}}>{t.start}</button>:<>
   <button type="button" onClick={()=>finish(active.current)} style={{padding:14}}>{t.stop}</button></>}</>}
   <p role="status">{t[phase]||''}{denial?' '+denial:error?' ('+error+')':''}</p>
-  <a href={'/'+locale+'/my-coach'}>{t.back}</a>
+  <a href={studio?'/admin/my-coach/coaches/'+studioDraftId:'/'+locale+'/my-coach'}>{studio?(locale==='ru'?'К черновику':'Back to draft'):t.back}</a>
  </main>
 }

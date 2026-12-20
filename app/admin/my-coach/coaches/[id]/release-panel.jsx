@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import {startTransition, useActionState, useState} from 'react'
 import {submitCoachStudioRelease} from '../actions'
 import styles from '../studio.module.css'
@@ -55,9 +56,11 @@ export default function ReleasePanel({draft, releases, enabled, operationId, bus
     <h2>Выпуск карточки</h2>
     <p>{current ? 'Опубликована версия ' + current : 'Карточка сейчас скрыта'}. {reviewed ? 'Ревизия ' + draft.revision + ' проверена.' : 'Текущий черновик ждёт проверки.'}</p>
     <ul aria-label="Допуски голоса">
-      {['RU', 'EN', 'ES'].map(locale => <li key={locale}>{locale} · Нет утверждённого голоса</li>)}
+      {['RU', 'EN', 'ES'].map(locale => <li key={locale}>{locale} · {draft.content?.voiceCandidates?.[locale] ? draft.content.voiceCandidates[locale] + ' · Публичный голос не допущен' : 'Голос не выбран'}</li>)}
     </ul>
-    <p>Для закрытой пробы «Экспресс-релакс» нужна привязка этого коуча к проверенной версии сценария.</p>
+    <h3>Сценарии</h3>
+    <p>Для этого коуча нет подключённых сценариев. Для запуска нужна привязка коуча к точной зарегистрированной версии протокола.</p>
+    <p><Link href="/admin/my-coach/scenarios">Редактор и регистрация сценариев</Link></p>
     {!enabled && <p>{messages.cards_held}</p>}
     <input type="hidden" name="id" value={draft.id}/>
     <input type="hidden" name="revision" value={draft.revision}/>
