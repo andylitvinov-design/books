@@ -92,6 +92,7 @@ test('the closed Diana audition starts microphone and playback on the same tap, 
  const start=source.slice(source.indexOf(' async function start(){'),source.indexOf(' return <main'))
  for(const locale of ['ru','en']){
   const sent=[],events=[],timers=[]
+  let now=1000
   const choice={personaId:'diana',locale,voiceName:'Zephyr',presentationVersion:'fixture'}
   const track={addEventListener(){},stop(){}}
   const processor={connect(){}}
@@ -122,14 +123,14 @@ test('the closed Diana audition starts microphone and playback on the same tap, 
     events.push('admission')
     const body=JSON.parse(options.body)
     assert.equal(body.personaId,'diana');assert.equal(body.locale,locale);assert.equal(body.nonpersonalOnly,true)
-    return {ok:true,json:async()=>({audition:choice,voiceName:'Zephyr',token:'fixture',expiresAtMs:Date.now()+30000,connectUntilMs:Date.now()+30000,sessionSeconds:180})}
+    return {ok:true,json:async()=>({audition:choice,voiceName:'Zephyr',token:'fixture',expiresAtMs:now+270000,connectUntilMs:now+30000,sessionSeconds:180})}
    },
    GeminiLivePcmPlayer:Player,GeminiLivePcmResampler:class{push(){return [1]}},
    GeminiLiveSpeakerGuard:class{protect(){} blocks(_now,playing){return playing}},
    geminiLiveSocketUrl:()=>'/fixture',geminiOwnerPracticeSetup:()=>({setup:true}),
    geminiLiveStartMessage:()=>({start:true}),readGeminiLiveServerMessage:value=>value,
    geminiLivePcmMessage:()=>({microphone:true}),WebSocket:Socket,
-   clearTimeout(){},setTimeout:fn=>timers.push(fn),performance:{now:()=>0},
+   clearTimeout(){},setTimeout:(_fn,ms)=>timers.push(ms),performance:{now:()=>now},Date:{now:()=>now},
    setPhase:phase=>events.push(phase),setError(){},finish:(_r,_phase,error)=>assert.fail(error),
   }
   const run=runInNewContext(start+'\nstart',sandbox)
@@ -142,7 +143,9 @@ test('the closed Diana audition starts microphone and playback on the same tap, 
   r.socket.onmessage({data:{setupComplete:true,audio:[]}})
   mic()
   assert.deepEqual(sent,[{setup:true},{start:true}])
+  now+=2500
   r.socket.onmessage({data:{audio:['pcm'],turnComplete:true}})
+  assert.deepEqual(timers,[15000,15000,177500],'the opening counts toward the original three-minute audition')
   mic()
   assert.equal(sent.length,2)
   r.player.drain()

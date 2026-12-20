@@ -103,7 +103,8 @@ export default function StagedCoachAudition({locale,initialPersonaId=null}){
      const frame=readGeminiLiveServerMessage(e.data,locale)
      if(frame.setupComplete&&!r.ready){
       r.ready=true;clearTimeout(r.timer)
-      r.timer=setTimeout(()=>finish(r,'failed','NO_LIVE_GREETING'),Math.min(15000,Math.max(1,token.expiresAtMs-Date.now())))
+      r.endsAt=Math.min(Date.now()+180000,token.expiresAtMs)
+      r.timer=setTimeout(()=>finish(r,'failed','NO_LIVE_GREETING'),Math.min(15000,Math.max(1,r.endsAt-Date.now())))
       r.socket.send(JSON.stringify(geminiLiveStartMessage()))
      }
      if(frame.interrupted)r.player.stop()
@@ -112,7 +113,7 @@ export default function StagedCoachAudition({locale,initialPersonaId=null}){
       if(!r.heardOpening&&!r.player.playing){finish(r,'failed','NO_LIVE_GREETING');return}
       r.opening=false
       clearTimeout(r.timer)
-      r.timer=setTimeout(()=>finish(r),Math.max(1,Math.min(180000,token.expiresAtMs-Date.now())))
+      r.timer=setTimeout(()=>finish(r),Math.max(1,r.endsAt-Date.now()))
       if(!r.player.playing)setPhase('ready')
      }
      if(frame.goAway)finish(r,'failed','PROVIDER_WINDOW')
