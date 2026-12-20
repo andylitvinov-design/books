@@ -53,7 +53,9 @@ export default function ReleasePanel({draft, releases, enabled, operationId, bus
     const form = new FormData(event.currentTarget, event.nativeEvent.submitter)
     startTransition(() => submit(form))
   }}>
-    <h2>Выпуск карточки</h2>
+    <h2>Публикация карточки</h2>
+    <p>Достаточно фото с подтверждёнными правами; видео не нужно. Этот выпуск не включает живой голос.</p>
+    {enabled && current && <p><Link href={'/ru/my-coach/studio/' + encodeURIComponent(draft.slug)} prefetch={false}>Открыть опубликованную карточку</Link></p>}
     <p>{current ? 'Опубликована версия ' + current : 'Карточка сейчас скрыта'}. {reviewed ? 'Ревизия ' + draft.revision + ' проверена.' : 'Текущий черновик ждёт проверки.'}</p>
     <ul aria-label="Допуски голоса">
       {['RU', 'EN', 'ES'].map(locale => <li key={locale}>{locale} · {draft.content?.voiceCandidates?.[locale] ? draft.content.voiceCandidates[locale] + ' · Публичный голос не допущен' : 'Голос не выбран'}</li>)}

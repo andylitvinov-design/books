@@ -47,8 +47,14 @@ export default function StagedCoachAudition({locale,initialPersonaId=null,studio
  },[locale,initialPersonaId,studio])
  const selected=studio?studioChoice:access?.choices.find(c=>c.personaId===choice)
  const busy=['microphone','connecting','ready','speaking'].includes(phase)
- const stale=error==='NATIVE_TOKEN_STUDIO_REVISION_CHANGED'
- const denial=(stale?(locale==='ru'?'Ревизия изменилась. Откройте актуальную версию.':'This revision changed. Reload the latest saved draft.'):null)||standardVoiceNotice(error.replace(/^NATIVE_TOKEN_/,'').toLowerCase(),locale)||
+ const studioError={
+  NATIVE_TOKEN_STUDIO_REVISION_CHANGED:['Ревизия коуча изменилась.','The coach revision changed.'],
+  NATIVE_TOKEN_STUDIO_SCENARIO_REVISION_CHANGED:['Ревизия сценария изменилась.','The scenario revision changed.'],
+  NATIVE_TOKEN_STUDIO_SCENARIO_INVALID:['Компилятор отклонил сохранённый сценарий.','The saved scenario failed compilation.'],
+  NATIVE_TOKEN_STUDIO_SCENARIO_INTERACTIVE:['Для интерактивных полей нужна проверка в полном сценарии.','Interactive fields require a full scenario test.'],
+  NATIVE_TOKEN_STUDIO_SCENARIO_UNAVAILABLE:['Черновик сценария недоступен.','The scenario draft is unavailable.'],
+ }[error]?.[locale==='ru'?0:1]
+ const denial=studioError||(error==='NATIVE_TOKEN_STUDIO_REVISION_CHANGED'?(locale==='ru'?'Откройте актуальную версию.':'Reload the latest saved draft.'):null)||standardVoiceNotice(error.replace(/^NATIVE_TOKEN_/,'').toLowerCase(),locale)||
   (error==='MICROPHONE_PERMISSION'?(locale==='ru'?'Микрофон недоступен или разрешение отклонено.':'Microphone access is unavailable or was denied.'):null)
  function finish(r,next='ended',code=''){
   if(active.current!==r)return
@@ -74,8 +80,10 @@ export default function StagedCoachAudition({locale,initialPersonaId=null,studio
    activateCoachIos27LiveDuplex(navigator)
    for(const track of r.stream.getAudioTracks())track.addEventListener('ended',()=>finish(r,'failed','MICROPHONE_ENDED'),{once:true})
    const consentFields={adult:true,nonpersonalOnly:true,voiceConsent:true}
+   const scenario=selected.scenario
    const entry=studio
-    ?{type:'hh_studio_coach_audition_enter',draftId:studioDraftId,revision:selected.revision,locale,...consentFields}
+    ?{type:'hh_studio_coach_audition_enter',draftId:studioDraftId,revision:selected.revision,locale,...consentFields,
+      ...(scenario?{scenario:{id:scenario.id,revision:scenario.revision}}:{})}
     :{type:'hh_staged_coach_audition_enter',accountId:access.accountId,personaId:selected.personaId,locale,...consentFields}
    r.timer=setTimeout(()=>finish(r,'failed','TOKEN_TIMEOUT'),12000)
    const response=await fetch(selectedEndpoint,{method:'POST',credentials:'same-origin',cache:'no-store',signal:r.abort.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(entry)})
@@ -136,6 +144,7 @@ export default function StagedCoachAudition({locale,initialPersonaId=null,studio
  }
  return <main style={{maxWidth:560,margin:'24px auto',padding:20,display:'grid',gap:16}}>
   {studio?<h1>{studioChoice.name} · {studioChoice.voiceName} · {locale.toUpperCase()}</h1>:<h1>{t.title}</h1>}<p>{t.intro}</p>
+  {studioChoice?.scenario&&<p>{studioChoice.scenario.title} · {locale==='ru'?'Ревизия сценария':'Scenario revision'} {studioChoice.scenario.revision}</p>}
   {access&&<><label>{t.choose}<select disabled={busy} value={choice} onChange={e=>setChoice(e.target.value)} style={{display:'block',width:'100%',padding:12}}>{access.choices.map(c=><option key={c.personaId} value={c.personaId}>{c.name} · {c.voiceName} {c.presentationVersion}</option>)}</select></label>
   {selected&&!busy&&<label>{t.archive}<audio key={choice} controls preload="none" src={'/api/coaching/intro/'+locale+'/'+choice+'-'+selected.presentationVersion} style={{display:'block',width:'100%'}}/></label>}
   </>}
@@ -144,6 +153,7 @@ export default function StagedCoachAudition({locale,initialPersonaId=null,studio
   {!busy?<button type="button" disabled={!consent||!selected} onClick={start} style={{padding:14}}>{t.start}</button>:<>
   <button type="button" onClick={()=>finish(active.current)} style={{padding:14}}>{t.stop}</button></>}</>}
   <p role="status">{t[phase]||''}{denial?' '+denial:error?' ('+error+')':''}</p>
-  <a href={studio?'/admin/my-coach/coaches/'+studioDraftId:'/'+locale+'/my-coach'}>{studio?(locale==='ru'?'К черновику':'Back to draft'):t.back}</a>
+  {studioChoice?.scenario ? <a href="/admin/my-coach/scenarios">{locale==='ru'?'К сценариям':'Back to scenarios'}</a> :
+   <a href={studio?'/admin/my-coach/coaches/'+studioDraftId:'/'+locale+'/my-coach'}>{studio?(locale==='ru'?'К черновику':'Back to draft'):t.back}</a>}
  </main>
 }
