@@ -1,7 +1,7 @@
 'use client'
 
 import {useState} from 'react'
-import {studioSource,checkStudioSource} from '@/lib/coaching/studio-standard-draft.mjs'
+import {studioSource,checkStudioSource,appendStudioField,removeStudioField} from '@/lib/coaching/studio-standard-draft.mjs'
 import {saveSource} from './actions'
 import styles from '../coaches/studio.module.css'
 
@@ -25,6 +25,21 @@ export default function Editor({rows,heads,initial}) {
     setDraft({...draft,source:copy,dirty:true})
     setPreview(null)
     setMessage('')
+  }
+  function changeFields(stageIndex,key) {
+    try {
+      const updated=key===undefined?appendStudioField(source,stageIndex):removeStudioField(source,stageIndex,key)
+      setDraft({...draft,source:updated,dirty:true})
+      setPreview(null)
+      setMessage('')
+    } catch(error) {
+      const detail={
+        STUDIO_FIELD_LIMIT:'В этапе может быть не больше четырёх полей.',
+        STUDIO_FIELD_MINIMUM:'На этапе должно остаться хотя бы одно поле.',
+        STUDIO_FIELD_IN_USE:'Это поле используется интерактивным элементом сценария.'
+      }
+      setMessage(detail[error.message]??'Не удалось изменить поля этого этапа.')
+    }
   }
   function field(label,path,maxLength=160) {
     const value=path.reduce((obj,k)=>obj[k],source)
@@ -86,7 +101,12 @@ export default function Editor({rows,heads,initial}) {
         {s.fields.map((f,j)=><div key={f.key}>
           {field('Поле протокола',['stages',i,'fields',j,'label',lang])}
           {field('Вопрос',['stages',i,'fields',j,'question',lang],600)}
+          <button type="button" onClick={()=>changeFields(i,f.key)}
+            disabled={s.fields.length<=1||Boolean(source.interactions?.some(x=>x.field===f.key))}
+            aria-label={'Удалить поле '+(j+1)+' этапа '+s.label[lang]}>Удалить поле</button>
         </div>)}
+        <button type="button" disabled={s.fields.length>=4}
+          onClick={()=>changeFields(i)}>＋ Добавить поле</button>
       </div>)}
       <button onClick={verify}>Проверить и просмотреть</button>
       <button className={styles.primary} onClick={save}>Сохранить черновик</button>
