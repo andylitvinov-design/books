@@ -12,6 +12,7 @@ export default async function CoachStudioPage() {
   return <main className={styles.page} data-hh-design="holistic-light">
     <p><Link href="/admin/tools">Админка</Link> / My Coach</p>
     <h1>Коучи</h1>
+    <p><Link href="/admin/my-coach/scenarios">Сценарии и проверка протоколов</Link></p>
     {result.status !== 'ok'
       ? <p role="status">Хранилище черновиков недоступно.</p>
       : <>
