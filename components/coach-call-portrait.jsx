@@ -17,14 +17,14 @@ export function CoachCallPanel({children,...props}){
 // Shared visual frame. The caller retains the single player, clock and protocol.
 export default function CoachCallPortrait({
  locale,name,sessionName,seconds,unit,programLabel,expanded,setExpanded,portraitVisible,setPortraitVisible,
- media,picker,timer,microphone,status,wideStatus,waveRef,onBack,openNativeChat,
+ media,picker,timer,microphone,status,wideStatus,waveRef,onBack,openNativeChat,onTranscriptSwipe=openNativeChat,
  showLiveVideo=false,hideVideo,hangupDisabled,hangupLabel,onHangup,pending=false,swipeTranscript=false,chatOpen=false,children
 }){
  const backLabel=({ru:'К выбору сессий',en:'Back to session selection',es:'Volver a las sesiones'})[locale]
  const portraitLabels=({ru:['Портрет','Показать портрет коуча','Скрыть портрет коуча'],en:['Portrait','Show coach portrait','Hide coach portrait'],es:['Retrato','Mostrar retrato del coach','Ocultar retrato del coach']})[locale]
  const dockCopy=({ru:{chat:'Чат',video:'Видео',open:'Открыть чат текущей сессии'},en:{chat:'Chat',video:'Video',open:'Open current session chat'},es:{chat:'Chat',video:'Vídeo',open:'Abrir el chat de la sesión actual'}})[locale]||{chat:'Chat',video:'Video',open:'Open current session chat'}
  const touch=useRef(null)
- const swipeEnabled=swipeTranscript&&!pending&&!chatOpen&&Boolean(openNativeChat)
+ const swipeEnabled=swipeTranscript&&!pending&&!chatOpen&&Boolean(onTranscriptSwipe)
  function startSwipe(event){
   const target=event.target
   if(!swipeEnabled||event.touches.length!==1||target?.closest?.('button,a,input,select,textarea,summary,dialog,[role="button"],[data-relax-first-screen-rating]')){
@@ -38,7 +38,7 @@ export default function CoachCallPortrait({
   touch.current=null
   if(!start||!swipeEnabled||event.touches.length!==0||event.changedTouches.length!==1)return
   const t=event.changedTouches[0]
-  if(coachTranscriptSwipe(start,{id:t.identifier,x:t.clientX,y:t.clientY}))openNativeChat()
+  if(coachTranscriptSwipe(start,{id:t.identifier,x:t.clientX,y:t.clientY}))onTranscriptSwipe()
  }
  return <div className={styles.nativePracticePortrait} inert={chatOpen||undefined} data-coach-swipe-transcript={swipeEnabled?'true':undefined}
   onTouchStart={swipeEnabled?startSwipe:undefined} onTouchEnd={swipeEnabled?endSwipe:undefined} onTouchCancel={()=>{touch.current=null}} data-coach-video-visible={portraitVisible?'true':'false'} data-native-hero-expanded={expanded?'true':'false'}>

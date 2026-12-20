@@ -119,5 +119,7 @@ test('private call portrait retains name without profile description, protocol a
  const hero=live.slice(live.indexOf('<div className={styles.sessionHeroCopy}>'),live.indexOf('<div className={styles.sessionAvatar}>'))
  assert.match(hero,/<h1>\{name\}<\/h1>/)
  assert.doesNotMatch(hero,/persona\?\.(role|approach|description)|coachStyleChip/)
- assert.ok(live.indexOf('data-coach-progress-accordion')<live.indexOf('data-coach-live-transcript'))
+ const protocol=live.search(/<details\b[^>]*\bdata-coach-progress-accordion\b/)
+ const transcript=live.search(/<section\b[^>]*\bdata-coach-live-transcript\b/)
+ assert.ok(protocol>=0&&transcript>protocol,'render the protocol before the transcript')
 })

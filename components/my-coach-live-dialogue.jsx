@@ -4390,6 +4390,11 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const moduleWait=({ru:'Подготовка сессии…',en:'Preparing session…',es:'Preparando sesión…'})[lang]
   const moduleText=({ru:'Текстовый чат',en:'Text chat',es:'Chat de texto'})[lang]
   const moduleIdle=({ru:'Начать голосом',en:'Start voice',es:'Iniciar voz'})[lang]
+  const canSwipeModuleTranscript=Boolean(greetingAccepted&&!preparingModule&&!courseGateRequired&&!courseGate&&!paused&&!protocolOpen&&!earlyExit)
+  const openModuleTranscript=()=>{
+    if(!canSwipeModuleTranscript)return
+    sessionRootRef.current?.querySelector('[data-coach-live-transcript]')?.scrollIntoView({block:'start'})
+  }
   const openModuleChat=()=>{
     if(courseGateRequired||courseGate||paused||protocolOpen){
       sessionRootRef.current?.querySelector('[data-coach-progress-accordion]')?.scrollIntoView({block:'start'})
@@ -4567,7 +4572,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           seconds={STANDARD_SCENARIO_SECONDS} unit={conversationLang==='ru'?'мин':'min'}
           expanded={moduleExpanded} setExpanded={setModuleExpanded} portraitVisible={modulePortrait} setPortraitVisible={setModulePortrait}
           onBack={preparingModule?closeFreshRecovery:()=>void leaveCoachSession(coachFeedBackHref(lang,goalCoachHref('/'+lang+'/my-coach',selectedCourseId),feedOrigin,false))}
-          openNativeChat={openModuleChat} pending={Boolean(preparingModule)} waveRef={micWaveRef}
+          openNativeChat={openModuleChat} swipeTranscript={canSwipeModuleTranscript} onTranscriptSwipe={openModuleTranscript}
+          pending={Boolean(preparingModule)} waveRef={micWaveRef}
           hangupDisabled={!preparingModule&&Boolean(protocolOpen||earlyExit)}
           onHangup={preparingModule?closeFreshRecovery:openHangupMenu} hangupLabel={hangupLabel}
           media={modulePortrait?<MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={emotionRelease}/>:
