@@ -119,13 +119,13 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
    submitting.current=false;setFailed(true);return false
  }
  function selectChoice(row,event){if(!directVoice(row)){pick(row);return} if(!launchChoice(row,event.nativeEvent))pick(row)}
- const actionTitle=row=>directVoice(row)?actions.voice+' · '+row.title:row.title
+ const actionTitle=row=>directVoice(row)?({ru:'Голосом',en:'Voice',es:'Voz'})[lang]+' · '+row.title:row.title
  const directNotice=heading+'-direct-voice'
  function focusChoices(){
    title.current?.focus();title.current?.scrollIntoView({block:'start'})
  }
  // Keep the transport mounted in its dock while the user opens hints.
- function renderSession({microphone,timer,overlay,content,closing=false,connecting=false,onSelect=selectChoice,onChat=focusChoices}){
+ function renderSession({microphone,timer,overlay,terms,content,closing=false,connecting=false,onSelect=selectChoice,onChat=focusChoices}){
    const exit=()=>{if(!closing)onDismiss()}
    return <CoachCallPanel className={styles.smartStartSession} data-coach-smart-start-session
      data-smart-guide={guide||undefined} aria-label="Smart Start">
@@ -139,7 +139,7 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
         onConfirm={(item,event)=>{const current=entries.find(entry=>entry.id===item.id&&entry.href===item.href);if(current)onSelect(current.choice,event)}}
         voiceNotice={voiceStartNotice} startsVoice={item=>directVoice(entries.find(entry=>entry.id===item.id&&entry.href===item.href)?.choice)}/>}
       onBack={exit} onHangup={exit} hangupDisabled={closing} hangupLabel={guideLabels.stop}
-      openNativeChat={onChat} pending={closing||connecting} waveRef={wave} timer={timer}
+      openNativeChat={onChat} pending={closing||connecting} waveRef={wave} timer={timer} status={terms}
       microphone={microphone||<button type="button" className={styles.nativeCallMic} aria-label={w.chooseProgram} onClick={focusChoices}><ListChecks size={24}/></button>}>
       {overlay}
     </CoachCallPortrait>

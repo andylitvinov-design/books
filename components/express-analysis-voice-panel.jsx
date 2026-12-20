@@ -16,6 +16,7 @@ import {createAnalysisRecorder,findAnalysisIntake,readReviewedAnalysisForHandoff
 import {EXPRESS_ANALYSIS_COPY,EXPRESS_ANALYSIS_REVIEW_FIELDS,expressAnalysisFieldLabel} from '@/lib/coaching/express-analysis-intake.mjs'
 import {COACHING_FIELDS} from '@/lib/coaching/intake-model.js'
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
+import {expressRelaxSessionHref} from '@/lib/coaching/express-relax-completion.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import styles from './express-analysis-voice-panel.module.css'
 
@@ -40,6 +41,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
  const coach=ANALYSIS_COACHES.includes(personaId)?personaId:null
  const voice=coach&&lockedCoachSessionVoice(coach,lang)
  const persona=coach&&getCoachPersona(coach)
+ const caesarRelaxHref=coach==='caesar'&&['ru','en'].includes(lang)?expressRelaxSessionHref(lang,coach):null
  const [loading,setLoading]=useState(true),[owner,setOwner]=useState(null),[ready,setReady]=useState(false),[restored,setRestored]=useState(null)
  const [loadError,setLoadError]=useState(false),[loadAttempt,setLoadAttempt]=useState(0),[voiceConsent,setVoiceConsent]=useState(false),[storageConsent,setStorageConsent]=useState(false)
  const [connectionEnded,setConnectionEnded]=useState(false),[elapsedSeconds,setElapsedSeconds]=useState(0)
@@ -201,7 +203,8 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
  return <section className={styles.panel} data-express-analysis-voice lang={lang}>
   <header><h2>{copy.title} · {copy.duration}</h2><p>{({ru:'Диалог с вашим коучем. После разговора вы сами решаете, отправлять ли запрос на письменный анализ.',en:'Conversation with your coach. After the dialogue, you decide whether to request a written review.',es:'Conversación con tu coach. Después decides si deseas solicitar una revisión escrita.'})[lang]}</p><p>{t.note}</p></header>
   {!protocol&&persona&&<div className={styles.call} data-express-analysis-coach-preview><div className={styles.portrait}><MyCoachMotionMedia personaId={coach} context="session" phase="idle"/></div><strong>{localCoachText(persona.name,lang)||coach}</strong></div>}
-  {loading?<p role="status">{t.loading}</p>:loadError?null:!owner?<div><p>{t.login}</p><button type="button" disabled={loginGate.busy||!coach} onClick={()=>void loginGate.begin({id:ANALYSIS_SESSION_ID,locale:lang})}>{({ru:'Войти через Google',en:'Sign in with Google',es:'Acceder con Google'})[lang]}</button>{loginGate.error&&<p role="alert">{t.unavailable}</p>}{loginGate.open&&<ReikiJoinDialog mode="coach" locale={lang} busy={loginGate.busy} error={loginGate.error?t.unavailable:''} onGoogle={()=>void loginGate.signIn()} onDismiss={loginGate.dismiss}/>}</div>:!ready&&!protocol?<><p role="status">{t.unavailable}</p>{voice&&<button type="button" className={styles.fallback} data-express-analysis-recheck-voice onClick={()=>setLoadAttempt(n=>n+1)}>{({ru:'Проверить голосовой канал',en:'Check live voice again',es:'Comprobar la voz en directo'})[lang]}</button>}</>:null}
+  {loading?<p role="status">{t.loading}</p>:loadError?null:!owner?<div><p>{t.login}</p><button type="button" disabled={loginGate.busy||!coach} onClick={()=>void loginGate.begin({id:ANALYSIS_SESSION_ID,locale:lang})}>{({ru:'Войти через Google',en:'Sign in with Google',es:'Acceder con Google'})[lang]}</button>{loginGate.error&&<p role="alert">{t.unavailable}</p>}{loginGate.open&&<ReikiJoinDialog mode="coach" locale={lang} busy={loginGate.busy} error={loginGate.error?t.unavailable:''} onGoogle={()=>void loginGate.signIn()} onDismiss={loginGate.dismiss}/>}</div>:!ready&&!protocol?<><p role="status">{t.unavailable}</p>{voice&&<button type="button" className={styles.fallback} data-express-analysis-recheck-voice onClick={()=>setLoadAttempt(n=>n+1)}>{({ru:'Проверить голосовой канал',en:'Check live voice again',es:'Comprobar la voz en directo'})[lang]}</button>}
+    {caesarRelaxHref&&!restored&&<p data-caesar-relax-separate><Link href={caesarRelaxHref}>{({ru:'Открыть Express Relax с Цезарем',en:'Open Express Relax with Caesar'})[lang]}</Link>{' · '}{lang==='ru'?'Отдельная неперсональная сессия.':'A separate nonpersonal session.'}</p>}</>:null}
   {loadError&&<div role="alert"><p>{t.unavailable}</p>{!snapshot&&<button type="button" onClick={()=>setLoadAttempt(n=>n+1)}>{t.retry}</button>}</div>}
   {!snapshot&&owner&&!loading&&restored?.protocol.status==='reviewed'&&<section className={styles.review} data-express-analysis-exact-report={restored.protocol.id}><p>{resumeCopy.checked}</p>{attemptId!==null&&<dl className={styles.protocolFields}>{analysisProtocolFields(restored.protocol).filter(item=>item.value).map(item=><div key={item.id}><dt>{expressAnalysisFieldLabel(COACHING_FIELDS.find(f=>f.id===item.id),lang)}</dt><dd>{item.value}</dd></div>)}</dl>}<button type="button" data-express-analysis-open-reviewed onClick={openSavedReview}>{resumeCopy.open}</button></section>}
   {!snapshot&&owner&&!loading&&restored?.protocol.status==='draft'&&<section className={styles.review}>
