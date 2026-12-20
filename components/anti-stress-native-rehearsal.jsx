@@ -266,9 +266,9 @@ const pauseAttempt=r=>{
  if(r.protocolCapture)r.reviewedSave?.setElapsed(r.protocolCapture.snapshot(),spent)
 }
 export function nativeVoiceStartNotice(locale,personaId){
-  const base=locale==='ru'?"Голос для взрослых. Gemini Free получает аудио и может использовать его для обучения. Черновик сохраняется в кабинете. Только неперсональные примеры.":"Voice is for adults. Gemini Free receives audio and may use it for training. Your account keeps a draft. Use nonpersonal examples only."
+  const base=locale==='ru'?"Только для взрослых. Микрофон → Google Gemini Free (возможно обучение). Без личных данных. Черновик в кабинете.":"For adults. You send microphone audio to Google Gemini Free (may train models). No personal data. Draft saved in your account."
   if(personaId!=='caesar'||process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT!=='true')return base
-  return base+(locale==='ru'?" В видеорежиме Цезаря Simli получает только речь ИИ (до 3 мин), не ваш микрофон или историю.":" Caesar video sends only AI speech to Simli (up to 3 min), not your microphone or history.")
+  return base+(locale==='ru'?" Для видео вы разрешаете передать Simli только речь ИИ до 3 мин, не ваш микрофон или историю.":" For video, starting the session also consents to sending only non-personal AI speech to Simli (3 min max), not your microphone or history.")
 }
 export default forwardRef(function AntiStressNativeRehearsal({accountId,personaId,locale,program='anti-stress',initialTopic=null,handoff=null,onBack},ref){
  const mini=program==='anti-stress'&&initialTopic===ANTI_STRESS_MINI_SESSION_ID
@@ -1787,8 +1787,14 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     step='mic'
    r.stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
    if(!current()){r.stream.getTracks().forEach(track=>track.stop());return}
-   step='audio';await resumed;if(!current())return
+   step='audio'
    activateCoachIos27LiveDuplex(navigator)
+   // The permission sheet can interrupt a context already primed by Chat.
+   // Reuse that same context and stream, including the Smart Start handoff.
+   if(r.parked)return
+   if(r.context.state==='interrupted'||r.context.state==='suspended')await r.context.resume()
+   else await resumed
+   if(!current()||r.parked)return
    let resampler=new GeminiLivePcmResampler(r.context.sampleRate)
    let captureHeld=false,captureGeneration=r.pauseGeneration,captureSocket=null
    r.player=new GeminiLivePcmPlayer(r.context,{
@@ -2192,7 +2198,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    hangupLabel={switchOpen&&!ongoing?(ru?'Завершить предыдущий разговор':'End previous conversation'):t.stop}
    wideStatus={!firstScreenHint&&(attunedLiveRating||notice||paused||unavailable||phase==='thinking'||phase==='ended')}
    media={<>
-   {portraitVisible?<MyCoachMotionMedia personaId={personaId} phase={phase==='speaking'||phase==='listening'||phase==='thinking'?phase:'idle'} reactionIntent={reactionIntent} context="session"/>:<div className={styles.nativePortraitOff}><VideoOff size={36} aria-hidden="true"/><span>{controls.video}</span></div>}
+   {portraitVisible?showLiveVideo?null:<MyCoachMotionMedia personaId={personaId} phase={phase==='speaking'||phase==='listening'||phase==='thinking'?phase:'idle'} reactionIntent={reactionIntent} context="session"/>:<div className={styles.nativePortraitOff}><VideoOff size={36} aria-hidden="true"/><span>{controls.video}</span></div>}
    {personaId==='caesar'&&process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT==='true'&&<div ref={setOwnerSimliPortrait} style={{position:'absolute',inset:0,zIndex:0,pointerEvents:'none'}}/>}
     {ownerSimliUnavailable&&<small role="status" data-caesar-video-status="voice-only" style={{position:'absolute',top:66,left:12,right:12,zIndex:2,color:'white',textShadow:'0 1px 4px #000',fontSize:12}}>{active.current?.ownerSimliOpeningResult==='timeout'?({ru:'Видео не успело подключиться · продолжаем голосом',en:'Video did not become ready · continuing with voice',es:'El vídeo no está listo · seguimos con voz'})[locale]:({ru:'Только голос · живое видео недоступно для этого режима.',en:'Voice only · live video is unavailable for this session mode.',es:'Solo voz · vídeo en directo no disponible en este modo.'})[locale]||'Voice only · live video unavailable.'}</small>}
    </>}

@@ -772,7 +772,8 @@
 }
 
 /* Keep existing voice admission close to the first-screen controls. */
-.callHints .callVoiceDisclosure{min-width:0;color:#e7fff2;font-size:11px;line-height:1.22;margin:0}
+.callTerms{grid-column:1/-1;grid-row:3;min-width:0;background:#092e27ed;border-radius:12px;padding:6px 9px;overflow-wrap:anywhere}
+.callTerms .callVoiceDisclosure{min-width:0;color:#e7fff2;font-size:11px;line-height:1.22;margin:0}
 .nativeRehearsal .callHints [data-coach-first-screen-suggestions]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .nativeRehearsal .callHints [data-coach-first-screen-suggestions]>button{width:100%;min-width:0;overflow-wrap:anywhere;background:#0c664e;border-color:#91d8b8}
 .phaseZeroHints{
