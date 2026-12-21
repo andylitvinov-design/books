@@ -2,7 +2,8 @@
 import {useRef,useState} from 'react'
 import Link from 'next/link'
 import {moveStudioCourseScenario,newStudioCourse,normalizeStudioCourse,STUDIO_COURSE_LIMIT,studioCourseSourceKey,suggestStudioCourseSlug} from '@/lib/coaching/studio-course-draft.mjs'
-import {checkStudioCourseProgram,listSources,saveStudioCourse} from '../actions'
+import {STUDIO_COURSE_IMPORT_MAX_BYTES} from '@/lib/coaching/studio-course-import.mjs'
+import {checkStudioCourseProgram,importPersonalBoundariesCourse,importStudioCourse,listSources,saveStudioCourse} from '../actions'
 import styles from '../../coaches/studio.module.css'
 
 export default function Courses({initial,options:initialOptions}){
@@ -45,6 +46,27 @@ export default function Courses({initial,options:initialOptions}){
     }catch{setStatus('Не удалось подтвердить сохранение. Ваши правки остались в форме.')}
     finally{saveLock.current=false;setBusy(false)}
   }
+  async function importCourse(event){
+    const input=event.currentTarget,file=input.files?.[0]
+    input.value=''
+    if(!file)return
+    if(file.size>STUDIO_COURSE_IMPORT_MAX_BYTES){setStatus('Файл курса слишком большой.');return}
+    await runCourseImport(async()=>importStudioCourse(await file.text()))
+  }
+  async function runCourseImport(load){
+    if(saveLock.current||checking||refreshing)return
+    if(draft?.dirty&&!window.confirm('Импортировать курс и закрыть текущие несохранённые правки?'))return
+    saveLock.current=true;setBusy(true);setStatus('')
+    try{
+      const result=await load()
+      if(!result?.course){setStatus(result?.error||'Не удалось подтвердить импорт.');return}
+      setCourses(old=>[result.course,...old.filter(row=>row.id!==result.course.id)])
+      setOptions(old=>[...result.options,...old.filter(row=>!result.options.some(x=>x.id===row.id))])
+      setDraft(result.course);setSearch('');setLang('ru');setPreview(null)
+      setStatus('Импортировано сценариев: '+result.options.length+'. Курс сохранён как черновик, не опубликован.')
+    }catch{setStatus('Не удалось подтвердить импорт. Откройте список заново перед повтором.')}
+    finally{saveLock.current=false;setBusy(false)}
+  }
   async function refresh(){
     if(refreshing)return
     setRefreshing(true)
@@ -73,6 +95,9 @@ export default function Courses({initial,options:initialOptions}){
   return <>
     <section className={styles.panel}>
       <button type="button" className={styles.primary} disabled={busy||checking} onClick={()=>open()}>＋ Новый курс</button>
+      <button type="button" disabled={busy||checking||refreshing} onClick={()=>runCourseImport(importPersonalBoundariesCourse)}>Добавить «Личные границы» как черновик</button>
+      <label>Импортировать курс из JSON <input type="file" accept=".json,application/json" disabled={busy||checking||refreshing} onChange={importCourse}/></label>
+      <p role="status">{status}</p>
       <h2>Черновики курсов ({courses.length})</h2>
       {courses.length ? <ul>{courses.map(row=><li key={row.id}><button type="button" disabled={busy||checking||row.id===draft?.id} onClick={()=>open(row)}>{row.source.title.ru} · {row.source.scenarios.length} сценариев</button></li>)}</ul>:<p>Здесь появятся сохранённые курсы.</p>}
     </section>
@@ -110,7 +135,6 @@ export default function Courses({initial,options:initialOptions}){
         <button type="button" disabled={!draft.revision||draft.dirty||checking} onClick={check}>{checking?'Проверка…':'Проверить структуру курса'}</button>
         {preview&&<p><a href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(preview,null,2))} download={preview.slug+'-program-draft.json'}>Скачать проверенный черновик курса</a></p>}
       </fieldset>
-      <p role="status">{status}</p>
     </form>}
   </>
 }

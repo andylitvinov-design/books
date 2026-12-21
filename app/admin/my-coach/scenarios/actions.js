@@ -1,5 +1,8 @@
 'use server'
 
+import boundariesProgram from '@/lib/coaching/scenario-modules/program-personal_boundaries-v1.json'
+import {randomUUID} from 'node:crypto'
+import {prepareStudioCourseImport} from '@/lib/coaching/studio-course-import.mjs'
 import {requireAdminActor} from '@/lib/prescriptions/admin'
 import {transaction} from '@/lib/app/database'
 import {getAppConfig} from '@/lib/app/config'
@@ -92,6 +95,32 @@ export async function saveStudioCourse(id,revision,draft){
       ? await db.query("insert into app_private.my_coach_scenario_sources(owner_id,id,source) values ($1,$2,$3::jsonb) on conflict do nothing returning revision",values)
       : await db.query("update app_private.my_coach_scenario_sources set source=$3::jsonb,revision=revision+1,updated_at=now() where owner_id=$1 and id=$2 and revision=$4 and source->>'kind'=$5 returning revision",[...values,revision,STUDIO_COURSE_KIND])
     return result.rows[0]??{error:'Версия курса изменилась. Ваша копия не перезаписана.'}
+  })
+}
+
+export async function importPersonalBoundariesCourse(){
+  return importStudioCourse(JSON.stringify(boundariesProgram))
+}
+
+export async function importStudioCourse(raw){
+  return access(async(db,owner)=>{
+    let batch
+    try{batch=prepareStudioCourseImport(raw,rows,randomUUID)}
+    catch{return {error:'Нужен корректный непубличный JSON курса. Проверьте версию, тексты RU/EN/ES и код курса.'}}
+    const {course,drafts}=batch
+    // Serialize matching imports for this owner. Refuse overlap rather than overwrite a draft.
+    await db.query('select pg_advisory_xact_lock(hashtextextended($1,0))',[owner+':studio-course:'+course.source.slug])
+    const slugs=[course,...drafts].map(row=>row.source.slug)
+    const existing=await db.query(
+      "select 1 from app_private.my_coach_scenario_sources where owner_id=$1 and source->>'slug'=any($2::text[]) limit 1",
+      [owner,slugs])
+    if(existing.rows.length)return {error:'Курс или один из его сценариев уже сохранён. Импорт не перезаписал данные.'}
+    const payload=[...drafts,course].map(row=>({id:row.id,source:row.source}))
+    const result=await db.query("insert into app_private.my_coach_scenario_sources(owner_id,id,source) select $1,b.id,b.source from jsonb_to_recordset($2::jsonb) as b(id uuid,source jsonb) returning id,revision",
+      [owner,JSON.stringify(payload)])
+    if(result.rows.length!==payload.length||result.rows.some(row=>row.revision!==1||!payload.some(item=>item.id===row.id)))
+      throw Error('COURSE_IMPORT_INCOMPLETE')
+    return {course,options:drafts.map(row=>({kind:'draft',id:row.id,revision:row.revision,title:row.source.title.ru}))}
   })
 }
 
