@@ -7,3 +7,16 @@ The eight motifs are Window, Meadow, Circle, House, Fortress, Brook, Gate and Br
 **Publication gate:** Studio currently exports source rather than activating public audio. The existing engine requires a verified owner, an exact protocol template and admitted account/provider/coach/locale. The existing standard voice setup is RU/EN for coaches with a locked route; an ES rendering or draft coach card does not constitute admitted live voice. A public-free release needs an expressly admitted nonpersonal transport, exact public coach roster/voices, eight installed verified protocol templates and external functional acceptance. Do not remove owner/consent/quota gates, send sensitive audio to an unpaid provider, or advertise paid/recorded/text fallback as free live dialogue. Only flip the source publication flag and add a live CTA after those conditions are proven.
 
 Acceptance for the future public release: phone + desktop, direct lesson and course navigation, player opens once, the selected coach speaks first and hears one neutral answer, pause/continue and stop preserve the selected lesson; guest/no audio permission/provider failure stay honest and never fall back silently. No tests, tokens, infrastructure or provider usage are added by importing.
+
+## Course pricing is not voice authorization
+
+The Studio draft starts free, with an optional exact EUR price for the entire
+course. Legacy drafts import as free. The approved checkout and verified
+account entitlement remain independent from course content and voice consent.
+At the reviewed base, course sales and fulfilment SKU registries are empty.
+A paid draft can be checked structurally, but cannot be exported through the
+free-only standard programme format or charged before its commerce offering
+and fulfilment are approved. Adding a price does not give permission to spend
+money on a voice provider. In the eventual launch flow, free enrollment and a
+confirmed purchase lead to the same admitted, participant-safe audio entry;
+an unpaid order never grants access.

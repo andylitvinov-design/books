@@ -2,6 +2,7 @@
 import {useRef,useState} from 'react'
 import Link from 'next/link'
 import {moveStudioCourseScenario,newStudioCourse,normalizeStudioCourse,STUDIO_COURSE_LIMIT,studioCourseSourceKey,suggestStudioCourseSlug} from '@/lib/coaching/studio-course-draft.mjs'
+import {studioCoursePriceInput,studioCoursePriceMinor} from '@/lib/coaching/studio-course-pricing.mjs'
 import {STUDIO_COURSE_IMPORT_MAX_BYTES} from '@/lib/coaching/studio-course-import.mjs'
 import {checkStudioCourseProgram,importPersonalBoundariesCourse,importStudioCourse,listSources,saveStudioCourse} from '../actions'
 import styles from '../../coaches/studio.module.css'
@@ -11,6 +12,7 @@ export default function Courses({initial,options:initialOptions}){
   const [options,setOptions]=useState(initialOptions),[refreshing,setRefreshing]=useState(false)
   const [draft,setDraft]=useState(null),[lang,setLang]=useState('ru'),[search,setSearch]=useState('')
   const [busy,setBusy]=useState(false),[status,setStatus]=useState('')
+  const [priceInput,setPriceInput]=useState('')
   const [checking,setChecking]=useState(false),[preview,setPreview]=useState(null)
   const saveLock=useRef(false)
   const selected=draft?.source
@@ -18,7 +20,7 @@ export default function Courses({initial,options:initialOptions}){
   function open(row){
     if(draft?.dirty&&!window.confirm('Открыть другой курс без сохранения текущего?'))return
     setDraft(row??{id:crypto.randomUUID(),revision:0,source:newStudioCourse()})
-    setLang('ru');setSearch('');setStatus('');setPreview(null)
+    setLang('ru');setSearch('');setStatus('');setPreview(null);setPriceInput(studioCoursePriceInput(row?.source?.pricing))
   }
   function edit(fields){
     setDraft(prev=>({...prev,dirty:true,source:{...prev.source,...fields}}));setStatus('');setPreview(null)
@@ -33,7 +35,10 @@ export default function Courses({initial,options:initialOptions}){
     event.preventDefault()
     if(!draft||saveLock.current)return
     let source
-    try{source=normalizeStudioCourse(selected)}
+    const isPaid=selected.pricing?.mode==='paid'
+    const amountMinor=isPaid?studioCoursePriceMinor(priceInput):null
+    if(isPaid&&amountMinor===null){setStatus('Укажите цену от 0,01 до 10 000 евро, до двух знаков после запятой.');return}
+    try{source=normalizeStudioCourse({...selected,pricing:isPaid?{mode:'paid',currency:'EUR',amountMinor}:{mode:'free'}})}
     catch{setStatus('Заполните название на русском и код из латинских букв, цифр и подчёркиваний.');return}
     saveLock.current=true;setBusy(true);setStatus('')
     try{
@@ -62,7 +67,7 @@ export default function Courses({initial,options:initialOptions}){
       if(!result?.course){setStatus(result?.error||'Не удалось подтвердить импорт.');return}
       setCourses(old=>[result.course,...old.filter(row=>row.id!==result.course.id)])
       setOptions(old=>[...result.options,...old.filter(row=>!result.options.some(x=>x.id===row.id))])
-      setDraft(result.course);setSearch('');setLang('ru');setPreview(null)
+      setDraft(result.course);setSearch('');setLang('ru');setPreview(null);setPriceInput(studioCoursePriceInput(result.course.source.pricing))
       setStatus('Импортировано сценариев: '+result.options.length+'. Курс сохранён как черновик, не опубликован.')
     }catch{setStatus('Не удалось подтвердить импорт. Откройте список заново перед повтором.')}
     finally{saveLock.current=false;setBusy(false)}
@@ -86,7 +91,9 @@ export default function Courses({initial,options:initialOptions}){
       const result=await checkStudioCourseProgram(draft.id,draft.revision)
       if(result.error){setStatus(result.error);return}
       setPreview(result.program)
-      setStatus('Проверена структура: '+result.sessionCount+' сценариев. Публикация и живой голос не включены.')
+      setStatus('Проверена структура: '+result.sessionCount+' сценариев. '+(result.releaseBlock==='checkout_registration_required'
+        ?'Платное оформление ещё не подключено. Этот черновик не выгружается как бесплатный.'
+        :'Публикация и живой голос не включены.'))
     }catch{setStatus('Не удалось проверить курс.')}
     finally{setChecking(false)}
   }
@@ -110,6 +117,12 @@ export default function Courses({initial,options:initialOptions}){
         <label>Название ({lang.toUpperCase()}) <input required={lang==='ru'} maxLength={160} value={selected.title[lang]} onChange={e=>edit({title:{...selected.title,[lang]:e.target.value}})}
           onBlur={()=>{if(lang==='ru'&&!selected.slug&&selected.title.ru.trim())edit({slug:suggestStudioCourseSlug(selected.title.ru)})}}/></label>
         <label>Описание ({lang.toUpperCase()}) <textarea maxLength={600} value={selected.description[lang]} onChange={e=>edit({description:{...selected.description,[lang]:e.target.value}})}/></label>
+        <label>Цена для участника <select value={selected.pricing?.mode??'free'} onChange={e=>{
+          if(e.target.value==='paid')edit({pricing:{mode:'paid',currency:'EUR',amountMinor:studioCoursePriceMinor(priceInput)}})
+          else {setPriceInput('');edit({pricing:{mode:'free'}})}
+        }}><option value="free">Бесплатно</option><option value="paid">Платно</option></select></label>
+        {selected.pricing?.mode==='paid'&&<label>Цена за курс, EUR <input inputMode="decimal" maxLength={12} required value={priceInput} onChange={e=>{setPriceInput(e.target.value);edit({})}}/></label>}
+        <p>Цена записывается в черновик. Она не включает оплату или голосовой режим.</p>
         <h3>Порядок сценариев</h3>
         {!selected.scenarios.length&&<p>Добавьте первый сценарий. Можно сначала сохранить пустой черновик.</p>}
         <ol>{selected.scenarios.map((entry,index)=>{
