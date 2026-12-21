@@ -5,8 +5,10 @@ import {transaction} from '@/lib/app/database'
 import {getAppConfig} from '@/lib/app/config'
 import {STANDARD_SCENARIO_RUNTIME_ROWS as rows} from '@/lib/coaching/scenario-modules/runtime-index.mjs'
 import {COACH_STUDIO_ID} from '@/lib/coaching/coach-studio-draft.mjs'
+import {compileStandardProgram} from '@/lib/coaching/standard-scenario-contract.mjs'
 import {inspectStudioScenarioRelease} from '@/lib/coaching/studio-scenario-release-readiness.mjs'
-import {checkStudioSource} from '@/lib/coaching/studio-standard-draft.mjs'
+import {checkStudioSource,studioSource} from '@/lib/coaching/studio-standard-draft.mjs'
+import {STUDIO_COURSE_KIND,normalizeStudioCourse,assertStudioCourseScenarios,prepareStudioCourseProgram} from '@/lib/coaching/studio-course-draft.mjs'
 
 async function access(callback) {
   const actor = await requireAdminActor()
@@ -38,8 +40,8 @@ export async function saveSource(id,revision,source) {
 
 export async function listSources() {
   return access(async (db,owner) => ({drafts:(await db.query(
-    'select id,revision,source from app_private.my_coach_scenario_sources where owner_id=$1 order by updated_at desc',
-    [owner])).rows}))
+    "select id,revision,source from app_private.my_coach_scenario_sources where owner_id=$1 and (source->>'kind') is distinct from $2 order by updated_at desc",
+    [owner,STUDIO_COURSE_KIND])).rows}))
 }
 
 export async function checkScenarioRelease(selection) {
@@ -52,7 +54,7 @@ export async function checkScenarioRelease(selection) {
       coach.slug, coach.revision as coach_revision, coach.content, coach.media, coach.active_version
       from app_private.my_coach_scenario_sources scenario
       join app_private.my_coach_studio_drafts coach on coach.owner_id=scenario.owner_id and coach.id=$2
-      where scenario.id=$1 and scenario.owner_id=$3`, [id, coachId, owner])).rows[0]
+      where scenario.id=$1 and scenario.owner_id=$3 and (scenario.source->>'kind') is distinct from $4`, [id, coachId, owner, STUDIO_COURSE_KIND])).rows[0]
     return inspectStudioScenarioRelease({
       saved:row, revision, locale, coachRevision, sourceRows:rows,
       coach:row && {...row, revision:row.coach_revision},
@@ -61,5 +63,55 @@ export async function checkScenarioRelease(selection) {
         left join app_private.protocol_templates template using (session_id, release_id, version)
         where head.session_id=$1 and head.release_id=''`, [sessionId])).rows[0],
     })
+  })
+}
+
+
+export async function listStudioCourses(){
+  return access(async (db,owner)=>{
+    const {rows:courses}=await db.query(
+      "select id,revision,source from app_private.my_coach_scenario_sources where owner_id=$1 and source->>'kind'=$2 order by updated_at desc",
+      [owner,STUDIO_COURSE_KIND])
+    return {courses}
+  })
+}
+
+export async function saveStudioCourse(id,revision,draft){
+  if(typeof id!=='string'||!COACH_STUDIO_ID.test(id)||!Number.isSafeInteger(revision)||revision<0||revision>=2147483647)
+    return {error:'Неверная ревизия курса.'}
+  let source
+  try{source=normalizeStudioCourse(draft)}catch{return {error:'Укажите название и код курса и проверьте список сценариев.'}}
+  return access(async(db,owner)=>{
+    const draftIds=source.scenarios.filter(item=>item.kind==='draft').map(item=>item.id)
+    const selected=draftIds.length?(await db.query(
+      "select id,revision,source from app_private.my_coach_scenario_sources where owner_id=$1 and id=any($2::uuid[]) and (source->>'kind') is distinct from $3 for share",
+      [owner,draftIds,STUDIO_COURSE_KIND])).rows:[]
+    try{assertStudioCourseScenarios(source,rows,selected)}catch{return {error:'Один из сценариев изменился. Откройте актуальную ревизию и выберите её заново.'}}
+    const values=[owner,id,JSON.stringify(source)]
+    const result=revision===0
+      ? await db.query("insert into app_private.my_coach_scenario_sources(owner_id,id,source) values ($1,$2,$3::jsonb) on conflict do nothing returning revision",values)
+      : await db.query("update app_private.my_coach_scenario_sources set source=$3::jsonb,revision=revision+1,updated_at=now() where owner_id=$1 and id=$2 and revision=$4 and source->>'kind'=$5 returning revision",[...values,revision,STUDIO_COURSE_KIND])
+    return result.rows[0]??{error:'Версия курса изменилась. Ваша копия не перезаписана.'}
+  })
+}
+
+export async function checkStudioCourseProgram(id,revision){
+  if(typeof id!=='string'||!COACH_STUDIO_ID.test(id)||!Number.isSafeInteger(revision)||revision<1||revision>=2147483647)
+    return {error:'Для проверки сохраните черновик курса.'}
+  return access(async(db,owner)=>{
+    const saved=(await db.query("select revision,source from app_private.my_coach_scenario_sources where owner_id=$1 and id=$2 and source->>'kind'=$3",
+      [owner,id,STUDIO_COURSE_KIND])).rows[0]
+    if(saved?.revision!==revision)return {error:'Откройте актуальную ревизию курса.'}
+    let course
+    try{course=normalizeStudioCourse(saved.source)}catch{return {error:'Не удалось прочитать черновик.'}}
+    const ids=course.scenarios.filter(row=>row.kind==='draft').map(row=>row.id)
+    const scenarios=ids.length?(await db.query("select id,revision,source from app_private.my_coach_scenario_sources where owner_id=$1 and id=any($2::uuid[]) and (source->>'kind') is distinct from $3",
+      [owner,ids,STUDIO_COURSE_KIND])).rows:[]
+    try{return prepareStudioCourseProgram(course,rows,scenarios,studioSource,compileStandardProgram)}
+    catch(error){
+      const status={COURSE_EMPTY:'Добавьте хотя бы один сценарий.',COURSE_PROGRAM_SLUG:'Для выпуска код курса должен быть не длиннее 20 символов.',
+        COURSE_SCENARIO_CHANGED:'Один из сценариев изменился. Обновите его редакцию в курсе.',COURSE_PROGRAM_EXISTS:'Этот код курса уже используется в опубликованной программе.'}
+      return {error:status[error.message]??'Проверьте названия, описания и поля курса и сценариев на RU, EN и ES.'}
+    }
   })
 }

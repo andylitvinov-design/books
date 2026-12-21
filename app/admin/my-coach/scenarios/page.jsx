@@ -24,7 +24,7 @@ export default async function Page() {
   const registry=summarizeStandardProtocolRegistration(rows,heads)
   const parity=compareStandardProtocolVersions(rows,registry.registered,thematicScenarioVersion)
   return <main className={styles.page} data-hh-design="holistic-light">
-    <Link href="/admin/my-coach/coaches">Коучи</Link> · <Link href="/admin/learning/protocols">Проверка протоколов</Link>
+    <Link href="/admin/my-coach/coaches">Коучи</Link> · <Link href="/admin/my-coach/scenarios/courses">Собрать курс</Link> · <Link href="/admin/learning/protocols">Проверка протоколов</Link>
     <h1>Сценарии</h1>
     <p>Стандартные сессии · 20 минут. Версия протокола показывает регистрацию в базе. Голосовой запуск проверяется отдельно.</p>
     {saved.error && <p role="alert">{saved.error}</p>}
