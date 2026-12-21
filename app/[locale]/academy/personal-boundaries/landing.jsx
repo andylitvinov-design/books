@@ -71,27 +71,46 @@ export const copy = {
 
 export const boundariesRoute = (locale) => `/${locale}/academy/personal-boundaries`;
 export const boundariesImage = "/images/holistic-house/report-lighthouse-coast.avif";
-const brandOrigin = "https://holistichouse.vercel.app";
-
-/** @param {{locale: keyof typeof copy, growth: Record<string,string>, header?: import("react").ReactNode, discovery?: import("react").ReactNode, sitePreview?: boolean}} props */
-export default function BoundariesLanding({locale, growth, header = null, discovery = null, sitePreview = false}) {
- const t = copy[locale], base = sitePreview ? brandOrigin : "";
- const locLink = (code) => sitePreview ? `/${code}/` : boundariesRoute(code);
- const navPaths = ["client/tests","services","explore/business","academy/free-ai-courses"];
- return <main className={growth.root+" hh-boundaries2"} lang={locale} id="personal-boundaries">
-  {header || <header className="hpb2-preview-header"><a href={base+"/"+locale+"/academy"}>Holistic House</a><nav aria-label="RU / EN / ES">{Object.keys(copy).map(code=> <a key={code} href={locLink(code)} hrefLang={code} aria-current={code===locale?"page":undefined}>{code.toUpperCase()}</a>)}</nav></header>}
-  <nav className={growth.academyTrail} aria-label={t.academy}><a href={base+"/"+locale+"/academy"}>{t.academy}</a><span aria-hidden="true">›</span><span aria-current="page">{t.title}</span></nav>
-  <section className={growth.hero} aria-labelledby="hpb-title">
-   <div className={growth.discoveryTopline}><span className={growth.discoveryKicker}>HOLISTIC HOUSE</span>{discovery || <nav className="hpb2-preview-tabs" aria-label={t.academy}>{t.tabs.map((name,i)=><a href={base+"/"+locale+"/"+navPaths[i]} key={name} aria-current={i===3?"page":undefined}>{name}</a>)}</nav>}</div>
-   <div className={growth.heroCopy}><p className={growth.kicker}>HOLISTIC HOUSE · {t.academy.toUpperCase()}</p><h1 id="hpb-title">{t.title}</h1><p className={growth.heroLead}>{t.lead}</p><p className={growth.heroIntro}>{t.intro}</p>
-    <div className={growth.heroActions}><a className={growth.primary} href="#practice">{t.preview}</a><a className={growth.secondary} href="#program">{t.program}</a></div>
-   </div>
-   <div className={growth.heroVisual+" hpb2-visual"}><div className={growth.visualPhoto+" hpb2-photo"} style={{backgroundImage:'url('+boundariesImage+')'}} aria-hidden="true"/><div className={growth.visualCard}><span>{t.tag}</span><strong>{t.visual}</strong><small>{t.visualText}</small></div></div>
+const art = [
+ "/images/holistic-house/magic-mirror-lotus.webp",
+ "/images/holistic-house/reiki-week-sunrise-approved.webp",
+ "/images/holistic-house/report-lighthouse-coast.avif",
+ "/images/holistic-house/course-focus-mountain-boy.webp"
+];
+const counts={
+ ru:[["4","практикума"],["8","занятий"],["20","мин на занятие"]],
+ en:[["4","workshops"],["8","sessions"],["20","min per session"]],
+ es:[["4","talleres"],["8","sesiones"],["20","min por sesión"]]
+};
+const labels={
+ ru:{badge:"Курс практик и медитаций",what:"Что вы получите",lesson:"Практика",about:"О курсе"},
+ en:{badge:"Practice and meditation course",what:"What you will take away",lesson:"Practice",about:"About the course"},
+ es:{badge:"Curso de prácticas y meditación",what:"Qué te llevas",lesson:"Práctica",about:"Sobre el curso"}
+};
+const cx=(...xs)=>xs.filter(Boolean).join(" ");
+/** @param {{locale:keyof typeof copy,styles:Record<string,string>,Layout:import("react").ComponentType<any>,sitePreview?:boolean}} props */
+export default function BoundariesLanding({locale,styles,Layout,sitePreview=false}) {
+ const t=copy[locale],l=labels[locale];
+ const extras=<>
+  {sitePreview&&<nav className="hpb3-preview-langs" aria-label="RU / EN / ES">{Object.keys(copy).map(code=><a key={code} href={'/'+code+'/'} hrefLang={code} aria-current={code===locale?"page":undefined}>{code.toUpperCase()}</a>)}</nav>}
+  <div className={styles.v13Facts}>{counts[locale].map(([n,caption])=><div key={caption}><strong>{n}</strong><span>{caption}</span></div>)}</div>
+  <p className={styles.v13Access}>{t.coming}</p>
+ </>;
+ const plan=<section className={cx(styles.program,styles.v13Programme,"hpb3-program")} id="program" data-course-session-details aria-labelledby="hpb-plan">
+  <h2 id="hpb-plan">{t.plan}</h2><p className={styles.subtitle}>{t.planLead}</p>
+  {t.labs.map(([title,lead,first,second,result],i)=><details className={styles.v13Module} key={title} data-course-module={i+1}>
+   <summary className={styles.v13ModuleHead}><img src={art[i]} width={96} height={96} alt="" loading="lazy" decoding="async"/><span><small>{t.work} {i+1} · {t.tag.split(" · ")[1].replace(/^8/,"2")}</small><strong>{title}</strong><span>{lead}</span></span><span className="hpb3-chevron" aria-hidden="true">⌄</span></summary>
+   <ol className={styles.v13Lessons} start={i*2+1}>{[first,second].map((lesson,k)=><li key={lesson} className={styles.v13Lesson}><div className={styles.v13LessonHead}><span><small>{l.lesson} {i*2+k+1}</small><strong>{lesson}</strong></span></div></li>)}</ol>
+   <p className="hpb3-takeaway"><strong>{t.result}:</strong> {result}</p>
+  </details>)}
+ </section>;
+ const result=<>
+  <section className={styles.v13Result} id="practice" aria-labelledby="hpb-sample"><p className={styles.v13ExampleLabel}>{t.scene}</p><h2 id="hpb-sample">{t.sample}</h2><p>{t.sampleIntro}</p>
+   <div className={styles.v13ResultCard}>{t.choices.map(([option,answer])=><details className={styles.v13Disclosure} key={option}><summary>{option}</summary><p>{answer}</p></details>)}</div>
   </section>
-  <section className={growth.section} id="program" aria-labelledby="hpb-plan"><p className={growth.sectionKicker}>{t.section}</p><h2 id="hpb-plan">{t.plan}</h2><p className={growth.sectionLead}>{t.planLead}</p>
-   <div className="hpb2-labs">{t.labs.map(([title,lead,first,second,result],i)=><article key={title} className={growth.programme+" hpb2-lab"}><p className="hpb2-number">{t.work} {String(i+1).padStart(2,"0")}</p><h3>{title}</h3><p className={growth.programmePain}>{lead}</p><ol start={i*2+1}><li>{first}</li><li>{second}</li></ol><p className={growth.programmeResult}><strong>{t.result}:</strong> {result}</p></article>)}</div>
-  </section>
-  <section className={growth.how} id="practice" aria-labelledby="hpb-example"><div className="hpb2-scene"><p className={growth.sectionKicker}>{t.scene}</p><h2 id="hpb-example">{t.sample}</h2><p className={growth.sectionLead}>{t.sampleIntro}</p><div className="hpb2-choices">{t.choices.map(([option,answer])=><details key={option}><summary>{option}</summary><p>{answer}</p></details>)}</div></div></section>
-  <section className={growth.section} aria-labelledby="hpb-method"><h2 id="hpb-method">{t.method}</h2><p className={growth.sectionLead}>{t.methodText}</p><footer className="hpb2-footer"><strong>{t.coming}</strong><p>{t.safety}</p></footer></section>
- </main>;
+  <section className={styles.v13Receive} aria-labelledby="hpb-takeaways"><h2 id="hpb-takeaways">{l.what}</h2>{t.labs.map((lab)=><p key={lab[0]}><span aria-hidden="true">✓</span><span>{lab[4]}</span></p>)}</section>
+  <section className={styles.v13About} aria-labelledby="hpb-about"><h2 id="hpb-about">{t.method}</h2><p>{t.methodText}</p><p>{t.safety}</p></section>
+ </>;
+ const back=(sitePreview?"https://holistichouse.vercel.app":"")+"/"+locale+"/academy";
+ return <Layout lang={locale} id="personal-boundaries" title={t.title} badge={l.badge} tagline={t.lead} description={t.intro} heroExtras={extras} art="personality-v13" backHref={back} beforeProgram={plan} footer={result} startHref="#practice" startLabel={t.preview}/>;
 }
