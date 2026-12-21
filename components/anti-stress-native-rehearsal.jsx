@@ -1,4 +1,5 @@
 'use client'
+import {bindNativeAudioRecovery} from '@/lib/coaching/native-audio-recovery.mjs'
 import {nativeLiveReplyGrace} from '@/lib/coaching/native-live-reply-grace.mjs'
 import {usableSmartStartPlayback} from '@/lib/coaching/smart-start-playback-grant.mjs'
 import {nextAttunedRelaxCue} from '@/lib/coaching/native-relax-attuned-pacing.mjs'
@@ -57,7 +58,7 @@ import {openOwnedNativeRelay,closeOwnedNativeRelay} from '@/lib/coaching/owner-n
 import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coaching/native-journal-outbox.mjs'
 import {createNativeDraftRecorder,recoverNativeDraftOutbox,readNativeDraftHistory,recheckNativeDraftHistory,nativeDraftPresentation,nativeDraftCaptureLimitReached} from '@/lib/coaching/native-draft-journal.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
-import {nativeAttunedResume,createNativeEntryRead,createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeClosedDraftReview,nativeClosedProtocolPreview,nativeRecoveryCursor,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeProtocolReviewState,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec,nativeReviewedPresentation,nativeAutoSaveVerifiedProtocol} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {nativeAttunedResume,createNativeEntryRead,createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeClosedDraftReview,nativeClosedProtocolPreview,nativeRecoveryCursor,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeProtocolReviewState,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec,nativeReviewedPresentation,nativeAutoSaveVerifiedProtocol,nativeLegacyExpressRecoverySpec} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {nativeVerifiedRawReady} from '@/lib/coaching/native-verified-promotion.mjs'
 import {nativeContinuitySupported,nativeCheckpointStage,nativeProgressSnapshot} from '@/lib/coaching/native-session-continuity.mjs'
 import {chooseResume,resumeContinueQuestion,resumeChoiceText,resumeChoiceCue,resumeLiveNavigationCue,resumeAcknowledgementCue,reuseNativeNavigationAcknowledgement,createResumeAcknowledgement,sameResume,nativeEditionChoiceRequired} from '@/lib/coaching/native-resume-voice-choice.mjs'
@@ -266,9 +267,9 @@ const pauseAttempt=r=>{
  if(r.protocolCapture)r.reviewedSave?.setElapsed(r.protocolCapture.snapshot(),spent)
 }
 export function nativeVoiceStartNotice(locale,personaId){
-  const base=locale==='ru'?'18+ · Выбор голосового формата означает согласие на передачу голоса Google Gemini Free (возможно обучение моделей) и сохранение черновой расшифровки в вашем защищённом Daybook, с зашифрованной очередью на этом устройстве. Черновик перепроверяется отдельно. Проверенные обычные ответы автоматически сохраняются в чистовой протокол; это можно отключить. Согласия и оценки подтверждаются отдельно. Только общие или вымышленные примеры, без личных, медицинских и конфиденциальных данных.':'18+ · Choosing live voice consents to sending audio to Google Gemini Free (may be used to train models) and saving a draft transcript to your protected Daybook, with an encrypted pending queue on this device. Drafts are rechecked separately. Verified informational answers are saved to the reviewed protocol automatically; you can turn this off. Consent and ratings require separate confirmation. General, nonpersonal conversation only; no personal, health or confidential information.'
+  const base=locale==='ru'?"Только для взрослых. Микрофон → Google Gemini Free (возможно обучение). Без личных данных. Черновик в кабинете.":"For adults. You send microphone audio to Google Gemini Free (may train models). No personal data. Draft saved in your account."
   if(personaId!=='caesar'||process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT!=='true')return base
-  return base+(locale==='ru'?' В разрешённом тесте Цезаря запуск сессии также означает согласие на передачу только неперсональной речи ИИ в Simli для видео (до 3 минут); микрофон и история в Simli не передаются.':' In the eligible Caesar test, starting the session also consents to sending only non-personal AI speech to Simli for video (up to 3 minutes); microphone and history are not sent to Simli.')
+  return base+(locale==='ru'?" Для видео вы разрешаете передать Simli только речь ИИ до 3 мин, не ваш микрофон или историю.":" For video, starting the session also consents to sending only non-personal AI speech to Simli (3 min max), not your microphone or history.")
 }
 export default forwardRef(function AntiStressNativeRehearsal({accountId,personaId,locale,program='anti-stress',initialTopic=null,handoff=null,onBack},ref){
  const mini=program==='anti-stress'&&initialTopic===ANTI_STRESS_MINI_SESSION_ID
@@ -444,6 +445,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(r.node)r.node.onaudioprocess=null
   for(const node of [r.node,r.source,r.sink])try{node?.disconnect()}catch{}
   for(const track of r.stream?.getTracks()||[])try{track.stop()}catch{}
+  r.unbindAudioRecovery?.();r.unbindAudioRecovery=null
   try{r.player?.stop()}catch{}
   try{void r.context?.close().catch(()=>{})}catch{}
   try{restoreCoachIos27LiveDuplex(navigator)}catch{}
@@ -1474,9 +1476,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const relaxPreferences=program==='anti-stress'&&selectedTopic===ANTI_STRESS_MINI_SESSION_ID
   const selectedEdition=nativeAttunedClarityNewEdition(program,selectedTopic,personaId,locale)
   const preferredSpec=nativeRuntimeScenarioSpec(program,selectedTopic,locale,{relaxPreferences,personaId,compactExpress:true,dialogueEdition:selectedEdition,...(relaxPreferences?{scenarioReleaseId:FRESH_EXPRESS_SCENARIO_RELEASE}:{})})
-  const legacyExpressSpec=preferredSpec.compactExpress&&preferredSpec.protocolCourseId==='express-relax'?nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences,personaId,compactExpress:true}):null
+  const legacyExpressSpec=nativeLegacyExpressRecoverySpec(preferredSpec)
   let captureSpec=preferredSpec
-  const priorExpressSpecs=legacyExpressSpec?EXPRESS_EXECUTABLE_SCENARIO_RELEASE_IDS.filter(id=>id!==preferredSpec.releaseId&&resolveExpressScenarioRelease(personaId,locale,id)).map(scenarioReleaseId=>nativeRuntimeScenarioSpec(program,selectedTopic,locale,{relaxPreferences,personaId,compactExpress:true,scenarioReleaseId})):[]
+  const priorExpressSpecs=preferredSpec.compactExpress&&preferredSpec.protocolCourseId==='express-relax'?EXPRESS_EXECUTABLE_SCENARIO_RELEASE_IDS.filter(id=>id!==preferredSpec.releaseId&&resolveExpressScenarioRelease(personaId,locale,id)).map(scenarioReleaseId=>nativeRuntimeScenarioSpec(program,selectedTopic,locale,{relaxPreferences,personaId,compactExpress:true,scenarioReleaseId})):[]
   const previousSpec=selectedEdition?nativeRehearsalProtocolSpec(program,selectedTopic,locale,{personaId}):priorExpressSpecs[0]??legacyExpressSpec
   const olderSpecs=priorExpressSpecs.slice(1)
   const previousFor=recovery=>legacyExpressSpec&&recovery?.kind==='resume'&&recovery.scenarioReleaseId===undefined?legacyExpressSpec:priorExpressSpecs.find(candidate=>candidate.releaseId===recovery?.releaseId)??previousSpec
@@ -1787,12 +1789,18 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     step='mic'
    r.stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
    if(!current()){r.stream.getTracks().forEach(track=>track.stop());return}
-   step='audio';await resumed;if(!current())return
+   step='audio'
    activateCoachIos27LiveDuplex(navigator)
+   // The permission sheet can interrupt a context already primed by Chat.
+   // Reuse that same context and stream, including the Smart Start handoff.
+   if(r.parked)return
+   if(r.context.state==='interrupted'||r.context.state==='suspended')await r.context.resume()
+   else await resumed
+   if(!current()||r.parked)return
    let resampler=new GeminiLivePcmResampler(r.context.sampleRate)
    let captureHeld=false,captureGeneration=r.pauseGeneration,captureSocket=null
    r.player=new GeminiLivePcmPlayer(r.context,{
-    personaId:r.personaId,locale:r.locale,
+    personaId:r.personaId,locale:r.locale,bufferDuringInterruption:true,
     // Only scheduled assistant output from this exact fresh synthetic owner run.
     // Never connect the microphone, journal or reviewed customer-video layer here.
     onScheduledPcm:(samples,startAt,context)=>{
@@ -1804,6 +1812,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     onStart:()=>{if(current()&&!r.parked){if(!r.inputGate.playing){r.duplex.reset();r.player.setVolume(1)}r.inputGate.playbackStart();r.practiceCueWatchdog?.audible();r.practicePacer?.playbackStart(Date.now());publish(r,{phase:'speaking',micReady:false})}},onEnd:()=>{if(current()){if(r.earlyCompleted){stop(r);return}if(r.parkedAudioDrain){r.parkedAudioDrain.finish(true);return}r.inputGate.playbackEnd(performance.now());if(r.pendingRecovery)r.inputGate.notePhaseZeroProgress(performance.now());r.recoveryAck?.playbackEnd();if(r.ready&&!r.parked){r.practicePacer?.playbackEnd(Date.now());publish(r,{phase:r.resolvingRecovery||!r.entryReady&&!r.pendingRecovery?'thinking':'listening'})}}},onError:()=>{if(r.earlyCompleted||r.completionGate?.confirmed()){stop(r);return}if(r.parkedAudioDrain){r.parkedAudioDrain.finish(false);return}if(!r.parked)stop(r,'error','playback')}
    })
    r.player.setMuted(r.outputMuted)
+   r.unbindAudioRecovery=bindNativeAudioRecovery(r.context,r.player,{
+    active:()=>current()&&!r.parked&&!r.closed,
+    onError:()=>{if(r.earlyCompleted||r.completionGate?.confirmed())stop(r);else stop(r,'error','playback')},
+   })
    const capture=chunk=>{
     if(!current()||!r.ready||r.parked||r.resolvingRecovery||(!r.entryReady&&!r.pendingRecovery)||r.micMuted||r.socket?.readyState!==1||r.earlyCompleted||r.completionFarewellPending)return
     if(Date.now()>=r.expiresAtMs){finishProviderWindow(r);return}
@@ -2192,7 +2204,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    hangupLabel={switchOpen&&!ongoing?(ru?'Завершить предыдущий разговор':'End previous conversation'):t.stop}
    wideStatus={!firstScreenHint&&(attunedLiveRating||notice||paused||unavailable||phase==='thinking'||phase==='ended')}
    media={<>
-   {portraitVisible?<MyCoachMotionMedia personaId={personaId} phase={phase==='speaking'||phase==='listening'||phase==='thinking'?phase:'idle'} reactionIntent={reactionIntent} context="session"/>:<div className={styles.nativePortraitOff}><VideoOff size={36} aria-hidden="true"/><span>{controls.video}</span></div>}
+   {portraitVisible?showLiveVideo?null:<MyCoachMotionMedia personaId={personaId} phase={phase==='speaking'||phase==='listening'||phase==='thinking'?phase:'idle'} reactionIntent={reactionIntent} context="session"/>:<div className={styles.nativePortraitOff}><VideoOff size={36} aria-hidden="true"/><span>{controls.video}</span></div>}
    {personaId==='caesar'&&process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT==='true'&&<div ref={setOwnerSimliPortrait} style={{position:'absolute',inset:0,zIndex:0,pointerEvents:'none'}}/>}
     {ownerSimliUnavailable&&<small role="status" data-caesar-video-status="voice-only" style={{position:'absolute',top:66,left:12,right:12,zIndex:2,color:'white',textShadow:'0 1px 4px #000',fontSize:12}}>{active.current?.ownerSimliOpeningResult==='timeout'?({ru:'Видео не успело подключиться · продолжаем голосом',en:'Video did not become ready · continuing with voice',es:'El vídeo no está listo · seguimos con voz'})[locale]:({ru:'Только голос · живое видео недоступно для этого режима.',en:'Voice only · live video is unavailable for this session mode.',es:'Solo voz · vídeo en directo no disponible en este modo.'})[locale]||'Voice only · live video unavailable.'}</small>}
    </>}

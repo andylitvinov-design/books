@@ -1,5 +1,7 @@
+import {acceptStagedAuditionToken} from '../lib/coaching/staged-audition-response.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {runInNewContext} from 'node:vm'
 import {readFileSync} from 'node:fs'
 import {compileCoachModuleManifest} from '../scripts/compile-coach-module-manifest.mjs'
 import {getCoachModulePackage} from '../lib/coaching/coach-modules/public-index.mjs'
@@ -75,4 +77,102 @@ test('the exact approved Russian recording plays as fixed editorial media, not l
  }
  assert.ok(!PUBLIC_COACH_PERSONA_IDS.includes('diana'))
  assert.notEqual(getPublicCoachProfile('ru','carmen').presentationAudioHref,path)
+})
+
+test('Diana editorial notes consistently name the separately held Zephyr audition',()=>{
+  for(const path of ['../lib/coaching/coach-modules/diana/module.json','../lib/coaching/coach-modules/diana/core.mjs','../docs/coaching/DIANA_COACH_WILD_INNOCENCE_20261212.md']){
+   const source=readFileSync(new URL(path,import.meta.url),'utf8')
+   assert.match(source,/Zephyr/)
+   assert.doesNotMatch(source,/Achernar/)
+  }
+ })
+
+
+test('the closed Diana and Studio auditions start audio on one tap and forward the first spoken answer',async()=>{
+ const source=readFileSync(new URL('../components/staged-coach-audition.jsx',import.meta.url),'utf8')
+ const start=source.slice(source.indexOf(' async function start(){'),source.indexOf(' return <main'))
+ for(const [locale,studio,withScenario,wrongScenario] of [
+  ['ru',false],['en',false],['ru',true],['en',true],['ru',true,true],['en',true,true],['ru',true,true,true],
+ ]){
+  const finished=[]
+  const scenario=withScenario?{id:'fictional-scenario',revision:7,sessionId:'module_fixture_v1',templateVersion:'fixture-v1'}:null
+  const sent=[],events=[],timers=[]
+  let now=1000
+  const choice=studio
+   ?{personaId:'fictional-coach',locale,voiceName:'Zephyr',revision:4,photoVersion:'photo-3'}
+   :{personaId:'diana',locale,voiceName:'Zephyr',presentationVersion:'fixture'}
+  if(scenario)choice.scenario=scenario
+  const studioDraftId=studio?'studio-draft-id':null
+  const selectedEndpoint=studio?'/api/admin/my-coach/coaches/audition':'/fixture'
+  const track={addEventListener(){},stop(){}}
+  const processor={connect(){}}
+  class Context {
+   resume(){events.push('resume');return Promise.resolve()}
+   createMediaStreamSource(){return {connect(){}}}
+   createScriptProcessor(){return processor}
+   createGain(){return {connect(){},gain:{}}}
+  }
+  class Player{
+   constructor(_context,{onStart,onEnd}){this.onStart=onStart;this.onEnd=onEnd;this.playing=false}
+   append(){this.playing=true;this.onStart()}
+   drain(){this.playing=false;this.onEnd()}
+  }
+  class Socket{
+   static OPEN=1
+   readyState=1
+   bufferedAmount=0
+   send(value){sent.push(JSON.parse(value))}
+  }
+  const active={current:null}
+  const sandbox={consent:true,selected:choice,active,access:{accountId:'owner'},locale,AbortController,
+   studio,studioDraftId,selectedEndpoint,acceptStagedAuditionToken:(token,selected,options)=>acceptStagedAuditionToken(token,selected,{...options,now}),window:{AudioContext:Context},navigator:{mediaDevices:{getUserMedia(){
+    events.push('microphone');return Promise.resolve({getAudioTracks:()=>[track]})
+   }}},
+   prepareCoachIos27LiveDuplex(){},activateCoachIos27LiveDuplex(){},
+   fetch:async(_endpoint,options)=>{
+    events.push('admission')
+    const body=JSON.parse(options.body)
+    assert.equal(_endpoint,selectedEndpoint)
+    if(studio){
+     assert.equal(body.draftId,studioDraftId);assert.equal(body.revision,choice.revision)
+     assert.equal(Object.hasOwn(body,'voiceName')||Object.hasOwn(body,'personaId'),false)
+     assert.deepEqual(body.scenario,scenario?{id:scenario.id,revision:scenario.revision}:undefined)
+    }else assert.equal(body.personaId,'diana')
+    assert.equal(body.locale,locale);assert.equal(body.nonpersonalOnly,true)
+    return {ok:true,json:async()=>({schema:'HH_OWNER_NATIVE_DIRECT_V1',model:'fixture-live',audition:wrongScenario?{...choice,scenario:{...scenario,revision:8}}:choice,voiceName:'Zephyr',token:'fixture',expiresAtMs:now+270000,connectUntilMs:now+30000,sessionSeconds:180})}
+   },
+   GeminiLivePcmPlayer:Player,GeminiLivePcmResampler:class{push(){return [1]}},
+   GeminiLiveSpeakerGuard:class{protect(){} blocks(_now,playing){return playing}},
+   geminiLiveSocketUrl:()=>'/fixture',geminiOwnerPracticeSetup:()=>({setup:true}),
+   geminiLiveStartMessage:()=>({start:true}),readGeminiLiveServerMessage:value=>value,
+   geminiLivePcmMessage:()=>({microphone:true}),WebSocket:Socket,
+   clearTimeout(){},setTimeout:(_fn,ms)=>timers.push(ms),performance:{now:()=>now},Date:{now:()=>now},
+   setPhase:phase=>events.push(phase),setError(){},finish:(_r,_phase,error)=>finished.push(error),
+  }
+  const run=runInNewContext(start+'\nstart',sandbox)
+  const launching=run()
+  assert.deepEqual(events,['microphone','resume','microphone'])
+  await launching
+  const r=active.current
+  if(wrongScenario){
+   assert.deepEqual(finished,['IDENTITY_MISMATCH'])
+   assert.equal(r.socket,undefined)
+   continue
+  }
+  assert.deepEqual(finished,[])
+  const mic=()=>processor.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(128)}})
+  r.socket.onopen()
+  r.socket.onmessage({data:{setupComplete:true,audio:[]}})
+  mic()
+  assert.deepEqual(sent,[{setup:true},{start:true}])
+  now+=2500
+  r.socket.onmessage({data:{audio:['pcm'],turnComplete:true}})
+  assert.deepEqual(timers,[12000,15000,15000,177500],'the opening counts toward the original three-minute audition')
+  mic()
+  assert.equal(sent.length,2)
+  r.player.drain()
+  mic()
+  assert.deepEqual(sent.at(-1),{microphone:true})
+  assert.deepEqual(events,['microphone','resume','microphone','connecting','admission','speaking','ready'])
+ }
 })

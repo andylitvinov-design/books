@@ -65,3 +65,29 @@ test('standard close retires capture immediately and publishes the outcome after
   assert.deepEqual(events,[...(complete?['stop-mic','drain']:[]),'retire',...(!verified?['connection lost']:[]),['result',mode]])
  }
 })
+
+test('standard launch preserves a server denial through the end receipt and retries the identical selection',()=>{
+ const entry={accountId:'fixture',personaId:'dion',locale:'ru',courseSessionId:'module_tarot_session_v1',protocolId:'same'}
+ for(const reason of ['session_not_admitted','allowance_busy','provider_setup_failed','provider_disconnected','unrecognized']){
+  const sent=[],receipts=[]
+  for(let attempt=0;attempt<2;attempt++){
+   let socket
+   function Mock(){
+    socket={readyState:1,send:value=>sent.push(JSON.parse(value)),close(){socket.readyState=3}}
+    return socket
+   }
+   const relay=connectSmartStartRelay({mode:'standard',entry,Socket:Mock,location:{href:'https://test.local/'},
+    onReady(){},onProvider(){assert.fail('A rejected relay must not forward content')},onClosing(){},onClosed:r=>receipts.push(r)})
+   const server=packet=>socket.onmessage({data:JSON.stringify(packet)})
+   socket.onopen()
+   if(reason==='provider_disconnected')server({type:'hh_anti_stress_native_ready',remainingMs:10000})
+   server({type:'hh_anti_stress_native_error',reason})
+   assert.equal(relay.snapshot().canSendAudio,false)
+   server({type:'hh_standard_module_provider',packet:{serverContent:{turnComplete:true}}})
+   server({type:'hh_anti_stress_native_end',verified:true})
+   socket.onclose()
+  }
+  assert.deepEqual(sent,[entry,entry])
+  assert.deepEqual(receipts.map(r=>r.reason),Array(2).fill(reason==='unrecognized'?'connection':reason))
+ }
+})

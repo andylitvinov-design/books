@@ -157,9 +157,9 @@ export async function middleware(request: NextRequest) {
   const developmentEval = process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''
   const videoManager = pathname === '/admin/videos'
   const materialLibraryPage = pathname === '/admin/materials'
-  // Only the six-persona My Coach session may establish Gemini's direct
-  // constrained, short-lived WebSocket. Other private pages stay same-origin.
-  const geminiCoachLiveSocket = /^\/(en|ru|es)\/coaching\/sessions\/?$/.test(pathname) &&
+  // The signed-in Studio audition shares the existing constrained WebSocket
+  // with the My Coach session page. Other private pages stay same-origin.
+  const geminiCoachLiveSocket = (pathname === '/admin/my-coach/coaches/audition' || /^\/(en|ru|es)\/coaching\/sessions\/?$/.test(pathname)) &&
     process.env.HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED === 'true'
   const geminiCoachLiveOrigin = geminiCoachLiveSocket ? ' wss://generativelanguage.googleapis.com' : ''
   const liveAudioPage = /^\/(en|ru|es)\/live(?:\/host)?\/?$/.test(pathname)

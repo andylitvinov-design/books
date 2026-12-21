@@ -130,8 +130,25 @@ test('standard server distinguishes the provider lease deadline from an upstream
   socket.emit('message',JSON.stringify({setupComplete:{}}));await relay.settled()
   if(mode==='deadline'){time+=timer.ms;timer.fn()}else socket.emit('close',1006)
   await new Promise(resolve=>setImmediate(resolve))
+  if(mode==='provider-drop')assert.deepEqual(output.at(-2),{type:'hh_anti_stress_native_error',reason:'provider_disconnected'})
   assert.equal(receipts.length,1)
   assert.equal(receipts[0]?.elapsedMs,mode==='deadline'?600000:undefined)
   assert.deepEqual(output.at(-1),{type:'hh_anti_stress_native_end',verified:mode==='deadline',...(mode==='deadline'?{reason:'time_limit'}:{})})
  }
+})
+
+test('standard relay returns a fixed admission failure before opening Gemini and does not echo internal error details',async()=>{
+ const client=new EventEmitter(),output=[]
+ client.readyState=1;client.bufferedAmount=0;client.send=value=>output.push(JSON.parse(value))
+ client.close=()=>{client.readyState=3;client.emit('close')}
+ const forbidden=()=>assert.fail('Denied entry cannot allocate time, record usage or open Gemini')
+ const relay=attachAntiStressNative(client,{owner:actor.id,program:'standard',
+  readStandard:async()=>{throw Error('internal recovery detail')},
+  verifyProject:forbidden,attempt:forbidden,delivered:forbidden,
+  reserve:forbidden,settle:forbidden,openProvider:forbidden,uuid:forbidden,
+  deadlineAt:1612000,now:()=>1000000,schedule:()=>1,cancel:()=>{}})
+ client.emit('message',JSON.stringify(entry('carmen','en','module_tarot_session_v1')))
+ await relay.settled()
+ assert.deepEqual(output,[{type:'hh_anti_stress_native_error',reason:'session_not_admitted'}])
+ assert.equal(client.readyState,3)
 })

@@ -46,7 +46,28 @@ function TextFields({keys, prefix, locale, draft, previewChange}) {
   </label>)
 }
 
-export default function Editor({initial, releases = [], cardsApproved, operationId}) {
+function VoiceChoice({locale, options, initial}) {
+  const [name,setName] = useState(initial || '')
+  const [failed,setFailed] = useState(false)
+  const selected = options.find(item=>item.name===name)
+  return <div>
+    <label>Голос для пробы · {locale.toUpperCase()}
+      <select name={'candidate.'+locale} value={name} disabled={!options.length}
+        onChange={event=>{setName(event.target.value); setFailed(false)}}>
+        <option value="">{options.length ? 'Выберите голос' : 'Нет доступных голосов'}</option>
+        {options.map(item=><option key={item.name} value={item.name}>{item.name} · {item.reference}</option>)}
+      </select>
+    </label>
+    {selected && <>
+      <p>{selected.register} · Запись приветствия {selected.reference}</p>
+      <audio key={selected.sample} aria-label={'Пример '+name} controls preload="none"
+        style={{maxWidth:'100%'}} src={selected.sample} onError={()=>setFailed(true)}/>
+      {failed && <p role="status">Архивная запись недоступна.</p>}
+    </>}
+  </div>
+}
+
+export default function Editor({initial, voices = {}, releases = [], cardsApproved, operationId}) {
   const [lastSaved, setLastSaved] = useState(initial)
   const [locale, setLocale] = useState('ru')
   const [width, setWidth] = useState(390)
@@ -92,6 +113,12 @@ export default function Editor({initial, releases = [], cardsApproved, operation
       <input type="hidden" name="revision" value={lastSaved.revision}/>
       <div className={styles.sections}>
         <section className={styles.panel}>
+          <details>
+            <summary>Голос · выбрать и прослушать</summary>
+            <p>Записи других коучей помогают выбрать тембр. Выбор сохранится с черновиком. Для живой сессии требуется отдельная проверка.</p>
+            {COACH_MODULE_LOCALES.map(item=><VoiceChoice key={item} locale={item}
+              options={voices[item] ?? []} initial={initial.content?.voiceCandidates?.[item]}/>)}
+          </details>
           <label>Постоянный ID
             <input name="slug" defaultValue={initial.slug} readOnly={lastSaved.revision > 0}
               required pattern="[a-z][a-z0-9-]{1,63}" maxLength={64} spellCheck={false} autoCapitalize="none"/>
@@ -236,6 +263,19 @@ export default function Editor({initial, releases = [], cardsApproved, operation
         {errors[photoState?.status] && <p>{errors[photoState.status]}</p>}
       </div>
     </form>}
+    {lastSaved.revision > 0 && <section className={styles.panel}>
+      <h2>Живая проба сохранённой ревизии {lastSaved.revision}</h2>
+      <ul>{Object.entries(lastSaved.auditions ?? {}).map(([lang, {choice, reason}]) => <li key={lang}>
+        {lang.toUpperCase()} · {choice ? <a href={'/admin/my-coach/coaches/audition?' +
+          new URLSearchParams({draft: lastSaved.id, revision: String(lastSaved.revision), lang})}
+          target="_blank" rel="noopener noreferrer">{'Открыть пробу: ' + choice.voiceName}</a> : {
+          voice_required: 'Выберите голос и сохраните черновик.',
+          photo_required: 'Загрузите фото и подтвердите права.',
+          passport_required: 'Заполните паспорт и все 49 оценок.',
+          language_unsupported: 'Этот язык недоступен в закрытом режиме Gemini Live.',
+        }[reason]}
+      </li>)}</ul>
+    </section>}
     {lastSaved.revision > 0 && <ReleasePanel draft={lastSaved} releases={releases} enabled={cardsApproved}
       operationId={operationId} busy={pending || uploading} onBusy={setReleasing} onDraft={setLastSaved}/>}
   </main>
