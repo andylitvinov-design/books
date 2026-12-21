@@ -77,10 +77,55 @@ const art = [
  "/images/holistic-house/report-lighthouse-coast.avif",
  "/images/holistic-house/course-focus-mountain-boy.webp"
 ];
+const lessons = {
+ ru: {
+  heading:"Восемь занятий: от опоры к близости", lead:"Начинаем с самых ранних навыков: почувствовать опору, заметить потребность и выбрать расстояние. Прошлое вспоминать не нужно. Только потом переходим к отказу, переговорам и близости.",
+  motive:"Мотив", about:"Как мы работаем с образами", note:"Луг, ручей и дом — мотивы, знакомые по символдраме; остальные образы — авторские практики курса. Это не символдрама с терапевтом. Глаза можно не закрывать, образ заменить предметом в комнате, а любое упражнение пропустить. Если становится тревожно, остановитесь и вернитесь вниманием к комнате.",
+  rows:[
+   ["Здесь есть опора","Свет в окне","Начните не с отказа, а с пары спокойных секунд в настоящем. Найдите глазами одну нейтральную деталь и почувствуйте опору сиденья или стоп. Образ окна необязателен.","Одна доступная опора, к которой можно вернуться."],
+   ["Мне можно хотеть","Место на лугу","Выберите, где на лугу было бы удобнее остановиться. Без образа сравните два нейтральных места или положения тела. Назовите одну простую потребность: тишина, время, расстояние.","Один знак «мне подходит» и одна потребность, которую хочется учесть."],
+   ["До того, как я согласился","Два берега ручья","Вспомните не тяжёлый конфликт, а небольшой вымышленный выбор. Побудьте на своём берегу, пока ответ не созрел. Потренируйте фразу «Я вернусь с ответом завтра».","Сигнал, по которому вы замечаете автоматическое «да», и фраза для паузы."],
+   ["Как близко мне удобно","Дом снаружи","Решите, на каком расстоянии от дома вам удобно остановиться. Входить не нужно. Перенесите выбор в нейтральную сцену: попросить предупредить о визите или закончить разговор вовремя.","Одна понятная просьба о дистанции без объяснения причин."],
+   ["Где заканчивается моя ответственность","Калитка","Разложите вымышленную просьбу на «моё», «общее» и «чужое». Калитка может быть открыта, закрыта или приоткрыта: вы выбираете, что взять, а на что согласиться только при условиях.","Отказ или согласие с ясным условием, без обещания лишнего."],
+   ["Если меня уговаривают","Мост с двумя выходами","Разыграйте два ответа коллеги: просьбу приняли или её повторили. Выберите, повторить ли предел, предложить другую форму помощи или завершить разговор.","Запасная реплика после первого «нет»."],
+   ["Близость без долга","Два кресла","Репетируйте безопасный, вымышленный разговор: признать несовпадение, сохранить свой предел и, если хочется, предложить способ вернуться к контакту.","Фраза, которая одновременно сохраняет границу и признаёт ценность отношений."],
+   ["Моя карта границ","Маяк","Соберите короткую карту: мой ранний сигнал, моя фраза, мой следующий шаг. Выберите один небольшой добровольный эксперимент на неделю и проверьте, что он вам по силам.","Личная памятка для работы, семьи или близких отношений."]
+  ]
+ },
+ en:{
+  heading:"Eight sessions, from grounding to closeness",lead:"Start with the earliest skills: finding support, noticing a need and choosing distance. No need to revisit the past. Saying no, negotiation and closeness come later.",
+  motive:"Imagery motif",about:"How we use imagery",note:"The meadow, brook and house are familiar motifs from Symbol Drama; the rest are original course exercises. This isn’t therapist-led Symbol Drama. Keep your eyes open, use something visible instead of an image, or skip any practice. If you feel unsettled, stop and look around the room.",
+  rows:[
+   ["There is support here","A light in the window","Start with a few quiet seconds in the present. Look at one neutral detail and notice the support of your chair or feet. The window image is optional.","One source of support you can return to."],
+   ["It’s okay to want something","A place in the meadow","Choose a place in the meadow where you’d like to stop. Without imagery, compare two neutral places or postures. Name one simple need: quiet, time or distance.","One sign that something feels right and one need worth honoring."],
+   ["Before I said yes","Two banks of a brook","Use a small fictional choice, not a painful memory. Stay on your own bank while an answer takes shape. Rehearse “I’ll get back to you tomorrow.”","An early sign of automatic agreement and a phrase that buys time."],
+   ["How close is comfortable?","A house seen from outside","Choose a comfortable distance from the house. You do not have to enter. Try a neutral request: ask for notice before a visit or end a call on time.","One clear request for space, without an explanation."],
+   ["Where my responsibility ends","The garden gate","Sort a fictional request into mine, shared and theirs. The gate can be open, closed or ajar. Choose what to take on and what needs conditions.","A clear no or a yes with conditions."],
+   ["When someone keeps asking","A bridge with two exits","Rehearse two replies from a colleague: acceptance or a repeat request. Choose to repeat your limit, offer a different kind of help or end the conversation.","A backup line after your first no."],
+   ["Closeness without obligation","Two chairs","Try a safe fictional conversation. Acknowledge the difference, keep your limit and, if you want to, offer a way to reconnect.","A phrase that respects both your boundary and the relationship."],
+   ["My boundary map","The lighthouse","Collect your early signal, your phrase and your next step. Choose one small, voluntary experiment for the week.","A personal reminder for work, family or close relationships."]
+  ]
+ },
+ es:{
+  heading:"Ocho sesiones, del apoyo a la cercanía",lead:"Empezamos por las capacidades más tempranas: encontrar apoyo, notar una necesidad y elegir la distancia. No hace falta volver al pasado. El no, la negociación y la cercanía vienen después.",
+  motive:"Motivo de visualización",about:"Cómo usamos las imágenes",note:"El prado, el arroyo y la casa son motivos conocidos de la psicoterapia imaginativa simbólica. Los demás son ejercicios propios. No es una terapia guiada. Puedes mantener los ojos abiertos, mirar un objeto de la habitación o saltarte cualquier práctica. Si te inquietas, detente y mira a tu alrededor.",
+  rows:[
+   ["Aquí tengo apoyo","Una luz en la ventana","Empieza con unos segundos tranquilos en el presente. Mira un detalle neutro y nota el apoyo de la silla o de los pies. La imagen de la ventana es opcional.","Un apoyo cotidiano al que puedes volver."],
+   ["Puedo desear algo","Un lugar en el prado","Elige dónde te gustaría parar en el prado. Sin imágenes, compara dos lugares o posturas neutras. Nombra una necesidad: silencio, tiempo o distancia.","Una señal de comodidad y una necesidad que quieres tener en cuenta."],
+   ["Antes de decir que sí","Dos orillas del arroyo","Usa una decisión ficticia y pequeña, no un recuerdo doloroso. Quédate en tu orilla mientras tomas la decisión. Ensaya «Mañana te respondo».","Una señal del sí automático y una frase para ganar tiempo."],
+   ["Qué distancia me resulta cómoda","Una casa vista desde fuera","Elige a qué distancia de la casa quieres detenerte. No tienes que entrar. Ensaya una petición neutra: que te avisen antes de una visita o terminar una llamada a tiempo.","Una petición clara de espacio, sin tener que explicarte."],
+   ["Hasta dónde llega mi responsabilidad","La verja del jardín","Separa una petición ficticia en lo mío, lo compartido y lo ajeno. La verja puede estar abierta, cerrada o entreabierta. Decide qué aceptas y con qué condiciones.","Un no claro o un sí con condiciones."],
+   ["Cuando insisten","Un puente con dos salidas","Ensaya dos respuestas de un colega: acepta o vuelve a insistir. Puedes repetir el límite, ofrecer otra forma de ayuda o terminar la conversación.","Una frase de respaldo después del primer no."],
+   ["Cercanía sin obligación","Dos sillas","Practica una conversación ficticia y segura. Reconoce el desacuerdo, mantén tu límite y, si quieres, propón una forma de retomar el contacto.","Una frase que respeta tanto tu límite como la relación."],
+   ["Mi mapa de límites","El faro","Reúne tu señal temprana, tu frase y tu siguiente paso. Elige un pequeño experimento voluntario para la semana.","Un recordatorio personal para el trabajo, la familia o las relaciones cercanas."]
+  ]
+ }
+};
+
 const counts={
- ru:[["4","практикума"],["8","занятий"],["20","мин на занятие"]],
- en:[["4","workshops"],["8","sessions"],["20","min per session"]],
- es:[["4","talleres"],["8","sesiones"],["20","min por sesión"]]
+ ru:[["8","занятий"],["8","мотивов"],["20","мин на занятие"]],
+ en:[["8","sessions"],["8","imagery motifs"],["20","min per session"]],
+ es:[["8","sesiones"],["8","motivos"],["20","min por sesión"]]
 };
 const labels={
  ru:{badge:"Курс практик и медитаций",what:"Что вы получите",lesson:"Практика",about:"О курсе"},
@@ -90,17 +135,17 @@ const labels={
 const cx=(...xs)=>xs.filter(Boolean).join(" ");
 /** @param {{locale:keyof typeof copy,styles:Record<string,string>,Layout:import("react").ComponentType<any>,sitePreview?:boolean}} props */
 export default function BoundariesLanding({locale,styles,Layout,sitePreview=false}) {
- const t=copy[locale],l=labels[locale];
+ const t=copy[locale],l=labels[locale],journey=lessons[locale];
  const extras=<>
   {sitePreview&&<nav className="hpb3-preview-langs" aria-label="RU / EN / ES">{Object.keys(copy).map(code=><a key={code} href={'/'+code+'/'} hrefLang={code} aria-current={code===locale?"page":undefined}>{code.toUpperCase()}</a>)}</nav>}
   <div className={styles.v13Facts}>{counts[locale].map(([n,caption])=><div key={caption}><strong>{n}</strong><span>{caption}</span></div>)}</div>
   <p className={styles.v13Access}>{t.coming}</p>
  </>;
  const plan=<section className={cx(styles.program,styles.v13Programme,"hpb3-program")} id="program" data-course-session-details aria-labelledby="hpb-plan">
-  <h2 id="hpb-plan">{t.plan}</h2><p className={styles.subtitle}>{t.planLead}</p>
-  {t.labs.map(([title,lead,first,second,result],i)=><details className={styles.v13Module} key={title} data-course-module={i+1}>
-   <summary className={styles.v13ModuleHead}><img src={art[i]} width={96} height={96} alt="" loading="lazy" decoding="async"/><span><small>{t.work} {i+1} · {t.tag.split(" · ")[1].replace(/^8/,"2")}</small><strong>{title}</strong><span>{lead}</span></span><span className="hpb3-chevron" aria-hidden="true">⌄</span></summary>
-   <ol className={styles.v13Lessons} start={i*2+1}>{[first,second].map((lesson,k)=><li key={lesson} className={styles.v13Lesson}><div className={styles.v13LessonHead}><span><small>{l.lesson} {i*2+k+1}</small><strong>{lesson}</strong></span></div></li>)}</ol>
+  <h2 id="hpb-plan">{journey.heading}</h2><p className={styles.subtitle}>{journey.lead}</p>
+  {journey.rows.map(([title,motif,practice,result],i)=><details className={styles.v13Module} key={title} data-boundary-lesson={i+1}>
+   <summary className={styles.v13ModuleHead}><img src={art[Math.floor(i/2)]} width={96} height={96} alt="" loading="lazy" decoding="async"/><span><small>{l.lesson} {i+1} · 20 {locale==="ru"?"мин":"min"}</small><strong>{title}</strong><span className="hpb3-motif"><b>{journey.motive}:</b> {motif}</span></span><span className="hpb3-chevron" aria-hidden="true">⌄</span></summary>
+   <div className={styles.v13Lessons}><div className={styles.v13Lesson}><p className="hpb3-practice-copy">{practice}</p></div></div>
    <p className="hpb3-takeaway"><strong>{t.result}:</strong> {result}</p>
   </details>)}
  </section>;
@@ -108,9 +153,9 @@ export default function BoundariesLanding({locale,styles,Layout,sitePreview=fals
   <section className={styles.v13Result} id="practice" aria-labelledby="hpb-sample"><p className={styles.v13ExampleLabel}>{t.scene}</p><h2 id="hpb-sample">{t.sample}</h2><p>{t.sampleIntro}</p>
    <div className={styles.v13ResultCard}>{t.choices.map(([option,answer])=><details className={styles.v13Disclosure} key={option}><summary>{option}</summary><p>{answer}</p></details>)}</div>
   </section>
-  <section className={styles.v13Receive} aria-labelledby="hpb-takeaways"><h2 id="hpb-takeaways">{l.what}</h2>{t.labs.map((lab)=><p key={lab[0]}><span aria-hidden="true">✓</span><span>{lab[4]}</span></p>)}</section>
-  <section className={styles.v13About} aria-labelledby="hpb-about"><h2 id="hpb-about">{t.method}</h2><p>{t.methodText}</p><p>{t.safety}</p></section>
+  <section className={styles.v13Receive} aria-labelledby="hpb-takeaways"><h2 id="hpb-takeaways">{l.what}</h2>{[0,2,5,7].map(i=><p key={i}><span aria-hidden="true">✓</span><span>{journey.rows[i][3]}</span></p>)}</section>
+  <section className={styles.v13About} aria-labelledby="hpb-about"><h2 id="hpb-about">{journey.about}</h2><p>{journey.note}</p><p>{t.safety}</p></section>
  </>;
  const back=(sitePreview?"https://holistichouse.vercel.app":"")+"/"+locale+"/academy";
- return <Layout lang={locale} id="personal-boundaries" title={t.title} badge={l.badge} tagline={t.lead} description={t.intro} heroExtras={extras} art="personality-v13" backHref={back} beforeProgram={plan} footer={result} startHref="#practice" startLabel={t.preview}/>;
+ return <Layout lang={locale} id="personal-boundaries" title={t.title} badge={l.badge} tagline={t.lead} description={journey.lead} heroExtras={extras} art="personality-v13" backHref={back} beforeProgram={plan} footer={result} startHref="#practice" startLabel={t.preview}/>;
 }
