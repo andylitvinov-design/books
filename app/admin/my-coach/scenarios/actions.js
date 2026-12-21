@@ -2,6 +2,7 @@
 
 import boundariesProgram from '@/lib/coaching/scenario-modules/program-personal_boundaries-v1.json'
 import {randomUUID} from 'node:crypto'
+import {PERSONAL_BOUNDARIES_DRAFT_OFFER} from '@/lib/coaching/studio-course-pricing.mjs'
 import {prepareStudioCourseImport} from '@/lib/coaching/studio-course-import.mjs'
 import {requireAdminActor} from '@/lib/prescriptions/admin'
 import {transaction} from '@/lib/app/database'
@@ -99,13 +100,15 @@ export async function saveStudioCourse(id,revision,draft){
 }
 
 export async function importPersonalBoundariesCourse(){
-  return importStudioCourse(JSON.stringify(boundariesProgram))
+  return importCourseDraft(JSON.stringify(boundariesProgram),PERSONAL_BOUNDARIES_DRAFT_OFFER)
 }
 
-export async function importStudioCourse(raw){
+export async function importStudioCourse(raw){return importCourseDraft(raw)}
+
+async function importCourseDraft(raw,pricing){
   return access(async(db,owner)=>{
     let batch
-    try{batch=prepareStudioCourseImport(raw,rows,randomUUID)}
+    try{batch=prepareStudioCourseImport(raw,rows,randomUUID,{pricing})}
     catch{return {error:'Нужен корректный непубличный JSON курса. Проверьте версию, тексты RU/EN/ES и код курса.'}}
     const {course,drafts}=batch
     // Serialize matching imports for this owner. Refuse overlap rather than overwrite a draft.

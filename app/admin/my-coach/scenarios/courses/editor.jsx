@@ -2,7 +2,7 @@
 import {useRef,useState} from 'react'
 import Link from 'next/link'
 import {moveStudioCourseScenario,newStudioCourse,normalizeStudioCourse,STUDIO_COURSE_LIMIT,studioCourseSourceKey,suggestStudioCourseSlug} from '@/lib/coaching/studio-course-draft.mjs'
-import {studioCoursePriceInput,studioCoursePriceMinor} from '@/lib/coaching/studio-course-pricing.mjs'
+import {STUDIO_COURSE_DRAFT_CURRENCIES,studioCoursePriceInput,studioCoursePriceMinor} from '@/lib/coaching/studio-course-pricing.mjs'
 import {STUDIO_COURSE_IMPORT_MAX_BYTES} from '@/lib/coaching/studio-course-import.mjs'
 import {checkStudioCourseProgram,importPersonalBoundariesCourse,importStudioCourse,listSources,saveStudioCourse} from '../actions'
 import styles from '../../coaches/studio.module.css'
@@ -37,8 +37,10 @@ export default function Courses({initial,options:initialOptions}){
     let source
     const isPaid=selected.pricing?.mode==='paid'
     const amountMinor=isPaid?studioCoursePriceMinor(priceInput):null
-    if(isPaid&&amountMinor===null){setStatus('Укажите цену от 0,01 до 10 000 евро, до двух знаков после запятой.');return}
-    try{source=normalizeStudioCourse({...selected,pricing:isPaid?{mode:'paid',currency:'EUR',amountMinor}:{mode:'free'}})}
+    if(isPaid&&amountMinor===null){setStatus('Укажите цену от 0,01 до 10 000, до двух знаков после запятой.');return}
+    const freeLessons=isPaid?(selected.pricing.freeLessons??0):0
+    if(isPaid&&freeLessons>0&&freeLessons>=selected.scenarios.length){setStatus('Бесплатных занятий должно быть меньше общего числа занятий.');return}
+    try{source=normalizeStudioCourse({...selected,pricing:isPaid?{...selected.pricing,amountMinor}:{mode:'free'}})}
     catch{setStatus('Заполните название на русском и код из латинских букв, цифр и подчёркиваний.');return}
     saveLock.current=true;setBusy(true);setStatus('')
     try{
@@ -121,7 +123,14 @@ export default function Courses({initial,options:initialOptions}){
           if(e.target.value==='paid')edit({pricing:{mode:'paid',currency:'EUR',amountMinor:studioCoursePriceMinor(priceInput)}})
           else {setPriceInput('');edit({pricing:{mode:'free'}})}
         }}><option value="free">Бесплатно</option><option value="paid">Платно</option></select></label>
-        {selected.pricing?.mode==='paid'&&<label>Цена за курс, EUR <input inputMode="decimal" maxLength={12} required value={priceInput} onChange={e=>{setPriceInput(e.target.value);edit({})}}/></label>}
+        {selected.pricing?.mode==='paid'&&<>
+          <label>Разовый платёж за доступ к платным занятиям <input inputMode="decimal" maxLength={12} required value={priceInput} onChange={e=>{setPriceInput(e.target.value);edit({})}}/></label>
+          <label>Валюта <select value={selected.pricing.currency} onChange={e=>edit({pricing:{...selected.pricing,currency:e.target.value}})}>
+            {STUDIO_COURSE_DRAFT_CURRENCIES.map(c=><option key={c} value={c}>{c}</option>)}
+          </select></label>
+          <label>Сколько первых занятий бесплатные <input type="number" min={0} max={Math.max(0,selected.scenarios.length-1)} step={1}
+            value={selected.pricing.freeLessons??0} onChange={e=>edit({pricing:{...selected.pricing,freeLessons:Number(e.target.value)}})}/></label>
+        </>}
         <p>Цена записывается в черновик. Она не включает оплату или голосовой режим.</p>
         <h3>Порядок сценариев</h3>
         {!selected.scenarios.length&&<p>Добавьте первый сценарий. Можно сначала сохранить пустой черновик.</p>}
@@ -129,7 +138,8 @@ export default function Courses({initial,options:initialOptions}){
           const key=studioCourseSourceKey(entry),item=byKey.get(key),name=item?.title||entry.id
           const outdated=entry.kind==='draft'&&item&&entry.revision!==item.revision
           return <li key={key}>
-            <p>{name}{entry.kind==='draft'?(' · ред. '+entry.revision):' · стандартный'}</p>
+            <p>{name}{entry.kind==='draft'?(' · ред. '+entry.revision):' · стандартный'}
+              {selected.pricing?.mode!=='paid'||index<(selected.pricing.freeLessons??0)?' · бесплатно':' · после оплаты'}</p>
             {!item&&<p>Сценарий недоступен. Замените его перед сохранением.</p>}
             {outdated&&<button type="button" onClick={()=>edit({scenarios:selected.scenarios.map(x=>studioCourseSourceKey(x)===key?{...x,revision:item.revision}:x)})}>Выбрать актуальную редакцию</button>}
             <div className={styles.options}>

@@ -20,3 +20,16 @@ and fulfilment are approved. Adding a price does not give permission to spend
 money on a voice provider. In the eventual launch flow, free enrollment and a
 confirmed purchase lead to the same admitted, participant-safe audio entry;
 an unpaid order never grants access.
+
+### Personal Boundaries launch offer (draft)
+
+The built-in Studio import proposes **USD 20 once**, with lessons **1–3 free**
+and **4–8 included after confirmed payment**. Currency is draft metadata and
+needs confirmation before a payable offer. USD/CAD/EUR selection in Studio
+does not extend the current production checkout, which accepts independently
+approved EUR SKUs only. A generic JSON import never inherits the built-in offer.
+No subscriptions, automatic charges, provider-spend changes, or public opening
+are introduced here. Before launch, bind entitlement to the immutable lesson
+order and the buyer's confirmed purchase on the server; deep-linking to lesson 4
+must not bypass it. The approved voice setup is shared across free and paid
+lessons, with no catch-up paywall on the first three.
