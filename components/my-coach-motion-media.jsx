@@ -1,7 +1,7 @@
 'use client'
 import {coachGreetingLoop} from '@/lib/coaching/coach-greeting-loops.mjs'
 import {coachModuleMotionMedia,coachModuleStaticMedia} from '@/lib/coaching/coach-module-media.mjs'
-import {coachModuleMotionSource} from '@/lib/coaching/coach-module-media-contract.mjs'
+import {coachModuleMotionSource,coachMotionSourceFailed} from '@/lib/coaching/coach-module-media-contract.mjs'
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
 import {coachVisualClip,normalizeCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
@@ -194,7 +194,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     observer.observe(node)
     return()=>observer.disconnect()
   },[personaId,supported,sessionContext,context,requestPoster])
-  useEffect(()=>{setVideoReady(false)},[mediaIdentity,personaId])
+  useLayoutEffect(()=>{setVideoReady(false)},[mediaIdentity,personaId])
   useEffect(()=>{setOpeningDone(null);setReturnDone(null);setUnavailableCamera(null)},[personaId,presentationActive])
   useEffect(()=>{
     if(!deferPassiveHero||publicHeroPaintReady||!motionAllowed||!inViewport)return
@@ -209,16 +209,40 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     const video=videoRef.current
     if(!video)return
     if(!shouldPlay){video.pause();setVideoReady(false);return}
-    const attempt=video.play()
-    if(attempt?.catch)void attempt.catch(()=>{
-      if(videoRef.current!==video)return
+    let cancelled=false,retried=false,retryTimer=null
+    const rejected=error=>{
+      if(cancelled||videoRef.current!==video)return
       setVideoReady(false)
+      // Audio start and source swaps can abort play() in WebKit. Retry a
+      // single time on the same element, without reloading the source.
+      // An autoplay-policy denial still waits for a permitted user gesture.
+      if(isModuleMotion&&error?.name==='AbortError'&&!retried){
+        retried=true
+        retryTimer=setTimeout(()=>{if(!cancelled&&videoRef.current===video)play()},200)
+        return
+      }
+      if(!coachMotionSourceFailed(error))return
       if((isModuleMotion||!presentationActive)&&src)setFailedLegacy(previous=>previous.includes(src)?previous:[...previous,src])
       if(isModuleMotion&&src===moduleMotion.opening)setOpeningDone(personaId)
-    })
-  },[shouldPlay,src,presentationActive,sessionContext,isModuleMotion,personaId])
+    }
+    function play(){
+      try{const attempt=video.play();if(attempt?.catch)void attempt.catch(rejected)}
+      catch(error){rejected(error)}
+    }
+    play()
+    return()=>{cancelled=true;if(retryTimer!==null)clearTimeout(retryTimer)}
+  },[shouldPlay,src,presentationActive,sessionContext,isModuleMotion,personaId,pilotActivated])
   const finishPresentationOpening=useCallback(()=>setOpeningDone(personaId),[personaId])
   const finishPresentationReturn=useCallback(()=>setReturnDone(personaId),[personaId])
+  const playingCurrent=event=>{if(event.currentTarget===videoRef.current)setVideoReady(true)}
+  const endModuleCurrent=event=>{if(event.currentTarget===videoRef.current&&src===moduleMotion?.opening)finishPresentationOpening()}
+  const failCurrent=event=>{
+    if(event.currentTarget!==videoRef.current)return
+    setVideoReady(false)
+    if(!coachMotionSourceFailed(event.currentTarget.error))return
+    if(src)setFailedLegacy(previous=>previous.includes(src)?previous:[...previous,src])
+    if(isModuleMotion&&src===moduleMotion.opening)finishPresentationOpening()
+  }
   if(!supported)return null
   return <span ref={containerRef} className={[styles.media,className].filter(Boolean).join(' ')}
     data-coach-motion-media={personaId} data-coach-motion-context={context}
@@ -241,13 +265,13 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
       onError={poster===preferredPoster?()=>setMissingPoster(preferredPoster):undefined} />}
     {requestPoster&&!poster&&moduleStatic&&<span style={{position:'absolute',inset:0,display:'grid',placeItems:'center',fontSize:'clamp(32px,8vw,84px)'}}>{moduleStatic.symbol}</span>}
     {deferPoster&&poster&&<noscript><img src={poster} className={styles.poster} alt="" draggable={false} loading="lazy" decoding="async" fetchPriority="low"/></noscript>}
-    {isModuleMotion?shouldPlay&&<video key={src} ref={videoRef} className={styles.video} src={src} poster={poster} muted loop={src===moduleMotion.listening} playsInline autoPlay preload={context==='greeting'?'auto':'metadata'} controls={false} disablePictureInPicture onPlaying={()=>setVideoReady(true)} onEnded={()=>{if(src===moduleMotion.opening)finishPresentationOpening()}} onError={()=>{setVideoReady(false);if(src)setFailedLegacy(prev=>prev.includes(src)?prev:[...prev,src]);if(src===moduleMotion.opening)finishPresentationOpening()}} />:presentationActive?<CoachPresentationLayers key={personaId} opening={opening} returnClip={returnClip} presence={presentation}
+    {isModuleMotion?shouldPlay&&<video key={src} ref={videoRef} className={styles.video} src={src} poster={poster} muted loop={src===moduleMotion.listening} playsInline autoPlay preload={context==='greeting'?'auto':'metadata'} controls={false} disablePictureInPicture onPlaying={playingCurrent} onEnded={endModuleCurrent} onError={failCurrent} />:presentationActive?<CoachPresentationLayers key={personaId} opening={opening} returnClip={returnClip} presence={presentation}
         openingActive={openingActive} returnActive={returnActive} enabled={shouldPlay} pilotActivated={pilotActivated} publicHero={context==='hero'&&deferHiddenHeroMedia||context==='greeting'} publicGreeting={context==='greeting'} onOpeningDone={finishPresentationOpening} onReturnDone={finishPresentationReturn} onReady={setVideoReady} />:reserveActive?<CoachPresentationLayers key={personaId+':reserve:'+sessionReserve.id} opening={null} returnClip={null} presence={sessionReserve} openingActive={false} returnActive={false} enabled={shouldPlay} onReady={setVideoReady} />:released?<CoachReactionDirectorMedia key={personaId+':'+released.anchorHash} media={released} intent={reactionIntent} enabled={shouldPlay} onReady={value=>{setVideoReady(value);if(value)setUnavailableCamera(null)}} onUnavailable={failCamera} />:!sessionContext&&shouldPlay&&(isGenie
       ? <SamirMotionVideos take={samirTake} cycle={!neutralOnly&&(state==='idle'||state==='greeting')} onReady={setVideoReady} />
       : <video key={src} ref={videoRef} className={styles.video}
           src={src} poster={poster} muted loop playsInline autoPlay preload="metadata"
           controls={false} disablePictureInPicture
-          onPlaying={()=>setVideoReady(true)} onError={()=>{setVideoReady(false);if(src)setFailedLegacy(previous=>previous.includes(src)?previous:[...previous,src])}} />)}
+          onPlaying={playingCurrent} onError={failCurrent} />)}
     {requestPoster&&(!deferPoster||inViewport)&&motionAllowed&&hasVideo&&!presentationActive&&!sessionContext&&!released&&!protectedHold&&(isGenie||!['greeting','session','hero'].includes(context))&&<span className={styles.sceneGraphics}>
       <span className={styles.sceneHalo}/><span className={styles.sceneArc}/>
       <span className={styles.scenePoint}/>
