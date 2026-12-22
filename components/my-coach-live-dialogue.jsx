@@ -2923,6 +2923,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     if(!earlyExit||earlyExitBusyRef.current||profileV3BusyRef.current||courseGateBusyRef.current)return
     earlyExitBusyRef.current=true;setEarlyExitBusy(true);setEarlyExitError(false)
     try{
+      if(standardModule&&speechRef.current?.finishStandardSession)await speechRef.current.finishStandardSession()
       if(clarityCourseDay(selectedCourseId)&&speechRef.current?.finishCourseSegment&&!await speechRef.current.finishCourseSegment(choice==='switch'))throw Error('COURSE_STOP_UNVERIFIED')
       freezeActiveClock();speechRef.current?.stop?.();cancelPendingCoachTurn()
       if(!retainPendingClient())throw Error('PENDING_CLIENT')
@@ -2995,6 +2996,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     if(!href||headerBackPendingRef.current||profileV3BusyRef.current||courseGateBusyRef.current)return
     headerBackPendingRef.current=true
     try{
+      if(standardModule&&speechRef.current?.finishStandardSession)await speechRef.current.finishStandardSession()
       if(clarityCourseDay(selectedCourseId)&&speechRef.current?.finishCourseSegment&&!await speechRef.current.finishCourseSegment(true)){
         setError(({ru:'Остановка не подтверждена. Откройте сохранённую сессию из Daybook после обновления страницы.',en:'Stop is unverified. Reopen the saved session from Daybook after refreshing.',es:'No se confirmó el cierre. Actualiza y abre la sesión guardada en Daybook.'})[lang]);return
       }

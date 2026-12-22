@@ -136,3 +136,37 @@ test('standard server fault retires the local microphone and has a bounded wait 
  assert.deepEqual(receipts,[{terminalVerified:false,status:'closed',reason:'provider_disconnected'}])
  socket.onclose();assert.equal(receipts.length,1)
 })
+
+test('standard navigation after pause waits for the original relay receipt without a second stop',async()=>{
+ const source=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ const controls=source.slice(source.indexOf('  function stopAcquaintanceMedia('),source.indexOf('  async function connectExpressRelay('))
+ for(const outcome of ['released','disconnected','not_verified']){
+  const frames=[],events=[],standardClosing={current:null},runtime={current:null}
+  let socket
+  function Mock(){
+   socket={readyState:1,send:raw=>frames.push(JSON.parse(raw).type),close(){socket.readyState=3}}
+   return socket
+  }
+  const relay=connectSmartStartRelay({mode:'standard',entry:{type:'enter'},Socket:Mock,location:{href:'https://test.local/'},
+   onReady(){},onProvider(){},onClosing(){},onClosed:()=>events.push('receipt')})
+  socket.onopen()
+  const r={nativeAcquaintance:{mode:'standard'},clarityRelay:relay}
+  runtime.current=r
+  const controlsApi=runInNewContext(controls+'\n({stopAcquaintanceMedia,finishStandardSession})',{
+   runtime,standardClosing,finishCourseMedia(){runtime.current=null;events.push('mic-off')}
+  })
+  if(outcome==='released')controlsApi.stopAcquaintanceMedia(r,'paused')
+  const wait=controlsApi.finishStandardSession()
+  assert.equal(wait,relay.closed)
+  assert.equal(controlsApi.finishStandardSession(),wait)
+  const left=wait.then(receipt=>{events.push('leave');return receipt})
+  await Promise.resolve()
+  assert.deepEqual(events,['mic-off'])
+  assert.deepEqual(frames,['enter','hh_anti_stress_native_stop'])
+  if(outcome==='disconnected')socket.onclose()
+  else socket.onmessage({data:JSON.stringify({type:'hh_anti_stress_native_end',verified:outcome==='released'})})
+  assert.equal((await left).terminalVerified,outcome==='released')
+  assert.deepEqual(events,['mic-off','receipt','leave'])
+  assert.equal(standardClosing.current,null)
+ }
+})
