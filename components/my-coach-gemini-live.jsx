@@ -227,6 +227,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     r.pendingMic=[]
     silence(r)
     try{if(r.context)r.context.onstatechange=null;void r.context?.close?.().catch?.(()=>{})}catch{}
+    clearTimeout(r.micPermissionTimer)
     if(r.timer)clearTimeout(r.timer)
     r.cancelAllowanceNotices?.()
     r.cancelRelayPlaybackDrain?.()
@@ -1489,6 +1490,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   // Never reconnect automatically or request another direct provider token.
   function finishCourseMedia(r,nextPhase){
     if(runtime.current!==r)return
+    starting.current=false
     r.paused=true;r.ready=false
     preserveUnconfirmedInput(r)
     if(r.outputText){r.interrupted=true;commitOutput(r)}
@@ -1668,8 +1670,20 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     let stage='microphone'
     let tokenDeadline
     try{
+      // A browser may leave getUserMedia pending indefinitely. Retire only
+      // this attempt and dispose of a late grant before touching the relay.
+      const standard=r.nativeAcquaintance?.mode==='standard'
+      if(standard)r.micPermissionTimer=setTimeout(()=>{
+        if(runtime.current!==r||r.ended||r.stream)return
+        notify(t.micResumeFailed)
+        stop()
+      },30000)
       r.stream=await microphone
+      if(standard)clearTimeout(r.micPermissionTimer)
       if(r.ended){for(const track of r.stream?.getTracks()||[])track.stop();return}
+      if(standard&&!r.stream.getAudioTracks().some(track=>track.readyState==='live'&&track.enabled)){
+        notify(t.micResumeFailed);stop();return
+      }
       // Never install capture or connect to Gemini until the local-only name
       // salutation has finished or been cancelled. The microphone cannot
       // transmit the salutation through the provider's audio stream.
