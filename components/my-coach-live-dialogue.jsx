@@ -4499,6 +4499,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     {!greetingAccepted&&!expressOpen&&!channelEntry&&!(businessRunId&&resumeList?.owner===protocolOwnerRef.current&&resumeList?.businessCompleted)&&<MyCoachGreetingGate goalTopic={goalTopic} entryRecoveryVisible={entryRecoveryVisible}
       smartTextAvailable={geminiCapabilities.gemini_free===true&&freeWrittenChatAllowed}
       standardVoiceNotice={standardVoiceOffer?standardVoiceDisclosure:''}
+      standardVoiceUnavailable={standardEntryVoiceUnavailable}
+      onRetryStandardVoice={()=>{if(entryAccess?.allowed!==true)retryEntryAccess();else setEngineAttempt(attempt=>attempt+1)}}
       clarityLiveReady={geminiCapabilities.clarity_live_ready}
       nativeFreeOwner={entryAccess?.allowed??null} accessFailure={entryAccess?.failure} onRetryAccess={retryEntryAccess}
       clarityPreparation={preparedGreetingClarity} onPrepareClaritySession={(id,options)=>{void greetingClarityReader.current.prepare(id,options)}}
