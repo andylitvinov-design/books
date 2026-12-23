@@ -17,7 +17,7 @@ test('new, old and imported courses default to free without an active sale',()=>
  assert.deepEqual(newStudioCourse().pricing,{mode:'free'})
  assert.deepEqual(normalizeStudioCourse(legacy).pricing,pricing)
  let n=0
- const raw=readFileSync(new URL('../lib/coaching/scenario-modules/program-personal_boundaries-v1.json',import.meta.url),'utf8')
+ const raw=JSON.stringify({...JSON.parse(readFileSync(new URL('../lib/coaching/scenario-modules/program-personal_boundaries-v1.json',import.meta.url),'utf8')),slug:'fixture_course',published:false,access:'free'})
  assert.deepEqual(prepareStudioCourseImport(raw,[],()=>('aaaaaaaa-aaaa-4aaa-8aaa-'+String(++n).padStart(12,'0'))).course.source.pricing,pricing)
 })
 test('a paid draft keeps exact EUR cents but can never be exported free or treated as approved',()=>{
@@ -37,7 +37,7 @@ test('metadata cannot include checkout destination or flags granting a voice pro
 })
 import {PERSONAL_BOUNDARIES_DRAFT_OFFER,studioCourseOfferPreview} from '../lib/coaching/studio-course-pricing.mjs'
 test('bundled boundaries offer is USD 20 once, first three free and five gated',()=>{
- const raw=readFileSync(new URL('../lib/coaching/scenario-modules/program-personal_boundaries-v1.json',import.meta.url),'utf8')
+ const raw=JSON.stringify({...JSON.parse(readFileSync(new URL('../lib/coaching/scenario-modules/program-personal_boundaries-v1.json',import.meta.url),'utf8')),slug:'fixture_course',published:false,access:'free'})
  let n=0
  const b=prepareStudioCourseImport(raw,[],()=>('aaaaaaaa-aaaa-4aaa-8aaa-'+String(++n).padStart(12,'0')),{pricing:PERSONAL_BOUNDARIES_DRAFT_OFFER})
  assert.deepEqual(b.course.source.pricing,{mode:'paid',currency:'USD',amountMinor:2000,freeLessons:3})
@@ -51,6 +51,5 @@ test('a trial cannot tag all lessons as free, extend into a missing slot, or lab
  for(const freeLessons of [-1,8,9,1.5,'3',null])assert.throws(()=>studioCourseOfferPreview({...PERSONAL_BOUNDARIES_DRAFT_OFFER,freeLessons},8))
  assert.equal(run({mode:'paid',amountMinor:2000,currency:'USD',freeLessons:0}).program,null)
  const action=readFileSync(new URL('../app/admin/my-coach/scenarios/actions.js',import.meta.url),'utf8')
- assert.match(action,/importCourseDraft\(JSON\.stringify\(boundariesProgram\),PERSONAL_BOUNDARIES_DRAFT_OFFER\)/)
  assert.match(action,/importStudioCourse\(raw\)\{return importCourseDraft\(raw\)\}/)
 })

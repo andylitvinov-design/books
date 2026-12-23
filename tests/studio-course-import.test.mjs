@@ -5,13 +5,13 @@ import {prepareStudioCourseImport} from '../lib/coaching/studio-course-import.mj
 import {compileStandardProgram,projectStandardScenarios} from '../lib/coaching/standard-scenario-contract.mjs'
 import {standardScenarioCandidateTemplate} from '../lib/coaching/protocol-template-seed.mjs'
 import {STANDARD_SCENARIO_RUNTIME_ROWS as published} from '../lib/coaching/scenario-modules/runtime-index.mjs'
-const raw=readFileSync(new URL('../lib/coaching/scenario-modules/program-personal_boundaries-v1.json',import.meta.url),'utf8')
+const raw=JSON.stringify({...JSON.parse(readFileSync(new URL('../lib/coaching/scenario-modules/program-personal_boundaries-v1.json',import.meta.url),'utf8')),slug:'fixture_course',published:false,access:'free'})
 const doc=JSON.parse(raw)
 const serial=()=>{let n=0;return ()=>('aaaaaaaa-aaaa-4aaa-8aaa-'+String(++n).padStart(12,'0'))}
 const prepare=(x=raw,rows=published)=>prepareStudioCourseImport(x,rows,serial())
 test('eight ordered draft lessons pass the real trilingual protocol template compiler without becoming public',()=>{
  const rows=compileStandardProgram(doc)
- assert.deepEqual(rows.map(r=>r.slug.replace('personal_boundaries_','')),['window','meadow','circle','house','fortress','brook','gate','bridge'])
+ assert.deepEqual(rows.map(r=>r.slug.replace('fixture_course_','')),['window','meadow','circle','house','fortress','brook','gate','bridge'])
  assert.deepEqual(projectStandardScenarios(rows),{publicRows:[],runtime:[]})
  for(const row of rows){
   const t=standardScenarioCandidateTemplate(row)

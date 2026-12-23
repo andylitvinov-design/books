@@ -1,8 +1,6 @@
 'use server'
 
-import boundariesProgram from '@/lib/coaching/scenario-modules/program-personal_boundaries-v1.json'
 import {randomUUID} from 'node:crypto'
-import {PERSONAL_BOUNDARIES_DRAFT_OFFER} from '@/lib/coaching/studio-course-pricing.mjs'
 import {prepareStudioCourseImport} from '@/lib/coaching/studio-course-import.mjs'
 import {requireAdminActor} from '@/lib/prescriptions/admin'
 import {transaction} from '@/lib/app/database'
@@ -97,10 +95,6 @@ export async function saveStudioCourse(id,revision,draft){
       : await db.query("update app_private.my_coach_scenario_sources set source=$3::jsonb,revision=revision+1,updated_at=now() where owner_id=$1 and id=$2 and revision=$4 and source->>'kind'=$5 returning revision",[...values,revision,STUDIO_COURSE_KIND])
     return result.rows[0]??{error:'Версия курса изменилась. Ваша копия не перезаписана.'}
   })
-}
-
-export async function importPersonalBoundariesCourse(){
-  return importCourseDraft(JSON.stringify(boundariesProgram),PERSONAL_BOUNDARIES_DRAFT_OFFER)
 }
 
 export async function importStudioCourse(raw){return importCourseDraft(raw)}

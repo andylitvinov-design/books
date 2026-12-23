@@ -2,8 +2,8 @@
   "kind": "program",
   "slug": "personal_boundaries",
   "edition": 1,
-  "published": false,
-  "access": "free",
+  "published": true,
+  "access": "personal-boundaries-v1",
   "title": {
     "ru": "Личные границы",
     "en": "Personal Boundaries",

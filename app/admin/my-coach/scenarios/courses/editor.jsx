@@ -4,7 +4,7 @@ import Link from 'next/link'
 import {moveStudioCourseScenario,newStudioCourse,normalizeStudioCourse,STUDIO_COURSE_LIMIT,studioCourseSourceKey,suggestStudioCourseSlug} from '@/lib/coaching/studio-course-draft.mjs'
 import {STUDIO_COURSE_DRAFT_CURRENCIES,studioCoursePriceInput,studioCoursePriceMinor} from '@/lib/coaching/studio-course-pricing.mjs'
 import {STUDIO_COURSE_IMPORT_MAX_BYTES} from '@/lib/coaching/studio-course-import.mjs'
-import {checkStudioCourseProgram,importPersonalBoundariesCourse,importStudioCourse,listSources,saveStudioCourse} from '../actions'
+import {checkStudioCourseProgram,importStudioCourse,listSources,saveStudioCourse} from '../actions'
 import styles from '../../coaches/studio.module.css'
 
 export default function Courses({initial,options:initialOptions}){
@@ -104,7 +104,6 @@ export default function Courses({initial,options:initialOptions}){
   return <>
     <section className={styles.panel}>
       <button type="button" className={styles.primary} disabled={busy||checking} onClick={()=>open()}>＋ Новый курс</button>
-      <button type="button" disabled={busy||checking||refreshing} onClick={()=>runCourseImport(importPersonalBoundariesCourse)}>Добавить «Личные границы» как черновик</button>
       <label>Импортировать курс из JSON <input type="file" accept=".json,application/json" disabled={busy||checking||refreshing} onChange={importCourse}/></label>
       <p role="status">{status}</p>
       <h2>Черновики курсов ({courses.length})</h2>

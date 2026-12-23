@@ -9,16 +9,16 @@ function Purchase({order,canVerify,refresh}){
   if(!reviewable||!confirmed||busy)return
   setBusy(true);setError(false)
   try{
-   const res=await fetch('/admin/api/course-purchases',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({orderId:order.id,action:refund?'refund':'verify',expectedRevision:order.revision,amountMinor:order.totalMinor,currency:'EUR',reference:reference.trim(),source:'paypal_statement',confirmed:true})})
+   const res=await fetch('/admin/api/course-purchases',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({orderId:order.id,action:refund?'refund':'verify',expectedRevision:order.revision,amountMinor:order.totalMinor,currency:order.currency,reference:reference.trim(),source:'paypal_statement',confirmed:true})})
    if(!res.ok)throw Error('REVIEW_FAILED')
    await refresh()
   }catch{setError(true)}finally{setBusy(false)}
  }
  return <article className={styles.order}>
-  <div className={styles.identity}><strong>{order.items.map(i=>i.id).join(', ')} · €{(order.totalMinor/100).toFixed(2)}</strong><small>Заказ: {order.id}</small><small>CRM: {order.contactId||'—'} · {order.status}</small>{order.claimedReference&&<small>Номер от клиента (не подтверждение): {order.claimedReference}</small>}</div>
+  <div className={styles.identity}><strong>{order.items.map(i=>i.id).join(', ')} · {order.currency} {(order.totalMinor/100).toFixed(2)}</strong><small>Заказ: {order.id}</small><small>CRM: {order.contactId||'—'} · {order.status}</small>{order.claimedReference&&<small>Номер от клиента (не подтверждение): {order.claimedReference}</small>}</div>
   {reviewable&&<div className={styles.controls}>
    <label>Номер операции из выписки получателя<input value={reference} autoComplete="off" maxLength={120} onChange={e=>setReference(e.target.value)}/></label>
-   <label className={styles.check}><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>Я независимо проверил(а) получателя, EUR, полную сумму и номер операции в PayPal.</label>
+   <label className={styles.check}><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>Я независимо проверил(а) получателя, {order.currency}, полную сумму и номер операции в PayPal.</label>
    <button type="button" disabled={!confirmed||reference.trim().length<6||busy} onClick={()=>void review()}>{refund?'Записать выполненный возврат':'Подтвердить поступление'}</button>
    {error&&<p role="alert">Не удалось подтвердить операцию. Статус проверьте заново.</p>}
   </div>}
