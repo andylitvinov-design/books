@@ -1,5 +1,5 @@
 'use client'
-import {coachGreetingLoop} from '@/lib/coaching/coach-greeting-loops.mjs'
+import {coachGreetingLoop,coachSessionPortrait} from '@/lib/coaching/coach-greeting-loops.mjs'
 import {coachModuleMotionMedia,coachModuleStaticMedia} from '@/lib/coaching/coach-module-media.mjs'
 import {coachModuleMotionSource} from '@/lib/coaching/coach-module-media-contract.mjs'
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
@@ -59,7 +59,8 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const isGenie=personaId==='genie'
   const isModuleMotion=Boolean(moduleMotion)
   const greetingLoop=coachGreetingLoop(personaId,context)
-  const hasVideo=VIDEO_PERSONAS.has(personaId)||isModuleMotion||Boolean(greetingLoop)
+  const sessionPortrait=coachSessionPortrait(personaId,context)
+  const hasVideo=VIDEO_PERSONAS.has(personaId)||isModuleMotion||Boolean(greetingLoop||sessionPortrait)
   const sessionContext=context==='session'
   const directorActive=sessionContext&&Boolean(reactionIntent)
   // Warm only the selected coach's call renderer, not the public directory.
@@ -117,8 +118,9 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     }
     // With no admitted dialogue camera, a separately approved presence clip
     // is preferable to silently claiming a still portrait is video.
-    return !cameraGroup?qualityScreenedPublicPresence(personaId,REACTION_V4_RELEASED,protectedCoachPresence(personaId,REACTION_V4_RELEASED)):null
-  },[sessionContext,personaId,cameraGroup,released])
+    if(cameraGroup)return null
+    return qualityScreenedPublicPresence(personaId,REACTION_V4_RELEASED,protectedCoachPresence(personaId,REACTION_V4_RELEASED))??sessionPortrait
+  },[sessionContext,personaId,cameraGroup,released,sessionPortrait])
   const sessionPoster=useMemo(()=>sessionContext?protectedCoachPresence(personaId,REACTION_V4_RELEASED)?.poster:null,[sessionContext,personaId])
   function failCamera(group=cameraGroup){setUnavailableCamera(personaId+':'+group)}
   const phaseState=PHASES.has(phase)?phase:'idle'

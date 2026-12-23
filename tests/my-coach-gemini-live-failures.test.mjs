@@ -937,3 +937,47 @@ test('initial and manual voice checks time out even on a stalled body and do not
   finish({available:true})
  }
 })
+
+test('standard microphone timeout, pause and late permission never take over a retry',async()=>{
+  const source=load('components/my-coach-gemini-live.jsx')
+  const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)))
+  const runtime={current:null},starting={current:false},timers=new Set(),events=[]
+  const {begin,finishCourseMedia}=runInNewContext(
+    section('  async function begin(r,microphone)','  function startSession()')+
+    section('  function finishCourseMedia(r,nextPhase)','  function stopCourseRelay(')+
+    '({begin,finishCourseMedia})',{
+      runtime,starting,navigator:{},t:{micResumeFailed:'retry'},
+      setTimeout(fn,ms){if(ms===30000)timers.add(fn);return fn},clearTimeout(fn){timers.delete(fn)},
+      notify:message=>events.push(message),stop(){finishCourseMedia(runtime.current,'idle')},
+      preserveUnconfirmedInput(){},teardown(r){r.ended=true;timers.delete(r.micPermissionTimer)},
+      phaseChange(){},setAudioNeedsGesture(){},activateCoachIos27LiveDuplex(){},
+      watchMicrophone(){},installCapture:async()=>{},connectAcquaintanceRelay:async()=>events.push('relay')
+    })
+  function tap(microphone){
+    starting.current=true
+    runtime.current={nativeAcquaintance:{mode:'standard'}}
+    return begin(runtime.current,microphone)
+  }
+  function stream(readyState){
+    const track={readyState,enabled:true,stop:()=>events.push('released')}
+    return {getTracks:()=>[track],getAudioTracks:()=>[track]}
+  }
+  const first=Promise.withResolvers(),second=Promise.withResolvers()
+  const expired=tap(first.promise)
+  const [timeout]=timers
+  timeout()
+  assert.equal(starting.current,false)
+  const paused=tap(second.promise)
+  finishCourseMedia(runtime.current,'paused')
+  assert.equal(starting.current,false)
+  await tap(Promise.resolve(stream('ended')))
+  assert.deepEqual(events,['retry','retry'])
+  await tap(Promise.resolve(stream('live')))
+  const current=runtime.current
+  timeout()
+  first.resolve(stream('live'));second.resolve(stream('live'))
+  await Promise.all([expired,paused])
+  assert.equal(runtime.current,current)
+  assert.equal(timers.size,0)
+  assert.deepEqual(events,['retry','retry','relay','released','released'])
+})
