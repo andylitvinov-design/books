@@ -26,14 +26,14 @@ export default async function CommandCenterPage({searchParams}:{searchParams:Pro
   let preview=null;
   let snapshot=null;
   try{
-    snapshot=await transaction(getAppConfig(),null,(db: unknown)=>readCommandSnapshot(db),{server:true});
     if(showDependencies)preview=await transaction(getAppConfig(),null,(db: unknown)=>readCommanderDependencyPreview(db),{server:true}).catch(()=>null);
+    else snapshot=await transaction(getAppConfig(),null,(db: unknown)=>readCommandSnapshot(db),{server:true});
   }catch{
     snapshot=null; // Missing migration or backend -> visible UNKNOWN, no fake zeros.
   }finally{
     await closeDatabase();
   }
-  if(showDependencies)return <CommandDependencies lang={lang} preview={preview} tasks={snapshot?.tasks??[]}/>;
+  if(showDependencies)return <CommandDependencies lang={lang} preview={preview} tasks={preview?.taskLabels??[]}/>;
   return <CommandCenterMobile
     lang={lang}
     initialSnapshot={snapshot}
