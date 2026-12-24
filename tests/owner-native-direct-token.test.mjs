@@ -1021,8 +1021,8 @@ test('staged audition route uses verified owner, exact mode and existing reserva
  assert.match(route,/verifiedCoachingQuotaOwner\(actor\)/)
  assert.match(route,/search==='\?mode=coach-audition'/)
  assert.ok(server.indexOf('if(!verifiedCoachingQuotaOwner(actor))')<server.indexOf('readStagedCoachAuditionEntry(JSON.stringify(body)'))
- assert.match(server,/if\(!stagedAudition\)\{/)
- assert.match(server,/stagedAudition\?null:issueExpressReviewGrant/)
+ assert.match(server,/if\(!audition\)\{/)
+ assert.match(server,/audition\?null:issueExpressReviewGrant/)
  assert.match(server,/await reserve\(config,actor,project,program,transportSeconds\)/)
 })
 

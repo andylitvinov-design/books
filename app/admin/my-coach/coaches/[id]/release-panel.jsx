@@ -1,7 +1,9 @@
 'use client'
 
+import Link from 'next/link'
 import {startTransition, useActionState, useState} from 'react'
 import {submitCoachStudioRelease} from '../actions'
+import {COACH_MODULE_LOCALES} from '@/lib/coaching/coach-modules/passport-contract.mjs'
 import styles from '../studio.module.css'
 
 const messages = {
@@ -14,6 +16,7 @@ const messages = {
   review_required: 'Сначала проверьте сохранённую ревизию и права на фото.',
   conflict: 'Версия изменилась. Откройте актуальную запись перед выпуском.',
   unavailable: 'Хранилище недоступно. Проверьте историю, прежде чем повторить выпуск.',
+  unconfirmed: 'Результат действия не подтверждён. Откройте карточку в другой вкладке и проверьте историю. Текущая форма и правки сохранены на экране.',
   slug_used: 'Этот ID уже занят действующим коучем.',
 }
 const actionLabels = {publish: 'Публикация', rollback: 'Откат', unpublish: 'Снятие'}
@@ -32,6 +35,10 @@ export default function ReleasePanel({draft, releases, enabled, operationId, bus
         setOperation(crypto.randomUUID())
       }
       return result
+    } catch {
+      // The server may have committed before a response was lost. Keep the
+      // operation ID and editor state until a confirmed receipt is returned.
+      return {status:'unconfirmed'}
     } finally {
       onBusy(false)
     }
@@ -47,12 +54,16 @@ export default function ReleasePanel({draft, releases, enabled, operationId, bus
     const form = new FormData(event.currentTarget, event.nativeEvent.submitter)
     startTransition(() => submit(form))
   }}>
-    <h2>Выпуск карточки</h2>
+    <h2>Публикация карточки</h2>
+    <p>Достаточно фото с подтверждёнными правами; видео не нужно. Этот выпуск не включает живой голос.</p>
+    {enabled && current && <p><Link href={'/ru/my-coach/studio/' + encodeURIComponent(draft.slug)} prefetch={false}>Открыть опубликованную карточку</Link></p>}
     <p>{current ? 'Опубликована версия ' + current : 'Карточка сейчас скрыта'}. {reviewed ? 'Ревизия ' + draft.revision + ' проверена.' : 'Текущий черновик ждёт проверки.'}</p>
     <ul aria-label="Допуски голоса">
-      {['RU', 'EN', 'ES'].map(locale => <li key={locale}>{locale} · Нет утверждённого голоса</li>)}
+      {COACH_MODULE_LOCALES.map(locale => <li key={locale}>{locale.toUpperCase()} · {draft.content?.voiceCandidates?.[locale] ? draft.content.voiceCandidates[locale] + ' · Публичный голос не допущен' : 'Голос не выбран'}</li>)}
     </ul>
-    <p>Для закрытой пробы «Экспресс-релакс» нужна привязка этого коуча к проверенной версии сценария.</p>
+    <h3>Сценарии</h3>
+    <p>Для этого коуча нет подключённых сценариев. Для запуска нужна привязка коуча к точной зарегистрированной версии протокола.</p>
+    <p><Link href="/admin/my-coach/scenarios">Редактор и регистрация сценариев</Link></p>
     {!enabled && <p>{messages.cards_held}</p>}
     <input type="hidden" name="id" value={draft.id}/>
     <input type="hidden" name="revision" value={draft.revision}/>

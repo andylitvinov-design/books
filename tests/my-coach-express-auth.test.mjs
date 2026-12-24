@@ -41,7 +41,7 @@ test('every AI coach hero and card uses the same intentional guest-only Google g
  assert.match(authorization,/clarityCourseDay\(action.id\)\)router.replace\(clarityCoachHref/)
  assert.match(greeting,/const businessLesson=businessRunId\?businessDaybookCoachSession\(initialBusinessCourseId\):null/)
  assert.match(greeting,/launchIntent=coachGreetingIntent\(\{program:sessionProgram,goalTopic,businessLesson,clarityDay,courseRunId,restoredTopic:quickLanding\?null:restoredTopic,accountSaving,lookup:courseLookup\}\)/)
- assert.match(greeting,/data-coach-greeting-start disabled=\{primaryDisabled\} onClick=\{event=>choosePrimarySession\(nativeClarityEntry&&event\.nativeEvent\.isTrusted\)\}/)
+ assert.match(greeting,/data-coach-greeting-start disabled=\{primaryDisabled\} aria-describedby=\{modularScenario&&disclosedModuleId\?'hh-topic-direct-module-voice':undefined\} onClick=\{event=>\{if\(modularScenario\)\{if\(!event\.nativeEvent\.isTrusted\)return;[^\n]+choosePrimarySession\(true,true\);return\}choosePrimarySession\(nativeClarityEntry&&event\.nativeEvent\.isTrusted\)\}\}/)
  assert.match(greeting,/onEnd:\(\)=>\{if\(audioRun.current===generation\).*audio\?\.ended.*setPhase\('complete'\)/)
  assert.equal((greeting.match(/setPhase\('complete'\)/g)||[]).length,1)
  assert.match(greeting,/url.searchParams.set\('greetingProgram',id\)/)

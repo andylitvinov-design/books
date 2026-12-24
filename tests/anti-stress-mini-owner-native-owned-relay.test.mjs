@@ -123,7 +123,8 @@ test('invalid server grant metadata retires only the exact unused token without 
 test('relay admission excludes semantic navigation tools while direct token route keeps negotiation',()=>{
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
- assert.match(server,/navigationMode:!serverOwned&&!stagedAudition&&process\.env\.HH_OWNER_NATIVE_SEMANTIC_NAVIGATION_ENABLED==='true'/)
+ assert.match(server,/const audition=stagedAudition\|\|studioAudition/)
+ assert.match(server,/navigationMode:!serverOwned&&!audition&&process\.env\.HH_OWNER_NATIVE_SEMANTIC_NAVIGATION_ENABLED==='true'/)
  assert.match(panel,/\[NATIVE_NAVIGATION_HEADER\]:NATIVE_SEMANTIC_NAVIGATION/)
  assert.match(panel,/r\.ownedRelay\?\{type:'hh_native_relay_begin'\}:geminiOwnerPracticeSetup\([^\n]+r\.token\.navigationMode\?\?null,r\.token\.transcriptionVocabularyProfile\?\?null,r\.token\.scenarioReleaseId\)/)
 })
@@ -233,6 +234,6 @@ test('short relay uses approved ASR negotiation and holds runtime through settle
  const relay=readFileSync(new URL('../lib/coaching/owner-native-owned-relay.mjs',import.meta.url),'utf8')
  assert.ok(route.includes('waitUntil(controller.completed())'))
  assert.ok(route.includes('headers.set(NATIVE_ASR_VOCABULARY_HEADER,NATIVE_ASR_VOCABULARY_V1)'))
- assert.ok(server.includes('transcriptionVocabularyProfile:stagedAudition?null:selectNativeAsrVocabulary'))
+ assert.ok(server.includes('transcriptionVocabularyProfile:audition?null:selectNativeAsrVocabulary'))
  assert.ok(relay.includes('grant.personaId,null,t.transcriptionVocabularyProfile??null'))
 })

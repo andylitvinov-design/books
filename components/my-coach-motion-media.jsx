@@ -1,6 +1,7 @@
 'use client'
-import {coachGreetingLoop} from '@/lib/coaching/coach-greeting-loops.mjs'
+import {coachGreetingLoop,coachSessionPortrait} from '@/lib/coaching/coach-greeting-loops.mjs'
 import {coachModuleMotionMedia,coachModuleStaticMedia} from '@/lib/coaching/coach-module-media.mjs'
+import {coachModuleMotionSource} from '@/lib/coaching/coach-module-media-contract.mjs'
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
 import {coachVisualClip,normalizeCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
@@ -58,7 +59,8 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const isGenie=personaId==='genie'
   const isModuleMotion=Boolean(moduleMotion)
   const greetingLoop=coachGreetingLoop(personaId,context)
-  const hasVideo=VIDEO_PERSONAS.has(personaId)||isModuleMotion||Boolean(greetingLoop)
+  const sessionPortrait=coachSessionPortrait(personaId,context)
+  const hasVideo=VIDEO_PERSONAS.has(personaId)||isModuleMotion||Boolean(greetingLoop||sessionPortrait)
   const sessionContext=context==='session'
   const directorActive=sessionContext&&Boolean(reactionIntent)
   // Warm only the selected coach's call renderer, not the public directory.
@@ -116,8 +118,9 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     }
     // With no admitted dialogue camera, a separately approved presence clip
     // is preferable to silently claiming a still portrait is video.
-    return !cameraGroup?qualityScreenedPublicPresence(personaId,REACTION_V4_RELEASED,protectedCoachPresence(personaId,REACTION_V4_RELEASED)):null
-  },[sessionContext,personaId,cameraGroup,released])
+    if(cameraGroup)return null
+    return qualityScreenedPublicPresence(personaId,REACTION_V4_RELEASED,protectedCoachPresence(personaId,REACTION_V4_RELEASED))??sessionPortrait
+  },[sessionContext,personaId,cameraGroup,released,sessionPortrait])
   const sessionPoster=useMemo(()=>sessionContext?protectedCoachPresence(personaId,REACTION_V4_RELEASED)?.poster:null,[sessionContext,personaId])
   function failCamera(group=cameraGroup){setUnavailableCamera(personaId+':'+group)}
   const phaseState=PHASES.has(phase)?phase:'idle'
@@ -143,8 +146,8 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const calmSrc=personaId==='harry'?MEDIA_ROOT+'harry-soft-calm.mp4':coachNaturalVideoPath(personaId,'idle','calm')
   const attentiveSrc=personaId==='harry'?MEDIA_ROOT+'harry-soft-attentive.mp4':coachNaturalVideoPath(personaId,'listening','attentive')
   const reserveSrc=[neutralOnly||(directorActive&&personaId==='merlin'&&state!=='greeting')?calmSrc:legacySrc,calmSrc,attentiveSrc].find(path=>path&&!failedLegacy.includes(path))||null
-  const moduleSource=isModuleMotion?(presentationActive&&openingDone!==personaId?moduleMotion.opening:moduleMotion.listening):null
-  const src=isModuleMotion?(failedLegacy.includes(moduleSource)?null:moduleSource):presentationActive?(activePresentation?.src||null):reserveSrc
+  const moduleSource=coachModuleMotionSource(moduleMotion,{sessionContext,presentationActive,openingDone:openingDone===personaId,failed:failedLegacy})
+  const src=isModuleMotion?moduleSource:presentationActive?(activePresentation?.src||null):reserveSrc
   const framePoster = presentationActive?null:coachVideoPosterPath(src)
   const currentPoster=presentationActive?(openingActive?opening?.poster||presentation?.poster||pinnedPresentation?.poster:presentation?.poster||pinnedPresentation?.poster||opening?.poster):sessionContext?(released?.poster||sessionPoster):framePoster
   // Keep the initial public poster while a verified video covers it. Error
