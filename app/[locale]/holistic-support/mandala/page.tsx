@@ -1,21 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Sparkles } from "lucide-react";
 import { notFound } from "next/navigation";
 import { toPublishedProfessionalSource } from "@/lib/mandala/professional-public-source.mjs";
 import { createPractitionerRepository } from "@/lib/practitioners/repository";
 import { getAppConfig } from "@/lib/app/config";
 
 import { MandalaMeditationClient } from "@/components/mandala-meditation-client";
+import { MandalaVideoGift } from "@/components/mandala-video-gift";
 import { MeditationWriterPreview } from "@/components/meditation-writer-preview";
 import { HolisticSupportMandalaDock } from "@/components/holistic-support-mandala-dock";
+import { MentalicaPhotoMandala } from "@/components/mentalica-photo-mandala";
+import photoStyles from "@/components/mentalica-photo-mandala.module.css";
 import { PublicSiteHeader } from "@/components/public-site-header";
 import { freeMeditationVideos } from "@/data/academy/holistic-support-meditations";
 import { isPublicLocale } from "@/data/academy/catalog";
 import { metadataBaseFor } from "@/data/site-metadata";
 import styles from "@/components/mandala-meditation.module.css";
+import "@/components/mandala-video-goal-refresh.css";
 
-type Props = { params: Promise<{ locale: string }>; searchParams?: Promise<{ pro?: string; master?: string; service?: string }> };
+type Props = { params: Promise<{ locale: string }>; searchParams?: Promise<{ pro?: string; master?: string; service?: string; mode?: string }> };
 
 const meta = {
   en: {
@@ -72,29 +75,35 @@ export default async function MandalaMeditationPage({ params, searchParams }: Pr
     }
   }
   const professionalMode = query?.pro === "1" || Boolean(professionalSource);
-  const promo = {
-    en: { label: "PERSONAL DIAGNOSTIC · FREE", action: "Get a review" },
-    ru: { label: "ЛИЧНАЯ ДИАГНОСТИКА · БЕСПЛАТНО", action: "Получить разбор" },
-    es: { label: "DIAGNÓSTICO PERSONAL · GRATIS", action: "Solicitar análisis" },
-  }[locale];
+  const photoMode = query?.mode === "photo";
+  const giftMode = query?.mode === "gift";
   return (
-    <main className={styles.page} lang={locale} data-mandala-meditation-page>
+    <main className={styles.page} lang={locale} data-mandala-meditation-page
+      data-mandala-mode={giftMode ? "gift" : photoMode ? "photo" : "video"}>
       <div className={styles.siteHeaderWrap}><PublicSiteHeader locale={locale} /></div>
 
-      <MandalaMeditationClient locale={locale} videos={freeMeditationVideos(locale)}
-        professionalSource={professionalSource} professionalMode={professionalMode} />
-      <aside className={styles.slimDiagnostic} data-video-diagnostic-banner aria-label={promo.label}>
-        <Sparkles size={17} aria-hidden="true" />
-        <strong>{promo.label}</strong>
-        <Link href={"/"+locale+"/services/free-situation-review"} prefetch={false}>
-          {promo.action}<ArrowRight size={17} aria-hidden="true" />
+      <nav className={photoStyles.modeNav} aria-label={locale === "ru" ? "Режим мандалы" : locale === "es" ? "Modo mandala" : "Mandala mode"} data-mentalica-studio-mode>
+        <Link href={"/"+locale+"/holistic-support/mandala"} prefetch={false} aria-current={!photoMode && !giftMode ? "page" : undefined}>
+          {locale === "ru" ? "Видео" : locale === "es" ? "Vídeo" : "Video"}
         </Link>
-      </aside>
+        <Link href={"/"+locale+"/holistic-support/mandala?mode=gift"} prefetch={false} aria-current={giftMode ? "page" : undefined}>
+          {locale === "ru" ? "Живая открытка" : locale === "es" ? "Tarjeta viva" : "Personal Video Gift"}
+        </Link>
+        <Link href={"/"+locale+"/holistic-support/mandala?mode=photo"} prefetch={false} aria-current={photoMode ? "page" : undefined}>
+          {locale === "ru" ? "Фотомандалы" : locale === "es" ? "Mandalas de fotos" : "Photo mandalas"}
+        </Link>
+        <Link href={"/"+locale+"/holistic-support/voice-message"} prefetch={false}>
+          {locale === "ru" ? "Голос близкого" : locale === "es" ? "Voz cercana" : "Loved voice"}
+        </Link>
+      </nav>
+      {giftMode ? <MandalaVideoGift locale={locale} /> : photoMode ? <MentalicaPhotoMandala locale={locale} /> :
+        <MandalaMeditationClient locale={locale} videos={freeMeditationVideos(locale)}
+          professionalSource={professionalSource} professionalMode={professionalMode} />}
       {process.env.HH_MEDITATION_WRITER_BRIEF_ENABLED === "true" &&
         (process.env.VERCEL_ENV !== "production" ||
          process.env.HH_MEDITATION_WRITER_PRODUCTION_APPROVED === "true") ?
           <MeditationWriterPreview locale={locale} /> : null}
-      <HolisticSupportMandalaDock locale={locale} />
+      <HolisticSupportMandalaDock locale={locale} photoMode={photoMode} />
     </main>
   );
 }

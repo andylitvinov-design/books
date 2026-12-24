@@ -182,6 +182,79 @@ const runEngine = async ([engine, browserType]) => {
         })));
         assert.ok(goalRects.every(rect=>Math.abs(rect.y-goalRects[0].y)<=2),
           engine+" "+locale+" "+width+" five categories must share one row: "+JSON.stringify(goalRects));
+        const continueButton=quick.locator("[data-video-continue-scenarios]");
+        const generateButton=quick.locator('[data-video-stage-generate="goal"]');
+        const customInput=quick.locator("[data-video-request-after-topic] [data-auto-video-input]");
+        const initialStories=quick.locator("[data-auto-video-story-options] [data-auto-video-option]");
+        await expect(customInput).toBeVisible({timeout:12000});
+        await expect(continueButton).toBeEnabled();
+        await expect(generateButton).toBeVisible();
+        const generateBounds=await generateButton.boundingBox();
+        const personalizeBounds=await continueButton.boundingBox();
+        assert.ok(generateBounds&&personalizeBounds&&
+          generateBounds.width>=44&&generateBounds.height>=44&&
+          personalizeBounds.width>=44&&personalizeBounds.height>=44&&
+          Math.abs(generateBounds.y-personalizeBounds.y)<=2&&
+          generateBounds.x+generateBounds.width<=personalizeBounds.x+2,
+          engine+" "+locale+" "+width+" two Goal buttons must share a row without overlap");
+        assert.equal(await page.locator("[data-mandala-advanced]").isVisible(),false);
+        assert.equal(await page.locator('[class*="voiceStudioLink"]').isVisible(),false);
+        await expect(initialStories.first()).toBeHidden();
+        await expect(quick.locator("[data-video-practice-shortcuts]")).toBeHidden();
+        await expect(quick.locator("[data-video-procedural-options]")).toBeHidden();
+        await expect(page.locator("[data-mentalica-studio-mode]")).toBeHidden();
+        await expect(quick.locator("[data-video-open-photo-mandala]")).toBeVisible();
+        assert.match(await quick.locator("[data-video-open-photo-mandala]").getAttribute("href") || "",
+          /\?mode=photo$/,"Photo Mandala remains accessible without a duplicate tall tab bar");
+        // Fixed bottom dock, page content and Safari-like short viewports:
+        // this checks actual DOM geometry, not just CSS selectors or HTTP 200.
+        const checkFirstScreen=async height=>{
+          await page.setViewportSize({width,height});
+          return page.evaluate(()=>{
+            const rect=selector=>{
+              const el=document.querySelector(selector);
+              if(!el)return null;
+              const b=el.getBoundingClientRect();
+              return {x:b.x,y:b.y,width:b.width,height:b.height,bottom:b.bottom,right:b.right};
+            };
+            const fixedDocks=Array.from(document.querySelectorAll("nav")).flatMap(node=>{
+              const style=getComputedStyle(node),b=node.getBoundingClientRect();
+              return (style.position==="fixed"||style.position==="sticky") &&
+                b.height>=44 && b.y>=innerHeight*0.55 && b.y<innerHeight
+                ?[b.top]:[];
+            });
+            return {height:innerHeight,width:innerWidth,
+              pageWidth:document.documentElement.scrollWidth,
+              hero:rect("[data-video-mandala-hero]"),
+              goals:rect("[data-video-director-goal-controls]"),
+              topic:rect("[data-video-director-topic-controls]"),
+              input:rect("[data-video-request-after-topic] [data-auto-video-input]"),
+              cta:rect("[data-video-continue-scenarios]"),
+              generate:rect('[data-video-stage-generate="goal"]'),
+              visibleBottom:Math.min(innerHeight,...fixedDocks)};
+          });
+        };
+        for(const height of [820,700]){
+          if(height===700 && width!==320 && width!==390)continue;
+          const g=await checkFirstScreen(height);
+          assert.ok(g.hero&&g.goals&&g.topic&&g.input&&g.cta&&g.generate,
+            engine+" "+locale+" "+width+" missing source-backed entry controls");
+          assert.ok(g.pageWidth<=width+2,
+            engine+" "+locale+" "+width+" horizontal overflow: "+JSON.stringify(g));
+          assert.ok(g.hero.width/g.hero.height>1.69&&g.hero.width/g.hero.height<1.87,
+            engine+" "+locale+" "+width+" preview must be true 16:9: "+JSON.stringify(g.hero));
+          assert.ok(g.hero.bottom<g.goals.y&&g.goals.bottom<g.topic.y&&
+            g.topic.bottom<=g.input.y&&g.input.bottom<g.cta.y,
+            engine+" "+locale+" "+width+" compact flow order: "+JSON.stringify(g));
+          assert.ok(g.cta.y>=0&&g.cta.bottom<=g.visibleBottom-6,
+            engine+" "+locale+" "+width+" "+height+"px CTA blocked by dock/below fold: "+JSON.stringify(g));
+          if(locale==="ru"&&width===390&&height===700){
+            mkdirSync("artifacts/mandala-audio",{recursive:true});
+            await page.screenshot({path:"artifacts/mandala-audio/"+engine+"-ru-390-first-screen-700.png",
+              animations:"disabled",timeout:30000});
+          }
+        }
+        if(width===320||width===390)await page.setViewportSize({width,height:820});
         await expect(topicCards.first()).toBeVisible({timeout:10000});
         assert.equal(await topicCards.count(),6,"six subcategories visible on entry");
         await goalCards.nth(1).click();
@@ -193,22 +266,24 @@ const runEngine = async ([engine, browserType]) => {
         assert.equal(await topicCards.nth(2).isDisabled(),true,"third choice is blocked");
         await topicCards.nth(1).click();
         assert.equal(await topicCards.nth(2).isEnabled(),true,"deselecting frees one choice");
-        const initialStories=quick.locator("[data-auto-video-story-options] [data-auto-video-option]");
+        assert.equal(await initialStories.count(),4,"the four licensed choices stay mounted for step 2");
+        await expect(initialStories.first()).toBeHidden();
+        await continueButton.click();
         await expect(initialStories.first()).toBeVisible({timeout:20000});
-        assert.equal(await initialStories.count(),4,"four verified scenario choices are visible before a click");
         await expect(quick.locator("[data-auto-video-confirm]")).toBeVisible();
+        await expect(quick.locator("[data-video-practice-shortcuts]")).toBeVisible();
         const initialAdvanced=quick.locator("[data-video-advanced-toggle]");
         assert.equal(await initialAdvanced.count(),1,"advanced style settings stay reusable in Montage");
         assert.equal(await initialAdvanced.isVisible(),false,
           "old Video-level advanced button is not displayed");
         const topicPanel=quick.locator("[data-auto-video-topic-panel]");
         const recommendations=topicPanel.locator("[data-auto-video-popular-topics]");
-        const customInput=topicPanel.locator("[data-auto-video-input]");
         await expect(recommendations).toBeVisible();
         await expect(customInput).toBeVisible();
         const topicOrder=await Promise.all([recommendations,customInput].map(async node=>
           node.evaluate(el=>el.getBoundingClientRect().top)));
-        assert.ok(topicOrder[1]>topicOrder[0],"popular suggestions must precede manual input");
+        assert.ok(topicOrder[1]>topicOrder[0],
+          "extra suggestions belong to step two; the editable brief stays in the first step");
         const originalShellWidth=await page.evaluate(()=>document.documentElement.scrollWidth);
         assert.ok(originalShellWidth<=width+2,"approved 320-430px first screen must not overflow");
         // Free Help is a real launcher for #2913's existing AI Director; it
@@ -614,14 +689,14 @@ const runEngine = async ([engine, browserType]) => {
           "the right-hand quote and total react to the quality switch");
         await quick.locator('[data-video-quality-option="meditation-smart"]').click();
         assert.match(await quick.locator('[data-video-practice-price="meditation"]').innerText(),/\$4\.90/);
-        assert.equal(await quick.locator("[data-video-quick-generate]").isDisabled(),true,
-          "planned meditation pricing must not enable paid checkout");
+        assert.equal(await quick.locator("[data-video-quick-generate]").isEnabled(),true,
+          "only Ready navigation is available; no paid checkout or video request starts");
         await quick.locator('[data-video-practice-pick="course"]').click();
         assert.equal(await quick.locator('[data-video-practice-details="course"]').isVisible(),true);
         assert.equal(await quick.locator('[data-video-practice-details="meditation"]').isVisible(),false);
         assert.equal(await quick.locator('[data-video-practice-card][data-selected="true"]').count(),1);
-        assert.equal(await quick.locator("[data-video-quick-generate]").isDisabled(),true,
-          "eight sessions cannot be sold before real delivery");
+        assert.equal(await quick.locator("[data-video-quick-generate]").isEnabled(),true,
+          "course selection still requires separate fulfilment; this only opens Ready basic");
         await quick.locator('[data-video-practice-pick="video"]').click();
         assert.equal(await quick.locator('[data-video-practice-details="course"]').isVisible(),false);
         assert.equal(await quick.locator('[data-video-practice-details="video"]').isVisible(),true);
@@ -632,6 +707,16 @@ const runEngine = async ([engine, browserType]) => {
         const firstMaster=await livePreview.locator("video").getAttribute("src");
         assert.ok(firstMaster?.startsWith("/videos/holistic-house/"),
           "same-origin published first-party film master");
+        // Verify presentation in the real Goal film viewport, before the
+        // Canvas controls. No iframe loads before deliberate Play.
+        const ownerIntro=quick.locator('[data-video-therapy-intro="ready"]');
+        if((locale==="ru"||locale==="en")&&await ownerIntro.isVisible()){
+          assert.equal(await page.locator('iframe[src*="youtube-nocookie.com"]').count(),0);
+          await ownerIntro.click();
+          await expect(page.locator('iframe[src*="youtube-nocookie.com/embed/P9Wvo3gEY6U"]')).toHaveCount(1);
+          await page.locator('[data-video-therapy-intro-close]').click();
+          await expect(page.locator("[data-video-preview-toggle]")).toBeVisible();
+        }
         // The owner-approved screen has ONE visible Play, on the central Canvas.
         // Keep the native first-party MP4 mounted for the same renderer, without
         // requiring a tap on its hidden (legacy) miniature UI.
@@ -757,6 +842,18 @@ const runEngine = async ([engine, browserType]) => {
         // and an IN-FLOW price summary (no sticky/fixed layer covering cards).
         await themeDisclosure.locator("summary").click();
         await expect(themeDisclosure).not.toHaveAttribute("open","");
+        // The free-review entry remains in server HTML after the Studio.
+        // Approved mobile Video Studio CSS intentionally hides this extra
+        // marketing banner (no second promo); desktop retains the real CTA.
+        // Test source, real link and mobile hidden state instead of falsely
+        // requiring a second visible iPhone promo.
+        assert.equal(new URL(page.url()).pathname,`/${locale}/holistic-support/mandala`,
+          "editor interactions must not navigate from the canonical Studio");
+        const diagnosticEntry=page.locator("[data-video-diagnostic-banner] a[href$='/services/free-situation-review']");
+        await expect(diagnosticEntry,"original same-site free-review destination must remain mounted")
+          .toHaveCount(1);
+        await expect(diagnosticEntry,"approved iPhone Studio does not display a duplicate marketing banner")
+          .toBeHidden();
         const layout=await page.evaluate(()=>{
           const root=document.querySelector("[data-video-quick-builder]");
           const header=root?.querySelector("[data-video-mandala-hero]");
@@ -775,9 +872,10 @@ const runEngine = async ([engine, browserType]) => {
             orderPosition:order?getComputedStyle(order).position:null,
             extras:!!extras,diagnosticVisible:diagnostic?
               getComputedStyle(diagnostic).display!=="none":false,
-            diagnosticTop:box(diagnostic)?.top,studioBottom:box(root)?.bottom};
+            diagnosticAfterStudio:Boolean(root && diagnostic &&
+              (root.compareDocumentPosition(diagnostic)&Node.DOCUMENT_POSITION_FOLLOWING))};
         });
-        assert.ok(layout.hero<=260 && layout.hero>=155,
+        assert.ok(layout.hero<=260 && layout.hero>=140,
           engine+" "+locale+" "+width+"px approved widescreen mock hero height "+JSON.stringify(layout));
         assert.ok(layout.brand>=40 && layout.brand<=75,
           engine+" "+locale+" "+width+"px compact brand "+JSON.stringify(layout));
@@ -786,10 +884,8 @@ const runEngine = async ([engine, browserType]) => {
         assert.equal(layout.secondaryHeaderVisible,false,"no second banner hero on mobile");
         assert.equal(layout.orderPosition,"static", "mobile Create must not cover cards");
         assert.ok(layout.extras,"additional settings remain discoverable");
-        assert.equal(layout.diagnosticVisible,true,
-          "the free diagnostic CTA remains visible below the Video Studio");
-        assert.ok(layout.diagnosticTop>=layout.studioBottom-1,
-          "the diagnostic CTA must follow—not precede—the editor: "+JSON.stringify(layout));
+        assert.equal(layout.diagnosticVisible,false,
+          "the approved Video Studio first screen has no unsolicited marketing banner");
         const heroPlay=quick.locator("[data-video-quick-hero-play]");
         assert.equal(await heroPlay.count(),1);
         assert.equal(await heroPlay.isVisible(),false);
@@ -898,10 +994,47 @@ const runEngine = async ([engine, browserType]) => {
           await captureSyntheticOverview(page,effects,
             process.env.HH_HYPNO_SCREENSHOT_DIR+"/"+engine+"-"+locale+"-"+width+"-third-workspace.png");
         }
+        await workspaceQuick.locator('[data-video-quick-control="phrases"]').click();
+        await page.locator('[data-video-ideas-tab="concept"]').click();
+        const conceptPanel=page.locator("[data-video-ideas-concept-panel]");
+        await expect(conceptPanel).toBeVisible({timeout:15000});
+        await expect(conceptPanel.locator("[data-video-concept-approve]")).toBeVisible();
         await workspaceQuick.locator('[data-video-quick-control="editor"]').click();
+        await page.locator('[data-video-montage-tab="effects"]').click();
+        await expect(page.locator("[data-video-montage-living-hero]")).toBeVisible();
+        await page.evaluate(()=>window.scrollTo(0,0));
+        const photoFold=await page.evaluate(()=>{
+          const rect=selector=>document.querySelector(selector)?.getBoundingClientRect().toJSON();
+          return {hero:rect("[data-video-montage-living-hero]"),steps:rect("[data-video-montage-progress]"),
+            upload:rect("[data-video-montage-photo-upload]"),choices:rect("[data-video-montage-photo-options]"),
+            library:rect("[data-video-montage-avatar-library]"),next:rect('[data-video-montage-next="audio"]'),
+            dock:rect("[data-mandala-support-bottom-nav]"),viewport:innerHeight,
+            scrollWidth:document.documentElement.scrollWidth,width:document.documentElement.clientWidth};
+        });
+        assert.ok(photoFold.hero&&photoFold.steps&&photoFold.upload&&photoFold.choices&&photoFold.library&&photoFold.next,
+          "living-photo elements must all render");
+        assert.ok(photoFold.hero.bottom<=photoFold.steps.top+2&&photoFold.library.top>=photoFold.upload.bottom-2&&
+          photoFold.choices.top>=photoFold.library.bottom-2&&
+          photoFold.next.top>=photoFold.choices.bottom-2&&photoFold.scrollWidth<=photoFold.width+2,
+          engine+" "+locale+" "+width+" Montage photo hierarchy/overflow: "+JSON.stringify(photoFold));
+        await expect(page.locator("[data-video-montage-photo-choice]")).toHaveCount(2);
+        assert.ok(photoFold.next.bottom<=Math.min(photoFold.viewport,photoFold.dock?.top??photoFold.viewport)+2,
+          engine+" "+locale+" "+width+" Montage CTA below fold/dock: "+JSON.stringify(photoFold));
+        if(width===390){
+          mkdirSync("artifacts/mandala-audio",{recursive:true});
+          await page.screenshot({path:"artifacts/mandala-audio/"+engine+"-"+locale+"-390-montage-photo-fold.png",fullPage:false,animations:"disabled"});
+        }
+        await page.locator('[data-video-montage-tab="settings"]').click();
+        const conceptTextTools=page.locator("[data-video-concept-text-tools]");
+        if(!(await conceptTextTools.evaluate(node=>node.open)))
+          await conceptTextTools.locator(":scope > summary").click();
+        const conceptScript=page.locator("[data-video-editor-scenario]");
+        if(!(await conceptScript.evaluate(node=>node.open)))
+          await conceptScript.locator(":scope > summary").click();
+        await expect(page.locator('[data-video-montage-script]')).toBeVisible();
+        await page.locator('[data-video-montage-tab="settings"]').click();
         const montageStyleSettings=page.locator('[data-video-editor-style-settings]');
         await expect(montageStyleSettings).toBeVisible({timeout:15000});
-        await expect(page.locator('[data-video-montage-script]')).toBeVisible();
         if(!(await montageStyleSettings.evaluate(node=>node.open)))
           await montageStyleSettings.locator(":scope > summary").click();
         await expect(page.locator('[data-video-duration="30"]')).toBeVisible({timeout:15000});
@@ -978,24 +1111,20 @@ const runEngine = async ([engine, browserType]) => {
           "the owner-approved mock keeps one short editorial line on top of the real video");
         assert.equal(await hero.locator("[data-video-preview-toggle]").count(),1,
           "one prominent central Canvas Play/Pause remains");
-        // The client Canvas is not an informational YouTube player.
-        const introDock=page.locator("[data-video-therapy-info]");
-        assert.equal(await hero.locator("[data-video-therapy-intro]").count(),0,
-          "published YouTube must not cover the live creative video frame");
-        assert.equal(await introDock.count(),locale==="es"?0:1,
-          "only locales with a verified destination receive a separate introduction");
-        assert.equal(await introDock.locator('[data-video-therapy-intro="ready"]').count(),locale==="ru"?1:0,
-          "RU presentation stays within the Practices workspace");
-        assert.equal(await introDock.locator('[data-video-therapy-intro="english-channel"]').count(),locale==="en"?1:0,
-          "EN links to its own verified channel, not the RU soundtrack");
-        const youtubeLink=introDock.locator('[data-video-therapy-youtube]');
-        assert.equal(await youtubeLink.count(),locale==="es"?0:1);
-        if(locale==="ru")assert.equal(await youtubeLink.getAttribute("href"),
-          "https://www.youtube.com/watch?v=P9Wvo3gEY6U");
-        if(locale==="en")assert.equal(await youtubeLink.getAttribute("href"),
-          "https://www.youtube.com/@aatapro/videos");
-        assert.equal(await introDock.locator("iframe").count(),0,
-          "no remote YouTube iframe before a deliberate visitor interaction");
+        // This production page has Intro + My beside the ONE 16:9 player.
+        // Reopening Intro must mount a RU-only iframe after the visitor clicks.
+        const introRail=quick.locator('[data-video-intro-info]');
+        await expect(introRail).toBeVisible();
+        assert.equal(await hero.locator('iframe[src*="youtube-nocookie.com"]').count(),0);
+        if(locale==="ru"||locale==="en"){
+          await introRail.click();
+          await expect(hero.locator('iframe[src*="youtube-nocookie.com/embed/P9Wvo3gEY6U"]')).toHaveCount(1);
+          await hero.locator('[data-video-therapy-intro-close]').click();
+          await expect(hero.locator('[data-video-preview-toggle]')).toBeVisible();
+        }
+        assert.equal(await page.locator("[data-video-therapy-info]").count(),0,
+          "leaving Intro restores the original Canvas inside one player");
+        assert.equal(await hero.locator('iframe[src*="youtube-nocookie.com"]').count(),0);
         assert.equal(await hero.locator("button").count(),1,
           "central Canvas Play remains the only creative hero control");
         assert.equal(await hero.getAttribute("data-hero-promo"),"false",
@@ -1203,39 +1332,48 @@ const runEngine = async ([engine, browserType]) => {
           assert.equal(await page.locator("[data-video-template]").count(),4,id+" template quartet");
         }
         await page.locator('[data-video-theme="money"]').click();
-        await page.locator("[data-mandala-advanced] > summary").click();
-        const preset = page.locator('[data-mandala-preset="star"]');
-        await preset.click();
-        assert.equal(await page.locator("[data-selected-mandala]").getAttribute("data-selected-mandala"), "star");
-        assert.equal(await preset.getAttribute("aria-pressed"), "true");
-
-        await page.locator("#mandala-intention").fill("Calm & confidence");
+        // The video page ends with two actions, with no legacy Voice/Mandala
+        // panel visible beneath. Synthetic local photo is still handled by
+        // the single real video editor and requires explicit export consent.
+        assert.equal(await page.locator("[data-mandala-advanced]").isVisible(),false);
         await page.locator("#mandala-photo").setInputFiles({
           name: "local-private-test.png",
           mimeType: "image/png",
           buffer: PNG,
         });
-        await page.locator('img[src^="blob:"]').first().waitFor({ state: "attached", timeout: 10000 });
-        await page.waitForFunction(() => {
-          const photo = document.querySelector('img[src^="blob:"]');
-          return photo && photo.complete && photo.naturalWidth > 0;
-        }, undefined, { timeout: 15000 });
-        assert.deepEqual(uploaded, [], engine + " synthetic photo must not be uploaded");
+        await page.locator('img[src^="blob:"]').first().waitFor({state:"attached",timeout:10000});
+        await page.waitForFunction(()=>{
+          const photo=document.querySelector('img[src^="blob:"]');
+          return photo&&photo.complete&&photo.naturalWidth>0;
+        },undefined,{timeout:15000});
+        assert.deepEqual(uploaded,[],engine+" synthetic photo must not be uploaded");
         await page.waitForFunction(()=>document.querySelector("[data-video-photo-enabled]")?.checked===true,
           undefined,{timeout:10000});
         assert.equal(await page.locator("[data-video-photo-consent]").isChecked(),false,
-          "selecting a photo must not imply permission to export it");
-
-        const downloadLink = page.locator('a[download="holistic-house-mandala.png"]');
-        await downloadLink.waitFor({ state: "visible", timeout: 30000 });
-        const [download] = await Promise.all([
-          page.waitForEvent("download", { timeout: 20000 }),
-          downloadLink.click(),
-        ]);
-        assert.equal(download.suggestedFilename(), "holistic-house-mandala.png");
-        const png = await bufferFromStream(await download.createReadStream());
-        assert.deepEqual(png.subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
-        assert.ok(png.length > 2000, engine + " PNG must include composed illustration and photo");
+          "selecting a photo must not imply export permission");
+        // One real browser case verifies the already-independent photo mode.
+        if(engine==="webkit"&&locale==="en"&&width===390){
+          const photoPage=await context.newPage();
+          try{
+            const photoResponse=await photoPage.goto(url+"?mode=photo",
+              {waitUntil:"domcontentloaded",timeout:90000});
+            assert.equal(photoResponse?.status(),200);
+            await expect(photoPage.locator("[data-mentalica-photo-mandala]")).toBeVisible();
+            await expect(photoPage.locator("[data-photo-mandala-stage]")).toBeVisible();
+            // The existing Photo constructor owns PNG export. Verify actual
+            // bytes here instead of reopening its obsolete Video-page footer.
+            const [photoDownload]=await Promise.all([
+              photoPage.waitForEvent("download",{timeout:30000}),
+              photoPage.locator("[data-mentalica-photo-mandala] [class*='actionRow']")
+                .first().locator("button").first().click(),
+            ]);
+            assert.match(photoDownload.suggestedFilename(),/mandala\.png$/);
+            const png=await bufferFromStream(await photoDownload.createReadStream());
+            assert.deepEqual(png.subarray(0, 8),
+              Buffer.from([137,80,78,71,13,10,26,10]),"dedicated Photo Mandala exports real PNG");
+            assert.ok(png.length>2000,"photo mandala PNG contains rendered illustration");
+          }finally{await photoPage.close();}
+        }
 
         const moneySelector = page.locator("[data-mandala-money-effects]");
         await moneySelector.waitFor({ state: "visible", timeout: 15000 });
@@ -2078,32 +2216,10 @@ const runEngine = async ([engine, browserType]) => {
           if(oldTheme)await page.locator('[data-video-quick-theme="'+oldTheme+'"]').click();
         }
 
-        const focus = page.locator("button[aria-pressed][class*='focusButton']");
-        await focus.click();
-        try {
-          await page.waitForFunction(() =>
-            document.querySelector("[data-mandala-focus]")?.getAttribute("data-mandala-focus") === "true",
-            undefined, {timeout:12000});
-        } catch {
-          const diagnostic=await page.evaluate(()=>{
-            const button=document.querySelector("button[class*='focusButton']");
-            const wrapper=document.querySelector("[data-mandala-focus]");
-            const advanced=document.querySelector("[data-mandala-advanced]");
-            return {buttonPressed:button?.getAttribute("aria-pressed"),focus:wrapper?.getAttribute("data-mandala-focus"),
-              advancedOpen:advanced?.hasAttribute("open"),buttonVisible:Boolean(button?.getBoundingClientRect().width)};
-          });
-          throw new Error(engine+" "+locale+" "+width+"px focus transition failed: "+JSON.stringify(diagnostic));
-        }
-        assert.equal(await page.locator("[data-mandala-focus]").getAttribute("data-mandala-focus"), "true");
-        const poster = page.locator(".academy-video-poster");
-        assert.equal(await page.locator('iframe[src*="youtube-nocookie.com/embed/"]').count(), 0);
-        await poster.click();
-        await page.locator('iframe[src*="youtube-nocookie.com/embed/"]').waitFor({ state: "attached", timeout: 15000 });
-        await page.keyboard.press("Escape");
-        await page.waitForFunction(() =>
-          document.querySelector("[data-mandala-focus]")?.getAttribute("data-mandala-focus")==="false",
-          undefined,{timeout:12000});
-        assert.equal(await page.locator("[data-mandala-focus]").getAttribute("data-mandala-focus"), "false");
+        // Legacy meditation focus controls cannot overlay the Video Studio
+        // Goal. Their photo constructor lives at ?mode=photo.
+        assert.equal(await page.locator("[data-mandala-advanced]").isVisible(),false);
+        assert.equal(await page.locator('[class*="focusButton"]').isVisible(),false);
 
         // Owner's iPhone regression: a single, functional Support dock is
         // shared with the local video editor, never a second legacy nav.
@@ -2159,17 +2275,20 @@ const runEngine = async ([engine, browserType]) => {
             "workspace taps must not navigate to a legacy hash");
           const geometry=await page.evaluate(activeId=>{
             const nav=document.querySelector("[data-video-quick-controls]")?.getBoundingClientRect();
+            const hero=document.querySelector("[data-video-mandala-hero]")?.getBoundingClientRect();
             const pane=(activeId==="editor"&&window.innerWidth<=759
               ?document.querySelector("[data-video-editor-scenario]")
               :document.querySelector("[data-video-workspace-heading]")?.getClientRects().length
                 ?document.querySelector("[data-video-workspace-heading]")
                 :document.querySelector('[data-video-quick-section="1"]'))?.getBoundingClientRect();
-            return {navBottom:nav?.bottom,paneTop:pane?.top,width:document.documentElement.scrollWidth,
+            return {navBottom:nav?.bottom,heroTop:hero?.top,heroBottom:hero?.bottom,
+              paneTop:pane?.top,width:document.documentElement.scrollWidth,
               viewport:document.documentElement.clientWidth};
           },id);
-          assert.ok(geometry.paneTop>geometry.navBottom &&
-            geometry.paneTop-geometry.navBottom<130,
-            engine+" "+locale+" "+width+" workspace immediately below video "+id+" "+JSON.stringify(geometry));
+          assert.ok(geometry.heroTop>=geometry.navBottom-2 &&
+            geometry.heroTop-geometry.navBottom<32 &&
+            geometry.paneTop>=geometry.heroBottom-3,
+            engine+" "+locale+" "+width+" tabs → shared video → workspace "+id+" "+JSON.stringify(geometry));
           assert.ok(geometry.width<=geometry.viewport+2,
             engine+" "+locale+" "+width+" workspace horizontal overflow "+id);
         }
@@ -2182,6 +2301,12 @@ const runEngine = async ([engine, browserType]) => {
         await workspaceNav.locator('[data-video-quick-control="pro"]').click();
         await expect(page.locator('[data-video-quick-builder] [data-video-cover-options]')).toBeVisible();
         await workspaceNav.locator('[data-video-quick-control="editor"]').click();
+        const conceptText=page.locator('[data-video-concept-text-tools]');
+        if(!(await conceptText.evaluate(node=>node.open)))
+          await conceptText.locator(':scope > summary').click();
+        const scriptPanel=page.locator('[data-video-editor-scenario]');
+        if(!(await scriptPanel.evaluate(node=>node.open)))
+          await scriptPanel.locator(':scope > summary').click();
         if(width<=430){
           const layout=await page.evaluate(()=>{
             const rect=q=>{const r=document.querySelector(q)?.getBoundingClientRect();
@@ -2194,10 +2319,12 @@ const runEngine = async ([engine, browserType]) => {
               viewport:document.documentElement.clientWidth};
           });
           assert.ok(layout.nav&&layout.script&&layout.hero&&layout.toolbar&&layout.export&&
-            layout.tabsOneRow&&layout.script.top>=layout.nav.bottom-2&&
-            layout.hero.top>=layout.script.bottom-2&&layout.nav.width<=layout.viewport,
+            layout.tabsOneRow&&layout.hero.top>=layout.nav.bottom-2&&
+            layout.hero.top-layout.nav.bottom<32&&
+            layout.script.top>=layout.hero.bottom-2&&layout.nav.width<=layout.viewport,
             engine+" "+locale+" "+width+" iPhone Montage composition: "+JSON.stringify(layout));
         }
+        await page.locator('[data-video-montage-tab="settings"]').click();
         const styleDetails=page.locator("[data-video-editor-style-settings]");
         if(!(await styleDetails.evaluate(node=>node.open)))
           await styleDetails.locator(":scope > summary").click();
@@ -2325,17 +2452,46 @@ const runEngine = async ([engine, browserType]) => {
           assert.deepEqual(await page.locator("[data-free-film-source]").evaluateAll(
             nodes=>nodes.map(node=>node.getAttribute("data-free-film-source"))),selectedSources);
           await workspaceNav.locator('[data-video-quick-control="editor"]').click();
+          // A real user-triggered local encoder produces a Blob, but anonymous
+          // downloads remain sign-in-gated. Capture only test-owned Blob bytes.
+          await page.evaluate(()=>{
+            const create=URL.createObjectURL.bind(URL);
+            const files=new Map();
+            window.__hhMontageTestBlobs=files;
+            URL.createObjectURL=blob=>{
+              const url=create(blob);
+              if(blob instanceof Blob&&blob.type.startsWith("video/"))files.set(url,blob);
+              return url;
+            };
+          });
           const createMontage=page.locator('[data-video-quick-generate]');
           await expect(createMontage).toBeEnabled({timeout:60000});
           await createMontage.click();
-          const saveMontage=page.locator('[data-mandala-video-download]');
-          await saveMontage.waitFor({state:"visible",timeout:90000});
+          const readyMontage=page.locator('[data-video-ready]');
+          await expect(readyMontage).toHaveAttribute('data-ready-state','choose');
+          const readyGenerate=readyMontage.locator('[data-ready-generate]');
+          await expect(readyGenerate).toBeEnabled({timeout:20000});
+          await readyGenerate.click();
+          await expect(readyMontage).toHaveAttribute('data-ready-state','complete',{timeout:90000});
+          await expect(readyMontage.locator('[data-ready-save]')).toBeVisible();
           assert.equal(await page.locator('[data-video-result]').getAttribute('data-video-result-mode'),
             'rendered',"a catalog source is not a personalized montage");
-          const [montageDownload]=await Promise.all([
-            page.waitForEvent('download',{timeout:25000}),saveMontage.click()]);
-          const montageBytes=await bufferFromStream(await montageDownload.createReadStream());
-          assert.ok(montageBytes.length>20000,"montage download must contain encoded media");
+          const movieBase64=await page.evaluate(async()=>{
+            const video=document.querySelector('[data-video-ready] video');
+            if(!(video instanceof HTMLVideoElement))throw Error('MONTAGE_READY_VIDEO_MISSING');
+            const blob=window.__hhMontageTestBlobs?.get(video.currentSrc)||
+              window.__hhMontageTestBlobs?.get(video.getAttribute('src'));
+            if(!(blob instanceof Blob))throw Error('MONTAGE_REAL_BLOB_MISSING');
+            const dataUrl=await new Promise((resolve,reject)=>{
+              const reader=new FileReader();
+              reader.onerror=()=>reject(Error('MONTAGE_REAL_BLOB_READ_FAILED'));
+              reader.onload=()=>resolve(reader.result);
+              reader.readAsDataURL(blob);
+            });
+            return String(dataUrl).split(',')[1];
+          });
+          const montageBytes=Buffer.from(movieBase64,'base64');
+          assert.ok(montageBytes.length>20000,"Ready-rendered montage contains actual encoded media");
           const mediaDir=mkdtempSync(join(tmpdir(),'hh-montage-'));
           try {
             const file=join(mediaDir,'montage');

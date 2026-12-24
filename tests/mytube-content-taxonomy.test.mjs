@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {listMyTubeScenarioMotifs,auditMyTubeCreativeChoices} from "../lib/mandala/mytube-creative-choices.mjs";
 import {
   auditMyTubeTaxonomy, MYTUBE_TAXONOMY_COUNTS, listMyTubeCategories,
   listMyTubeSubcategories, listMyTubeTopics, listMyTubeScenarios,
@@ -13,6 +14,26 @@ test("agreed MyTube taxonomy is exactly 4 × 4 × 4 × 4", () => {
   assert.equal(MYTUBE_TAXONOMY_COUNTS.totalScenarios, 256);
   assert.deepEqual(audit.uniqueScenarioTitles, {ru: 256, en: 256, es: 256});
   assert.deepEqual(audit.uniqueScenarioOutlines, {ru: 256, en: 256, es: 256});
+});
+
+test("the four approved global axes own exactly 16 non-overlapping subcategories and 64 topics",()=>{
+ const expected={en:["Ease Stress & Restore Energy","Improve Love & Relationships","Money, Success & Self-Esteem","Personal & Business Growth"],
+ ru:["Снизить стресс и восстановить энергию","Улучшить любовь и отношения","Деньги, успех и самооценка","Личностный и бизнес-рост"],
+ es:["Aliviar el estrés y recuperar energía","Mejorar el amor y las relaciones","Dinero, éxito y autoestima","Crecimiento personal y empresarial"]};
+ const grouping={"stress-anxiety":["stress-burnout","anxiety-fears","stress-fatigue","vital-energy"],"love-relationships":["loneliness-breakups","finding-love","couple-relationships","intimacy-family"],"goals-money":["money-abundance","goal-achievement","confidence-calm","body-health"],"energy-confidence":["purpose-development","business-career","psychological-trauma","depression-apathy"]};
+ for(const locale of ["en","ru","es"]){
+  assert.deepEqual(listMyTubeCategories(locale).map(row=>row.id),Object.keys(grouping));
+  assert.deepEqual(listMyTubeCategories(locale).map(row=>row.label),expected[locale]);
+ }
+ const actual=new Set();
+ for(const [categoryId,ids] of Object.entries(grouping)){
+  assert.deepEqual(listMyTubeSubcategories(categoryId,"en").map(sub=>sub.id),ids);
+  for(const sub of ids)for(const topic of listMyTubeTopics(categoryId,sub,"en")){
+   assert.ok(!actual.has(topic.id),"no topic appears in two axes");
+   actual.add(topic.id);
+  }
+ }
+ assert.equal(actual.size,64);
 });
 
 test("all labels and choice hints are localized in RU, EN and ES", () => {
@@ -51,7 +72,7 @@ test("localized search seeds resolve to one canonical topic", () => {
     categoryId: "stress-anxiety", subcategoryId: "anxiety-fears", topicId: "panic-attacks",
   });
   assert.deepEqual(resolveMyTubeTopic("baja autoestima", "es"), {
-    categoryId: "energy-confidence", subcategoryId: "confidence-calm", topicId: "low-self-esteem",
+    categoryId: "goals-money", subcategoryId: "confidence-calm", topicId: "low-self-esteem",
   });
   assert.equal(resolveMyTubeTopic("ambiguous partial", "en"), null);
   assert.equal(getMyTubeTopic("missing"), null);
@@ -98,4 +119,49 @@ test("every localized topic has four different original four-beat storyboards", 
   assert.deepEqual(listMyTubeScenarios("anxiety-no-reason", "ru").map(s => s.label), [
     "Облако без объяснения", "Сигнал без сообщения", "Ориентир без причины", "Можно попросить помощи",
   ]);
+});
+
+
+test("every one of the 256 scenarios has its own meaningful five-motif composition",()=>{
+  const audit=auditMyTubeCreativeChoices();
+  assert.equal(audit.ok,true,audit.errors.join("\n"));
+  assert.deepEqual(audit.mappingDiversity,{ordered:256,unordered:256});
+  assert.deepEqual(audit.counts,{scenarios:256,motifs:46,styles:10,suggestions:1280});
+  const mapping=new Map();
+  for(const category of listMyTubeCategories("en")){
+    for(const sub of listMyTubeSubcategories(category.id,"en")){
+      for(const topic of listMyTubeTopics(category.id,sub.id,"en")){
+        for(const scenario of listMyTubeScenarios(topic.id,"en")){
+          const choices=listMyTubeScenarioMotifs(scenario.id,"en");
+          assert.equal(choices.length,5,scenario.id);
+          assert.equal(new Set(choices.map(item=>item.id)).size,5,scenario.id);
+          assert.ok(choices.every(item=>item.label&&item.meaning));
+          const ids=choices.map(item=>item.id);
+          mapping.set(scenario.id,ids);
+          for(const locale of ["ru","es"])
+            assert.deepEqual(listMyTubeScenarioMotifs(scenario.id,locale).map(item=>item.id),ids);
+        }
+      }
+    }
+  }
+  assert.equal(mapping.size,256);
+  assert.equal(new Set([...mapping.values()].map(a=>a.join("|"))).size,256);
+  assert.equal(new Set([...mapping.values()].map(a=>[...a].sort().join("|"))).size,256);
+  // The literal image in the title takes priority; themes and arc remain represented.
+  assert.equal(mapping.get("life-purpose-s1")[0],"compass");
+  assert.equal(mapping.get("life-purpose-s2")[0],"fire");
+  assert.equal(mapping.get("stress-relief-s1")[0],"rain");
+  assert.equal(mapping.get("stress-relief-s3")[0],"hands");
+  assert.equal(mapping.get("income-growth-s4")[0],"stream");
+  assert.ok(mapping.get("low-energy-s2").includes("nest"));
+  assert.notDeepEqual(mapping.get("life-purpose-s1"),mapping.get("finding-self-s1"));
+});
+
+test("scenario motif expansion stays editorial and must not change plot or footage rights",()=>{
+  const unknown=listMyTubeScenarioMotifs("invented-scenario","ru");
+  assert.deepEqual(unknown,[]);
+  const one=listMyTubeScenarioMotifs("panic-attacks-s1","ru");
+  assert.ok(one.every(m=>m.status==="editorial_symbol_not_verified_footage"));
+  assert.ok(one.every(m=>m.recommended=== (m.rank===1)));
+  assert.equal(listMyTubeScenarios("panic-attacks","ru").length,4);
 });

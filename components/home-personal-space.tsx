@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useDocumentPathname } from "./document-pathname";
 import { ArrowRight, BookOpen, BriefcaseBusiness, ChevronDown, ClipboardList, FileText, GraduationCap, Heart, LockKeyhole, MessageCircle, Sparkles, Target, UserRound, Users, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { appFetch } from "@/lib/app/client-fetch";
@@ -107,16 +107,16 @@ function cabinetBase(locale: PublicLocale) { return "/" + (locale === "ru" ? "ru
 function nextHref(summary: HomeSpaceSummary, locale: PublicLocale) {
   const root = cabinetBase(locale);
   if (summary.next === "onboarding") return root + "/portrait";
-  if (summary.next === "report") return root + "/portrait#personal-reports";
+  if (summary.next === "report") return root + "/portrait?space=reports#personal-reports";
   if (summary.next === "course" && summary.courseId) return root + "/course?courseId=" + encodeURIComponent(summary.courseId);
-  if (summary.next === "growth") return root + "/portfolio#hh-development-program";
+  if (summary.next === "growth") return root + "/portrait?space=path#hh-development-program";
   return root + "/tests";
 }
 
 export function HomePersonalSpaceProvider({ locale, children }: { locale: PublicLocale; children: ReactNode }) {
   // The Next.js root layout persists across client-side navigation. Select the
   // live route locale rather than keeping the language of the original page.
-  const pathname = usePathname();
+  const pathname = useDocumentPathname();
   const activeLocale: PublicLocale = pathname === "/" || /^\/en(?:\/|$)/.test(pathname) ? "en"
     : /^\/ru(?:\/|$)/.test(pathname) ? "ru"
     : /^\/es(?:\/|$)/.test(pathname) ? "es" : locale;
@@ -187,7 +187,8 @@ export function HomePersonalSpaceProvider({ locale, children }: { locale: Public
       requestRef.current?.abort();
       setSummary(null);
       setPhase("idle");
-      void load();
+      // Back/forward cache restoration alone is not consent for a private account query.
+      if (dialogRef.current?.open) void load();
     };
     window.addEventListener("pageshow", restore);
     return () => {
@@ -245,9 +246,9 @@ export function HomePersonalSpaceProvider({ locale, children }: { locale: Public
   const root = cabinetBase(activeLocale);
   const personalActions = [
     { id: "profile", href: root + "/portrait", label: t.profile, Icon: UserRound },
-    { id: "plan", href: root + "/portfolio#hh-development-program", label: t.plan, Icon: Target },
+    { id: "plan", href: root + "/portrait?space=path#hh-development-program", label: t.plan, Icon: Target },
     { id: "tests", href: root + "/tests", label: t.tests, Icon: ClipboardList },
-    { id: "reports", href: root + "/portrait#personal-reports", label: t.reports, Icon: FileText },
+    { id: "reports", href: root + "/portrait?space=reports#personal-reports", label: t.reports, Icon: FileText },
     { id: "courses", href: root + "/course?view=courses", label: t.courses, Icon: BookOpen },
   ];
   const masterActions = [
@@ -309,7 +310,7 @@ export function HomePersonalSpaceProvider({ locale, children }: { locale: Public
                     <Link href={root + "/portrait"} data-space-link="profile" prefetch={false} onClick={closePanel}>
                       <UserRound size={16} aria-hidden="true" /><span>{t.profile}</span><ArrowRight size={14} aria-hidden="true" />
                     </Link>
-                    <Link href={root + "/portfolio#hh-development-program"} data-space-link="plan" prefetch={false} onClick={closePanel}>
+                    <Link href={root + "/portrait?space=path#hh-development-program"} data-space-link="plan" prefetch={false} onClick={closePanel}>
                       <Target size={16} aria-hidden="true" /><span>{t.plan}</span><ArrowRight size={14} aria-hidden="true" />
                     </Link>
                     <Link href={"/" + activeLocale + "/client/tests"} prefetch={false} onClick={closePanel}>

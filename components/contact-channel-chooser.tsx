@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronDown, MessageCircle, Send, ShoppingBag } from "lucide-react";
@@ -15,7 +15,10 @@ import { telegramEnquiryUrlFromWhatsApp } from "@/lib/whatsapp-enquiry";
 import { readOrganicEventReferral, withOrganicEventReferral } from "@/lib/organic-event-referrals";
 import { readPaidAdReferral, withPaidAdReferral } from "@/lib/paid-ad-referrals";
 import { RECEIPT_SESSION_KEY } from "@/lib/practitioners/enquiry-receipt.mjs";
+import { startBookingStatusRequest } from "@/lib/browser/optional-document-json-get.js";
 import styles from "./contact-channel-chooser.module.css";
+import {MandatoryMessengerActions} from "@/components/mandatory-messenger-actions";
+import {websiteMessengerOnlyUi} from "@/lib/crm/website-messenger-only.mjs";
 
 type AcquisitionEvent = (typeof ACQUISITION_EVENTS)[number] | PublicAnalyticsEvent;
 type SavedEnquiry = { referenceCode: string; saved: true };
@@ -51,7 +54,7 @@ const copy = {
     quickConsent: "Check the box to request one personal reply. No marketing, charge or confirmed booking.",
     compactConsent: "I agree to a personal reply about this request only. No marketing.",
     compactPhoneLabel: "Phone number", compactPhoneError: "Enter your international phone number.",
-    compactSaved: "Request saved. Review the message and tap Send in your chat.",
+    compactSaved: "Request saved. A messenger message is optional.", compactSave: "Save request without a messenger",
     compactHandoff: "Chat did not open automatically. Use a button below.",
     expressQuestion: "What would you like to explore? (optional)",
     expressHint: "One or two sentences. Please avoid medical records, symptoms, or test results.",
@@ -88,7 +91,7 @@ const copy = {
     quickConsent: "Отметьте согласие выше, чтобы получить личный ответ. Без рекламы, оплаты и автоматической записи.",
     compactConsent: "Согласен(на) на личный ответ по заявке. Без рекламы.",
     compactPhoneLabel: "Номер телефона", compactPhoneError: "Введите номер телефона с кодом страны.",
-    compactSaved: "Заявка сохранена. Проверьте сообщение и нажмите «Отправить» в чате.",
+    compactSaved: "Заявка сохранена. Писать в мессенджер необязательно.", compactSave: "Сохранить заявку без мессенджера",
     compactHandoff: "Чат не открылся автоматически. Нажмите кнопку ниже.",
     expressQuestion: "В чём суть вашего вопроса? (необязательно)",
     expressHint: "Одно-два предложения. Не указывайте симптомы, анализы и результаты тестов.",
@@ -125,7 +128,7 @@ const copy = {
     quickConsent: "Marca la casilla para solicitar una respuesta personal. Sin publicidad, cobro ni reserva confirmada.",
     compactConsent: "Acepto recibir una respuesta personal sobre esta solicitud. Sin publicidad.",
     compactPhoneLabel: "Número de teléfono", compactPhoneError: "Introduce tu teléfono con prefijo internacional.",
-    compactSaved: "Solicitud guardada. Revisa el mensaje y pulsa Enviar en el chat.",
+    compactSaved: "Solicitud guardada. La mensajería es opcional.", compactSave: "Guardar solicitud sin mensajería",
     compactHandoff: "El chat no se abrió. Usa un botón de abajo.",
     expressQuestion: "¿Cuál es tu consulta? (opcional)",
     expressHint: "Una o dos frases. Evita síntomas, informes médicos y resultados de pruebas.",
@@ -137,6 +140,8 @@ const copy = {
 type Props = {
   locale: PublicLocale;
   whatsappUrl: string;
+  /** Explicit first-party course/service message URL, bypassing the unrelated diagnostic bot. */
+  telegramEnquiryUrl?: string;
   className?: string;
   label?: string;
   event?: AcquisitionEvent;
@@ -155,6 +160,8 @@ type Props = {
   bookingSku?: "express-consultation-30" | "personal-session-60";
   /** Keep the original request button but reveal the compact phone-only form. */
   compactTrigger?: boolean;
+  /** Services-only two-channel inline expansion, without the large sheet. */
+  compactMessenger?: boolean;
   /** Keep the verified receipt in place so the visitor can select a messenger after saving. */
   stayAfterSave?: boolean;
   resetKey?: string;
@@ -167,8 +174,8 @@ type Props = {
 
 /** Anonymous first-party lead save, followed by an explicit client-initiated messenger handoff. */
 export function ContactChannelChooser({
-  locale, whatsappUrl, className, label, event = "contact_click", analyticsEvent,
-  onChannelClick, onSaved, attributes, id, quick = false, cartContact = false, compactPhone = false, compactTrigger = false, stayAfterSave = false, resetKey, publicTopic, publicServiceTitle, allowSecureExpressClaim = false, bookingSku,
+  locale, whatsappUrl, telegramEnquiryUrl, className, label, event = "contact_click", analyticsEvent,
+  onChannelClick, onSaved, attributes, id, quick = false, cartContact = false, compactPhone = false, compactTrigger = false, compactMessenger = false, stayAfterSave = false, resetKey, publicTopic, publicServiceTitle, allowSecureExpressClaim = false, bookingSku,
 }: Props) {
   const [settledResetSignature, setSettledResetSignature] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -225,7 +232,9 @@ export function ContactChannelChooser({
     }).toString() : "");
   }, [pathname]);
 
-  useEffect(() => {
+  // Reconcile a changed selected offer before Safari can paint/tap the new
+  // trigger. A delayed passive reset could close a form the user just opened.
+  useLayoutEffect(() => {
     if (compactPhone) {
       // A changed option must create a fresh enquiry, but keep an entered phone
       // so switching between free/personal choices never requires retyping it.
@@ -278,19 +287,19 @@ export function ContactChannelChooser({
   // to unlock the cart. Only the original signed HttpOnly cookie + RLS can read
   // the practitioner's confirmed booking status.
   useEffect(() => {
-    if (!bookingSku) return;
-    let active = true;
-    fetch("/api/service-enquiries/booking-status", {
-      credentials: "same-origin", cache: "no-store",
-    }).then(response => response.ok ? response.json() : null)
-      .then(status => {
-        if (!active || !status || status.bookingSku !== bookingSku ||
-            !/^HH-[A-F0-9]{12}$/.test(status.referenceCode || "")) return;
-        setSaved({ saved: true, referenceCode: status.referenceCode });
-        setBookingConfirmed(status.booked === true);
-        setBookingStartsAt(status.booked === true && typeof status.startsAt === "string" ? status.startsAt : null);
-      }).catch(() => { /* No signed proof or offline: never unlock payment. */ });
-    return () => { active = false; };
+    // Messenger-only renders no booking/payment controls. Do not start a
+    // private status lookup on that hidden legacy form or during its teardown.
+    if (!bookingSku || websiteMessengerOnlyUi()) return;
+    const request = startBookingStatusRequest((status: {
+      bookingSku?: string; referenceCode?: string; booked?: boolean; startsAt?: unknown;
+    }) => {
+      if (!status || status.bookingSku !== bookingSku ||
+          typeof status.referenceCode !== "string" || !/^HH-[A-F0-9]{12}$/.test(status.referenceCode)) return;
+      setSaved({ saved: true, referenceCode: status.referenceCode });
+      setBookingConfirmed(status.booked === true);
+      setBookingStartsAt(status.booked === true && typeof status.startsAt === "string" ? status.startsAt : null);
+    });
+    return () => request.cancel();
   }, [bookingSku, enquiryResetKey]);
 
   async function checkBookingStatus() {
@@ -505,6 +514,13 @@ export function ContactChannelChooser({
     preparedWhatsApp = draftUrl.toString();
   }
 
+  if (websiteMessengerOnlyUi()) return <div data-contact-channel-chooser
+    data-session-booking-flow={bookingSku?"":undefined} data-booking-sku={bookingSku||undefined}
+    data-contact-compact-messenger={compactMessenger?"true":undefined}>
+    <MandatoryMessengerActions locale={locale} whatsappUrl={referredWhatsappUrl} telegramUrl={telegramEnquiryUrl}
+      label={label||c.order} collapsed={compactMessenger||((compactPhone||compactTrigger)&&!allowSecureExpressClaim)}
+      compact={compactMessenger} id={id} className={className}/>
+  </div>;
   if (compactPhone && bookingSku) {
     const paidReady = bookingConfirmed && Boolean(saved && bookingStartsAt);
     const sessionText = bookingSku === "express-consultation-30"
@@ -664,7 +680,7 @@ export function ContactChannelChooser({
         <div ref={panelRef} id={panelId} className={compactTrigger ? styles.compactTogglePanel : undefined}
           hidden={!interactive || (compactTrigger && !open)}>
           {!saved ? (
-          <form className={styles.compactPhoneForm} onSubmit={event => event.preventDefault()}>
+          <form className={styles.compactPhoneForm} onSubmit={event => { event.preventDefault(); void saveEnquiry(); }}>
             <div className={styles.compactPhoneField}>
               <label htmlFor={panelId + "-phone"}>{c.compactPhoneLabel}</label>
               <PhoneCountryInput id={panelId + "-phone"} locale={locale} value={phone}
@@ -691,6 +707,11 @@ export function ContactChannelChooser({
               Website <input type="text" tabIndex={-1} autoComplete="off"
                 value={website} onChange={event => setWebsite(event.target.value)} />
             </label>
+            <button type="submit" className={styles.compactSave}
+              disabled={busy || !interactive || !consent || !phone.trim()}
+              data-contact-save-without-messenger>
+              {busy ? c.sending : c.compactSave}
+            </button>
             <div className={styles.compactChannels} role="group" aria-label={c.messengers}>
               <button type="button" className={styles.whatsapp} disabled={busy || !interactive}
                 data-contact-channel-submit="whatsapp" onClick={() => { void saveEnquiry("whatsapp"); }}>
@@ -812,8 +833,14 @@ export function ContactChannelChooser({
             </details>
             </>}
             <label className={styles.consent}>
+              {/* Safari can deliver a genuine cart checkbox click before React's
+                  synthetic change settles. Read only the native clicked state. */}
               <input type="checkbox" required checked={consent} disabled={busy || !interactive || (cartContact && !cartFormHydrated)}
-                onChange={event => { setConsent(event.target.checked); operationId.current = null; }} />
+                onChange={event => { setConsent(event.target.checked); operationId.current = null; }}
+                onClick={cartContact ? event => {
+                  setConsent(event.currentTarget.checked);
+                  operationId.current = null;
+                } : undefined} />
               <span>{c.consent}</span>
             </label>
             <EnquiryAttributionChoice locale={locale} disabled={busy || !interactive} />

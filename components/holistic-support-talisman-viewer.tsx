@@ -2,21 +2,21 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type TouchEvent } from "react";
-import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Coins, Flower2, Gem, Heart, Leaf, ShoppingBag, Sparkles, Target, UserRound, Waves, X } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Coins, Flower2, Gem, Heart, Leaf, ShoppingBag, Sparkles, Target, UserRound, Waves, Wind, X } from "lucide-react";
 import type { PublicLocale } from "@/lib/public-locales";
 import { TAOIST_TALISMANS } from "@/lib/practitioners/taoist-talismans";
 import { readBrowserTalismanCart, saveBrowserTalismanCart, consumeBrowserTalismanGoogleReturn } from "@/lib/practitioners/taoist-talisman-cart";
 import { TaoistTalismanCart } from "@/components/taoist-talisman-cart";
 import styles from "./holistic-support-talisman-viewer.module.css";
 
-type Focus = "energy" | "money" | "relationships" | "goals";
+type Focus = "energy" | "money" | "relationships" | "goals" | "stress";
 type Category = Focus | "balance" | "calm";
 type Property = "all" | "fu-prosperity" | "fu-harmony" | "fu-balance";
 // Categories are browsing intentions, not new SKUs: all point to three existing
 // published Fu illustrations. Price and practitioner are never invented here.
 const byGoal: Record<Category, string> = {
   energy: "fu-balance", money: "fu-prosperity",
-  relationships: "fu-harmony", goals: "fu-prosperity",
+  relationships: "fu-harmony", goals: "fu-prosperity", stress: "fu-balance",
   balance: "fu-balance", calm: "fu-balance",
 };
 const categoryOptions = [
@@ -24,6 +24,7 @@ const categoryOptions = [
   { id: "money", Icon: Coins },
   { id: "relationships", Icon: Heart },
   { id: "goals", Icon: Target },
+  { id: "stress", Icon: Wind },
   { id: "balance", Icon: Flower2 },
   { id: "calm", Icon: Waves },
 ] as const;
@@ -32,7 +33,7 @@ const translations = {
   en: {
     mode: "Talisman", tradition: "Tradition", daoist: "Daoist Fu",
     master: "Master", masterValue: "On request", goal: "Goal",
-    goals: { energy: "Energy", money: "Money", relationships: "Relationships", goals: "Goals" },
+    goals: { energy: "Energy", money: "Money", relationships: "Relationships", goals: "Goals", stress: "Anti-stress" },
     recommended: "For your chosen focus", symbol: "Symbolic design", price: "Price confirmed by the master",
     request: "Order", requestAria: "Request talisman", detail: "Details", closeDetail: "Hide details",
     gallery: "Choose a talisman", browse: "Browse all", hideBrowse: "Close catalogue",
@@ -40,13 +41,14 @@ const translations = {
     instructions: "Swipe the main image or choose a design below.",
     note: "Illustrative designs, not ready-to-ship products. Price, availability and delivery are confirmed before payment. No promised results.",
     basketError: "Cannot save this choice on your device. Enable temporary site storage to continue.",
+    dialogError: "Cannot open the request window. Please try again.",
     orderTitle: "Talisman checkout", close: "Close request",
     categoriesTitle: "Talismans", categoryLead: "Choose your intention", categoryAll: "All categories",
     nextCategory: "More categories", filtersLabel: "Talisman filters",
     categoryNames: { energy: "Strength talismans", money: "Money talismans", relationships: "Love talismans",
-      goals: "Goal talismans", balance: "Balance talismans", calm: "Calm talismans" },
+      goals: "Goal talismans", stress: "Calm symbols (anti-stress)", balance: "Balance talismans", calm: "Calm talismans" },
     categoryShortNames: { energy: "Strength", money: "Money", relationships: "Love",
-      goals: "Goals", balance: "Balance", calm: "Calm" },
+      goals: "Goals", stress: "Anti-stress", balance: "Balance", calm: "Calm" },
     allTraditions: "All traditions", descriptionFilter: "Description", allProperties: "All themes",
     properties: { "fu-prosperity": "Prosperity", "fu-harmony": "Harmony", "fu-balance": "Balance" },
     masterNote: "No verified maker is assigned to these illustrative designs yet. The master and final details are confirmed when replying to your request.",
@@ -55,7 +57,7 @@ const translations = {
   ru: {
     mode: "Талисман", tradition: "Традиция", daoist: "Даосские Фу",
     master: "Мастер", masterValue: "По запросу", goal: "Цель",
-    goals: { energy: "Энергия", money: "Деньги", relationships: "Отношения", goals: "Цели" },
+    goals: { energy: "Энергия", money: "Деньги", relationships: "Отношения", goals: "Цели", stress: "Антистресс" },
     recommended: "По выбранной цели", symbol: "Символический рисунок", price: "Стоимость уточняется у мастера",
     request: "Заказать", requestAria: "Заказать талисман", detail: "Подробнее", closeDetail: "Скрыть описание",
     gallery: "Выбери талисман", browse: "Весь каталог", hideBrowse: "Свернуть каталог",
@@ -63,13 +65,14 @@ const translations = {
     instructions: "Листайте изображение или выберите символ ниже.",
     note: "Иллюстрации символов, не готовые изделия. Цена, наличие и доставка подтверждаются до оплаты. Без обещания результата.",
     basketError: "Не удалось сохранить выбор. Разрешите временное хранение данных сайта.",
+    dialogError: "Не удалось открыть окно заказа. Повторите попытку.",
     orderTitle: "Оформление талисманов", close: "Закрыть заявку",
     categoriesTitle: "Талисманы", categoryLead: "Выбери направление энергии", categoryAll: "Все категории",
     nextCategory: "Другие категории", filtersLabel: "Фильтры талисманов",
     categoryNames: { energy: "Талисманы силы", money: "Талисманы денег", relationships: "Талисманы любви",
-      goals: "Талисманы цели", balance: "Талисманы баланса", calm: "Талисманы спокойствия" },
+      goals: "Талисманы цели", stress: "Символы спокойствия", balance: "Талисманы баланса", calm: "Талисманы спокойствия" },
     categoryShortNames: { energy: "Сила", money: "Деньги", relationships: "Любовь",
-      goals: "Цель", balance: "Баланс", calm: "Покой" },
+      goals: "Цель", stress: "Антистресс", balance: "Баланс", calm: "Покой" },
     allTraditions: "Все традиции", descriptionFilter: "Описание", allProperties: "Все свойства",
     properties: { "fu-prosperity": "Достаток", "fu-harmony": "Гармония", "fu-balance": "Равновесие" },
     masterNote: "Автор конкретного эскиза пока не подтверждён. Мастер и условия изготовления уточняются в ответе на заявку.",
@@ -78,7 +81,7 @@ const translations = {
   es: {
     mode: "Talismán", tradition: "Tradición", daoist: "Fu taoísta",
     master: "Maestro", masterValue: "A consultar", goal: "Objetivo",
-    goals: { energy: "Energía", money: "Dinero", relationships: "Relaciones", goals: "Metas" },
+    goals: { energy: "Energía", money: "Dinero", relationships: "Relaciones", goals: "Metas", stress: "Antiestrés" },
     recommended: "Para tu objetivo", symbol: "Diseño simbólico", price: "Precio confirmado por el maestro",
     request: "Encargar", requestAria: "Solicitar talismán", detail: "Detalles", closeDetail: "Ocultar detalles",
     gallery: "Elige un talismán", browse: "Ver catálogo", hideBrowse: "Cerrar catálogo",
@@ -86,13 +89,14 @@ const translations = {
     instructions: "Desliza la imagen o elige un diseño de abajo.",
     note: "Diseños ilustrativos, no productos listos para envío. Precio y entrega se confirman antes de pagar. Sin promesas de resultados.",
     basketError: "No se pudo guardar el diseño. Permite el almacenamiento temporal.",
+    dialogError: "No se pudo abrir la solicitud. Inténtalo de nuevo.",
     orderTitle: "Finalizar compra del talismán", close: "Cerrar solicitud",
     categoriesTitle: "Talismanes", categoryLead: "Elige tu intención", categoryAll: "Todas las categorías",
     nextCategory: "Más categorías", filtersLabel: "Filtros de talismanes",
     categoryNames: { energy: "Talismanes de fuerza", money: "Talismanes de dinero", relationships: "Talismanes de amor",
-      goals: "Talismanes de metas", balance: "Talismanes de equilibrio", calm: "Talismanes de calma" },
+      goals: "Talismanes de metas", stress: "Símbolos de calma", balance: "Talismanes de equilibrio", calm: "Talismanes de calma" },
     categoryShortNames: { energy: "Fuerza", money: "Dinero", relationships: "Amor",
-      goals: "Metas", balance: "Balance", calm: "Calma" },
+      goals: "Metas", stress: "Antiestrés", balance: "Balance", calm: "Calma" },
     allTraditions: "Todas las tradiciones", descriptionFilter: "Descripción", allProperties: "Todas las cualidades",
     properties: { "fu-prosperity": "Prosperidad", "fu-harmony": "Armonía", "fu-balance": "Equilibrio" },
     masterNote: "Todavía no se ha verificado un creador para estos diseños ilustrativos. El maestro y los detalles se confirman al responder a la solicitud.",
@@ -115,6 +119,7 @@ export function HolisticSupportTalismanViewer({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
   const [basketError, setBasketError] = useState(false);
+  const [dialogError, setDialogError] = useState(false);
   const [masterOpen, setMasterOpen] = useState(false);
   const [allCategoriesOpen, setAllCategoriesOpen] = useState(false);
   const [tradition, setTradition] = useState<"all" | "daoist">("all");
@@ -129,10 +134,25 @@ export function HolisticSupportTalismanViewer({
     if (consumeBrowserTalismanGoogleReturn()) setOrderOpen(true);
   }, []);
 
+  // WebKit may commit the React state after the touch has ended. Show the
+  // native modal in the explicit user action itself, not only in an effect.
+  // The effect remains necessary for the deliberate Google OAuth return.
+  const showOrderDialog = () => {
+    const dialog = dialogRef.current;
+    if (!dialog) return false;
+    try {
+      if (!dialog.open) dialog.showModal();
+      return dialog.open;
+    } catch { return false; }
+  };
+
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (orderOpen && !dialog.open) dialog.showModal();
+    if (orderOpen && !showOrderDialog()) {
+      setOrderOpen(false);
+      setDialogError(true);
+    }
     if (!orderOpen && dialog.open) dialog.close();
   }, [orderOpen]);
 
@@ -187,11 +207,22 @@ export function HolisticSupportTalismanViewer({
       return;
     }
     setBasketError(false);
+    // The quote is a user-triggered native dialog. Opening it during the
+    // actual Order gesture avoids a React effect race on mobile WebKit;
+    // the existing effect remains the only OAuth-return restoration path.
+    // Immediate native opening preserves the real phone tap and does not
+    // create a quote, payment or CRM request until the customer confirms.
+    if (!showOrderDialog()) {
+      setDialogError(true);
+      return;
+    }
+    setDialogError(false);
     setOrderOpen(true);
   };
 
   return (
-    <div className={styles.viewer} data-support-talisman-viewer>
+    <div className={styles.viewer} data-support-talisman-viewer
+      data-talisman-request-open={orderOpen?"true":"false"}>
       <section className={styles.categorySection} data-support-talisman-category-switcher aria-label={t.categoriesTitle}>
         <div className={styles.categoryHeader}>
           <div><h2>{t.categoriesTitle}</h2><p>{t.categoryLead}</p></div>
@@ -294,6 +325,7 @@ export function HolisticSupportTalismanViewer({
         </div>
       </section>}
       {basketError && <p className={styles.error} role="alert">{t.basketError}</p>}
+      {dialogError && <p className={styles.error} role="alert">{t.dialogError}</p>}
       {detailsOpen && <p id="talisman-design-details" className={styles.expandedDetails}>
         {selected[locale].description} {t.note}
       </p>}

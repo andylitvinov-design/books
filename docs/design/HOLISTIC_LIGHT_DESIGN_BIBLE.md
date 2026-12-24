@@ -1,6 +1,6 @@
-# Holistic House — Design Bible v1.2 · Holistic Light — Warm & Alive
+# Holistic House — Design Bible v1.3 · Holistic Light — Warm & Alive
 
-**Status:** canonical specification for NEW/refactored Holistic House UI (updated 3 November 2026; screenshot-driven Studio Warm Peach addition).  
+**Status:** canonical specification for NEW/refactored Holistic House UI (updated 5 November 2026; Studio Warm Peach color-temperature QA addendum).  
 **Owner reference:** https://docs.google.com/document/d/1zREpz2hpHA-dfilYgXS18TASkrw-D8mf_UXEFrfOvvU/edit  
 **Opt-in CSS:** app/holistic-light-tokens.css.  
 **Audit:** scripts/holistic-light-design-qa.mjs and existing scripts/capture-public-ui-reference.mjs, scripts/compare-ui-screenshots.mjs.
@@ -22,13 +22,13 @@ The reference is a visual model, not a guarantee that credits, media, health out
 
 | Purpose | Token/value |
 | --- | --- |
-| Canvas | #FCF9F2 |
-| White surface | #FFFFFF |
-| Soft surface | #F8F5EF |
+| Canvas | #FBF5E9 |
+| White surface | #FFFCF7 (near-white); #FFFFFF for elevated media surfaces |
+| Soft surface | #F5ECDC |
 | Primary text | #143D3A |
 | Editorial navy (optional) | #17334B |
 | Secondary text | #5D6A71 |
-| Border | #E7E3DA, 1px |
+| Border | #E9DFD1, 1px |
 | Main CTA | #067A67 / white |
 | Focus ring | #176E6E / 3px |
 | Selected | #E6F6F1 + 2px border/check |
@@ -42,6 +42,11 @@ The reference is a visual model, not a guarantee that credits, media, health out
 | Anti-stress | #EAF8EF / icon #08736B |
 
 Regular text WCAG AA contrast >=4.5:1, large text/icons >=3:1; choice colors must have additional textual/check or radio state markers.
+
+
+### Sunlit-neutral rollout · owner decision, 4 November 2026
+
+Across ordinary Holistic House **neutral page canvases**, use `--hh-light-canvas: #FBF5E9`, near-white cards `--hh-light-surface: #FFFCF7`, and secondary neutral panels `--hh-light-surface-soft: #F5ECDC`. Reuse the existing tokens instead of hardcoding a cool gray/mint gradient for a whole page. This replaces the older #FCF9F2 canvas and pure-white ordinary surfaces. Keep emerald/teal CTA, category color coding, focus/selection states, existing Studio Warm Peach page variant (#FFF7F3), warm-sunrise variant, Business wood and My Course teal explicitly; do **not** globally override intentional color states, media frames, PDFs, or print white. QA requires the same route/state/mobile width and runtime screenshot, not CSS-source checks alone.
 
 ## 3. Typography, shape, space
 
@@ -278,3 +283,106 @@ Required responsive widths: **320 / 354 / 390 / 430px**, plus 768 and 1280px. In
 - No invented prices, AI availability, credit charges or external delivery claims.
 
 **Status:** this reference family is now part of the canonical design contract. Implementation still requires route-matched screenshot comparison, real action E2E and separate LIVE SHA verification; the design specification itself is not evidence that any particular page has already been visually accepted.
+
+---
+
+### 10.11. Warmth is not brightness — neutral-temperature visual QA (5 November 2026)
+
+**Owner reference:** two iPhone images from 5 November 2026: first the actual Video Studio **Style** tab; second the approved illustrative **Montage** mock. They have different selected views, media/posters and chrome. The comparison establishes color/light direction only; pixel geometry requires identical route, tab, locale, auth state, viewport, DPR, scroll and screenshot crop.
+
+**Diagnostic:** numerically lighter does not mean visually warmer. Warmth is the coordinated result of five layers: page canvas, near-white surfaces, borders and shadows, relevant hero/media lighting, and interactive accents. Current UI sometimes feels grey/olive and flatter; the mock appears sunnier thanks to consistent peach/cream tones and warm natural image light. JPEG sample tones are approximate, not CSS source values. Do not “fix” this with global brightness, saturation or a yellow filter.
+
+#### Prevent these observed mistakes
+
+1. **Local overrides drift from semantic tokens.** Some neutral page/card backgrounds in components/mandala-meditation.module.css and components/mandala-video-mobile.module.css override the shared Holistic Light palette. Reuse existing semantic Studio tokens, not unrelated repeated hex colors or a global blanket CSS override.
+2. **Grey/olive neutral cards.** Legacy backgrounds around #F8F8F1 and #F3F8F2 can read cold or green when used on ordinary cards. Reserve green/mint for intentionally selected, success or energy states; default Video Studio cards should be warm near-white.
+3. **Green-cast neutral shadows.** Existing rgba(35,51,38,.052) and rgba(30,67,44,.07) on non-semantic panels cool the visual white. Use a restrained warm brown neutral shadow; reserve green glow for active interaction.
+4. **Lighting disconnect.** A cool/overcast video poster lowers perceived warmth even if CSS canvas is cream. Prefer relevant, naturally warm-lit footage when appropriate; never force orange overlays, fake lens flares or replace real media with a misleading graphic.
+5. **Different screen states compared as the same.** Style vs Montage has different actual controls, media and navigation. Align view identity first; preserve approved workflows rather than copying a mock over a working editor.
+
+#### Parameter contract: Studio Warm Peach (LOCAL theme)
+
+| Semantic role | Approved value |
+| --- | --- |
+| Canvas | #FFF7F3 |
+| Gentle warm gradient edge | #FFF0E8 |
+| Suggested canvas gradient | linear-gradient(165deg, #FFF7F3 0%, #FFF4EC 55%, #FFF0E8 100%) |
+| Ordinary cards / inputs | #FFFCFA |
+| Elevated controls / media | #FFFFFF |
+| Neutral border / divider | 1px #EADFD9 / #EEE6E0 |
+| Neutral shadow | 0 5px 18px rgb(66 42 31 / 7%) |
+| Main heading / forest heading / body | #142B3D / #14523F / #26343B |
+| Emerald CTA / vivid active / pressed | #07885F / #02A065 / #006B4B |
+| Selected mint / gold / pink / lavender / blue | #EAF5EC / #FFF1D8 / #FCEEF6 / #F1E8F8 / #EAF2F8 |
+
+Keep global Holistic Light canvas #FBF5E9, regular cards #FFFCF7 and soft panels #F5ECDC distinct from this Studio variant. Existing Warm Sunrise, My Course teal, Business wood, protected cabinets and meaningful selection colors remain approved exceptions. Do **not** recolor the full site peach.
+
+**Art direction:** as a qualitative guideline, about 70–80% warm neutrals, 10–15% dark ink/media, 5–10% emerald interactive focus plus small pastel category accents. This is not an automated pixel ratio test. Keep one dominant green CTA per step; other actions should be outlined/near-white. Preserve bright natural photos with appropriate warm sunlight and useful depth, but avoid universal orange gradients, overexposure, unrelated golden effects, autoplay, or one repeated portrait.
+
+#### QA and acceptance
+
+- Inspect computed CSS of page/canvas, major sections, ordinary cards, input panels, dock and shadows. Distinguish neutral cool grey/mint from meaningful selected/success/accent treatments.
+- Render route-matched screenshots and interactions at **320/354/390/430px** in EN/RU/ES; cover Chromium and WebKit. Align the same tab, media, viewport, state, DPR and content crop; exclude iPhone/Safari chrome.
+- Review **canvas → surface/card → border/shadow → image/hero → CTA/category** independently. Ensure readable labels, proper contrast (WCAG AA 4.5:1 regular, 3:1 large text/meaningful controls), visible selected border/check, safe areas, non-overlapping bottom dock and no horizontal overflow.
+- Check real buttons/actions and preserve existing video export, playback, privacy and authentication. Green build, CSS constants, HTTP 200 or an unmatched screenshot do not prove visual acceptance or production E2E. Keep the existing ≥85/100 design-acceptance threshold and all critical safety/accessibility blockers.
+
+**Status:** design specification only, **not** proof that local Video Studio surfaces have been restyled or verified LIVE. Extended owner-facing Russian analysis is chapter 16 of the same existing Google Docs Design Bible v1.3: https://docs.google.com/document/d/1zREpz2hpHA-dfilYgXS18TASkrw-D8mf_UXEFrfOvvU/edit
+
+
+### 10.12. Ideas → Voice: 7 November 2026 owner color-drift incident and lock
+
+**Page/state identity.** Both owner iPhone images show the public EN Video Studio, Ideas → Voice, at /en/holistic-support/mandala (workspace=phrases, data-ideas-subtab=voice). The FIRST is the approved warm reference; the SECOND is the live UI. They have different source-video frames, viewport/crop, wording and visible control density. This comparison establishes color roles, NOT pixel/layout identity. Do not replace a real Canvas, video or working voice control with a static mock.
+
+**Root causes confirmed in existing CSS, not inferred from JPEG alone:**
+1. The Video Mandala page CSS uses a yellow/olive canvas (#FFF8E9 → #FCFAF4 → #F5EDE0, plus mobile #FFF8ED), unlike the approved peach-ivory Studio surface. This is a neutral-temperature error, not a global brightness problem.
+2. The Ideas Voice parent in mandala-video-mobile.module.css inherits sage borders #CBE4D8 and #B5D7C6, neutral #DFDED3, and green-tinted shadows #345F4A14 rather than warm neutral cards.
+3. The original TTS picker in mandala-affirmation-voice.module.css has a SECOND independent old sage system: green panel #F5FAF6, border #C5DFD0, default controls #F5FDF8, muted green #5B7665 and mismatched active greens. Changing the outer card alone cannot recolor these nested CSS-module states.
+4. The dark turquoise real-video frame in the second screenshot is MEDIA, not the CSS canvas. Never force it to look like the first reference's sunrise via sepia, misleading stock media, overlays or fake images.
+5. Voice for your video (reference) vs Voice for phrases (current) and the amount of voice-choice/editor content on-screen are separate structural differences, not color mismatches. Preserve actual narration, local uploads/recordings, sample preview, consent, generation and attachment.
+
+**Locked local palette for visible Ideas → Voice ONLY:**
+
+| Semantic role | Approved value | Forbidden on neutral surfaces |
+| --- | --- | --- |
+| Canvas | linear-gradient(165deg,#FFF7F3 0%,#FFF4EC 55%,#FFF0E8 100%) | old olive/yellow background |
+| Main card / ordinary choice | #FFFCFA | #F5FAF6, #F3F8F3 sage wash |
+| Phrase/input/secondary inset | #FFF9F5 | greenish #F5FDF8 |
+| Neutral stroke / divider | #EADFD9 / #EEE6E0 | #CBE4D8, #C5DFD0, #B5D7C6 |
+| Neutral elevation | 0 5px 18px rgb(66 42 31 / 7%) | green-cast #345F4A14 |
+| Primary / forest / muted ink | #142B3D / #14523F / #5D6A71 | washed blue-gray and sage helper labels |
+| Selected voice card | #EAF5EC + border #087E61 + check | all cards selected green |
+| Active tab / main voice action | linear-gradient(120deg,#087E61,#006B4B), white text | arbitrary pale mint as primary CTA |
+| Small semantic accents | gold #FFF1D8, pink #FCEEF6, lavender #F1E8F8, blue #EAF2F8 | full-page green wash |
+
+**Contrast decision.** White on #07885F is approximately 4.47:1, marginally below 4.5:1 normal-text WCAG AA; white on vivid #02A065 ≈3.38:1. Keep vivid #02A065 for large nontext accents/selected icons. Use #087E61 (≈5.04:1 against white) or #006B4B for primary small white text and active controls. Selected borders/checkmarks must identify state even without color.
+
+**Code boundary.** Scope opt-in --hh-voice-* tokens to the existing Ideas Voice subtree in mandala-video-mobile.module.css, the real MandalaAffirmationVoice component styles, and the Video Mandala page CSS only while that workspace/subtab is active. Do not recolor Goal, Text, Montage, Hypno, PRO, photo mandala, My Course, Business or protected CRM. Preserve existing APIs, permissions, provider consent, safe areas, and the same seven-tab Holistic House dock.
+
+**Acceptance.** Guest EN/RU/ES Ideas → Voice on iPhone 320/354/390/430 px in actual Chromium/WebKit. Inspect computed page gradient, warm neutral voice card, border, selected voice controls, input, text contrast and horizontal overflow. Compare same View state and hero frame where possible; otherwise report color-only comparison and do not invent a screenshot match score. Keep Text ↔ Voice, female/male/own selections and real preview/generation/attachments functional. CI build is not proof of iPhone voice playback, external provider generation, or a final MP4. LIVE requires protected merge SHA, Vercel READY SHA/alias, and verified route behaviour.
+
+
+### 10.13. Video Studio — unified local palette across ALL workspaces (7 November 2026)
+
+**Owner decision:** the entire existing video generator — Goal, Ideas/Text, Ideas/Voice, Montage, Hypno, PRO and Ready — MUST use the same Studio Warm Peach semantic colors. Canonical anonymous route: /{en,ru,es}/holistic-support/mandala. Keep the original selected video, current project and active controls; never copy screenshot media/voice states onto a live working editor.
+
+**Root cause:** independently hardcoded #FFFDF8, #F5F8F6, #F3F8F3, #F2F3EF and sage borders/shadows in the Video Mandala root, quick builder, original Ideas editor, Montage timeline, Hypno, PRO and Ready produced inconsistent neutral surfaces. An isolated Voice change could not normalize sibling workspaces and nested CSS modules. Fix the inherited semantic palette instead of making the whole app green/grey/peach.
+
+| Semantic role | Locked value | Used by |
+| --- | --- | --- |
+| Page canvas | linear-gradient(165deg,#FFF7F3 0%,#FFF4EC 55%,#FFF0E8 100%) | video-mode Goal/Ideas/Montage/Hypno/PRO/Ready |
+| Panel / ordinary card | #FFFCFA | quick builder, Ideas/Voice, Montage, Hypno, PRO, Ready and Auto Director |
+| Inset / unselected input | #FFF9F5 | text, inspector, phrase controls and timeline lanes |
+| Border / divider | #EADFD9 / #EEE6E0 | ordinary controls and separators |
+| Neutral shadow | 0 5px 18px rgb(66 42 31 / 7%) | white panels, not selected glow |
+| Body / forest headline / muted | #142B3D / #14523F / #5D6A71 | every Video Studio workspace |
+| Primary active / deep pressed | #087E61 / #006B4B, white text | active tabs, generating CTAs, strong controls |
+| Selected/success neutral | #EAF5EC + border/check | genuine selection/success state only |
+| Meaning-coded gold/pink/lavender/blue | #FFF1D8 / #FCEEF6 / #F1E8F8 / #EAF2F8 | categories and real media lanes |
+
+**Nested-module coverage:** this palette is additionally inherited by the real guided-course panels, cinematic director, free procedural film generator, consented cloud voice studio and character/story enhancements (mandala-guided-course.module.css, mandala-cinematic-director.module.css, mandala-free-video-generator.module.css, mandala-cloud-voice-studio.module.css, mandala-stories-characters.module.css). Only default neutral chrome uses inherited tokens; each module keeps meaningful category/selected hues, media thumbnails and permission-sensitive actions.
+
+**Source:** components/mandala-video-mobile.module.css defines --hh-studio-canvas, --hh-studio-edge, --hh-studio-surface, --hh-studio-inset, --hh-studio-border, --hh-studio-divider, --hh-studio-shadow, --hh-studio-ink, --hh-studio-forest, --hh-studio-muted, --hh-studio-primary, --hh-studio-deep, --hh-studio-selected. The SAME original nested components inherit them with fallbacks. Video Mandala page gradient is scoped only when video mode and a real active workspace are present. No global body/recolor; photo mandala, Practice, Business, CRM, My Course and editorial PDF retain their specific themes.
+
+**Keep meaning:** do not alter the original Canvas/video footage or source colors, money/love/energy category pastels, separate video/text/audio colors in a functional Montage timeline, selected states and checkmarks, errors/warnings, privacy and consent indicators, PRO cinematic imagery, client auth or server-side exports. Preserve one functional renderer and provider actions. Existing Goal refresh may use approved near-white Holistic Light #FFFCF7 on intentional category controls, but not gray/sage neutral wash.
+
+**QA gate:** real EN/RU/ES Goal, Ideas Text/Voice, Montage, Hypno, PRO and Ready at iPhone 320/354/390/430 and desktop as relevant, in existing Chromium/WebKit flows. Measure computed page gradient, inherited tokens, visible neutral surfaces, unselected vs selected contrast, fixed seven-tab dock, no horizontal overflow and one original playable video. Ready can be checked as a UI state with no remote render; never call an ungenerated MP4 proof. Match identical route/state/viewport/media/crop for pixel diffs; compare color roles only when media differs. Do not mark LIVE based solely on source constants or a successful build; require exact-HEAD Core/Specialist/WebKit, protected merge, Vercel READY SHA/alias and real route actions.

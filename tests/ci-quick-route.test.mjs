@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
-import { decideRoute, parseChangedRows, validateImage } from '../scripts/ci-quick-route.mjs';
+import { decideRoute, parseChangedRows, validateImage, lightPublicStyleOnly } from '../scripts/ci-quick-route.mjs';
 
 const image = (filename,status='M')=>({filename,status});
 const trusted=filenames=>filenames.every(x=>x.startsWith('public/'))?'FAST':'STRICT';
@@ -114,6 +114,47 @@ test('exact four-file Mobile Dock routes only to DOCK; every scope extension fai
   assert.match(workflow,/steps\.specialist_route\.outputs\.route == 'DOCK'/);
 });
 
+test('Light v2 preserves Core build for isolated public CSS and avoids lexical FULL blocks',()=>{
+  const css=[row('components/profile-coaching-card.module.css'),
+    row('components/mandala-video-personalization.module.css')];
+  assert.equal(lightPublicStyleOnly(css),true);
+  assert.equal(decideRoute(css,trusted,()=>{}),'CORE');
+  assert.equal(decideRoute(css,trusted,()=>{},{light:false}),'FULL');
+  for(const path of [
+    'components/consent-banner.module.css','components/auth-login.module.css',
+    'components/mandala-video-mobile.module.css','app/[locale]/app/portrait.module.css'
+  ]) assert.equal(lightPublicStyleOnly([row(path)]),false,path);
+  assert.equal(lightPublicStyleOnly([row('components/profile-coaching-card.module.css','A')]),false);
+  assert.equal(lightPublicStyleOnly([...css,row('lib/auth/session.js')]),false);
+});
+
+test('real Mandala playback/export source requires FULL independent specialist gate',()=>{
+  const mediaPaths=[
+    'components/mandala-free-video-studio.tsx',
+    'components/mandala-video-mobile.module.css',
+    'components/mandala-auto-video-director.tsx',
+    'components/mandala-auto-video-director.module.css',
+    'components/mandala-affirmation-voice.tsx',
+    'components/mandala-multitrack-timeline.tsx',
+    'components/mandala-multitrack-timeline.module.css',
+    'lib/mandala/creative-editor-captions.mjs',
+    'lib/mandala/creative-editor-draft.mjs',
+    'lib/mandala/creative-editor-setups.mjs',
+    'lib/mandala/editable-timeline.mjs',
+    'lib/mandala/cinematic-director.mjs'
+  ];
+  for(const path of mediaPaths){
+    assert.equal(decideRoute([row(path)],trusted,()=>{}),'FULL',path);
+    assert.equal(decideRoute([row('components/public-greeting.jsx'),row(path)],trusted,()=>{}),'FULL',path);
+    assert.equal(decideRoute([row(path,'A')],trusted,()=>{}),'FULL',path);
+  }
+  // Preserve fast treatment for unrelated non-sensitive UI and vetted raster.
+  assert.equal(decideRoute([row('components/public-greeting.jsx')],trusted,()=>{}),'CORE');
+  assert.equal(decideRoute([image('public/images/home.webp')],trusted),'ASSETS');
+  const w=readFileSync('.github/workflows/hh-pr-core-release.yml','utf8');
+  assert.match(w,/steps\.specialist_route\.outputs\.route == 'FULL'/);
+  assert.match(w,/node "\$RUNNER_TEMP\/hh-ci-trusted\/scripts\/ci-specialist-aggregate\.mjs"/);
+});
 test('sensitive changes always demand full Core and specialist route',()=>{
   const paths=[
     'app/api/payment/route.ts','app/[locale]/client/page.tsx',
@@ -237,7 +278,7 @@ test('temporary backlog route leaves private, policy and unknown changes on full
     'supabase/migrations/001.sql','unrecognized/file.js'
   ];
   for (const path of paths) assert.equal(decideRoute([row(path)],trusted),'FULL',path);
-  for (const path of ['app/[locale]/about/page.tsx','lib/mandala/cinematic-director.mjs','components/public-greeting.jsx','docs/guide.md'])
+  for (const path of ['app/[locale]/about/page.tsx','components/public-greeting.jsx','docs/guide.md'])
     assert.equal(decideRoute([row(path)],trusted),'CORE',path);
   assert.equal(decideRoute([row('components/public-greeting.jsx','D')],trusted),'FULL');
   const gate=readFileSync('.github/workflows/hh-pr-core-release.yml','utf8');

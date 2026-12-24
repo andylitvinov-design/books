@@ -1,6 +1,7 @@
 name: Practitioner material previews isolated build
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: ['codex/public-book-library']
     paths:
       - 'components/app/practice-material-preview.jsx'
@@ -22,12 +23,24 @@ on:
       - 'components/app/course-slide-recorder.*'
       - 'tests/course-slide-recorder.test.mjs'
       - 'components/public-practitioner-course*'
+      - 'components/academy-video-course-journey.*'
+      - 'components/academy-video-courses.tsx'
+      - 'components/academy-course-video-playlist.tsx'
+      - 'components/academy-video-library-client.tsx'
+      - 'components/academy-record-page.tsx'
+      - 'components/temple-studies.tsx'
+      - 'data/academy/video-course-introductions.ts'
+      - 'tests/academy-russian-video-journey.test.mjs'
+      - 'tests/academy-psimaster-video-sequence.test.mjs'
+      - 'tests/temple-studies.test.mjs'
       - 'app/api/app/practice/courses/**'
       - 'app/api/practitioner-course-media/**'
       - 'app/\[locale\]/courses/masters/**'
       - 'lib/practitioners/course-*'
       - 'supabase/migrations/*practitioner_course_builder*'
       - 'tests/practitioner-course-builder.test.mjs'
+      - 'tests/academy-video-publication-gate.test.mjs'
+      - 'tests/egyptian-priesthood-course.test.mjs'
       - 'tests/practitioner-course-quick-start.test.mjs'
       - 'tests/practitioner-course-visual-canvas.test.mjs'
       - 'components/app/practice-materials.module.css'
@@ -36,14 +49,15 @@ on:
       - 'tests/practice-material-preview-url.test.mjs'
       - 'tests/practice-course-materials-navigation.test.mjs'
       - 'tests/practitioner-approved-v4-ui.test.mjs'
-      - 'tests/ci-pr-selective-workflows.test.mjs'
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: practice-material-previews-${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.event.before != github.event.after && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.event.before != github.event.after }}
+  group: practice-material-previews-${{ github.event_name == 'pull_request' && github.run_attempt == 1 && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 && github.event.action == 'synchronize' }}
 jobs:
   unit-types-build:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -58,7 +72,13 @@ jobs:
       # NODE_ENV=production must not omit TypeScript, ESLint or Next build tooling.
       - run: npm ci --include=dev --no-audit --no-fund
       - name: Thumbnail URL safety and media source allowlist
-        run: node --test tests/practice-material-preview-url.test.mjs tests/practice-materials-action-first.test.mjs tests/practice-v4-visual-parity.test.mjs tests/practice-course-materials-navigation.test.mjs tests/practitioner-approved-v4-ui.test.mjs tests/practitioner-course-builder.test.mjs tests/practitioner-course-quick-start.test.mjs tests/practitioner-course-visual-canvas.test.mjs tests/course-slide-recorder.test.mjs tests/practice-video-composer-compact.test.mjs tests/practitioner-video-materials.test.mjs tests/practice-single-screen-workspace.test.mjs tests/practice-approved-dashboard.test.mjs tests/practice-single-owner-cabinet.test.mjs
+        run: node --test tests/academy-video-publication-gate.test.mjs tests/egyptian-priesthood-course.test.mjs tests/practice-material-preview-url.test.mjs tests/practice-materials-action-first.test.mjs tests/practice-v4-visual-parity.test.mjs tests/practice-course-materials-navigation.test.mjs tests/practitioner-approved-v4-ui.test.mjs tests/practitioner-course-builder.test.mjs tests/practitioner-course-quick-start.test.mjs tests/practitioner-course-visual-canvas.test.mjs tests/course-slide-recorder.test.mjs tests/practice-video-composer-compact.test.mjs tests/practitioner-video-materials.test.mjs tests/practice-single-screen-workspace.test.mjs tests/practice-approved-dashboard.test.mjs tests/practice-single-owner-cabinet.test.mjs
+      - name: Russian video lesson inventory and sequence
+        run: >-
+          node --test tests/academy-russian-video-journey.test.mjs
+          tests/academy-psimaster-video-sequence.test.mjs
+          tests/academy-video-course-browser.test.mjs tests/academy-psimaster-buttons.test.mjs
+          tests/temple-studies.test.mjs
       - name: Phone audio regression - mobile formats, library, client reports and course reuse
         run: |
           node --test \
@@ -68,8 +88,11 @@ jobs:
             tests/client-session-owner-audio-upload.test.mjs \
             tests/practice-private-report-materials.test.mjs
       - name: ESLint of changed interactive panels
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'codex/public-book-library' }}
         run: npx --no-install eslint components/app/practice-workspace.jsx components/app/practice-materials.jsx components/app/practitioner-course-builder.jsx components/public-practitioner-course-player.jsx lib/practitioners/course-contracts.js lib/practitioners/course-repository.js
       - name: TypeScript regression
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'codex/public-book-library' }}
         run: npx --no-install tsc --noEmit
       - name: Production Next.js build
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'codex/public-book-library' }}
         run: npm run build

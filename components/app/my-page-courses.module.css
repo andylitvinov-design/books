@@ -1,0 +1,147 @@
+.courseCard {
+  padding: 4px clamp(8px, 2vw, 14px) 10px;
+  scroll-margin-top: 16px;
+  border: 1px solid #d4b47f;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #fff8e9, #f9eaca);
+  color: #35261d;
+}
+
+.courseHeading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 3px;
+  color: #075b47;
+}
+
+.courseCard .courseHeading h2 {
+  flex: 1;
+  margin: 0;
+  font: 700 clamp(20px, 4.6vw, 26px)/1.12 Georgia, serif;
+  color: #35261d;
+}
+
+.courseHeading > svg, .seeAll svg { flex: none; }
+.seeAll {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  max-width: 50%;
+  min-height: 44px;
+  padding: 2px 0 2px 5px;
+  border: 0;
+  background: transparent;
+  color: #075b47;
+  font: 700 clamp(12px, 2.6vw, 14px)/1.2 system-ui, sans-serif;
+  text-align: end;
+  cursor: pointer;
+}
+
+.list { display: grid; gap: 5px; }
+.item {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #d7b77f;
+  border-radius: 12px;
+  background: linear-gradient(112deg, #fff9ec, #f9ebcf);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: clamp(48px, 14vw, 82px) minmax(0, 1fr) clamp(35px, 8.6vw, 46px) 15px;
+  align-items: center;
+  gap: clamp(5px, 1.4vw, 12px);
+  width: 100%;
+  min-height: 52px;
+  padding: 4px 7px 4px 5px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: #35261d;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.row[aria-expanded="true"] { background: #f1e5cb; }
+.courseCard .row:focus-visible { outline: 3px solid #08674e; outline-offset: -3px; }
+.rotated { transform: rotate(90deg); }
+
+.icon {
+  width: 100%;
+  aspect-ratio: 1.7;
+  align-self: stretch;
+  min-height: 38px;
+  border-radius: 7px;
+  background: #e0d0ad url('/images/holistic-house/course-focus-mountain-boy.webp') center/cover no-repeat;
+}
+.icon svg { display: none; }
+.icon[data-course-art="growth"] { background-image: url('/images/holistic-house/reiki-week-sunrise-approved.webp'); }
+.icon[data-course-art="reiki"] { background-image: url('/images/holistic-house/my-page-course-stones.webp'); }
+.icon[data-course-art="health"] { background-image: url('/images/holistic-house/reiki-week-lotus-approved.webp'); }
+.icon[data-course-art="money"] { background-image: url('/images/holistic-house/reiki-week-world-tree-approved.webp'); }
+.icon[data-course-art="business"] { background-image: url('/images/holistic-house/shamanic-cards-business-hd.avif'); }
+.icon[data-course-art="antistress"] { background-image: url('/images/holistic-house/messenger-zen-stones.svg'); }
+
+.description { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.description > strong { font: 700 clamp(15px, 3.5vw, 19px)/1.1 Georgia, serif; }
+.description > small { font: 400 clamp(11px, 2.75vw, 14px)/1.22 system-ui, sans-serif; }
+.linear { display: block; height: 5px; margin-top: 2px; overflow: hidden; border-radius: 9px; background: #e4cba3; }
+.linear > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #00503e, #087259); }
+
+.ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  color: #00634c;
+  font: 750 clamp(11px, 2.4vw, 14px)/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 5; }
+.track { stroke: #dcbd84; }
+.fill { stroke: currentColor; stroke-linecap: round; }
+
+.panel { min-width: 0; padding: 8px; }
+.panel[hidden], .discovery[hidden] { display: none; }
+.panel > div, .panel > section { max-width: 100%; min-width: 0; }
+.resume, .secondary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 6px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font: 700 14px/1.25 system-ui, sans-serif;
+  text-decoration: none;
+}
+.resume { background: #ffcf43; border: 1px solid #d7b25e; color: #332718; }
+.secondary { background: #f9f1df; border: 1px solid #d6c7a8; color: #00634c; }
+.discovery { display: grid; gap: 7px; margin-top: 10px; }
+.discovery h3 { margin: 2px 0; color: #35261d; font: 700 18px/1.2 Georgia, serif; }
+.notice { margin-top: 6px; color: #625344; font-size: 13px; }
+.notice button { min-height: 44px; padding-inline: 4px; border: 0; background: none; color: #00634c; font: inherit; text-decoration: underline; cursor: pointer; }
+.srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (min-width: 600px) {
+  .row { min-height:62px; }
+  .courseHeading { min-height: 49px; }
+}
+@media (max-width: 345px) {
+  .row { grid-template-columns: 44px minmax(0, 1fr) 34px 12px; padding-inline: 4px; gap: 4px; }
+  .courseHeading { gap: 4px; }
+  .courseHeading > svg { width: 19px; }
+}
+@media (max-width: 600px) {
+  .courseCard { padding-block:1px 6px; }
+  .courseHeading, .seeAll { min-height:40px; }
+  .row { min-height:46px; padding-block:3px; }
+  .icon { min-height:34px; }
+  .list { gap:4px; }
+}
