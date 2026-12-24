@@ -1,4 +1,6 @@
 import test from 'node:test'
+import './coach-standard-module-live.test.mjs'
+import './coach-standard-module-session-entry.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {
@@ -25,7 +27,7 @@ function currentLiveReadiness(overrides={}){
   const from=ui.indexOf('const liveVoiceReady='),to=ui.indexOf('\n  const courseVoiceUnavailable=',from)
   assert.ok(selected&&from>=0&&to>from,'evaluate the actual admission expression')
   const bindings={
-    acquaintanceEntry:null,coachEngine:'gemini_live_free',selectedCourseId:'free',
+    acquaintanceEntry:null,coachEngine:'gemini_live_free',selectedCourseId:'free',standardModule:null,standardModuleVoiceAdmitted:false,
     clarityCourseDay:id=>id==='clarity-day-1'?1:null,
     geminiCapabilities:{gemini_live_free:true,clarity_live_ready:false},
     acquaintancePlayback:false,archivedGreeting:null,pilotView:null,
@@ -334,6 +336,8 @@ test('selected persona opens immersive My Coach session with real avatar, stages
     assert.equal(currentLiveReadiness({coachEngine}),false,coachEngine+' cannot become a voice fallback')
   assert.equal(currentLiveReadiness({geminiCapabilities:{gemini_live_free:false}}),false)
   assert.equal(currentLiveReadiness({geminiCapabilities:{}}),false)
+  assert.equal(currentLiveReadiness({standardModule:{id:'published'},standardModuleVoiceAdmitted:true,geminiCapabilities:{gemini_live_free:false}}),true)
+  assert.equal(currentLiveReadiness({standardModule:{id:'published'},standardModuleVoiceAdmitted:false,geminiCapabilities:{gemini_live_free:true}}),false)
   assert.equal(currentLiveReadiness({selectedCourseId:'clarity-day-1'}),false,'course readiness is independent')
   assert.equal(currentLiveReadiness({selectedCourseId:'clarity-day-1',
     geminiCapabilities:{gemini_live_free:true,clarity_live_ready:true}}),true)
@@ -857,7 +861,9 @@ test('Gemini Live is the default and Basic/Pro returns to a two-way Free stream 
  // composer or (outside the new chat entry) the advanced engine settings.
  assert.match(ui,/const selectedGeminiEngine=coachEngine==='gemini_free'\|\|coachEngine==='gemini_paid'/)
  assert.match(ui,/const geminiEngineReady=selectedGeminiEngine&&geminiCapabilities\[coachEngine\]===true&&geminiConsent/)
- const chatEntry=ui.slice(ui.indexOf('data-coach-gemini-chat-entry'),ui.indexOf('</section>',ui.indexOf('data-coach-gemini-chat-entry')))
+ const chatEntryStart=ui.indexOf(' data-coach-gemini-chat-entry')
+ assert.ok(chatEntryStart>0)
+ const chatEntry=ui.slice(chatEntryStart,ui.indexOf('</section>',chatEntryStart))
  assert.match(chatEntry,/\['gemini_free','gemini_paid'\]\.map/)
  assert.match(chatEntry,/\{selectedGeminiEngine&&<label>/)
  assert.match(chatEntry,/checked=\{geminiConsent\}/)
@@ -952,6 +958,7 @@ test('channel links carry validated navigation intent, not a provider grant',asy
  const ui=source('components/my-coach-live-dialogue.jsx'),route=source('app/api/app/[...path]/route.js')
  assert.match(ui,/new URLSearchParams\(\{view:'summary',draftId:exactChannelDraftId\}\)/)
  assert.match(ui,/row.id===exactChannelDraftId&&row.courseSessionId===INTRODUCTORY_COACH_SESSION_ID/)
- assert.match(ui,/writtenChatEntry&&!writtenChannelReady/)
+ assert.match(ui,/if\(writtenChatEntry\)\{\s*if\(!writtenChannelReady\)\{queueWrittenSend\(draft\);return null\}/)
+ assert.match(ui,/const writtenChannelReady=geminiEngineReady&&\(!restoredDraft\|\|restoredGeminiChatAuthorized\)/)
  assert.match(route,/geminiMode==='gemini_free'&&request.headers.get\('x-hh-coach-draft-id'\)/)
 })

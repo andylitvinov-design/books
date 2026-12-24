@@ -5,7 +5,7 @@ import { boundedBestEffort, preserveBrowserFailure } from './helpers/browser-fai
 import { assertAlchemyPaymentsExpanded } from './helpers/alchemy-payment-disclosure-verifier.mjs'
 import { assertAccountPickerDisclosure, openAccountTestPicker, exerciseAccountPickerDraftRetention, assertCompactAccountPicker } from './helpers/account-picker-disclosure-verifier.mjs'
 import { assertPublicDiscoveryChrome, exercisePublicCollections, exercisePortraitRays } from './helpers/public-discovery-verifier.mjs'
-import { assertCabinetPortrait, openCabinetMyTests, assertCabinetPrimaryNavigation, openCabinetHome, warmCabinetExitDocument } from './helpers/cabinet-navigation-verifier.mjs'
+import { startCabinetGoogleSignIn, assertCabinetPortrait, openCabinetMyTests, assertCabinetPrimaryNavigation, openCabinetHome, warmCabinetExitDocument } from './helpers/cabinet-navigation-verifier.mjs'
 import { openContactChannelChooser, assertPreparedContactChannels } from './helpers/contact-channel-verifier.mjs'
 import {chromium,webkit,expect} from '@playwright/test'
 import assert from 'node:assert/strict'
@@ -516,7 +516,11 @@ async function verifyPublicServiceConversionJourneys(){
      const landing=servicePage.locator('main[data-free-entry-landing="dao"]')
      const capture=landing.locator('#request-free-wu-xing[data-service-lead-capture]')
      await expect(capture).toBeVisible({timeout:30000})
-     await expect(landing.locator('a[href="#request-free-wu-xing"]').first()).toBeVisible()
+     const start = landing.locator('a[href="#dao-free-start"]').first()
+     await expect(start).toBeVisible()
+     await start.click()
+     await expect(servicePage).toHaveURL(url => url.hash === '#dao-free-start')
+     await expect(landing.locator('#dao-free-start #request-free-wu-xing')).toBeVisible()
      const form=capture.locator('form[data-compact-lead-form]')
      await expect(form.locator('input[name="contact"]')).toBeVisible()
      const consent=form.locator('input[type="checkbox"][required]')
@@ -886,11 +890,13 @@ if(process.argv.includes('--clarity-greeting')){
  passed('anonymous EN/RU OPORA landing exposes seven skills and all 14 days without account access')
 
  const response=await page.goto(origin+'/en/app');assert.match(response.headers()['cache-control'],/no-store/);assert.match(response.headers()['x-robots-tag'],/noindex/);assert.equal(response.headers()['referrer-policy'],'no-referrer')
- await page.getByRole('button',{name:'Continue with Google'}).click();await expect(page.getByRole('heading',{name:'Create my private space'})).toBeVisible({timeout:60000})
+ await startCabinetGoogleSignIn(page, expect);await expect(page.getByRole('heading',{name:'Create my private space'})).toBeVisible({timeout:60000})
  await page.getByLabel('I am 18 or older.').check();await page.getByLabel('I agree to private processing',{exact:false}).check();assert.equal(await page.getByLabel('I agree to optional marketing',{exact:false}).count(),0)
- await page.getByRole('button',{name:'Create my private space'}).click();await ready();
+ await page.getByRole('button',{name:'Create my private space'}).click();
+ await page.locator('[data-post-signup-install] [data-close-install]').click();await ready();
  await checkSignedInClarityGreeting()
  await assertCabinetPortrait(page,expect,{origin});
+ await page.goto(origin+'/en/app/portrait?space=reports');
  await expect(page.locator('[data-profile-report-archive]')).toBeVisible();
  await openCabinetMyTests(page,expect,{origin});
  await expect(page.getByRole('heading',{name:/^(My tests|Choose your tests)$/,exact:true})).toBeVisible();

@@ -4,17 +4,17 @@ import {Heart,Play,SlidersHorizontal,ArrowRight} from 'lucide-react'
 import {coachSessionHref,localCoachText,PUBLIC_COACH_TOPICS} from '@/lib/coaching/persona-registry-public.mjs'
 import {coachFeedLibrary,interleaveCoachFeed,filterCoachFeed} from '@/lib/coaching/coach-feed-library.mjs'
 import {coachFeedProfileHref} from '@/lib/coaching/coach-feed-navigation.mjs'
-import {coachProfileHref} from '@/lib/coaching/coach-profile-navigation.mjs'
+import {coachProfileHref,coachPresentationHref} from '@/lib/coaching/coach-profile-navigation.mjs'
 import styles from './my-coach-news-feed.module.css'
 
 const copy={
- ru:{filter:'Фильтры',all:'Все',coach:'Коуч',topic:'Тема',search:'Поиск коуча',pace:'Темп',any:'Любой',slow:'Медленный',balanced:'Средний',fast:'Быстрый',favorites:'Избранные',reset:'Сбросить',kind:'Тип ролика',presentation:'Знакомство',presence:'Минута рядом',play:'Смотреть видео',profile:'Презентация коуча',about:'О коуче',newCoach:'Живые сессии пока недоступны',noVideo:'Открыть презентацию',more:'Показать ещё',end:'Вы посмотрели все доступные публикации.',empty:'По выбранным фильтрам публикаций нет.',real:'Реальные специалисты — в списке коучей',direction:'Направление',relax:'Релакс',business:'Бизнес',pro:'Про',silent:'Видео без звука',favorite:'В избранное',unfavorite:'Из избранного',error:'Видео не загрузилось. Откройте презентацию.'},
- en:{filter:'Filters',all:'All',coach:'Coach',topic:'Topic',search:'Find a coach',pace:'Pace',any:'Any',slow:'Slow',balanced:'Balanced',fast:'Fast',favorites:'Favorites',reset:'Reset',kind:'Video type',presentation:'Meet your coach',presence:'A quiet moment',play:'Watch video',profile:'Coach presentation',about:'About the coach',newCoach:'Live sessions are not available yet',noVideo:'Open presentation',more:'Show more',end:'You have reached the end of the available posts.',empty:'No posts match these filters.',real:'Find human practitioners in the coach list',direction:'Focus',relax:'Relax',business:'Business',pro:'Pro',silent:'Silent video',favorite:'Add to favorites',unfavorite:'Remove from favorites',error:'Video could not load. Open the presentation.'},
- es:{filter:'Filtros',all:'Todos',coach:'Coach',topic:'Tema',search:'Buscar coach',pace:'Ritmo',any:'Cualquiera',slow:'Lento',balanced:'Equilibrado',fast:'Rápido',favorites:'Favoritos',reset:'Restablecer',kind:'Tipo de vídeo',presentation:'Conoce al coach',presence:'Un momento de calma',play:'Ver vídeo',profile:'Presentación del coach',about:'Sobre el coach',newCoach:'Las sesiones en directo aún no están disponibles',noVideo:'Abrir presentación',more:'Mostrar más',end:'Has visto todas las publicaciones disponibles.',empty:'No hay publicaciones con estos filtros.',real:'Profesionales reales en la lista de coaches',direction:'Enfoque',relax:'Relax',business:'Negocios',pro:'Pro',silent:'Vídeo sin sonido',favorite:'Añadir a favoritos',unfavorite:'Quitar de favoritos',error:'No se pudo cargar el vídeo. Abre la presentación.'}
+ ru:{filter:'Фильтры',all:'Все',coach:'Коуч',topic:'Тема',search:'Поиск коуча',pace:'Темп',any:'Любой',slow:'Медленный',balanced:'Средний',fast:'Быстрый',favorites:'Избранные',reset:'Сбросить',kind:'Тип ролика',presentation:'Знакомство',presence:'Минута рядом',play:'Смотреть видео',profile:'Презентация коуча',about:'О коуче',newCoach:'Живые сессии пока недоступны',noVideo:'Открыть презентацию',more:'Показать ещё',end:'Вы посмотрели все доступные публикации.',empty:'По выбранным фильтрам публикаций нет.',real:'Реальные специалисты — в списке коучей',direction:'Направление',relax:'Релакс',business:'Бизнес',love:'Любовь',magic:'Магия',silent:'Видео без звука',favorite:'В избранное',unfavorite:'Из избранного',error:'Видео не загрузилось. Откройте презентацию.'},
+ en:{filter:'Filters',all:'All',coach:'Coach',topic:'Topic',search:'Find a coach',pace:'Pace',any:'Any',slow:'Slow',balanced:'Balanced',fast:'Fast',favorites:'Favorites',reset:'Reset',kind:'Video type',presentation:'Meet your coach',presence:'A quiet moment',play:'Watch video',profile:'Coach presentation',about:'About the coach',newCoach:'Live sessions are not available yet',noVideo:'Open presentation',more:'Show more',end:'You have reached the end of the available posts.',empty:'No posts match these filters.',real:'Find human practitioners in the coach list',direction:'Focus',relax:'Relax',business:'Business',love:'Love',magic:'Magic',silent:'Silent video',favorite:'Add to favorites',unfavorite:'Remove from favorites',error:'Video could not load. Open the presentation.'},
+ es:{filter:'Filtros',all:'Todos',coach:'Coach',topic:'Tema',search:'Buscar coach',pace:'Ritmo',any:'Cualquiera',slow:'Lento',balanced:'Equilibrado',fast:'Rápido',favorites:'Favoritos',reset:'Restablecer',kind:'Tipo de vídeo',presentation:'Conoce al coach',presence:'Un momento de calma',play:'Ver vídeo',profile:'Presentación del coach',about:'Sobre el coach',newCoach:'Las sesiones en directo aún no están disponibles',noVideo:'Abrir presentación',more:'Mostrar más',end:'Has visto todas las publicaciones disponibles.',empty:'No hay publicaciones con estos filtros.',real:'Profesionales reales en la lista de coaches',direction:'Enfoque',relax:'Relax',business:'Negocio',love:'Amor',magic:'Magia',silent:'Vídeo sin sonido',favorite:'Añadir a favoritos',unfavorite:'Quitar de favoritos',error:'No se pudo cargar el vídeo. Abre la presentación.'}
 }
 const editorialLabels={ru:{parable:'Притча',reflection:'Мысль дня',reading:'Текст',narrated:'С озвучкой'},en:{parable:'Parable',reflection:'Thought of the day',reading:'Text',narrated:'Narrated'},es:{parable:'Parábola',reflection:'Reflexión del día',reading:'Texto',narrated:'Narrado'}}
 const PAGE=4
-function FeedPost({item,person,c,locale,categories,playing,onPlay,onStop,favorite,onFavorite,onEditorial}){
+function FeedPost({item,person,c,locale,categories,playing,onPlay,onStop,favorite,onFavorite,onEditorial,preferencesBusy,presentationFormat}){
  const node=useRef(null)
  const [failed,setFailed]=useState(false)
  useEffect(()=>{
@@ -23,12 +23,12 @@ function FeedPost({item,person,c,locale,categories,playing,onPlay,onStop,favorit
   observer.observe(node.current)
   return()=>observer.disconnect()
  },[playing,item.id,onStop])
- const profile=person.staged?null:coachFeedProfileHref(coachSessionHref(locale,item.coachId))
+ const profile=person.staged?null:coachFeedProfileHref(coachPresentationHref(coachSessionHref(locale,item.coachId),presentationFormat))
  const script=item.texts?.[locale]||item.texts?.en||null
  return <article ref={node} className={styles.post} data-my-coach-feed-post={item.id}>
   <div className={styles.postHeader}>
    <div><strong>{person.name}</strong><p>{person.role}</p></div>
-   {!person.staged&&<button className={styles.iconButton} type="button" aria-pressed={favorite} aria-label={(favorite?c.unfavorite:c.favorite)+': '+person.name} onClick={()=>onFavorite(item.coachId)}><Heart size={22} fill={favorite?'currentColor':'none'} aria-hidden="true"/></button>}
+   {!person.staged&&<button className={styles.iconButton} type="button" aria-pressed={favorite} aria-label={(favorite?c.unfavorite:c.favorite)+': '+person.name} disabled={preferencesBusy} onClick={()=>onFavorite(item.coachId)}><Heart size={22} fill={favorite?'currentColor':'none'} aria-hidden="true"/></button>}
   </div>
   {(!script||item.src)&&<div className={styles.media} data-my-coach-feed-media>
    {item.poster&&<img className={styles.poster} src={item.poster} alt="" width={480} height={672} loading="lazy" decoding="async" fetchPriority="low"/>}
@@ -39,7 +39,7 @@ function FeedPost({item,person,c,locale,categories,playing,onPlay,onStop,favorit
    <div className={styles.overlay}><h3>{person.name}</h3><p>{person.role}</p></div>
   </div>}
   <div className={styles.postBody}>
-   <a className={styles.cta} href={coachProfileHref(locale,item.coachId)}>{({ru:'Профиль коуча',en:'Coach profile',es:'Perfil del coach'})[locale]}<ArrowRight size={17} aria-hidden="true"/></a>
+   <a className={styles.cta} href={coachProfileHref(locale,item.coachId,presentationFormat)}>{({ru:'Профиль коуча',en:'Coach profile',es:'Perfil del coach'})[locale]}<ArrowRight size={17} aria-hidden="true"/></a>
    {script&&<div className={styles.story} data-my-coach-feed-script={item.id}><span>{c[item.kind]}{!item.src?' · '+c.reading:''}</span><h3>{script.title}</h3><p>{script.body}</p></div>}
    {item.kind==='presentation'&&<p>{person.description}</p>}
    <div className={styles.tags}>{[person.topic,...person.related.slice(0,2)].filter(Boolean).map(id=><span key={id}>{categories[id]}</span>)}</div>
@@ -49,7 +49,7 @@ function FeedPost({item,person,c,locale,categories,playing,onPlay,onStop,favorit
   </div>
  </article>
 }
-export default function MyCoachNewsFeed({locale,coaches,previews,categories,topic,onTopic,search,onSearch,pace,onPace,favorites,onlyFavorites,onOnlyFavorites,onFavorite,direction,onDirection,onEditorial,onList}){
+export default function MyCoachNewsFeed({locale,coaches,previews,categories,topic,onTopic,search,onSearch,pace,onPace,favorites,onlyFavorites,onOnlyFavorites,onFavorite,direction,presentationFormat,onDirection,onEditorial,onList,preferencesBusy=false}){
  const c={...(copy[locale]||copy.en),...(editorialLabels[locale]||editorialLabels.en)}
  const [advanced,setAdvanced]=useState(false)
  const [coachId,setCoachId]=useState('all')
@@ -87,7 +87,7 @@ export default function MyCoachNewsFeed({locale,coaches,previews,categories,topi
     <button type="button" className={styles.filterButton} aria-expanded={advanced} aria-controls="my-coach-feed-advanced" data-my-coach-feed-filter onClick={()=>setAdvanced(v=>!v)}><SlidersHorizontal size={19} aria-hidden="true"/>{c.filter}</button>
    </div>
    <div className={styles.chips} role="group" aria-label={c.direction}>
-    {['all','relax','business','pro'].map(id=><button type="button" key={id} aria-pressed={direction===id} onClick={()=>{setCoachId('all');onDirection(id)}}>{c[id]}</button>)}
+    {['relax','business','love','magic'].map(id=><button type="button" key={id} data-my-coach-feed-direction={id} aria-pressed={direction===id} onClick={()=>{setCoachId('all');onDirection(id)}}>{c[id]}</button>)}
    </div>
    {advanced&&<div id="my-coach-feed-advanced" className={styles.advanced}>
     <label>{c.search}<input type="search" value={search} maxLength={90} onChange={e=>{setCoachId('all');onSearch(e.target.value)}}/></label>
@@ -99,7 +99,7 @@ export default function MyCoachNewsFeed({locale,coaches,previews,categories,topi
    </div>}
   </div>
   {items.slice(0,limit).map(item=><FeedPost key={item.id} item={item} person={peopleById.get(item.coachId)} c={c} locale={locale} categories={categories}
-   playing={active===item.id} onPlay={setActive} onStop={stop} favorite={favorites.includes(item.coachId)} onFavorite={onFavorite} onEditorial={onEditorial}/>)}
+   presentationFormat={presentationFormat} playing={active===item.id} onPlay={setActive} onStop={stop} favorite={favorites.includes(item.coachId)} onFavorite={onFavorite} onEditorial={onEditorial} preferencesBusy={preferencesBusy}/>)}
   {!items.length&&<p role="status" className={styles.note}>{c.empty}</p>}
   {limit<items.length?<div ref={sentinel}><button className={styles.more} type="button" onClick={()=>setLimit(n=>Math.min(n+PAGE,items.length))}>{c.more}</button></div>:items.length>0?<p className={styles.note}>{c.end}</p>:null}
   <button type="button" className={styles.more} onClick={onList}>{c.real}</button>

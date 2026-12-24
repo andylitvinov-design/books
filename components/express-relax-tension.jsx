@@ -5,6 +5,8 @@ import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {createNativeJournalSaver} from '@/lib/coaching/native-journal-outbox.mjs'
 import {createNativeReviewedAutosave,nativeReviewedSaveSession} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {parseTensionRating,suggestTensionRating,validTensionRating,RELAX_TENSION_TOPICS,tensionTopicLabel,validTensionTopic} from '@/lib/coaching/relax-tension-rating.mjs'
+import {choosePrivateTensionVoice,localTensionRecognition} from '@/lib/coaching/private-local-tension-voice.mjs'
+import {isAttunedRelaxRatingRelease,attunedRatingCheckpoint,submitAttunedRating} from '@/lib/coaching/express-relax-private-rating.mjs'
 import {AntiStressTensionSummary} from './anti-stress-result'
 import ExpressRelaxCompletion from './express-relax-completion'
 import styles from './anti-stress-result.module.css'
@@ -13,9 +15,15 @@ const copy={
  en:{title:'Private tension rating',before:'Before practice',after:'After session',hint:'0 means no tension; 10 means maximum tension. Enter a number or a number word.',private:'Optional. This rating is saved to your private Daybook, not sent to the voice model.',placeholder:'For example, seven',confirm:'Confirm and save',proposal:'Suggested rating — change if needed',invalid:'Enter one number from 0 to 10.',saving:'Saving…',saved:'Saved',retry:'Retry save',error:'Save not confirmed. Retry; do not clear site data until confirmed.',result:'Before and after',archive:'Open my results'}
 }
 const empty={state:'idle',revision:0,tension:{before:null,after:null},savedTension:{before:null,after:null},tensionTopic:null,savedTopic:null,coachRating:null,savedCoachRating:null}
-export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,afterOpen,finished,compact=false,navigationBusy=false,onContinue}){
+export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,afterOpen,finished,compact=false,navigationBusy=false,onContinue,assessment=null,onAssessmentDecision,isAssessmentCurrent,liveCompact=false}){
  const t=copy[spec.locale]||copy.en,controller=useRef(null),resultRef=useRef(null)
  const [state,setState]=useState(empty),[input,setInput]=useState({before:'',after:''}),[chosenTopic,setChosenTopic]=useState(''),[ready,setReady]=useState(false)
+ const [voiceState,setVoiceState]=useState('idle'),[voiceDraft,setVoiceDraft]=useState(null),[hasLocalVoice,setHasLocalVoice]=useState(false)
+ const voiceGeneration=useRef(0),voiceCleanup=useRef(null),voiceAbort=useRef(null)
+ useEffect(()=>{
+  setHasLocalVoice(liveCompact&&Boolean(localTensionRecognition(window)))
+  return ()=>{voiceGeneration.current++;voiceAbort.current?.abort();voiceCleanup.current?.()}
+ },[liveCompact,assessment?.sequence,assessment?.scope?.attemptId])
  const id=snapshot?.id
  useEffect(()=>{
   if(!id||!accountId){setState(empty);setReady(false);return}
@@ -30,11 +38,22 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
   return ()=>{unsubscribe();if(controller.current===item){controller.current=null;setReady(false)}}
  },[id,accountId,spec])
  useEffect(()=>{if(finished&&!compact&&resultRef.current)resultRef.current.scrollIntoView({block:'nearest'})},[finished,compact])
- const selectedTopic=state.tensionTopic||chosenTopic
- const topicLocked=state.tension.before!==null||state.tension.after!==null
+ const attuned=isAttunedRelaxRatingRelease(spec.releaseId)
+ // In the new editions only the Director's current assessment checkpoint opens a rating.
+ // The existing reviewed controller remains the sole write path.
+ const scopedBefore=attuned?Boolean(beforeOpen&&attunedRatingCheckpoint(spec,snapshot,assessment,'before')):beforeOpen
+ const scopedAfter=attuned?Boolean(afterOpen&&attunedRatingCheckpoint(spec,snapshot,assessment,'after')):afterOpen
+ const selectedTopic=state.tensionTopic||(attuned?assessment?.topic:chosenTopic)||''
+ const topicLocked=attuned||state.tension.before!==null||state.tension.after!==null
+ const ratingReady=ready&&(!attuned||typeof onAssessmentDecision==='function')
+ const skipRating=when=>{
+  if(navigationBusy||!ratingReady||!attuned||!isAssessmentCurrent?.()||(when==='before'?!scopedBefore:!scopedAfter))return
+  submitAttunedRating({spec,snapshot,assessment,when,skip:true,onDecision:onAssessmentDecision})
+ }
  const submit=(when,value)=>{
-  if(navigationBusy||(when==='before'?!beforeOpen:!afterOpen)||!validTensionRating(value)||!validTensionTopic(selectedTopic)||!controller.current)return
-  if(controller.current.setTension(snapshot,when,value,selectedTopic))setInput(old=>({...old,[when]:''}))
+  if(navigationBusy||!ratingReady||attuned&&!isAssessmentCurrent?.()||(when==='before'?!scopedBefore:!scopedAfter)||!validTensionRating(value)||!validTensionTopic(selectedTopic)||!controller.current)return
+  const accepted=attuned?submitAttunedRating({spec,snapshot,assessment,when,value,controller:controller.current,onDecision:onAssessmentDecision}):controller.current.setTension(snapshot,when,value,selectedTopic)
+  if(accepted)setInput(old=>({...old,[when]:''}))
  }
  const ratingInput=when=>{
   const raw=input[when],number=parseTensionRating(raw,spec.locale),suggested=number===null?suggestTensionRating(raw,spec.locale):null
@@ -43,24 +62,56 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
    <label>{t[when]} <input aria-label={t[when]} value={raw} onChange={e=>setInput(old=>({...old,[when]:e.target.value}))} placeholder={t.placeholder} maxLength={80} autoComplete="off"/></label>
    {suggested!==null&&<p>{t.proposal}: {suggested}/10</p>}
    {raw.trim()&&candidate===null&&<p role="status">{t.invalid}</p>}
-   <div className={styles.tensionChoices}>{Array.from({length:11},(_,n)=><button type="button" key={n} aria-label={t[when]+': '+n+'/10 — '+t.confirm} aria-pressed={state.tension[when]===n} disabled={!validTensionTopic(selectedTopic)} onClick={()=>submit(when,n)}>{n}</button>)}</div>
-   <button type="button" disabled={candidate===null||!validTensionTopic(selectedTopic)} onClick={()=>submit(when,candidate)}>{t.confirm}{candidate!==null?' · '+candidate+'/10':''}</button>
+   <div className={styles.tensionChoices}>{Array.from({length:11},(_,n)=><button type="button" key={n} aria-label={t[when]+': '+n+'/10 — '+t.confirm} aria-pressed={state.tension[when]===n} disabled={!ratingReady||navigationBusy||!validTensionTopic(selectedTopic)} onClick={()=>submit(when,n)}>{n}</button>)}</div>
+   <button type="button" disabled={!ratingReady||navigationBusy||candidate===null||!validTensionTopic(selectedTopic)} onClick={()=>submit(when,candidate)}>{t.confirm}{candidate!==null?' · '+candidate+'/10':''}</button>
+   {attuned&&<button type="button" disabled={!ratingReady||navigationBusy} onClick={()=>skipRating(when)}>{spec.locale==='ru'?'Пропустить оценку':'Skip rating'}</button>}
   </div>
  }
  if(!id||!accountId)return null
+ if(liveCompact){
+  const when=scopedBefore?'before':scopedAfter?'after':null
+  if(!when)return null
+  const ru=spec.locale==='ru', title=ru?'Измерьте напряжение':'Rate your tension'
+  return <section className={styles.liveTensionCard} data-relax-first-screen-rating={when} aria-label={title}>
+   <strong>{title} · {t[when]}</strong>
+   <small>{ru?'0 — нет напряжения, 10 — максимальное. Выберите цифру или пропустите.':'0 means no tension; 10 means maximum. Select a number or skip.'}</small>
+   {attuned&&<small>{hasLocalVoice?(ru?'Голосом: сначала нажмите «Сказать число».':'To speak a number, tap Say a number first.'):(ru?'Голосовой ответ в этой оценке недоступен на устройстве.':'Speaking a number is unavailable on this device for this rating.')}</small>}
+   <div className={styles.liveTensionChoices} role="group" aria-label={title}>
+    {Array.from({length:11},(_,n)=><button key={n} type="button" aria-label={n+'/10'} aria-pressed={state.tension[when]===n} disabled={!ratingReady||navigationBusy||!validTensionTopic(selectedTopic)} onClick={()=>submit(when,n)}>{n}</button>)}
+   </div>
+   {attuned&&hasLocalVoice&&<button type="button" disabled={!ratingReady||navigationBusy||voiceState==='listening'||voiceState==='checking'}
+    onClick={async()=>{
+      if(!isAssessmentCurrent?.())return
+      const generation=++voiceGeneration.current
+      voiceAbort.current?.abort()
+      const abort=new AbortController();voiceAbort.current=abort
+      const current=()=>voiceGeneration.current===generation&&isAssessmentCurrent?.()===true
+      setVoiceDraft(null);setVoiceState('checking')
+      const cleanup=await choosePrivateTensionVoice({Speech:localTensionRecognition(window),locale:spec.locale,current,signal:abort.signal,
+        onDraft:setVoiceDraft,onState:state=>{if(current())setVoiceState(state)}})
+      if(!current())cleanup?.();else voiceCleanup.current=cleanup
+    }}>{ru?'Сказать число':'Say a number'}</button>}
+   {voiceDraft!==null&&voiceState==='confirm'&&<button type="button" onClick={()=>submit(when,voiceDraft)} disabled={!ratingReady||navigationBusy}>{t.confirm} · {voiceDraft}/10</button>}
+   {voiceState==='listening'&&<small role="status">{ru?'Назовите одно число от 0 до 10.':'Say one number from 0 to 10.'}</small>}
+   {['unavailable','retry'].includes(voiceState)&&<small role="status">{ru?'Локальное распознавание недоступно или не распознало число. Можно выбрать цифру.':'Private speech recognition unavailable or unmatched. You can select a number.'}</small>}
+   <button type="button" className={styles.liveTensionSkip} disabled={!ratingReady||navigationBusy} onClick={()=>skipRating(when)}>{ru?'Пропустить':'Skip'}</button>
+  </section>
+ }
+
  const topicSelect=<label>{spec.locale==='ru'?'Тема — одна и та же до и после':'Same topic before and after'} <select value={selectedTopic} disabled={topicLocked||!(beforeOpen||afterOpen)} onChange={e=>setChosenTopic(e.target.value)}><option value="">{spec.locale==='ru'?'Выберите состояние':'Choose a state'}</option>{RELAX_TENSION_TOPICS.map(topic=><option key={topic} value={topic}>{tensionTopicLabel(topic,spec.locale)}</option>)}</select></label>
  if(finished&&afterOpen)return <div ref={resultRef} data-express-relax-tension data-relax-session-finished="true"><ExpressRelaxCompletion spec={spec} state={state} ready={ready} compact={compact} navigationBusy={navigationBusy} onContinue={onContinue} onRate={value=>{if(!navigationBusy)controller.current?.setCoachRating(snapshot,value)}} onRetry={()=>{if(!navigationBusy)void controller.current?.flush()}}>
-  <details open={compact?undefined:!validTensionRating(state.tension.after)}><summary>{spec.locale==='ru'?(compact?'Оценить состояние':'Уточнить оценку после сессии'):(compact?'Rate your state':'Review your after-session rating')}</summary><fieldset disabled={navigationBusy} style={{border:0,margin:0,padding:0,minWidth:0}}>{topicSelect}<p>{t.hint}</p>{ratingInput('after')}</fieldset></details>
+  {(!attuned||scopedAfter)&&<details open={compact?undefined:!validTensionRating(state.tension.after)}><summary>{spec.locale==='ru'?(compact?'Оценить состояние':'Уточнить оценку после сессии'):(compact?'Rate your state':'Review your after-session rating')}</summary><fieldset disabled={navigationBusy} style={{border:0,margin:0,padding:0,minWidth:0}}>{topicSelect}<p>{t.hint}</p>{ratingInput('after')}</fieldset></details>}
  </ExpressRelaxCompletion></div>
  return <section ref={resultRef} className={styles.card} data-express-relax-tension data-relax-session-finished={finished?'true':'false'}>
   <h3>{finished?t.result:t.title}</h3><p>{t.private}</p>
-  {(beforeOpen||afterOpen||state.tensionTopic)&&<label>{spec.locale==='ru'?'Тема — одна и та же до и после':'Same topic before and after'} <select value={selectedTopic} disabled={topicLocked||!(beforeOpen||afterOpen)} onChange={e=>setChosenTopic(e.target.value)}><option value="">{spec.locale==='ru'?'Выберите состояние':'Choose a state'}</option>{RELAX_TENSION_TOPICS.map(topic=><option key={topic} value={topic}>{tensionTopicLabel(topic,spec.locale)}</option>)}</select></label>}
+  {(scopedBefore||scopedAfter||state.tensionTopic)&&<label>{spec.locale==='ru'?'Тема — одна и та же до и после':'Same topic before and after'} <select value={selectedTopic} disabled={topicLocked||!(beforeOpen||afterOpen)} onChange={e=>setChosenTopic(e.target.value)}><option value="">{spec.locale==='ru'?'Выберите состояние':'Choose a state'}</option>{RELAX_TENSION_TOPICS.map(topic=><option key={topic} value={topic}>{tensionTopicLabel(topic,spec.locale)}</option>)}</select></label>}
   <AntiStressTensionSummary before={state.tension.before} after={state.tension.after} locale={spec.locale} comparable={validTensionTopic(state.tensionTopic)}/>
-  {(beforeOpen||afterOpen)&&<p>{t.hint}</p>}
-  {beforeOpen&&ratingInput('before')}{afterOpen&&ratingInput('after')}
+  {(scopedBefore||scopedAfter)&&<p>{t.hint}</p>}
+  {scopedBefore&&ratingInput('before')}{scopedAfter&&ratingInput('after')}
   {state.state==='saving'&&<p role="status">{t.saving}</p>}
   {state.state==='saved'&&(validTensionRating(state.savedTension.before)||validTensionRating(state.savedTension.after))&&<p role="status">{t.saved}</p>}
   {state.state==='error'&&<><p role="alert">{t.error}</p><button type="button" onClick={()=>void controller.current?.flush()}>{t.retry}</button></>}
   {finished&&<a href={'/'+spec.locale+'/app/daybook'+(spec.coachId==='caesar'?'':'?program=express-relax')}>{t.archive}</a>}
  </section>
 }
+

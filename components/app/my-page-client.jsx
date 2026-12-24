@@ -1,4 +1,5 @@
 'use client'
+import {HolisticHouseBrand} from '@/components/holistic-house-brand'
 import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
@@ -9,6 +10,7 @@ import {isNativeHolisticHouse,openExternalNativeUrl} from '@/lib/native/client'
 import css from './my-page.module.css'
 import CoachingDailyAllowance,{useCoachingDailyAllowance} from '../coaching-daily-allowance'
 import ProfilePersonalSummary from './profile-personal-summary'
+import {rememberDreamsEntry} from '@/lib/app/dreams-practicum-entry.mjs'
 import {myPageTab} from '@/lib/app/my-page-daybook.mjs'
 import CoachPersonalMemoryPanel from './coach-personal-memory-panel'
 
@@ -37,6 +39,7 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
  const editingProfile=section==='my-page-name'
  const daybookMode=myPageTab(section)==='daybook'
  useEffect(()=>{
+  rememberDreamsEntry()
   const readSection=()=>setSection(window.location.hash.slice(1))
   readSection()
   window.addEventListener('hashchange',readSection)
@@ -173,7 +176,7 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
       </article>
  return <>{locked&&<p role="status">{locked==='retry'?<><span>{t.error}</span><button type="button" className={css.secondary} onClick={()=>void guard.current?.verify()}>{t.retry}</button></>:t.loading}</p>}
  <main className={css.page} data-universal-my-page data-cabinet-theme="daybook" data-my-page-view={daybookMode?'daybook':'profile'} style={locked?{display:'none'}:undefined}>
-  <header className={css.myPageBrand}><Link href={'/'+locale} prefetch={false}><span aria-hidden="true">✦</span>Holistic House</Link><button type="button" data-my-page-inline-help onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))} aria-label="iHelp"><span aria-hidden="true">?</span> iHelp</button></header>
+  <header className={css.myPageBrand}><HolisticHouseBrand locale={locale} section={locale==='ru'?'МОЯ СТРАНИЦА':locale==='es'?'MI PÁGINA':'MY PAGE'} /><button type="button" data-my-page-inline-help onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))} aria-label="iHelp"><span aria-hidden="true">?</span> iHelp</button></header>
   <nav className={css.socialModes} data-profile-mode-switch data-profile-mode-active={daybookMode?'daybook':'live'} aria-label={locale==='ru'?'Страницы профиля':locale==='es'?'Páginas del perfil':'Profile pages'}>
     <a href="#daybook" data-profile-mode="daybook" aria-current={daybookMode?'page':undefined}>{({en:'Daybook',ru:'Дневник',es:'Agenda'})[locale]}</a>
     <a href="#profile" data-profile-mode="live" aria-current={!daybookMode?'page':undefined}>{({en:'Profile',ru:'Профиль',es:'Perfil'})[locale]}</a>

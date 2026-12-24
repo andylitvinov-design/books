@@ -1,4 +1,5 @@
 'use client'
+import LaunchCheck from './launch-check'
 import {useRef,useState,useEffect} from 'react'
 
 const statusLabels={
@@ -7,7 +8,7 @@ const statusLabels={
  'incompatible-schema':'Incompatible schema','draft-not-admitted':'Draft only · not admitted','unexpected-draft-head':'Unexpected published draft · investigate',
  'historical-head':'Historical published scope','unknown-head':'Unknown published scope','catalog-review-separate':'Editable catalogue · separate review'
 }
-export default function ProtocolCoverage(){
+export default function ProtocolCoverage({catalog=[]}={}){
  const [data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(false),[all,setAll]=useState(false),[locale,setLocale]=useState('en')
  const active=useRef(null)
  useEffect(()=>()=>{active.current?.abort();active.current=null},[])
@@ -25,6 +26,9 @@ export default function ProtocolCoverage(){
  }
  const rows=data?.rows.filter(r=>all||r.status!=='compatible')||[]
  return <section aria-labelledby="protocol-coverage" data-protocol-coverage>
+  <h2>Запуск сценариев My Coach</h2>
+  <p>Нажмите «Check protocol coverage», чтобы сверить сценарии с базой и выбрать коуча.</p>
+  {data && <LaunchCheck catalog={catalog} rows={data.rows}/>}
   <h2 id="protocol-coverage">Protocol coverage · published registry audit</h2>
   <p>Read-only comparison of actual published heads and authored session templates, including unadmitted draft templates. This checks template structure and presence of EN/RU/ES copy, not live speech quality, access, translation accuracy or client session persistence. New course templates are authoring candidates only; Inner Power displays the Mira example, not an approved binding for every coach. Self-paced assessment activities are tracked in their own assessment/workbook registry.</p>
   <button type="button" onClick={run} disabled={busy}>{busy?'Checking…':'Check protocol coverage'}</button>

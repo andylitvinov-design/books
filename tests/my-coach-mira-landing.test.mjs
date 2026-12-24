@@ -14,7 +14,10 @@ test('My Coach opens on Mira invitation and scrolls to a working filtered direct
   assert.match(component, /id="all-coaches"/)
   assert.match(component, /setTopic\(current => current === item.id \? 'all' : item.id\)/)
   assert.match(component, /import \{catalogCourseHref\} from '@\/lib\/my-coach-catalog-view\.mjs'/)
-  assert.match(component, /data-my-coach-course-link=\{id\} href=\{catalogCourseHref\(p,selected\.id==='mira'\?null:selected\.id\)\}/)
+  // The rail now resolves each course for the selected coach, including Mira.
+  assert.match(component, /const href=catalogCourseHref\(p,selected\.id\)/)
+  assert.match(component, /if\(!href\)return <span[^>]+data-my-coach-course-unavailable=\{id\} aria-disabled="true"/)
+  assert.match(component, /data-my-coach-course-link=\{id\} href=\{href\}/)
   assert.doesNotMatch(component, /data-my-coach-free-course/)
   assert.match(component, /All programs available/)
   assert.match(component, /data-my-coach-program-panel/)

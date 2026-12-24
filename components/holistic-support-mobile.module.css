@@ -1253,11 +1253,25 @@
 
 /* Compact five-step Study: hide legacy header/scales only on the course view;
    preserve other mobile Support modes and the single sitewide bottom dock. */
+.studyReturn {
+  display: none;
+}
 @media (max-width:759px){
   .page[data-holistic-study-view="true"] .compactAppHeader,
   .page[data-holistic-study-view="true"] .practiceTabs,
   .page[data-holistic-study-view="true"] .topGrid{display:none!important}
   .page[data-holistic-study-view="true"] .container{padding-top:5px}
+  .studyReturn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
 }
 
 /* Site Settings menu is opt-in; no new overlay, worker or standalone editor. */
@@ -1270,3 +1284,8 @@
 .settingsPanel .videoExportSettings button[aria-pressed="true"]{background:#e4efe5;color:#125b40;border-color:#218065}
 .videoExportSettings small{display:block;color:#65756a;margin:8px 0 0;font-size:11px;line-height:1.4}
 .videoExportSettings [data-video-export-busy]{color:#99512b;font-size:12px}
+
+/* Independent fifth life rating. */
+.scaleIcon[data-tone="stress"]{color:#25879b;background:#dff3f4;}
+.scaleValue[data-tone="stress"]{background:#dff3f4;}
+.scaleRow[data-support-scale="stress"] input{accent-color:#168fa0;}

@@ -1,3 +1,4 @@
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {newAnalysisProtocol,appendAnalysisTurn,analysisQuestionField,provisionalAnalysisAnswers,reviewAnalysisProtocol,analysisJournalDraft,readAnalysisJournal,analysisVoiceInstruction} from '../lib/coaching/express-analysis-voice.mjs'
@@ -14,7 +15,7 @@ const base=()=>newAnalysisProtocol({id,personaId:'merlin',locale:'ru'})
 const turn=(id,text,field=null)=>({id,role:'client',text,field,final:true})
 const day={timezone:'America/Toronto',localDay:'2026-12-05'}
 test('analysis uses the shared approved live delivery and one speech style without changing identity or leaking private answers',()=>{
- for(const locale of ['ru','en'])for(const personaId of ['mira','max','sofia','alex','merlin','harry','genie']){
+ for(const locale of ['ru','en'])for(const personaId of PUBLIC_COACH_PERSONA_IDS){
   const voiceName=lockedCoachSessionVoice(personaId,locale),profile=coachLiveVoiceProfile(personaId,locale)
   const stored=normalizeStoredCoachLiveVoice({voice_profile_key:profile.profileKey,provider_voice_ref:voiceName,editorial_status:'approved',profile,speech_style:defaultCoachSpeechStyle(personaId,locale)},personaId,locale)
   const protocol=appendAnalysisTurn(newAnalysisProtocol({id,personaId,locale}),turn('private','PRIVATE_ANSWER_NOT_FOR_SETUP','request'))
@@ -358,7 +359,7 @@ test('living Express Analysis covers all original intake fields without forcing 
   assert.equal(analysisQuestionField(EXPRESS_ANALYSIS_LEGACY_ATTEMPTS[locale],locale),'attempts')
   assert.equal(analysisQuestionField(copy.questions[0]+' '+copy.questions[1],locale),null)
   assert.equal(analysisQuestionField(copy.questions[0]+' [recap complete]',locale),null)
-  for(const personaId of ['mira','max','sofia','alex','merlin','harry','genie']){
+  for(const personaId of PUBLIC_COACH_PERSONA_IDS){
    const fresh=newAnalysisProtocol({id,personaId,locale}),prompt=analysisVoiceInstruction(personaId,locale,fresh,template,'SELECTED_SKILLS')
    assert.match(prompt,/person before protocol/)
    assert.match(prompt,/Empathy throughout BOTH phases and closing/)
@@ -450,4 +451,52 @@ test('targeted seed uses immutable rows and preserves already-published head',as
  assert.equal((await stageExpressAnalysisTemplate(db,{verifyOnly:true})).promptSha256,published.sessionPrompt.sha256)
  versions.set(source.templateVersion,{...source,timing:{kind:'invalid'}})
  await assert.rejects(stageExpressAnalysisTemplate(db),/SEED_MISMATCH/)
+})
+
+test('Express intake, account return and draft recovery preserve each published coach',()=>{
+ assert.ok(PUBLIC_COACH_PERSONA_IDS.includes('dion'))
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en','es']){
+  const path='/'+locale+'/coaching/intake?express=1&coach='+personaId
+  assert.equal(safePageAuthReturnPath(path,'my-coach-action',locale),true)
+  assert.equal(safePageAuthReturnPath(path+'&attempt='+id,'my-coach-action',locale),true)
+  const draft=analysisJournalDraft(newAnalysisProtocol({id,personaId,locale}),{...day,revision:1})
+  assert.equal(readAnalysisJournal(draft,{personaId,locale,id}).protocol.personaId,personaId)
+  assert.equal(readAnalysisJournal(draft,{personaId:personaId==='mira'?'dion':'mira',locale,id}),null)
+ }
+ assert.throws(()=>newAnalysisProtocol({id,personaId:'not-admitted',locale:'en'}),/PROTOCOL_INVALID/)
+})
+
+test('Express interview starts from the consented gesture only after the exact draft is saved',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const {runInNewContext}=await import('node:vm')
+ const panel=readFileSync(new URL('../components/express-analysis-voice-panel.jsx',import.meta.url),'utf8')
+ const player=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ assert.match(panel,/onClick=\{event=>void prepare\(event\.nativeEvent\.isTrusted\)\}/)
+ const a=panel.slice(panel.indexOf(' async function prepare('),panel.indexOf(' function record(turn)'))
+ const b=player.slice(player.indexOf('  function startPreparedAnalysis('),player.indexOf('  function startPreparedSession('))
+ for(const [trusted,voiceConsent,storageConsent,result,want] of [
+  [false,true,true,true,[]],[true,false,true,true,[]],[true,true,false,true,[]],
+  [true,true,true,false,['draft','prime','save','release']],
+  [true,true,true,true,['draft','prime','save','connect','release']]
+ ]){
+  const order=[]
+  const props={expressIntro:true,analysisSelection:{mode:'analysis',consent:true,voiceConsent:true,storageConsent:true,
+   accountId:'test',sessionId:'draft-1',personaId:'mira',locale:'ru'}}
+  const begin=runInNewContext(b+'\nstartPreparedAnalysis',{
+   propsRef:{current:props},startPreparedSession:(_,scope,analysis)=>{assert.equal(scope.protocolId,'draft-1');assert.equal(analysis,true);order.push('connect');return true}
+  })
+  const prep=runInNewContext(a+'\nprepare',{
+   busy:{current:false},recorder:{current:null},owner:'test',ready:true,voice:'test-voice',voiceConsent,storageConsent,
+   coach:'mira',lang:'ru',attemptId:null,restored:null,ANALYSIS_SESSION_ID:'analysis',alive:{current:true},setSaveState:()=>assert.fail('unexpected error'),setConnectionEnded:()=>assert.fail('unexpected voice retry'),
+   installRecord:()=>{order.push('draft');return {id:'draft-1'}},
+   primeStandardVoiceOutput:()=>{order.push('prime');return {cancel:()=>order.push('release')}},
+   persist:()=>{order.push('save');return Promise.resolve(result)},flushSync:fn=>fn(),voiceRef:{current:{startPreparedAnalysis:begin}}
+  })
+  await prep(trusted)
+  assert.deepEqual(order,want)
+  order.length=0
+  assert.equal(begin({}, {owner:'wrong',protocolId:'draft-1',personaId:'mira',locale:'ru'}),false)
+  assert.equal(begin({}, {owner:'test',protocolId:'stale',personaId:'mira',locale:'ru'}),false)
+  assert.deepEqual(order,[])
+ }
 })

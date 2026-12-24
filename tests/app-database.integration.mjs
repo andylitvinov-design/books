@@ -1,4 +1,6 @@
 import { BACH_V2_DEFINITIONS } from '../data/assessments/bach-flower-v2.js'
+import {verifySelfDiscoveryRuCompletion} from './helpers/self-discovery-ru-completion-db.mjs'
+import {verifyNativeCourseCompletion} from './helpers/native-course-completion-db.mjs'
 import { HH_SPLIT_V2_DEFINITIONS } from '../data/assessments/hh-split-reflections-v2.js'
 import test, { before, after } from 'node:test'
 import { syntheticTraumaContext } from './helpers/trauma-context-fixtures.mjs'
@@ -145,6 +147,18 @@ before(async () => {
   }
 })
 after(closeDatabase)
+test('Self Discovery RU completion persists exact editions, private bilingual receipts and source integrity',async()=>{
+  await verifySelfDiscoveryRuCompletion(config,repo)
+})
+test('BRS native registration, real EN/RU/ES scoring, persisted results and owner isolation',async()=>{
+  const {verifyBrsNativeDatabase}=await import('./helpers/brs-native-db-cases.mjs')
+  const evidence=await verifyBrsNativeDatabase()
+  assert.deepEqual(evidence,{definitions:3,results:12,locales:['en','ru','es'],crossOwnerDenied:12,registration:'idempotent-exact',retiredSourceRejected:true})
+})
+
+test('Native course completion persists source editions, scores, encrypted receipts and private history',async()=>{
+  await verifyNativeCourseCompletion(config,repo)
+})
 test('new profile saves once, reloads settings and rejects a stale consent change from another tab', async () => {
   const id = randomUUID(), session = randomUUID(), user = actor(id, session)
   const db = await adminClient()
@@ -319,6 +333,41 @@ test('coaching report preview reads only the authenticated owner session without
     assert.deepEqual(after,before)
     assert.equal(after.payload_ciphertext.includes('Make room for rest'),false)
   }finally{await db.end()}
+})
+test('catalog preferences sync only within the verified active account after schema initialization',async()=>{
+  const id=randomUUID(),session=randomUUID(),user=actor(id,session)
+  const db=await adminClient()
+  try{
+    const {readFile}=await import('node:fs/promises')
+    if(!(await db.query("select to_regclass('app_private.personal_coaching_sessions') as table")).rows[0].table)
+      await db.query(await readFile(new URL('../supabase/migrations/20261023183700_hh_personal_coaching_sessions.sql',import.meta.url),'utf8'))
+    await db.query('insert into auth.users(id,email) values($1,$2)',[id,'catalog-preferences@example.invalid'])
+    await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[session,id])
+    await repo.ensureAccount(user)
+    const {readMyCoachCatalogPreferences,writeMyCoachCatalogPreferences}=await import('../lib/app/personal-coaching.js')
+    await assert.rejects(readMyCoachCatalogPreferences(config,user),{code:'ACCOUNT_REQUIRED'})
+    await repo.onboarding(user,{adult:true,necessary:true,marketing:false,displayName:'Synthetic catalog',uiLocale:'en',timezone:'UTC',goal:'explore'})
+    const otherChoices=await readMyCoachCatalogPreferences(config,b)
+    assert.deepEqual(await readMyCoachCatalogPreferences(config,user),{accountId:id,version:null,favorites:[],courseId:null})
+    const favorite={action:'set-favorite',personaId:'mira',selected:true,expectedVersion:null}
+    const [one,two]=await Promise.allSettled([
+      writeMyCoachCatalogPreferences(config,user,favorite),
+      writeMyCoachCatalogPreferences(config,user,{...favorite,personaId:'max'})
+    ])
+    const winner=[one,two].find(x=>x.status==='fulfilled').value
+    const loser=[one,two].find(x=>x.status==='rejected').reason
+    assert.equal(loser.code,'MY_COACH_CATALOG_CONFLICT')
+    assert.equal(winner.favorites.length,1)
+    const selected=await writeMyCoachCatalogPreferences(config,user,{action:'select-course',courseId:'dreams-coaching',expectedVersion:winner.version})
+    assert.equal(selected.courseId,'dreams-coaching')
+    assert.deepEqual(selected.favorites,winner.favorites)
+    assert.deepEqual(await readMyCoachCatalogPreferences(config,user),{accountId:id,version:selected.version,favorites:selected.favorites,courseId:'dreams-coaching'})
+    await assert.rejects(writeMyCoachCatalogPreferences(config,user,{action:'select-course',courseId:'fake-course',expectedVersion:selected.version}),{code:'MY_COACH_CATALOG_INVALID'})
+    assert.deepEqual(await readMyCoachCatalogPreferences(config,b),otherChoices)
+    const stored=(await db.query('select payload_ciphertext from app_private.personal_coaching_sessions where account_id=$1',[id])).rows[0]
+    assert.ok(stored?.payload_ciphertext)
+    assert.equal(stored.payload_ciphertext.includes('dreams-coaching'),false)
+  }finally{await db.query('delete from auth.users where id=$1',[id]);await db.end()}
 })
 test('coaching report save requires consent, binds the owner source and survives retries without resurrection',async()=>{
   const db=await adminClient(),C=randomUUID(),SC=randomUUID(),c=actor(C,SC)
@@ -1572,7 +1621,11 @@ function minimumMonitoringAnswers(definition) {
 }
 
 test('every published monitoring test completes through the repository and returns a readable result', async () => {
-  const items = MONITORING_CATALOG.filter((item) => item.startable)
+  const items = MONITORING_CATALOG.filter((item) => item.startable).flatMap(item => {
+    const primaryLocale = item.instrumentLocale === 'dynamic' ? 'en' : item.instrumentLocale
+    const locales = ['tipi-10', 'k10-nsw-4w'].includes(item.key) ? [primaryLocale, 'ru'] : [primaryLocale]
+    return locales.map(instrumentLocale => ({...item,instrumentLocale}))
+  })
   assert.ok(items.length >= 42, 'the published catalog should not shrink when adding instruments')
   // Fail with the exact missing source version instead of a late generic 503.
   // This is a read-only CI seed parity check, never a synthetic enrollment.

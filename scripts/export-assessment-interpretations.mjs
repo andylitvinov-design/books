@@ -26,6 +26,7 @@ const { STORED_INTERPRETATION_VERSION } = await load('lib/assessments/interpreta
 const interpretationVersion = requestedInterpretationVersion || STORED_INTERPRETATION_VERSION
 if (interpretationVersion !== STORED_INTERPRETATION_VERSION) throw Error('Export version must match the source runtime version; never rewrite historical interpretation identities')
 const { CFPB_SHORT_2017_LOOKUP } = await load('lib/assessments/cfpb-short-scoring.js')
+const { pvq21AttainableValues } = await load('lib/assessments/pvq21-scoring.mjs')
 const db = JSON.parse(await fs.readFile(dbPath, 'utf8'))
 const scope = process.env.HH_INTERPRETATION_SCOPE_FILE
  ? JSON.parse(await fs.readFile(process.env.HH_INTERPRETATION_SCOPE_FILE, 'utf8')) : null
@@ -73,6 +74,7 @@ function traumaContext(def) {
  return {}
 }
 function domain(def, dim) {
+ if (def.scoringKey === 'pvq21-ess8-centered') return pvq21AttainableValues(def, dim)
  const spec = def.scoring?.dimensions?.find(s => s.key === dim.key)
  if (spec?.method === 'mean') {
   const bounds = spec.items.map(id => def.questions.find(q => q.id === id)).map(q => [q.min ?? def.answerScale.min, q.max ?? def.answerScale.max])

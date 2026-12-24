@@ -1,3 +1,4 @@
+import {EXPECTED_PUBLIC_COACH_IDS,EXPECTED_PERSONA_IDS} from './fixtures/coach-roster-contract.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -11,10 +12,11 @@ import {coachGreetingObjectKey} from '../lib/coaching/coach-greeting-mp3-store.m
 import {normalizeMyCoachProtocol,myCoachProtocolPdfOptions} from '../lib/personal-coaching/session-protocol.mjs'
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 
-test('Caesar is the eighth public persona, not a replacement or a hidden duplicate',()=>{
- assert.deepEqual(PUBLIC_COACH_PERSONA_IDS,['mira','max','sofia','alex','merlin','harry','genie','caesar'])
+test('Caesar retains his eighth legacy position without excluding admitted modules',()=>{
+ assert.deepEqual(PUBLIC_COACH_PERSONA_IDS,EXPECTED_PUBLIC_COACH_IDS)
  assert.deepEqual(COACH_OPENING_PUBLIC_IDS,PUBLIC_COACH_PERSONA_IDS)
- assert.equal(COACH_PERSONAS.length,12)
+ assert.equal(PUBLIC_COACH_PERSONA_IDS[7],'caesar')
+ assert.deepEqual(COACH_PERSONAS.map(p=>p.id).sort(),[...EXPECTED_PERSONA_IDS].sort())
  assert.equal(resolveCoachMethodId('caesar'),'grow')
  assert.equal(resolveCoachMethodId('caesar','tgrow'),'tgrow')
  assert.equal(resolveCoachMethodId('caesar','woop'),null)
@@ -82,6 +84,8 @@ import './coach-caesar-static-video.test.mjs'
 import './caesar-webrtc-capture.test.mjs'
 import './caesar-capture-ui.test.mjs'
 import './caesar-capture-archive.test.mjs'
+// Adapter cancellation/retry regressions run in the existing required Core.
+import './my-coach-live-avatar-pilot.test.mjs'
 
 import {syntheticNativeCaesarAllowed,syntheticNativeCaesarPreconnectAllowed,ownerSimliPhaseAllowsVideo,ownerSimliPhaseAllowsConnection,createSimliSpeechRelay} from '../lib/coaching/simli-speech-relay.mjs'
 test('native Caesar stays mounted across thinking and preserves shutdown boundaries',()=>{
@@ -97,7 +101,7 @@ test('native Caesar stays mounted across thinking and preserves shutdown boundar
 })
 test('closed native Caesar test is confined to a fresh exact synthetic owner run',()=>{
  const now=1000,scope={enabled:true,mini:true,visible:true,accountId:'owner-A',personaId:'caesar',locale:'ru',program:'anti-stress',courseSessionId:'anti_stress_mini'}
- const run={accountId:'owner-A',personaId:'caesar',locale:'ru',program:'anti-stress',courseSessionId:'anti_stress_mini',started:true,entryReady:true,ready:true,pauseGeneration:0,reconnects:0,entryData:{action:'new',source:'automatic',checkpoint:null},token:{schema:'HH_OWNER_NATIVE_DIRECT_V1',courseSessionId:'anti_stress_mini',voiceName:'Algenib',expiresAtMs:2000}}
+ const run={accountId:'owner-A',personaId:'caesar',locale:'ru',program:'anti-stress',courseSessionId:'anti_stress_mini',started:true,entryReady:true,ready:true,pauseGeneration:0,reconnects:0,entryData:{action:'new',source:'automatic',checkpoint:null},token:{caesarVideoGrant:'x'.repeat(43),schema:'HH_OWNER_NATIVE_DIRECT_V1',courseSessionId:'anti_stress_mini',voiceName:'Algenib',expiresAtMs:2000}}
  assert.equal(syntheticNativeCaesarAllowed(scope,run,now),true)
  assert.equal(ownerSimliPhaseAllowsConnection('connecting'),true)
  for(const phase of ['idle','paused','reconnecting','ended','error'])assert.equal(ownerSimliPhaseAllowsConnection(phase),false)
@@ -151,7 +155,7 @@ test('native Caesar uses verified My Coach owner admission, without opening an a
  const start={action:'start-dialogue',provider:'simli',target:'coach',freeOnly:true,nonSensitiveTest:true,privacyConsent:true}
  const window={possible_expires_at_ms:'181000',now_ms:'1000'}
  const calls=[]
- const deps={env,verifyOwner:async()=>{calls.push('auth');return true},readWindow:async()=>{calls.push('window');return window},reserve:async entries=>{calls.push('reserve');assert.deepEqual(entries,ownerSimliStartBudget())},readChannel:async()=>{calls.push('channel');return {activeCount:0}},mint:async()=>{calls.push('mint');return {provider:'simli',target:'coach',sessionToken:'test-token'}}}
+ const deps={env,verifyWindow:validOwnerCaesarWindow,verifyOwner:async()=>{calls.push('auth');return true},readWindow:async()=>{calls.push('window');return window},reserve:async entries=>{calls.push('reserve');assert.deepEqual(entries,ownerSimliStartBudget())},readChannel:async()=>{calls.push('channel');return {activeCount:0}},mint:async()=>{calls.push('mint');return {provider:'simli',target:'coach',sessionToken:'test-token'}}}
  assert.equal(ownerCaesarVideoIntent(start),'start');assert.equal(ownerCaesarVideoIntent({action:'status'}),'status')
  for(const body of [{...start,target:'chatbot'},{...start,privacyConsent:false},{...start,accountId:'owner'},{...start,history:[]},{action:'status',key:'x'}])assert.equal(ownerCaesarVideoIntent(body),null)
  for(const row of [null,{...window,possible_expires_at_ms:null},{...window,now_ms:'invalid'},{...window,possible_expires_at_ms:'1000'},{...window,possible_expires_at_ms:'301001'}])assert.equal(validOwnerCaesarWindow(row),false)
@@ -278,6 +282,67 @@ test('native Caesar drops overdue PCM without replay, preserves connection and r
  relay.schedule(samples,1.04,ctx,()=>true);assert.equal(timers.size,0)
 })
 
+test('Caesar retains bounded future PCM across startup and never replays already spoken samples',()=>{
+ const ctx={state:'running',currentTime:1},timers=new Map(),sent=[],failures=[]
+ let id=0
+ const relay=createSimliSpeechRelay(null,{recoverLatePackets:true,
+  scheduleTimer:(fn,ms)=>{timers.set(++id,{fn,ms});return id},cancelTimer:key=>timers.delete(key),onFailure:reason=>failures.push(reason)})
+ const old=new Float32Array(480).fill(.2),partial=new Float32Array(4800).fill(.4),future=new Float32Array(480).fill(.6)
+ relay.schedule(old,1.05,ctx,()=>true)
+ relay.schedule(partial,1.9,ctx,()=>true)
+ relay.schedule(future,3,ctx,()=>true)
+ future.fill(0)
+ assert.equal(timers.size,0,'no transmission before the renderer exists')
+ ctx.currentTime=2
+ assert.equal(relay.attach({sendPcm16:bytes=>sent.push(bytes.slice()),interrupt(){}}),true)
+ assert.equal(timers.size,2)
+ for(const [key,item] of [...timers]){
+  timers.delete(key);ctx.currentTime=2+item.ms/1000;item.fn()
+ }
+ assert.equal(sent.length,2)
+ assert.equal(sent[0].length,3200,'only the future 100ms tail of the partial packet survives')
+ assert.equal(sent[1].length,640)
+ assert.ok(new DataView(sent[1].buffer).getInt16(0,true)>0,'queued samples have immutable ownership')
+ assert.deepEqual(failures,[])
+ relay.close()
+})
+
+test('queued Caesar startup PCM is discarded on interruption, stop or a lost owning scope',()=>{
+ for(const action of ['clear','close','scope','suspend']){
+  const ctx={state:'running',currentTime:0},sent=[],failures=[],timers=new Map()
+  let allowed=true,id=0
+  const relay=createSimliSpeechRelay(null,{recoverLatePackets:true,
+   scheduleTimer:fn=>{timers.set(++id,fn);return id},cancelTimer:key=>timers.delete(key),onFailure:reason=>failures.push(reason)})
+  relay.schedule(new Float32Array(480),1,ctx,()=>allowed)
+  if(action==='clear'||action==='close')relay[action]()
+  if(action==='scope')allowed=false
+  if(action==='suspend')ctx.state='suspended'
+  relay.attach({sendPcm16:bytes=>sent.push(bytes),interrupt(){}})
+  for(const fn of timers.values())fn()
+  assert.equal(sent.length,0)
+  assert.equal(timers.size,0)
+  assert.deepEqual(failures,action==='scope'?['SIMLI_PCM_SCOPE_LOST']:action==='suspend'?['SIMLI_PCM_CLOCK']:[])
+  relay.close()
+ }
+})
+
+test('startup queue stays bounded even if a provider never connects',()=>{
+ const ctx={state:'running',currentTime:0},failures=[]
+ const relay=createSimliSpeechRelay(null,{recoverLatePackets:true,onFailure:reason=>failures.push(reason)})
+ for(let i=0;i<256;i++)relay.schedule(new Float32Array(480),1,ctx,()=>true)
+ assert.deepEqual(failures,['SIMLI_PCM_QUEUE'])
+ assert.equal(relay.attach({sendPcm16(){assert.fail('overflow queue sent PCM')},interrupt(){}}),false)
+})
+
+test('real Caesar pilot creates its future relay before awaiting SDK or admission and attaches once',()=>{
+ const pilot=read('components/simli-dialogue-pilot.jsx')
+ const start=pilot.slice(pilot.indexOf('  async function start('),pilot.indexOf('  const videoStatus='))
+ assert.ok(start.indexOf('current.relay=createSimliSpeechRelay(null,')<start.indexOf("await import('simli-client')"))
+ assert.equal((start.match(/current\.relay\.attach\(relayRenderer\)/g)||[]).length,1)
+ assert.ok(start.includes('current.relay.attach(relayRenderer)||current.stopped'))
+ assert.ok(pilot.includes('current.relay?.close()'))
+})
+
 test('native frame recovery requires fresh frames and expires without another provider connection',async()=>{
  let t=0,callback,failed=0;const changes=[]
  const track={readyState:'live',muted:false}
@@ -305,6 +370,16 @@ test('Caesar uses mute lock and bounded same-stream recovery, not a new token',(
  assert.ok(pilot.includes("state==='recovering'?'recovering'"))
  assert.ok(pilot.includes('data-caesar-video-failure='))
  assert.equal((pilot.match(/action:'start-dialogue'/g)||[]).length,1)
+})
+
+test('Caesar DOM diagnostics retain bounded startup timeout codes and redact provider payloads',()=>{
+ const expression=read('components/simli-dialogue-pilot.jsx').match(/data-caesar-video-failure=\{([^}]+)\}/)?.[1]
+ assert.ok(expression)
+ const failureAttribute=new Function('failure',`return (${expression})`)
+ for(const code of ['SIMLI_SDK_TIMEOUT','SIMLI_ADMISSION_TIMEOUT','SIMLI_FIRST_FRAME_TIMEOUT','SIMLI_TRANSPORT_CLOSED','AVATAR_UNAVAILABLE']){
+  assert.equal(failureAttribute(code),code)
+ }
+ for(const value of [undefined,null,'','private provider payload','SIMLI_UNKNOWN_TIMEOUT'])assert.equal(failureAttribute(value),undefined)
 })
 
 test('fresh native Caesar bypasses only the redundant status preflight, not the one-shot server admission',()=>{
@@ -404,7 +479,7 @@ test('cancelled owner Caesar admission never starts a later operation or release
   if(cancelledAfter==='before')controller.abort()
   const result=await handleOwnerCaesarVideo(body,{
    env,signal:controller.signal,
-   verifyOwner:async()=>step('auth',true),
+   verifyWindow:validOwnerCaesarWindow,verifyOwner:async()=>step('auth',true),
    readWindow:async()=>step('window'+(++windows),window),
    reserve:async entries=>{assert.deepEqual(entries,ownerSimliStartBudget());step('reserve')},
    readChannel:async signal=>{assert.equal(signal,controller.signal);return step('channel',{activeCount:0})},
@@ -451,4 +526,45 @@ test('owner Caesar provider mint and channel read respect cancellation before fe
  assert.match(route,/signal:request\.signal/)
  assert.match(route,/readChannel:signal=>readSimliChannel\(\{apiKey:process\.env\.SIMLI_API_KEY,signal\}\)/)
  assert.match(route,/mint:\(body,signal\)=>startOwnerNativeCaesarDialogue\(body,\{signal\}\)/)
+})
+
+import {GUIDED_IMMERSION_RELEASE} from '../lib/coaching/express-relax-guided-immersion.mjs'
+import {geminiOwnerPracticeWindow,geminiOwnerTransportWindow} from '../lib/coaching/gemini-live-transport.mjs'
+import {issueCaesarVideoGrant,verifyCaesarVideoGrant} from '../lib/coaching/caesar-owner-video-grant.mjs'
+test('fresh Caesar Mini and shared Express voice windows bind exact account, release, duration and both DB reads',async()=>{
+ const env={VERCEL_ENV:'production',NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true',SIMLI_API_KEY:'synthetic'}
+ const body={action:'start-dialogue',provider:'simli',target:'coach',freeOnly:true,nonSensitiveTest:true,privacyConsent:true}
+ for(const [locale,voiceName] of [['ru','Algenib'],['en','Alnilam']])for(const seconds of [180,300,geminiOwnerPracticeWindow('anti-stress','anti_stress_mini','caesar',GUIDED_IMMERSION_RELEASE)]){
+  const key=Buffer.alloc(32,1),owner='synthetic',courseSessionId='anti_stress_mini',program='anti-stress'
+  const scenarioReleaseId=seconds===180?'legacy':GUIDED_IMMERSION_RELEASE
+  const selection={personaId:'caesar',courseSessionId,locale,scenarioReleaseId}
+  const token={schema:'HH_OWNER_NATIVE_DIRECT_V1',courseSessionId,voiceName,scenarioReleaseId,sessionSeconds:seconds,transportSeconds:seconds+90}
+  const grant={expiresAtMs:1000000+(seconds+90)*1000,reservedSeconds:seconds+90}
+  const input={key,owner,program,selection,token,grant}
+  if(seconds>300){
+   assert.equal(grant.reservedSeconds,geminiOwnerTransportWindow(program,courseSessionId,'caesar',scenarioReleaseId))
+   assert.equal(issueCaesarVideoGrant({...input,selection:{...selection,scenarioReleaseId:'other'},token:{...token,scenarioReleaseId:'other'}}),null)
+  }
+  const proof=issueCaesarVideoGrant(input)
+  assert.match(proof,/^[\w-]{43}$/)
+  for(const delta of [{program:'clarity'},{selection:{...selection,personaId:'mira'}},{token:{...token,voiceName:'Puck'}},{token:{...token,turnDirector:'yes'}},{token:{...token,scenarioReleaseId:'other'}},{grant:{...grant,reservedSeconds:600}}])assert.equal(issueCaesarVideoGrant({...input,...delta}),null)
+  const row={possible_expires_at_ms:String(grant.expiresAtMs),now_ms:'1001000'}
+  const verifyWindow=w=>verifyCaesarVideoGrant(key,owner,w,proof)
+  assert.equal(verifyWindow(row),true)
+  assert.equal(verifyWindow({...row,now_ms:1060000}),false)
+  assert.equal(verifyCaesarVideoGrant(key,'other',row,proof),false)
+  const calls=[]
+  const deps={env,verifyOwner:async()=>true,verifyWindow,readWindow:async()=>row,reserve:async()=>calls.push('reserve'),readChannel:async()=>({activeCount:0}),mint:async()=>{calls.push('mint');return {provider:'simli',target:'coach',sessionToken:'synthetic'}}}
+  assert.equal((await handleOwnerCaesarVideo(body,{...deps,verifyWindow:undefined})).status,409)
+  assert.deepEqual(calls,[])
+  let reads=0
+  assert.equal((await handleOwnerCaesarVideo(body,{...deps,readWindow:async()=>++reads===1?row:{...row,possible_expires_at_ms:grant.expiresAtMs-1}})).status,503)
+  assert.deepEqual(calls.splice(0),['reserve'])
+  assert.equal((await handleOwnerCaesarVideo(body,deps)).status,200)
+  assert.deepEqual(calls,['reserve','mint'])
+  const scope={enabled:true,mini:true,visible:true,accountId:owner,program,...selection}
+  const run={...scope,ownedRelay:true,pauseGeneration:0,reconnects:0,entryData:{action:'new',source:'automatic'},token:{...token,schema:'HH_OWNER_NATIVE_RELAY_V1',caesarVideoGrant:proof,expiresAtMs:grant.expiresAtMs}}
+  assert.equal(syntheticNativeCaesarPreconnectAllowed(scope,run,1001000),true)
+  for(const delta of [{ownedRelay:false},{token:{...run.token,token:'unexpected'}},{token:{...run.token,caesarVideoGrant:null}},{reconnects:1},{reviewCapture:{}}])assert.equal(syntheticNativeCaesarPreconnectAllowed(scope,{...run,...delta},1001000),false)
+ }
 })

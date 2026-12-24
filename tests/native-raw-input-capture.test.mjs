@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
+import {nativeLiveReplyGrace} from '../lib/coaching/native-live-reply-grace.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
 import {createNativePhaseZeroSpeechGate} from '../lib/coaching/native-phase-zero-speech.mjs'
 import {resumeChoiceText,chooseResume,resumeContinueQuestion,createResumeAcknowledgement,reuseNativeNavigationAcknowledgement,directResumeAcknowledgementText} from '../lib/coaching/native-resume-voice-choice.mjs'
@@ -52,12 +53,13 @@ function host({personaId='mira',locale='en',expectCompletion=false}={}){
   state:()=>({recheck:{rows:[]}}),settleLocal:async()=>[],flush:async()=>true,close:()=>{}})
  const r={accountId:'synthetic-raw-owner',personaId,locale,program:'anti-stress',courseSessionId:'anti_stress_mini',ready:true,started:true,entryReady:true,entrySaved:true,tokenRequestStarted:true,closed:false,parked:false,expiresAtMs:Date.now()+60000,
   inputGate:new NativeCoachInputGate(),bargeFence:new NativeBargeFence(),captionCapture:createAntiStressObservedTranscript(),safetyGuard:createNativeVoiceSafetyGuard(locale),protocolCapture:createNativeRehearsalCapture(id,spec),captureSpec:spec,
-  completionGate:{confirmed:()=>false,awaitingConfirmation:()=>false,filterClosingReply:reply=>reply,observe:()=>{},reset:()=>{}},attemptClock:{elapsed:()=>1,remaining:()=>200,pause:()=>1,exhausted:()=>false},draftRecorder:writer(),
+  completionGate:{confirmed:()=>false,awaitingConfirmation:()=>false,filterClosingReply:reply=>reply,observe:()=>{},reset:()=>{},discardInterruptedReply:()=>{}},attemptClock:{elapsed:()=>1,remaining:()=>200,pause:()=>1,exhausted:()=>false},draftRecorder:writer(),
   reviewedSave:{status:()=>({saved:[]}),setCursor:()=>true,setElapsed:()=>true,flush:async()=>true},abort:new AbortController(),
   player:{playing:false,append(data){played.push(data);return true},stop:()=>{},setVolume:()=>{}},socket:{readyState:1,bufferedAmount:0,send:packet=>sent.push(JSON.parse(packet)),close:()=>{}},
   view:{active:{current:null},waveRef:{current:null},setters:{}},presentation:{turns:[],drafts:{user:'',assistant:''}}}
  r.view.active.current=r
- const declarations=['publish','reviewedPresentation','saveNeutralProtocol','captureNativeDraftInput','publishCaptions','preserveFinalNativeInput','navigationChoiceNotice','clearSemanticNavigation','releaseCapture','clearPracticeHold','park','reconnect','stop','clean','pendingDraftWriterCurrent','wakePendingDraftWriter','notifyPendingDraftWriter','retirePendingDraftWriter','finishDraftWriter','flushPendingDraftWriter','stopForNativeDraftLimit','resumeParked'].map(named)
+ const declarations=['publish','clearReplyGrace','reviewedPresentation','saveNeutralProtocol','captureNativeDraftInput','publishCaptions','preserveFinalNativeInput','navigationChoiceNotice','clearSemanticNavigation','releaseCapture','clearPracticeHold','park','reconnect','stop','clean','pendingDraftWriterCurrent','wakePendingDraftWriter','notifyPendingDraftWriter','retirePendingDraftWriter','finishDraftWriter','flushPendingDraftWriter','stopForNativeDraftLimit','resumeParked'].map(named)
+ declarations.push(named('retireStalledReply'),named('chooseRecoveryManually'))
  const pause=source.slice(source.indexOf('const elapsedVoice='),source.indexOf('export function nativeVoiceStartNotice'))
  const handler=source.slice(source.indexOf('  const settleInputCompletion=()=>{'),source.indexOf('  // WebSocket error is opaque in Safari.'))
  assert.ok(handler.includes('socket.onmessage=e=>{'))
@@ -66,19 +68,20 @@ function host({personaId='mira',locale='en',expectCompletion=false}={}){
  assert.ok(notification.includes('stopForNativeDraftLimit(r,status)'))
  const tick=source.slice(source.indexOf('   const tick=()=>{'),source.indexOf('   tick();r.interval=setInterval(tick,1000)'))
  assert.ok(tick.includes('nextCorrection'))
- const context={r,createNativePhaseZeroSpeechGate,resumeChoiceText,chooseResume,resumeContinueQuestion,createResumeAcknowledgement,reuseNativeNavigationAcknowledgement,
+ const context={r,nativeLiveReplyGrace,createNativePhaseZeroSpeechGate,resumeChoiceText,chooseResume,resumeContinueQuestion,createResumeAcknowledgement,reuseNativeNavigationAcknowledgement,
   nativeSemanticNavigationEnabled,nativeExplicitNavigationFallback,completeNativeNavigation,accountId:r.accountId,Date,Promise,ArrayBuffer,TextDecoder,createAntiStressObservedTranscript,finalizedObservedInputBoundary,markMissingNativeCaption,filterGeminiSessionInput,readGeminiLiveServerMessage,updateNativeResumeCheckpoint,geminiLiveDirectorMessage,nativeBackgroundAccent,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeReviewedPresentation,nativeDraftPresentation,nativeCompletionCheckpoint,isDeepRestSpec,appendObservedCaption,token:{sessionSeconds:180},document:{visibilityState:'visible'},
   viewRef:{current:r.view},boundView:r.view,setDraftSaveStatus:status=>Object.assign(r.presentation,{draftSaveStatus:status}),setSampleProtocol:snapshot=>Object.assign(r.presentation,{sampleProtocol:snapshot}),
   performance:{now:()=>now},queueMicrotask:fn=>microtasks.push(fn),setTimeout:(fn,delay)=>{const token=++nextTimer;timers.set(token,{fn,delay});return token},clearTimeout:token=>timers.delete(token),clearInterval:()=>{},navigator:{},restoreCoachIos27LiveDuplex:()=>{},
   nativeGoAwayReady:()=>false,nativeMiniFarewell:()=>false,canResumeNativePractice:()=>true,t:{},safeError:(_t,code)=>code,
   interruptTransport:()=>failures.push('unexpected transport failure'),finishMiniFarewell:()=>expectCompletion?completions.push('completed'):failures.push('unexpected completion')}
  vm.runInNewContext(['let nativeWindow=r;const pendingDraftWriters=new Set();const socket=r.socket;const current=()=>nativeWindow===r&&!r.closed&&r.socket===socket;const writer=r.draftRecorder;const draftRecorderRef={current:writer};',pause,...declarations,handler,tick,'globalThis.notify=status=>{'+notification+'};',
-  'globalThis.api={captureNativeDraftInput,publishCaptions,preserveFinalNativeInput,park,reconnect,stop,stopForNativeDraftLimit,resumeParked,tick}'].join('\n'),context)
+  'globalThis.api={captureNativeDraftInput,publishCaptions,preserveFinalNativeInput,park,reconnect,stop,stopForNativeDraftLimit,resumeParked,tick,chooseRecoveryManually}'].join('\n'),context)
  const emit=content=>r.socket.onmessage({data:JSON.stringify({serverContent:content})})
- const voiced=()=>r.inputGate.noteSentFrame(.02,64)
+ const voiced=()=>r.inputGate.noteSentFrame(.02,64,now)
  const ask=(text=spec.fields[0].question)=>{r.inputGate.beginCoachTurn();emit({outputTranscription:{text},turnComplete:true})}
  const expire=()=>{const timer=timers.get(r.inputCompletionTimer);assert.ok(timer);now+=timer.delay+1;timer.fn()}
- return {r,spec,events,played,failures,microtasks,sent,completions,notify:context.notify,emit,voiced,ask,expire,writer,...context.api}
+ return {r,spec,events,played,failures,microtasks,sent,completions,notify:context.notify,emit,voiced,ask,expire,writer,
+  advance:ms=>{now+=ms;context.api.tick()},manual:action=>{context.choice={};context.active={current:r};context.api.chooseRecoveryManually({nativeEvent:{isTrusted:true}},action)},...context.api}
 }
 const clients=f=>f.events.flatMap(event=>event.rows.filter(row=>row.role==='client').map(row=>({text:row.text,...event.options})))
 const coaches=f=>f.events.flatMap(event=>event.rows.filter(row=>row.role==='coach').map(row=>row.text))
@@ -400,11 +403,37 @@ test('stop, park, reconnect and interruption retain unfinished microphone text s
  }
 })
 
+test('a late interruption cannot remove a held boundary, queued speech or a real final caption',()=>{
+ for(const together of [true,false]){
+  const f=host(),{r}=f
+  let stops=0
+  r.player.stop=()=>stops++
+  r.inputGate.streamOrdinaryAudio=true
+  f.ask();f.voiced()
+  f.emit({inputTranscription:{text:'Yes',finished:false},modelTurn:{parts:[{inlineData:{data:'reply'}}]},outputTranscription:{text:'Thank you.'},turnComplete:true})
+  r.inputGate.playbackStart()
+  assert.equal(r.inputGate.awaitingInputCompletion(),true)
+  const final={inputTranscription:{text:'Yes',finished:true}}
+  f.emit({interrupted:true,...(together?final:{})})
+  assert.equal(stops,0)
+  if(!together){
+   assert.equal(r.inputGate.awaitingInputCompletion(),true)
+   assert.deepEqual(clients(f),[])
+   f.emit(final)
+  }
+  assert.equal(r.inputGate.awaitingInputCompletion(),false)
+  assert.deepEqual(completedClients(f),[{text:'Yes'}])
+  assert.deepEqual(f.played,['reply'])
+  assert.deepEqual(f.failures,[])
+ }
+})
+
 test('local completion timeout retains unfinished text before its independent rejection marker',()=>{
  const f=host();f.ask();f.voiced()
  f.emit({inputTranscription:{text:'Yes',finished:false},turnComplete:true})
  assert.deepEqual(clients(f),[])
  f.expire()
+ assert.deepEqual(plain(f.r.presentation.turns.at(-1)),{role:'user',text:'Yes',pending:true})
  assert.deepEqual(clients(f),[{text:'Yes',inputIncomplete:true}])
  assert.equal(f.events.at(-1).options.inputRejected,true)
  assert.equal(f.r.protocolCapture.snapshot().rows.length,0)
@@ -702,4 +731,230 @@ test('owner-authorized startup reads the journal concurrently with preferences, 
   assert.equal(await run,outcome==='valid'?'new':undefined)
   assert.deepEqual(events,outcome==='valid'?['checkpoint','settings']:outcome==='invalid'?['checkpoint','stopped']:['checkpoint'])
  }
+})
+
+test('native silence deadline follows the last sent voice, not captions, and resumes the same attempt once',()=>{
+ for(const locale of ['ru','en'])for(const personaId of personas){
+  const f=host({locale,personaId}),{r}=f
+  f.ask()
+  const cursor=r.protocolCapture.checkpointCursor()
+  f.voiced()
+  f.advance(7100)
+  f.voiced()
+  f.emit({inputTranscription:{text:locale==='ru'?'да':'yes',finished:false}})
+  f.advance(7999)
+  assert.equal(r.ready,true)
+  f.emit({interimInputTranscription:{text:'...'}})
+  f.advance(1)
+  assert.equal(r.replyStallRecovered,true)
+  assert.equal(r.checkpointCurrent,false)
+  assert.equal(r.presentation.phase,'reconnecting')
+  assert.equal(r.protocolCapture.checkpointCursor(),cursor)
+  assert.equal(r.protocolCapture.canPractice(),false)
+  assert.deepEqual(completedClients(f),[])
+  assert.equal(r.socket,null)
+  assert.deepEqual(f.sent,[])
+  assert.deepEqual(f.failures,[])
+ }
+})
+
+test('native relay releases a missing cut boundary at five seconds and rejects stale speech',()=>{
+ const f=host(),{r}=f
+ r.ownedRelay=true
+ f.ask()
+ r.inputGate.beginCoachTurn(1000)
+ r.bargeFence.interrupt(r.inputGate.beginHumanInterruption(1000))
+ f.voiced()
+ f.emit({inputTranscription:{text:'A different topic',finished:true}})
+ f.advance(4999)
+ assert.equal(r.bargeFence.waiting,true)
+ f.advance(1)
+ assert.equal(r.bargeFence.waiting,false)
+ assert.equal(r.inputGate.canSend(6000),true)
+ assert.equal(r.inputGate.userSpeech,false)
+ assert.equal(r.ready,true)
+ assert.equal(r.presentation.phase,'listening')
+ assert.deepEqual(completedClients(f),[])
+ const audio=data=>({modelTurn:{parts:[{inlineData:{data}}]}})
+ f.emit({...audio('late'),outputTranscription:{text:'stale answer'}})
+ assert.deepEqual(f.played,[])
+ assert.equal(r.inputGate.canSend(6000),true)
+ f.voiced()
+ f.emit({inputTranscription:{text:'I would like a pause',finished:true},...audio('new'),outputTranscription:{text:'Take your time.'},turnComplete:true})
+ assert.deepEqual(f.played,['new'])
+ assert.equal(r.presentation.notice,'')
+ assert.deepEqual(completedClients(f),[{text:'I would like a pause'}])
+ assert.deepEqual(f.failures,[])
+})
+
+test('native playback, intentional silence, user reflection and a completed question do not reconnect',()=>{
+ const f=host(),{r}=f
+ f.ask()
+ f.advance(60000)
+ assert.equal(r.ready,true)
+ r.inputGate.beginCoachTurn(61000)
+ r.inputGate.playbackStart()
+ f.advance(30000)
+ assert.equal(r.ready,true)
+ r.inputGate.playbackEnd(91000)
+ f.advance(7900)
+ f.emit({turnComplete:true})
+ f.voiced()
+ f.emit({inputTranscription:{text:'Let me think',finished:true}})
+ f.advance(8000)
+ assert.equal(r.inputGate.isReflecting(),true)
+ f.advance(60000)
+ assert.equal(r.ready,true)
+ assert.deepEqual(f.sent,[])
+ assert.deepEqual(f.failures,[])
+})
+
+test('a late upstream interruption cannot cut local PCM after the completed question',()=>{
+ const f=host(),{r}=f
+ let stops=0
+ r.player.stop=()=>stops++
+ r.inputGate.playbackStart()
+ f.ask()
+ const before=r.inputGate.pendingQuestion
+ f.emit({interrupted:true})
+ assert.equal(stops,0)
+ assert.equal(r.inputGate.playing,true)
+ assert.equal(r.inputGate.pendingQuestion,before)
+ assert.deepEqual(f.failures,[])
+})
+
+test('a silent Phase 0 invitation or lost navigation boundary still allows a trusted manual selection once',()=>{
+ for(const spoken of [false,true]){
+  const f=host(),{r}=f,actions=[]
+  r.entryReady=false;r.pendingRecovery={remaining:60};r.phaseZeroStallRecovered=true
+  r.resolveRecovery=(action,source)=>{actions.push([action,source]);r.resolvingRecovery=true}
+  if(spoken){
+   f.voiced();r.inputGate.notePhaseZeroProgress(1000)
+   f.emit({inputTranscription:{text:'I might',finished:false}})
+  }
+  r.inputGate.beginCoachTurn(1000)
+  f.advance(7999);f.manual('continue')
+  assert.deepEqual(actions,[])
+  f.advance(1)
+  assert.deepEqual(actions,[])
+  f.manual('restart')
+  assert.deepEqual(actions,[['restart','manual']])
+  assert.deepEqual(f.sent,[])
+  assert.deepEqual(f.failures,[])
+ }
+})
+
+test('stalled Caesar reply retains the visible client bubble before a resumed answer, never replays or validates it',()=>{
+ for(const locale of ['en','ru'])for(const finished of [true,false,undefined]){
+  const f=host({personaId:'caesar',locale}),{r}=f
+  const text=locale==='ru'?'Всё хорошо.':"I'm good."
+  f.ask();f.voiced()
+  f.emit({inputTranscription:{text,finished}})
+  assert.equal(r.presentation.drafts.user,text)
+  const cursor=r.protocolCapture.checkpointCursor()
+  f.advance(8000)
+  assert.equal(r.presentation.phase,'reconnecting')
+  assert.equal(r.presentation.drafts.user,'')
+  assert.equal(r.protocolCapture.checkpointCursor(),cursor)
+  assert.deepEqual(completedClients(f),[])
+  assert.deepEqual(f.sent,[])
+  f.publishCaptions(r,{outputTranscription:{text:'I understand.'},turnComplete:true})
+  assert.deepEqual(plain(r.presentation.turns.map(t=>t.role)),['assistant','user','assistant'])
+  assert.equal(r.presentation.turns[1].text,text)
+  assert.equal(Boolean(r.presentation.turns[1].pending),finished!==true)
+  assert.deepEqual(f.failures,[])
+ }
+})
+
+test('transport reset keeps only the displayed microphone text once, including an unfinished hypothesis',()=>{
+ for(const finished of [true,false]){
+  const f=host({personaId:'caesar'}),{r}=f
+  f.ask();f.voiced();f.emit({inputTranscription:{text:'I feel fine',finished}})
+  f.reconnect(r)
+  f.preserveFinalNativeInput(r)
+  const user=r.presentation.turns.filter(t=>t.role==='user')
+  assert.equal(user.length,1)
+  assert.equal(user[0].text,'I feel fine')
+  assert.equal(Boolean(user[0].pending),!finished)
+  assert.deepEqual(f.sent,[])
+  assert.deepEqual(f.failures,[])
+ }
+ const f=host()
+ f.ask()
+ f.emit({inputTranscription:{text:'No microphone evidence',finished:true}})
+ f.reconnect(f.r)
+ assert.equal(f.r.presentation.turns.some(t=>t.role==='user'),false)
+})
+
+test('rejected replacement text and recovery choices never become retained chat fragments',()=>{
+ for(const phaseZero of [false,true]){
+  const f=host(),{r}=f
+  f.ask();f.voiced()
+  if(phaseZero){r.entryReady=false;r.pendingRecovery={remaining:60}}
+  f.publishCaptions(r,{inputTranscription:{text:'Maybe',finished:false}})
+  f.publishCaptions(r,phaseZero?{interrupted:true}:{inputRejected:true,turnComplete:true,inputTranscription:{text:'replacement',finished:true}})
+  assert.equal(r.presentation.turns.some(t=>t.role==='user'),false)
+ }
+})
+
+test('Express Relax returning to an older checkpoint retains a short partial reply without replaying the last coach question',()=>{
+ const f=host({locale:'ru'}),{r}=f;
+ r.checkpointCurrent=false;r.pauseGeneration=7;r.pendingParkedContinuation=7;
+ f.ask();f.voiced();
+ f.emit({interimInputTranscription:{text:'ну давай'}});
+ r.attunedRelax=true;
+ f.reconnect(r);
+ assert.deepEqual(clients(f),[{text:'ну давай',inputIncomplete:true}]);
+ assert.equal(r.protocolCapture.snapshot().rows.length,0);
+ assert.equal(r.pendingParkedContinuation,null);
+ assert.equal(r.inputGate.stalledAwaitInput,true);
+ assert.equal(r.presentation.phase,'reconnecting');
+ assert.equal(f.sent.length,0);
+ assert.deepEqual(f.failures,[]);
+});
+
+test('Express Relax clean checkpoint reconnect keeps its existing one-shot continuation',()=>{
+ const f=host(),{r}=f;
+ r.attunedRelax=true;r.checkpointCurrent=true;r.pauseGeneration=7;
+ f.reconnect(r);
+ assert.equal(r.pendingParkedContinuation,7);
+ assert.equal(r.inputGate.stalledAwaitInput,false);
+ assert.deepEqual(f.failures,[]);
+});
+
+test('native socket keeps an already audible Express answer while the independently delayed final caption settles',()=>{
+ const f=informationalHost(),text=f.field.options[0].answers[0],before=completedClients(f).length
+ f.r.attunedRelax=true
+ // This host uses the historical capture for verifying raw journal writes;
+ // supply the current module's ordinary-dialogue predicate at this boundary.
+ f.r.protocolCapture.liveDialogue=()=>true
+ f.voiced()
+ f.emit({interimInputTranscription:{text,finished:false},turnComplete:true})
+ f.r.player.playing=true
+ f.r.inputGate.playbackStart()
+ f.expire()
+ assert.equal(f.r.inputGate.awaitingInputCompletion(),true)
+ assert.equal(completedClients(f).length,before)
+ f.emit({inputTranscription:{text,finished:true}})
+ assert.equal(f.r.inputGate.awaitingInputCompletion(),false)
+ assert.deepEqual(completedClients(f).slice(before),[{text}])
+ assert.equal(f.r.inputCompletionTimer,null)
+ assert.deepEqual(f.failures,[])
+})
+
+test('an open ordinary Express call keeps its recognized turn during a short reply stall',()=>{
+ const f=host({personaId:'harry',locale:'ru'}),{r}=f
+ r.attunedRelax=true
+ r.protocolCapture.liveDialogue=()=>true
+ f.ask();f.voiced();f.emit({inputTranscription:{text:'Мне хочется немного отдохнуть.',finished:true}})
+ const socket=r.socket
+ f.advance(8000)
+ assert.equal(r.socket,socket)
+ assert.equal(r.ready,true)
+ assert.equal(r.presentation.notice,'Коуч готовит ответ…')
+ f.advance(2999)
+ assert.equal(r.socket,socket)
+ f.advance(1)
+ assert.equal(r.presentation.phase,'reconnecting')
+ assert.ok(f.events.some(event=>event.rows.some(row=>event.options.inputFinal===true&&row.role==='client'&&row.text==='Мне хочется немного отдохнуть.')))
 })

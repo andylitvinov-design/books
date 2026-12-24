@@ -2235,6 +2235,11 @@
 .entryRecoveryPanel>section{display:grid;gap:9px;min-width:0;outline-offset:3px}
 .entryRecoveryPanel p{margin:0;line-height:1.4;font-size:14px}
 .entryRecoveryPanel button{min-height:44px;padding:8px 12px;border:1px solid #c7d8ca;border-radius:14px;background:#f7fbf3;color:#154e41;font:650 14px/1.3 system-ui;text-align:center}
+/* Phase 0 belongs to the opening panel, not the transcript below it. */
+.entryRecoveryPanel [data-coach-recovery-hints]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}
+.entryRecoveryPanel [data-coach-recovery-hints]>button{min-width:0;min-height:44px;background:#e2f4e8;color:#143e30;border-color:#76ae91;overflow-wrap:anywhere}
+.entryRecoveryPanel [data-coach-recovery-hints]>button:nth-child(3){grid-column:1/-1}
+.entryRecoveryPanel [data-coach-recovery-hints]>button:focus-visible{outline:2px solid #186449;outline-offset:2px}
 .entryRecoveryPanel details{font-size:13px}
 .entryRecoveryPanel summary{cursor:pointer;padding:6px 0}
 .entryRecoveryPanel [role=alert]{display:grid;gap:8px}
@@ -2344,3 +2349,112 @@
  }
 }
 .root[data-coach-written-chat="true"][data-coach-greeting-stage="session"]{--coach-dock-height:65px!important}
+
+/* Written chat remains accessible through the separate coach profile. */
+.root[data-coach-greeting-stage='introduction']:has([data-coach-portrait-feed='true'])>[data-coach-open-written-chat]{display:none!important}
+
+/* Standard scenario setup leaves space for the disclosure and both actions.
+   The existing transcript and session progress stay in the same scroll area. */
+.root[data-session-visual-v4][data-standard-module-entry='true'][data-coach-entry-recovery='true'] .sessionHero{
+  height:clamp(124px,30dvh,312px)!important;min-height:0!important
+}
+.root[data-standard-module-entry='true'] .entryRecoveryPanel [data-coach-standard-voice-start]{
+  background:#12654f;color:#fff;border-color:#12654f
+}
+/* Registered scenarios use the native call grid and the same mobile insets.
+   Keep the existing dialogue, draft and protocol in flow under the call. */
+.root[data-standard-call][data-session-visual-v5][data-my-coach-immersive-session]{
+  padding-top:0;overflow-y:auto;overflow-x:hidden;justify-content:flex-start;
+}
+.root[data-standard-call][data-session-visual-v5]>.sessionTopbar{display:none!important}
+.root[data-standard-call][data-session-visual-v5][data-coach-greeting-stage]>[data-standard-call-screen]{
+  display:block!important;flex:none;width:100%;min-width:0;overflow:visible;background:transparent;
+}
+.root[data-standard-call][data-session-visual-v5][data-my-coach-immersive-session][data-coach-greeting-stage='session'][data-coach-dock-v6]>.voiceWorkspace{
+  margin-top:0!important;flex:none;
+}
+.root[data-standard-call][data-session-visual-v5][data-my-coach-immersive-session]:has(.textComposer textarea:focus)>[data-standard-call-screen]{display:none!important}
+.root[data-standard-call] .moduleActions{
+  position:absolute;inset:66px 12px auto;z-index:2;display:grid;gap:6px;
+  justify-items:end;color:#fff;font:600 12px/1.35 system-ui;pointer-events:none
+}
+.root[data-standard-call] .moduleActions>span{
+  background:#102f2bec;padding:8px 10px;border-radius:14px;max-height:20dvh;overflow:auto;pointer-events:auto
+}
+.root[data-standard-call] .moduleActions>div{display:flex;gap:5px;flex-wrap:wrap}
+.root[data-standard-call] .moduleActions button{
+  display:grid;place-items:center;min-height:44px;min-width:44px;border-radius:24px;background:#113b32d9;color:white;
+  border:1px solid #ffffff70;padding:6px 11px;font:inherit;cursor:pointer;pointer-events:auto
+}
+
+/* The dedicated written channel is a messenger, not a second voice setup card. */
+.root[data-coach-written-chat="true"][data-my-coach-immersive-session]{height:var(--hh-coach-visible-height,100dvh)!important;max-height:var(--hh-coach-visible-height,100dvh)!important;min-height:0!important;gap:6px;padding-bottom:0!important;overflow-y:auto!important;overscroll-behavior-y:contain;background:#faf5e9;justify-content:flex-start}
+.root[data-coach-written-chat="true"]>.sessionTopbar{flex:none}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"]>[data-coach-chat-history]{flex:1 0 90px;min-height:90px;margin:0 auto;display:flex!important;flex-direction:column;background:linear-gradient(155deg,#fffaf0,#f5eee0);border:1px solid #e4d7bd;border-radius:16px;padding:10px;gap:6px}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"]>[data-coach-chat-history]>a:first-child{display:none}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"]>[data-coach-chat-history]>div{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"]>[data-coach-chat-history]>header{flex:none}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"]>[data-coach-channel-entry]{flex:none;margin:0 auto;gap:4px;padding:4px 8px;border:0;border-radius:10px;background:transparent;max-height:33dvh;overflow:auto}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"]>[data-coach-entry-recovery-panel]{max-height:42dvh;overflow:auto;margin:0 auto;padding:9px}
+.writtenChatOptions{font-size:13px;padding:0 4px;color:#155747}
+.writtenChatOptions>summary{min-height:44px;display:list-item;padding:12px 2px;box-sizing:border-box;cursor:pointer;font-weight:650}
+.writtenChatOptions[open]{padding:6px 9px;border:1px solid #e2d6bf;border-radius:12px;background:#fffaf0}
+.writtenChatOptions[open]>button{display:block;width:100%;margin:4px 0}
+.root[data-coach-written-chat="true"][data-my-coach-immersive-session][data-coach-greeting-stage]>.writtenChatFooter{display:flex!important;flex:none;flex-direction:column;gap:5px;position:sticky;bottom:0;z-index:20;width:min(100%,850px);box-sizing:border-box;margin:auto auto 0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:#122d25;color:#fffaf0;border-top:1px solid #d8c6a0;box-shadow:0 -3px 10px #183c2520}
+.writtenChatFooter>small{font:12px/1.35 system-ui;color:#f1e6cd}
+.writtenChatEntryComposer,.root[data-coach-written-chat="true"] .writtenChatFooter form[data-coach-chat-active-composer]{display:flex!important;flex-direction:row!important;align-items:center;gap:6px;min-width:0;box-sizing:border-box;width:100%;padding:5px 6px;border:1px solid #527368;border-radius:28px;background:#213d33;max-height:none!important}
+.writtenChatEntryComposer textarea,.root[data-coach-written-chat="true"] .writtenChatFooter form textarea{flex:1 1 0;min-width:0;width:auto!important;min-height:44px;max-height:100px;resize:none;padding:10px 7px;border:0!important;border-radius:18px;background:transparent!important;color:#fffaf0!important;font:16px/1.35 system-ui;outline-offset:0}
+.writtenChatEntryComposer textarea::placeholder,.root[data-coach-written-chat="true"] .writtenChatFooter form textarea::placeholder{color:#d4d9cc;opacity:1}
+.writtenChatEntryComposer button,.root[data-coach-written-chat="true"] .writtenChatFooter form .send{display:grid!important;place-items:center;flex:0 0 44px;width:44px!important;min-width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:50%;background:#e5d5ae;color:#18372d;cursor:pointer}
+.writtenChatEntryComposer button:disabled,.root[data-coach-written-chat="true"] .writtenChatFooter form .send:disabled{opacity:.45;cursor:not-allowed}
+.root[data-coach-written-chat="true"] .writtenChatFooter form>label,.root[data-coach-written-chat="true"] .writtenChatFooter form .send span{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.root[data-coach-written-chat="true"] .writtenChatFooter form>button:not(.send){flex:0 0 44px;min-width:44px;height:44px;border-radius:50%;background:transparent;color:#fffaf0;border:0}
+.root[data-coach-written-chat="true"] .writtenChatFooter :is(button,textarea):focus-visible{outline:2px solid #e5d5ae;outline-offset:2px}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="session"] .conversationPanel .textComposer{overflow:visible!important;max-height:none!important}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="session"] .conversationPanel .textComposer>summary{display:none}
+.root[data-coach-written-chat="true"]>.sessionBottomNav{display:none!important}
+
+.writtenChatConnect{align-self:flex-start;min-height:44px;border:0;background:transparent;color:#fff5d8;text-decoration:underline;text-underline-offset:3px;font:500 13px/1.35 system-ui;padding:3px 4px;cursor:pointer}
+.writtenChatFooter>small[role="alert"]{color:#ffdfc9}
+
+/* Written conversations borrow the same forest palette as the native green
+   dialogue; keep account history, disclosure and save controls on this route. */
+.root[data-coach-written-chat="true"][data-my-coach-immersive-session]{
+ --written-chat-ink:#fff9e8;--written-chat-muted:#cfddce;--written-chat-edge:#5e806d;
+ color:var(--written-chat-ink);
+ background:radial-gradient(ellipse at 94% 24%,#a77b3735,transparent 25%),linear-gradient(155deg,#0b2e23,#05241b 55%,#061a14);
+}
+.root[data-coach-written-chat="true"]>.sessionTopbar{
+ background:#103627;color:var(--written-chat-ink);border-color:var(--written-chat-edge);
+}
+.root[data-coach-written-chat="true"]>.sessionTopbar :is(a,button,label,select){color:var(--written-chat-ink);background-color:transparent}
+.root[data-coach-written-chat="true"] .writtenChatOptions,.root[data-coach-written-chat="true"] [data-coach-chat-history]{
+ color:var(--written-chat-ink)
+}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"]>[data-coach-chat-history],
+.root[data-coach-written-chat="true"] .writtenChatOptions[open],
+.root[data-coach-written-chat="true"] [data-coach-gemini-chat-entry]{
+ background:#103326;color:var(--written-chat-ink);border-color:var(--written-chat-edge)
+}
+.root[data-coach-written-chat="true"] [data-coach-chat-history] a,
+.root[data-coach-written-chat="true"] [data-coach-channel-entry] a{color:#f2d28b}
+.root[data-coach-written-chat="true"] [data-coach-chat-history] [data-role]{
+ background:#173e2d;color:var(--written-chat-ink);border-color:#477d61
+}
+.root[data-coach-written-chat="true"] [data-coach-chat-history] [data-role="user"]{
+ background:#594b2a;border-color:#bf9c55
+}
+.root[data-coach-written-chat="true"] [data-coach-chat-history] [data-role] time{color:var(--written-chat-muted)}
+.root[data-coach-written-chat="true"] [data-coach-gemini-chat-entry] p{color:var(--written-chat-muted)}
+.root[data-coach-written-chat="true"] .conversationPanel .transcriptFeed{
+ background:transparent;color:var(--written-chat-ink)
+}
+.root[data-coach-written-chat="true"] .conversationPanel :is(.transcriptCoach,.transcriptUser){
+ color:var(--written-chat-ink);background:#173e2d;border-color:#477d61
+}
+.root[data-coach-written-chat="true"] .conversationPanel .transcriptUser{background:#594b2a;border-color:#bf9c55}
+.root[data-coach-written-chat="true"][data-session-visual-v5][data-coach-greeting-stage="session"] .transcriptFeed :is(p,strong){color:var(--written-chat-ink)}
+.root[data-coach-written-chat="true"] :is([data-coach-telegram]>summary,[data-coach-chat-protocol-cards] summary){color:#f2d28b}
+.root[data-coach-written-chat="true"] [data-coach-chat-protocol-cards]>details{
+ background:#103326;color:var(--written-chat-ink);border-color:var(--written-chat-edge)
+}

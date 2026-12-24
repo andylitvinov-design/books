@@ -15,7 +15,11 @@ test("meditation app uses full-screen, stable native YouTube playback and the fo
   }
   assert.match(app, /data-meditation-fullscreen-app/);
   assert.match(css, /position:fixed;inset:0/);
-  assert.match(css, /height:100dvh;overflow:hidden/);
+  // Stay fixed to the viewport without horizontal paging, but keep controls
+  // and footer reachable on short devices instead of clipping them.
+  assert.match(css, /\.app\{position:fixed;inset:0[^}]*height:100dvh;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain/);
+  assert.match(css, /\.shell\{[^}]*min-height:100%;height:auto/);
+  assert.match(css, /\.stage\{[^}]*overflow:hidden/);
   assert.match(css, /aspect-ratio:16\/9/);
   assert.match(app, /youtube-nocookie\.com\/embed/);
   assert.match(app, /controls=1&playsinline=1&rel=0&fs=1/);

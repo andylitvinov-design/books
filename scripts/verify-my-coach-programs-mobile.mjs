@@ -252,7 +252,7 @@ for(const engine of [chromium,webkit]){
     await assertCourseFirstFold(page,'basic-coaching '+lang+' '+width+'x'+height)
     await page.screenshot({path:out+'/basic-coaching-'+engine.name()+'-'+lang+'-'+width+'x'+height+'.png'})
     assert.match(await page.locator('[data-course-landing-start]').first().getAttribute('href'),/clarityDay=1/)
-    for(const [id,count,minutes,price] of [['express-relax',7,5,null],['dreams-coaching',6,20,10],['advanced-anti-stress',8,20,20],['personality-assessment',16,null,null]]){
+    for(const [id,count,minutes,price] of [['express-relax',7,5,null],['dreams-coaching',6,20,null],['advanced-anti-stress',8,20,20],['personality-assessment',16,null,null]]){
      await page.goto(origin+'/'+lang+'/my-coach/programs/'+id+coachQuery,{waitUntil:'domcontentloaded'})
      const view=page.locator('[data-coach-course-launch="'+id+'"]')
      await view.waitFor()
@@ -272,6 +272,10 @@ for(const engine of [chromium,webkit]){
      assert.equal(await view.locator('[data-course-count]').getAttribute('data-course-count'),String(count))
      assert.equal(await view.locator('[data-course-session-details] li').count(),count)
      if(minutes)assert.equal(await view.locator('[data-course-minutes]').getAttribute('data-course-minutes'),String(minutes))
+     if(id==='dreams-coaching'){
+      assert.match(await view.locator('[data-course-price]').innerText(),/Free|Бесплатно|Gratis/)
+      assert.equal(await view.locator('[data-dreams-lesson]').count(),6)
+     }
      if(price){assert.match(await view.locator('[data-course-price]').innerText(),new RegExp(String(price)));assert.equal(await view.locator('[data-course-landing-start]').count(),0)}
      if(id==='advanced-anti-stress'){
       await view.locator('[data-course-pace="relaxed-style"]').click()
@@ -299,15 +303,16 @@ for(const engine of [chromium,webkit]){
       assert.equal(await programme.locator('details').count(),4,'only modules may disclose content')
       assert.equal(await programme.locator('[data-assessment-v13-test]').count(),0,'individual test details must not be rendered')
       assert.equal(await programme.locator('[data-assessment-v13-lesson] summary').count(),0)
-      assert.ok(await first.isVisible())
-      assert.ok(await first.locator('div').first().evaluate(el=>el.getBoundingClientRect().height>=44))
-      await modules.first().locator(':scope > summary').click()
-      await first.waitFor({state:'hidden'})
-      assert.equal(await modules.first().evaluate(el=>el.open),false)
+      assert.deepEqual(await modules.evaluateAll(groups=>groups.map(group=>group.open)),[false,false,false,false],'all modules start collapsed')
+      assert.equal(await first.isVisible(),false)
       await modules.first().locator(':scope > summary').click()
       await first.waitFor({state:'visible'})
       assert.equal(await modules.first().evaluate(el=>el.open),true)
+      assert.ok(await first.locator('div').first().evaluate(el=>el.getBoundingClientRect().height>=44))
       assert.equal(await first.getByRole('link').getAttribute('href'),'/'+lang+'/app/daybook/self-discovery?version=13&lesson=1')
+      await modules.first().locator(':scope > summary').click()
+      await first.waitFor({state:'hidden'})
+      assert.equal(await modules.first().evaluate(el=>el.open),false)
       assert.ok(await view.locator('[data-course-landing-hero]').evaluate(el=>el.getBoundingClientRect().height<550),'compact hero must not consume multiple screens')
       assert.ok(await modules.nth(2).locator(':scope > summary').evaluate(el=>el.getBoundingClientRect().height<=120),'collapsed module must remain compact')
       const second=view.locator('[data-course-module="2"]')

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
+import {nativeMiniScenarioSupported} from '../lib/coaching/express-relax-protocol-identity.mjs'
 import {nativeRehearsalProtocolSpec,nativeRuntimeScenarioSpec,nativeRehearsalJournalDraft,createNativeRehearsalCapture,nativeRequiredProtocolFields} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {normalizeNativeDraft,renderNativeDraft} from '../lib/coaching/native-draft-contract.mjs'
 import {nativeElapsedTag} from '../lib/coaching/native-attempt-clock.mjs'
@@ -13,6 +14,7 @@ import './native-session-intelligence.test.mjs'
 const id='11111111-1111-4111-8111-111111111111',rawId='22222222-2222-4222-8222-222222222222',owner='closed-review-owner'
 const savedAt='2026-12-09T15:00:00.000Z',later='2026-12-09T15:00:01.000Z',earlier='2026-12-09T14:59:59.000Z'
 const options={timezone:'America/Toronto',localDay:'2026-12-09'}
+const nativeMiniCoachIds=PUBLIC_COACH_PERSONA_IDS.filter(id=>['ru','en'].every(locale=>nativeMiniScenarioSupported(id,locale)))
 const specFor=(personaId='mira',locale='en',program='clarity',session='clarity_day_1')=>nativeRehearsalProtocolSpec(program,session,locale,{personaId})
 const valueFor=(spec,field,changed=false)=>field.options?field.options[changed?1:0].value:field.kind==='rating'?(changed?'6':'4'):
  spec.locale==='ru'?(changed?'Новый нейтральный пример':'Прежний нейтральный пример'):(changed?'New neutral example':'Previous neutral example')
@@ -62,8 +64,8 @@ test('closed generic protocols expose late candidates for every coach and RU/EN 
  }
 })
 
-test('Mini late corrections remain explicit candidates for every coach and RU/EN',async()=>{
- for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en']){
+test('Mini late corrections remain explicit candidates for every authored coach and RU/EN',async()=>{
+ for(const personaId of nativeMiniCoachIds)for(const locale of ['ru','en']){
   const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId,relaxPreferences:true,compactExpress:true})
   const entry=note(spec),closed=await discover(spec,entry),readiness=spec.fields.find(field=>field.id==='start_permission'),field=spec.fields.find(field=>field.id==='opening_preference')
   const prior=[readiness,...(personaId==='caesar'?[spec.fields.find(field=>field.id==='coach_reflection')]:[])]
@@ -277,7 +279,7 @@ test('Daybook explicitly rechecks an older raw attempt even when a newer canonic
 
 test('Daybook resolver admits only the exact stored native edition, never a current-edition fallback',async()=>{
  const {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE}=await import('../lib/coaching/express-scenario-releases.mjs')
- for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en'])for(const release of personaId==='caesar'?[null]:[null,ACTIVE_EXPRESS_SCENARIO_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
+ for(const personaId of nativeMiniCoachIds)for(const locale of ['ru','en'])for(const release of personaId==='caesar'?[null]:[null,ACTIVE_EXPRESS_SCENARIO_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
   const selection={personaId,relaxPreferences:true,compactExpress:true}
   const spec=release?nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{...selection,scenarioReleaseId:release}):nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,selection)
   const entry=note(spec),source=raw(spec,[{client:locale==='ru'?'Поздняя реплика':'Later words'}])
@@ -468,5 +470,60 @@ test('history opens saved and unfinished canonical records, fetches the original
   assert.deepEqual(await read(),history.map(item=>item.text))
   changed=true
   await assert.rejects(read(),/PROTOCOL_HISTORY_UNAVAILABLE/)
+ }
+})
+
+test('late draft retry cannot replace a new call on the same mounted view, even on failure',async()=>{
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const section=source.slice(source.indexOf(' async function retryDraftSave()'),source.indexOf(' // Preserve recognized microphone words'))
+ const retry=new Function('env',`const {accountId,active,viewRef,draftRecorderRef,sampleProtocol,spec,pendingDraftWriters,flushPendingDraftWriter,appFetch,recoverNativeDraftOutbox,readNativeDraftHistory,recheckNativeDraftHistory,nativeDraftPresentation,setDraftSaveStatus,setSampleProtocol}=env;${section};return retryDraftSave()`)
+ for(const failure of [true,false]){
+  const history=Promise.withResolvers(),reading=Promise.withResolvers(),updates=[]
+  const viewRef={current:{}},draftRecorderRef={current:{}},active={current:null}
+  const task=retry({accountId:owner,active,viewRef,draftRecorderRef,sampleProtocol:{id},spec:specFor(),pendingDraftWriters:new Set(),flushPendingDraftWriter:()=>assert.fail('unrelated writer'),
+   recoverNativeDraftOutbox:async()=>({blocked:[]}),readNativeDraftHistory:()=>{reading.resolve();return history.promise},
+   recheckNativeDraftHistory:()=>({events:1}),nativeDraftPresentation:shot=>shot,
+   setDraftSaveStatus:status=>updates.push(status),setSampleProtocol:shot=>updates.push(shot)})
+  await Promise.race([reading.promise,task.then(()=>assert.fail('history was not requested'))]);updates.length=0
+  active.current={draftRecorder:{}};draftRecorderRef.current=active.current.draftRecorder
+  if(failure)history.reject(Error('offline'));else history.resolve([{id:rawId}])
+  await task;assert.deepEqual(updates,[])
+ }
+})
+
+test('parked re-entry cannot read a stale checkpoint or start a second writer before the draft is acknowledged',async()=>{
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const body=source.slice(source.indexOf('    r.prepareReentry=async'),source.indexOf('    const continuity=nativeContinuitySupported'))
+ const r={token:{scenarioReleaseId:'v'},draftRecorder:{flush:async()=>false},protocolCapture:{snapshot:()=>assert.fail('unconfirmed history')}}
+ const prepare=new Function('r','captureSpec','preferredSpec','nativeScenarioReleaseId','nativeParkedEntryEligible',body+';return r.prepareReentry')
+ await assert.rejects(prepare(r,{},{},()=>'v',()=>true)(()=>true),/NATIVE_PARKED_DRAFT_SAVE/)
+})
+
+test('localized skip markers cannot enter the reviewed journal as literal answer candidates',()=>{
+ for(const locale of ['ru','en']){
+  const spec=specFor('mira',locale),field=spec.fields.find(f=>f.kind==='text')
+  const capture=createNativeRehearsalCapture(id,spec)
+  capture.observe({outputTranscription:{text:field.question},turnComplete:true},1)
+  capture.observe({inputTranscription:{text:locale==='ru'?'Пропущено':'Skipped',finished:true},turnComplete:true},2)
+  const row=capture.snapshot().rows.find(row=>row.fieldId===field.id)
+  assert.equal(row?.status,'skipped');assert.equal(row.value,'')
+ }
+})
+
+test('a repeated saved reply cannot hide an earlier unmatched late reply',async()=>{
+ for(const locale of ['ru','en']){
+  const spec=specFor('mira',locale), entry=note(spec), closed=await discover(spec,entry)
+  const field=nativeRequiredProtocolFields(spec).find(f=>f.kind==='text')
+  assert.ok(field)
+  const confirmed=valueFor(spec,field)
+  const extra=locale==='ru'?'Позднее уточнение без привязки к полю.':'A later clarification without a matching field.'
+  const review=nativeClosedDraftReview(closed,spec,[raw(spec,[{coach:field.question},{client:confirmed},{client:extra},{client:confirmed}])])
+  assert.ok(review?.unresolvedRaw)
+  assert.deepEqual(review.changedRows,[])
+  assert.deepEqual(review.snapshot.rows,readNativeCheckpoint(entry,spec).rows)
+  assert.equal(review.reviewOnly,true)
+  assert.equal(review.remaining,0)
+  assert.equal(nativeCheckpointClosed(entry,spec),true)
+  assert.equal(nativeClosedDraftReview(closed,spec,[raw(spec,[{coach:field.question},{client:confirmed},{client:confirmed}])]),null)
  }
 })

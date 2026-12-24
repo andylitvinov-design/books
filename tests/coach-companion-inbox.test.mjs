@@ -47,3 +47,8 @@ test('editorial parity and no fabricated voice',()=>{
   assert.equal(companionEditorialEventText(locale,'test','invalid','mira'),null)
  }
 })
+
+// Course and Messenger navigation tests share this existing required test entry.
+import './personal-course-chats.test.mjs'
+import './chat-new-picker.test.mjs'
+import './messenger-chat-navigation.test.mjs'
