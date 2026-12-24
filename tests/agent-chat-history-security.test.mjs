@@ -22,9 +22,9 @@ test('private transcript has FORCE RLS, no client grants, explicit consent and c
  assert.match(sql,/agent_chat_history_pairs force row level security/);
  assert.match(sql,/revoke all on app_private\.agent_chat_history_consent,app_private\.agent_chat_history_pairs/);
  assert.match(sql,/from public,anon,authenticated/);
- assert.match(store,/seal\(pair,context\(actor,id\),config\)/);
+ assert.match(store,/seal\(wave\?\{\.\.\.pair,wave\}:pair,context\(actor,id\),config\)/);
  assert.match(store,/openSealed\(entry\.payload_ciphertext/);
- assert.match(store,/select accepted from .*for update/);
+ assert.match(store,/select accepted,updated_at::text as revision from .*for update/);
  assert.match(store,/CHAT_HISTORY_CONSENT_REQUIRED/);
  assert.match(api,/auth=createRequestAuth\(request,config\)/);
  assert.match(api,/await auth\.verified\(\)/);

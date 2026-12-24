@@ -9,7 +9,8 @@ test("EN/RU homepage uses only the newly approved presentation and keeps withdra
   const home = read("components/holistic-house-home.tsx");
   for(const page of [en,ru,es])
     assert.doesNotMatch(page,/HomeIntroVideoSection|introVideoContent|service-home-video|getPublishedSiteVideo/);
-  assert.match(en,/<HolisticHouseHome locale="en"/);
+  assert.match(en,/redirect\(resolveHomeEntry/);
+  assert.doesNotMatch(en,/HomeQuickStart|HolisticHouseLoadingScene|<HolisticHouseHome/);
   assert.match(ru,/<HolisticHouseHome locale="ru"/);
   assert.match(es,/<HomeDialogueEntry locale="es"/);
   assert.match(home,/<HomeDialogueEntry locale=\{locale\}/);
@@ -51,7 +52,7 @@ test("EN/RU/ES first screen presents seven visible steps and genuine free/paid r
   const expanded=read("components/home-expanded-catalog.tsx");
   assert.match(expanded,/<HomeSectionCarousel locale=\{locale\}\s*\/>/);
   assert.match(expanded,/<HomeFeaturedWorkspace locale=\{locale\}\s*\/>/);
-  assert.match(read("lib/unified-mobile-dock.mjs"),/"mytube","reiki","coach","ai","services","practice","profile"/);
+  assert.match(read("lib/unified-mobile-dock.mjs"),/"business","services","coach","chats","practice","tests","profile"/);
   for (const name of ["Free courses","Бесплатные курсы","Cursos gratuitos",
     "Заказать бесплатный письменный разбор","Start free coaching","Request a session · from €50"]) {
     assert.ok(stage.includes(name), "Missing offer: " + name);

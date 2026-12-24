@@ -44,16 +44,16 @@ test("Owner-approved mobile cabinet keeps quiz, video and six authentic shelf ob
  assert.match(client,/new URLSearchParams\(\{goal,method,start:startChoice\}\)/);
 });
 
-test("Six approved real category buttons reveal subcategories before services",()=>{
+test("Four featured practices open pages and two additional categories retain their subcategories",()=>{
  const client=read("components/shamanica-mobile.tsx");
  const css=read("components/shamanica-mobile.module.css");
  assert.match(client,/shelfCatalog\.map\(/);
  for(const id of ["remedies","guidance","mysteries","rituals","energy","academy"])
-  assert.match(client,new RegExp('id:"'+id+'"'));
+  assert.match(read("lib/shamanica-personal-catalog.ts"),new RegExp('id:"'+id+'"'));
  for(const title of ["Get Hints & Ideas","Remedies for Heart & Mind",
    "Mysteries & Initiations","Rituals & Artifacts",
    "Reiki & Energy Support","Shamanic & Reiki Academy"])
-  assert.ok(client.includes(title),title);
+  assert.ok(read("lib/shamanica-personal-catalog.ts").includes(title),title);
  assert.match(client,/data-shamanica-service=\{id\}/);
  assert.match(client,/data-shamanica-cabinet-shelves/);
  assert.doesNotMatch(client,/shelfExtras/);
@@ -67,16 +67,17 @@ test("Six approved real category buttons reveal subcategories before services",(
 
 test("Shamanic branding and navigation are consistent without changing shared route slugs",()=>{
  const dock=read("components/unified-mobile-dock.tsx");
- const banner=read("components/sitewide-antistress-banner.tsx");
+ const banner=read("components/sitewide-review-ribbon.tsx");
  const meta=read("app/[locale]/shamanica/page.tsx");
  const results=read("app/[locale]/shamanica/results/page.tsx");
  const services=read("components/services-assist-quiz.tsx");
  const dockCss=read("app/unified-mobile-dock.css");
- assert.match(dock,/practice: "Шаманик"/);
- assert.match(dock,/practice: "Shamanic"/);
+ assert.match(dock,/practice: "Академия"/);
+ assert.match(dock,/practice: "Academy"/);
+ assert.match(dock,/practice: "Academia"/);
  assert.doesNotMatch(dock,/practice: "Shamanica"/);
- assert.match(banner,/shamanica\(\?:\\\/business\)\?/);
- assert.match(meta,/Shamanic — practices/);
+ assert.match(banner,/isShamanicPracticePage/);
+ assert.match(meta,/Academy — practices/);
  assert.match(meta,/canonical:"\/"\+locale\+"\/shamanica"/);
  assert.match(results,/Your Shamanic path/);
  assert.match(services,/Shamanic · energy/);
@@ -136,15 +137,16 @@ test("Approved Shamanic lounge is six correctly ordered, distinct photo buttons 
  const css=read("components/shamanica-mobile.module.css");
  const dock=read("app/unified-mobile-dock.css");
  const expected=["guidance","rituals","remedies","mysteries","energy","academy"];
- const markers=expected.map(id=>client.indexOf('id:"'+id+'"'));
+ const catalog=read("lib/shamanica-personal-catalog.ts");
+ const markers=expected.map(id=>catalog.indexOf('id:"'+id+'"'));
  assert.ok(markers.every(pos=>pos>0), "all six offerings exist");
  assert.deepEqual([...markers].sort((a,b)=>a-b),markers,"row-major visual order matches approved screen");
- assert.match(client,/Get Hints & Ideas/);
- assert.match(client,/Remedies for Heart & Mind/);
- for(const id of expected)assert.match(client,new RegExp('id:"'+id+'"'));
+ assert.match(catalog,/Get Hints & Ideas/);
+ assert.match(catalog,/Remedies for Heart & Mind/);
+ for(const id of expected)assert.match(read("lib/shamanica-personal-catalog.ts"),new RegExp('id:"'+id+'"'));
  assert.match(client,/data-shamanica-subcategories=\{selectedShelf\}/);
  assert.match(client,/setSelectedShelf\(id\)/);
- assert.match(client,/shamanic-sun-hd\.avif/);
+ assert.match(css,/shamanic-owner-artifact-hero-20261127\.webp/);
  assert.match(css,/shamanic-lounge-hd\.avif/);
  assert.match(css,/shamanic-cards-personal-hd\.avif/);
  assert.match(css,/SHAMANIC_LUXURY_LOUNGE_APPROVED_20261121/);
@@ -155,4 +157,38 @@ test("Approved Shamanic lounge is six correctly ordered, distinct photo buttons 
  assert.match(dock,/data-unified-dock-item="practice"/);
  assert.match(client,/shamanicaCategoryHref\(locale,/);
  assert.match(client,/data-shamanica-extras/);
+});
+
+
+test("Shamanic Main shares dependent Academy navigation without changing legacy links",async()=>{
+ const client=read("components/shamanica-mobile.tsx");
+ const nav=read("components/shamanic-main-navigation.tsx");
+ const routes=read("lib/reiki-navigation.ts");
+ const {academyGroups,academyHref,academySelection}=await import("../lib/academy-navigation.mjs");
+ assert.ok(client.includes('!business && (!service || service === "guidance") ? <ShamanicMainNavigation locale={locale} advice={service === "guidance"} />'));
+ assert.ok(client.includes('data-shamanic-business-link'));
+ assert.deepEqual(academyGroups.map(g=>[g.label,g.children.map(c=>c.label)]),[["Diagnostics",["TAO Advice","Free Reading","Deep Analyses"]],["Study",["FREE","Master","Pro","Special"]],["Artifacts",["Egyptian","Taoist"]],["MyVideo",[]]]);
+ assert.ok(nav.includes('active?.children.length')&&nav.includes('data-academy-primary')&&nav.includes('data-academy-secondary'));
+ assert.ok(routes.includes('"/academy/principles-of-energywork"')&&routes.includes('"section=" + section'));
+ assert.deepEqual(academySelection("free","ai-advice"),{group:"diagnostics",child:"tao-advice"});
+ for(const locale of ["en","ru","es"]){
+  const all=academyGroups.flatMap(g=>g.children.length?g.children.map(c=>c.id):["myvideo"]);
+  const urls=all.map(id=>academyHref(locale,id));
+  assert.equal(new Set(urls).size,10);
+  assert.ok(urls.every(url=>url.startsWith("/"+locale+"/")));
+ }
+});
+
+test("Personal Shamanic native fragment links wait for hydration and native history restoration",()=>{
+ const client=read("components/shamanica-mobile.tsx");
+ assert.ok(client.includes("const fragmentServerSnapshot = () => false;"));
+ assert.match(client,/import \{ createShamanicFragmentReadiness \} from "@\/lib\/shamanic-fragment-readiness\.mjs"/);
+ assert.match(client,/const \{subscribe:subscribeFragmentHydration,ready:fragmentClientSnapshot\} = createShamanicFragmentReadiness\(\)/);
+ assert.doesNotMatch(client,/const fragmentClientSnapshot = \(\) => true/);
+ assert.ok(client.includes("useSyncExternalStore(subscribeFragmentHydration, fragmentClientSnapshot, fragmentServerSnapshot)"));
+ assert.ok(client.includes('<a href="#shamanic-artifact-list" inert={!fragmentNavigationReady} data-shamanic-explore-artifacts>'));
+ assert.ok(client.includes('<a key={slide.id} href={"#" + slide.id} inert={!fragmentNavigationReady} className={styles.serviceCard} data-shamanica-service={slide.shelf}>'));
+ assert.equal((client.match(/inert=\{!fragmentNavigationReady\}/g)||[]).length,2);
+ assert.ok(client.includes('<a href="#business-artifact-list" data-shamanic-explore-artifacts>'));
+ assert.doesNotMatch(client,/history\.(?:pushState|replaceState)\s*\(/);
 });

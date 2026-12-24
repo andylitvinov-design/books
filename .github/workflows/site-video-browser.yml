@@ -68,6 +68,7 @@ on:
       - 'tests/psychic-alchemy-intro-video.test.mjs'
       - 'tests/site-video*.mjs'
       - '.github/workflows/holistic-about-video-check.yml'
+      - '.github/workflows/site-video-browser.yml'
   push:
     branches: ['codex/public-book-library']
     paths:
@@ -131,6 +132,10 @@ jobs:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
     services:
       redis:
         image: redis:7-alpine
@@ -165,7 +170,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 0
+          # PR scope needs only the tested merge and its two parents.
+          # Keep full history for manual and production acceptance.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: Verify live PR readiness before costly CI
         if: github.event_name == 'pull_request'
         env:
@@ -195,7 +202,23 @@ jobs:
       - name: Check Spanish translation and affected components
         run: |
           node --test tests/ci-site-video-scope.test.mjs
-          node --test tests/es-about.test.mjs tests/es-public-site.test.mjs tests/about-page.test.mjs tests/native-*.test.mjs
+          # The wildcard also includes these two suites already loaded by
+          # the exact, reviewed parent files. On any source change, run both.
+          needs_sha="$(sha256sum tests/native-conversation-needs.test.mjs | cut -d' ' -f1)"
+          closed_sha="$(sha256sum tests/native-closed-draft-review.test.mjs | cut -d' ' -f1)"
+          native_tests=()
+          for test_file in tests/native-*.test.mjs; do
+            if [[ "$test_file" == tests/native-protocol-client-review.test.mjs &&
+                  "$needs_sha" == 429bdd9fd5b7792cd120fdb0c4c0f2850a445b136e6ef0e40e09131d0223ac6c ]]; then
+              continue
+            fi
+            if [[ "$test_file" == tests/native-session-intelligence.test.mjs &&
+                  "$closed_sha" == caa6711d282f95bba8d8b0b61f2b404ca0b31d516b638030219d072b1b094a15 ]]; then
+              continue
+            fi
+            native_tests+=("$test_file")
+          done
+          node --test tests/es-about.test.mjs tests/es-public-site.test.mjs tests/about-page.test.mjs "${native_tests[@]}"
           node --test tests/personal-testimonials.test.mjs tests/personal-testimonials-prefetch.test.mjs tests/home-testimonial-lazy-disclosure.test.mjs tests/about-testimonial-languages.test.mjs
           if [[ "$GITHUB_EVENT_NAME" != pull_request || "${GITHUB_BASE_REF:-}" != codex/public-book-library ]]; then
             npx eslint app/es/ data/about-es.ts data/spanish-books.ts components/spanish-*.tsx components/site-navigation.tsx components/public-site-header.tsx components/mobile-bottom-navigation.tsx components/personal-consultation-form.tsx components/client-cabinet-entry.tsx components/home-testimonial-more.tsx components/personal-testimonials.tsx components/about-testimonial-gallery.tsx components/services-studio-extras.tsx app/page.tsx app/layout.tsx app/sitemap.ts middleware.ts lib/public-locales.ts lib/spanish-metadata.ts
@@ -257,25 +280,39 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: public/audio/mandala/scenarios
-          key: hh-core-media-v1-${{ runner.os }}-${{ hashFiles('scripts/generate-scenario-melodies.mjs', 'scripts/generate-mandala-melodies.mjs', 'lib/mandala/scenario-audio-catalog.mjs', 'package-lock.json') }}
+          key: hh-core-media-v1-${{ runner.os }}-${{ hashFiles('scripts/generate-scenario-melodies.mjs', 'scripts/generate-mandala-melodies.mjs', 'lib/mandala/scenario-audio-catalog.mjs', 'scripts/vercel-static-media-cache.mjs', '.github/actions/ci-ffmpeg-static/action.yml') }}
       - name: Restore trusted production Next compiler cache
         if: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'codex/public-book-library' && steps.impact.outputs.full == 'true' }}
         uses: actions/cache/restore@v4
         with:
-          path: .next/cache
-          key: hh-core-next-v1-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}
+          path: |
+            .next/cache
+            tsconfig.tsbuildinfo
+          key: hh-core-next-v2-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}
       - name: Build actual application with locked production dependencies
         if: github.event_name != 'pull_request' || steps.impact.outputs.full == 'true'
+        id: core_build
+        env:
+          HH_PR_NUMBER: ${{ github.event.pull_request.number }}
+          HH_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HH_EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          NEXT_TELEMETRY_DISABLED: '1'
         run: |
-          # Dedicated source lint above and mandatory Core already check
-          # production PRs. Keep full Next type checking and compilation.
+          set -euo pipefail
+          # The real isolated browser uses Next DEV, not the production build.
+          # Keep every prebuild asset/test before browser QA. Defer only the
+          # duplicated compile until after browser QA; require exact successful
+          # Core job evidence, otherwise execute the independent full build.
           if [[ "$GITHUB_EVENT_NAME" == pull_request && "${GITHUB_BASE_REF:-}" == codex/public-book-library ]]; then
-            npm run build -- --no-lint
+            if [[ "$(node scripts/ci-site-video-scope.mjs --core-plan)" == REUSE_CANDIDATE ]]; then
+              npm run prebuild
+              echo 'deferred=true' >> "$GITHUB_OUTPUT"
+            else
+              npm run build -- --no-lint
+            fi
           else
             npm run build
           fi
-        env:
-          NEXT_TELEMETRY_DISABLED: '1'
       - name: Exercise editor against isolated Redis
         if: github.event_name != 'pull_request' || steps.impact.outputs.full == 'true'
         run: |
@@ -284,6 +321,21 @@ jobs:
         env:
           NODE_EXTRA_CA_CERTS: /tmp/video-test-cert.pem
           NEXT_TELEMETRY_DISABLED: '1'
+      - name: Resolve exact successful Core build or run independent fallback
+        if: github.event_name == 'pull_request' && steps.impact.outputs.full == 'true' && steps.core_build.outputs.deferred == 'true'
+        env:
+          HH_PR_NUMBER: ${{ github.event.pull_request.number }}
+          HH_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HH_EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          set -euo pipefail
+          if node scripts/ci-site-video-scope.mjs --core-proof; then
+            echo 'Exact production compilation verified in mandatory Core; real isolated browser completed above.'
+          else
+            npm run build -- --no-lint
+          fi
       - name: Check production read-only after release
         if: github.event_name == 'push'
         run: node scripts/verify-site-video-browser.mjs --live
@@ -352,7 +404,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 0
+          # PR scope needs only the tested merge and its two parents.
+          # Keep full history for manual and production acceptance.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: Verify live PR readiness before costly CI
         if: github.event_name == 'pull_request'
         env:

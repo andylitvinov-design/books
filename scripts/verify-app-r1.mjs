@@ -1,9 +1,11 @@
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
+import {verifySignedInClarityGreeting} from './helpers/signed-in-clarity-greeting.mjs'
 import { observeHistoryNavigation, collectHistoryNavigationEvidence } from './helpers/history-navigation-diagnostics.mjs'
 import { boundedBestEffort, preserveBrowserFailure } from './helpers/browser-failure-evidence.mjs'
 import { assertAlchemyPaymentsExpanded } from './helpers/alchemy-payment-disclosure-verifier.mjs'
 import { assertAccountPickerDisclosure, openAccountTestPicker, exerciseAccountPickerDraftRetention, assertCompactAccountPicker } from './helpers/account-picker-disclosure-verifier.mjs'
 import { assertPublicDiscoveryChrome, exercisePublicCollections, exercisePortraitRays } from './helpers/public-discovery-verifier.mjs'
-import { assertCabinetPortrait, openCabinetMyTests, assertCabinetPrimaryNavigation, openCabinetHome, warmCabinetExitDocument } from './helpers/cabinet-navigation-verifier.mjs'
+import { startCabinetGoogleSignIn, assertCabinetPortrait, openCabinetMyTests, assertCabinetPrimaryNavigation, openCabinetHome, warmCabinetExitDocument } from './helpers/cabinet-navigation-verifier.mjs'
 import { openContactChannelChooser, assertPreparedContactChannels } from './helpers/contact-channel-verifier.mjs'
 import {chromium,webkit,expect} from '@playwright/test'
 import assert from 'node:assert/strict'
@@ -65,11 +67,11 @@ async function screenshotEvidence(target, options) {
   return target.screenshot({ ...options, fullPage: !tooTall })
 }
 
-async function api(path,body,ctx=context){
+async function api(path,body,ctx=context,accountId){
  let error
  for(let attempt=0;attempt<3;attempt++){
   try{
-   const response=await ctx.request.fetch(origin+'/api/app/'+path,{method:body?'POST':'GET',headers:body?{Origin:origin,'Content-Type':'application/json'}:{},data:body})
+   const response=await ctx.request.fetch(origin+'/api/app/'+path,{method:body?'POST':'GET',headers:body?{Origin:origin,'Content-Type':'application/json',...(accountId?{'X-HH-Account-ID':accountId}:{})}:{},data:body})
    return{status:response.status(),data:await response.json(),headers:response.headers()}
   }catch(e){
    error=e
@@ -103,6 +105,11 @@ async function ready(){
    await page.reload({waitUntil:'domcontentloaded'})
   }
  }
+}
+async function checkSignedInClarityGreeting(){
+ const db=await adminClient()
+ try{await verifySignedInClarityGreeting(context,origin,A,db)}finally{await db.end()}
+ passed('signed-in default Clarity reads the real owner catalog (HTTP 200) and opens Day 1 progress before voice or a run starts')
 }
 // The compact account suggestions may already include Monthly Life Profile.
 // Exercise a genuinely new public selection, never infer novelty from a title.
@@ -509,7 +516,11 @@ async function verifyPublicServiceConversionJourneys(){
      const landing=servicePage.locator('main[data-free-entry-landing="dao"]')
      const capture=landing.locator('#request-free-wu-xing[data-service-lead-capture]')
      await expect(capture).toBeVisible({timeout:30000})
-     await expect(landing.locator('a[href="#request-free-wu-xing"]').first()).toBeVisible()
+     const start = landing.locator('a[href="#dao-free-start"]').first()
+     await expect(start).toBeVisible()
+     await start.click()
+     await expect(servicePage).toHaveURL(url => url.hash === '#dao-free-start')
+     await expect(landing.locator('#dao-free-start #request-free-wu-xing')).toBeVisible()
      const form=capture.locator('form[data-compact-lead-form]')
      await expect(form.locator('input[name="contact"]')).toBeVisible()
      const consent=form.locator('input[type="checkbox"][required]')
@@ -667,7 +678,24 @@ async function verifyPublicServiceConversionJourneys(){
  passed('public EN/RU service conversion journeys: mobile/desktop layout, hydrated same-service footer, disclosure, private free-review handoff and screenshots')
 }
 
-try {
+
+if(process.argv.includes('--clarity-greeting')){
+ try{
+  const login=await api('auth/start',{locale:'en'})
+  assert.equal(login.status,200)
+  const provider=new URL(login.data.redirectUrl)
+  assert.equal(provider.origin,new URL(process.env.HH_APP_SUPABASE_URL).origin)
+  const consent=await context.request.get(provider.href,{maxRedirects:0})
+  assert.equal(consent.status(),302)
+  const callback=new URL(consent.headers().location)
+  assert.equal(callback.origin,origin)
+  const session=await context.request.get(callback.href,{maxRedirects:0})
+  assert.ok([302,303,307].includes(session.status()))
+  const accountId=(await api('bootstrap?view=portrait')).data.account.id
+  assert.equal((await api('onboarding',{adult:true,necessary:true,marketing:false,uiLocale:'en',timezone:'UTC',goal:'explore',displayName:''},context,accountId)).status,200)
+  await checkSignedInClarityGreeting()
+ }finally{await browser.close()}
+}else try {
  await verifyPublicServiceConversionJourneys()
  // Public test picker must work anonymously before OAuth.
  const guestPickerContext=await browser.newContext({viewport:{width:390,height:844}})
@@ -828,15 +856,14 @@ try {
 
  // The new public course presentation is a real mobile-first landing,
  // with seven expandable skills and all 14 days accessible before consent.
- for (const [language, title] of [
-   ['en',/Stress Relief/],
-   ['ru',/Антистресс/],
- ]) {
-   await page.goto(origin+'/'+language+'/app/course?program=stress')
-   const landing=page.locator('[data-opora-guest-landing]')
+ for (const language of ['en','ru']) {
+   const title=coachCourseTitle('anti-stress-skills',language)
+   await page.goto(origin+'/'+language+'/courses/antistress')
+   const landing=page.locator('[data-opora-antistress-landing]')
    await expect(landing).toBeVisible({timeout:20000})
-   await expect(landing.getByRole('heading',{name:title,level:1})).toBeVisible()
-   await expect(landing.locator('[data-antistress-start-tests]')).toBeVisible()
+   await expect(landing.getByRole('heading',{name:title,level:1,exact:true})).toBeVisible()
+   const openCourse=landing.locator('[data-antistress-start]').first()
+   await expect(openCourse).toHaveAttribute('href','/'+language+'/app/course?program=stress')
    const overview=landing.locator('[data-course-before-signup="guest"]')
    await expect(overview).toBeVisible()
    await expect(overview.locator('[data-course-phase]')).toHaveCount(7)
@@ -853,15 +880,23 @@ try {
        language+' redesigned OPORA landing must fit the mobile viewport')
    }
    await screenshotEvidence(page,{path:output+'/course-public-'+language+'.png',fullPage:false})
+   await openCourse.click()
+   const invite=page.locator('[data-opora-guest-landing] [data-opora-first-week-intro]')
+   await expect(invite.getByText(title,{exact:true})).toBeVisible()
+   await expect(invite.locator('[data-opora-preview-day]')).toHaveCount(7)
+   await expect(invite.locator('[data-course-google-signin]')).toBeVisible()
  }
  await page.setViewportSize({width:390,height:844})
  passed('anonymous EN/RU OPORA landing exposes seven skills and all 14 days without account access')
 
  const response=await page.goto(origin+'/en/app');assert.match(response.headers()['cache-control'],/no-store/);assert.match(response.headers()['x-robots-tag'],/noindex/);assert.equal(response.headers()['referrer-policy'],'no-referrer')
- await page.getByRole('button',{name:'Continue with Google'}).click();await expect(page.getByRole('heading',{name:'Create my private space'})).toBeVisible({timeout:60000})
+ await startCabinetGoogleSignIn(page, expect);await expect(page.getByRole('heading',{name:'Create my private space'})).toBeVisible({timeout:60000})
  await page.getByLabel('I am 18 or older.').check();await page.getByLabel('I agree to private processing',{exact:false}).check();assert.equal(await page.getByLabel('I agree to optional marketing',{exact:false}).count(),0)
- await page.getByRole('button',{name:'Create my private space'}).click();await ready();
+ await page.getByRole('button',{name:'Create my private space'}).click();
+ await page.locator('[data-post-signup-install] [data-close-install]').click();await ready();
+ await checkSignedInClarityGreeting()
  await assertCabinetPortrait(page,expect,{origin});
+ await page.goto(origin+'/en/app/portrait?space=reports');
  await expect(page.locator('[data-profile-report-archive]')).toBeVisible();
  await openCabinetMyTests(page,expect,{origin});
  await expect(page.getByRole('heading',{name:/^(My tests|Choose your tests)$/,exact:true})).toBeVisible();

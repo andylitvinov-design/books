@@ -64,7 +64,7 @@ test('private API verifies session and matching account for GET/POST; OAuth cont
   assert.match(api,/joined === 'personal-coaching'/)
   assert.match(api,/x-hh-account-id/)
   assert.match(api,/readPersonalCoaching\(config, actor\)/)
-  assert.match(api,/savePersonalCoaching\(config, actor, await readBody\(request, 8192\)\)/)
+  assert.match(api,/savePersonalCoaching\(config,\s*actor,\s*await readBody\(request,\s*8192\),\{requestRecovery:/)
   assert.match(api,/exported\.personalCoaching/)
   assert.match(api,/continueTo === 'coaching'/)
   assert.match(screen,/page === 'coaching'/)

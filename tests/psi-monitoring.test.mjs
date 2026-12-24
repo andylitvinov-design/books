@@ -1,3 +1,6 @@
+import { K10_NSW_CATALOG } from '../data/assessments/k10-nsw-four-weeks-v1.mjs'
+import { COURSE_COMPLETION_KEYS } from './helpers/assessment-course-completion-fixtures.mjs'
+import { V13_ADDITIONAL_CATALOG } from '../data/assessments/personality-v13-source-additions.js'
 import { IPIP_FIVE_CATALOG } from '../data/assessments/ipip-five-2026.js'
 import { IPIP_THREE_CATALOG } from '../data/assessments/ipip-three-2026.js'
 import { syntheticTraumaContext } from './helpers/trauma-context-fixtures.mjs'
@@ -25,6 +28,7 @@ import { EXPANDED_BATTERY_V4_KEYS } from '../data/assessments/expanded-battery-v
 import { PROFESSIONAL_BATTERY_2026_CATALOG } from '../data/assessments/professional-battery-2026.js'
 import { PROFESSIONAL_BATTERY_2026_B_CATALOG } from '../data/assessments/professional-battery-2026-b.js'
 import { CDC_HEALTHY_DAYS_CATALOG } from '../data/assessments/cdc-healthy-days-2026.js'
+import { CESD_SHORT_EN_V1, CESD_SHORT_RU_V1 } from '../data/assessments/cesd-localized-editions-v1.mjs'
 import { IPIP_BIG_FIVE_50_CATALOG } from '../data/assessments/ipip-big-five-50-en-v1.js'
 import { PERSONALITY_TYPE_CATALOG } from '../data/assessments/personality-types-original-2026.js'
 import { OPEN_PROFESSIONAL_2026_CATALOG } from '../data/assessments/open-professional-2026.js'
@@ -53,6 +57,7 @@ test('monitoring catalog exposes the cleared active checks and keeps uncleared m
     'asrs-6',
     'ipip-via-r-strengths-96',
     'cfpb-financial-wellbeing-5',
+    'ces-d-10',
     'mhc-sf',
     'scs-sf',
     'compassion-scale',
@@ -112,9 +117,34 @@ test('monitoring catalog exposes the cleared active checks and keeps uncleared m
     ...IPIP_FIVE_CATALOG.map((item) => item.key),
     ...OPEN_PROFESSIONAL_2026_CATALOG.map((item) => item.key),
     ...ADDITIONAL_PROFESSIONAL_CATALOG.map((item) => item.key),
+    ...V13_ADDITIONAL_CATALOG.map((item) => item.key),
+    ...COURSE_COMPLETION_KEYS, // exact reviewed #6591 additions; all other expectations remain unchanged
+    ...K10_NSW_CATALOG.map(item=>item.key), // single, separately versioned four-week form
+    'gse-10',
+    'ipip-aspect-assertiveness-10',
+    'ipip-neo120-a1-trust-4',
+    'ipip-neo120-c3-dutifulness-4',
+    'ipip-neo120-c4-achievement-striving-4',
+    'ipip-neo120-c5-self-discipline-4',
+    'ipip-neo120-c6-cautiousness-4',
+    'ipip-neo120-e3-assertiveness-4',
   ].sort())
   for (const key of ['functioning-review'])
     assert.equal(monitoringCatalogItem(key).startable, false)
+})
+
+test('the CES-D-10 trend uses only a registered language edition', () => {
+  const locale = 'ru'
+  const find = (options = {}) => monitoringPlan({ locale, ...options }).find(({item}) => item.key === CESD_SHORT_EN_V1.key)
+  assert.equal(find(), undefined)
+  assert.equal(find({ localizedAssessmentIds: [CESD_SHORT_RU_V1.id] }), undefined)
+  assert.equal(find({ localizedAssessmentIds: [CESD_SHORT_EN_V1.id] }).item.instrumentLocale, 'en')
+  const localizedAssessmentIds = [CESD_SHORT_EN_V1.id, CESD_SHORT_RU_V1.id]
+  const en = result(CESD_SHORT_EN_V1, 1, 1)
+  const ru = result(CESD_SHORT_RU_V1, 2, 2)
+  const latest = find({ localizedAssessmentIds, results: [en, ru] })
+  assert.equal(latest.item.title.ru, CESD_SHORT_RU_V1.title)
+  assert.equal(latest.latest.id, ru.id)
 })
 
 test('HH Weekly Pulse is original, versioned and keeps axes separate without a total score', () => {

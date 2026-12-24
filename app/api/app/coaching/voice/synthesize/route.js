@@ -5,6 +5,7 @@ import {readPersonalCoaching} from '@/lib/app/personal-coaching'
 import {consumeRate} from '@/lib/app/database'
 import {PRIVATE_HEADERS,readBody,safeError} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
+import {requirePersonalCoachRecovery} from '@/lib/coaching/coach-session-recovery.mjs'
 import {coachingVoiceEnabled} from '@/lib/personal-coaching/live-voice-contract.mjs'
 import {fishTtsConfig,normalizeFishTtsInput} from '@/lib/personal-coaching/fish-tts-contract.mjs'
 
@@ -42,6 +43,10 @@ export async function POST(request){
       throw new AppError('PERSONAL_COACH_NOT_STARTED',404)
     if(current.status!=='active')
       throw new AppError('PERSONAL_COACH_INCOMPLETE',409)
+    try{
+      requirePersonalCoachRecovery(current,request.headers.get('x-hh-coach-recovery'),
+        {key:config.encryptionKey,actor})
+    }catch{throw new AppError('COACH_RECOVERY_REQUIRED',409)}
 
     // At 3,000 bytes/request and 40 requests/day, the worst-case Pro TTS
     // charge is capped to US $1.80/account/day (vendor $15/M UTF-8 bytes).

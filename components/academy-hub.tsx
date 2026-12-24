@@ -1,3 +1,4 @@
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
 import { REIKI_FREE_COURSE_PATH } from "@/lib/academy/reiki-free-course";
 import { PUBLIC_EVENTS } from "@/data/public-events";
 import Image from "next/image";
@@ -203,7 +204,7 @@ const restoredMysteryLinks = [
   },
 ] as const;
 
-export function AcademyHub({ locale, view = "programs" }: { locale: PublicLocale; view?: AcademyView }) {
+export function AcademyHub({ locale, view = "programs", embedded = false }: { locale: PublicLocale; view?: AcademyView; embedded?: boolean }) {
   const text = academyCopy[locale];
   const action = academyActionCopy[locale];
   const hints = academyCourseHints[locale];
@@ -257,7 +258,7 @@ export function AcademyHub({ locale, view = "programs" }: { locale: PublicLocale
     {
       id: "academy-free-opora",
       detailsHint: hints.opora,
-      title: locale === "ru" ? "ОПОРА · Антистресс" : locale === "es" ? "OPORA · Antiestrés" : "OPORA · Stress Relief",
+      title: coachCourseTitle('anti-stress-skills', locale),
       subtitle: locale === "ru" ? "14 КОРОТКИХ ЗАНЯТИЙ" : locale === "es" ? "14 LECCIONES" : "14 GENTLE LESSONS",
       description: locale === "ru" ? "14 коротких занятий: мягко замечать напряжение и находить свои способы восстановления." : locale === "es" ? "14 lecciones cortas para afrontar el estrés cotidiano con pasos sencillos." : "14 gentle lessons to notice everyday stress and practise small steps towards calm.",
       href: "/" + locale + "/courses/antistress",
@@ -436,9 +437,7 @@ export function AcademyHub({ locale, view = "programs" }: { locale: PublicLocale
       }))
     : [];
 
-  return (
-    <main className="library-shell academy-shell" lang={locale}>
-      <PublicSiteHeader locale={locale} showAssessmentStrip={false} />
+  const content = (<>
       <section data-academy-learning-path-entry style={{
         maxWidth:1100,margin:'14px auto',padding:'13px 18px',border:'1px solid #e9dfd1',
         borderRadius:20,background:'#fff9f3',display:'flex',alignItems:'center',
@@ -477,8 +476,9 @@ export function AcademyHub({ locale, view = "programs" }: { locale: PublicLocale
         </p>
       ) : null}
       <AcademyCourseCapture locale={locale} />
-    </main>
-  );
+    </>);
+  if (embedded) return <div className="library-shell academy-shell" data-academy-embedded-catalog lang={locale}>{content}</div>;
+  return <main className="library-shell academy-shell" lang={locale}><PublicSiteHeader locale={locale} showAssessmentStrip={false} />{content}</main>;
 }
 
 export function AcademyDirection({ locale, direction }: { locale: PublicLocale; direction: AcademyDirectionId }) {

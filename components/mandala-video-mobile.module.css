@@ -5274,6 +5274,8 @@
 .studio .therapyHeroPlayback{position:absolute;inset:0;z-index:3;opacity:0;pointer-events:none;background:#061b19;transition:opacity .16s ease}
 .studio .therapyHeroPlayback[data-playing="true"]{opacity:1;pointer-events:auto}
 .studio .therapyHeroVideo{display:block;width:100%;height:100%;object-fit:contain;background:#061b19}
+/* English iframe fills the frame; app actions live in the adjacent rail. */
+.studio .therapyHeroYoutube{display:block;width:100%;height:100%;border:0;background:#061b19}
 .studio .therapyHeroFallbackFrame{position:absolute;inset:0;z-index:2;display:block;width:100%;height:100%;border:0;background:#061b19}
 .studio .therapyHeroRecovery{position:absolute;z-index:3;top:5px;left:5px;display:flex;gap:4px;max-width:calc(100% - 100px)}
 .studio .therapyHeroRecovery button,.studio .therapyHeroRecovery a{display:inline-flex;align-items:center;justify-content:center;min-height:35px;max-width:110px;padding:4px 6px;border:1px solid #fff9;border-radius:8px;background:#123e35e8;color:#fff;font:750 clamp(9px,2.4vw,11px)/1.15 Arial,Helvetica,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
@@ -5933,6 +5935,12 @@
 .ideasProgress{display:flex;align-items:center;justify-content:center;gap:9px;min-height:26px;margin:0 0 7px;color:#61716b;font:700 12px/1.2 Arial,Helvetica,sans-serif}
 .ideasProgressDots{display:flex;align-items:center;gap:5px}.ideasProgressDots i{display:block;width:8px;height:8px;border:1.5px solid #91a49b;border-radius:50%;background:#fffaf4}.ideasProgressDots i[data-active="true"]{background:#007e5f;border-color:#007e5f}
 
+/* Reuse the same visible Shamanic wordmark on every video workspace. */
+@media(max-width:759px){
+ .studio[data-active-workspace] .quickBuilder>.quickBrandBar>:global([data-hh-site-brand]){flex:1 1 auto;min-width:0}
+}
+@media(max-width:360px){.studio[data-active-workspace] .quickBuilder>.quickBrandBar{flex-wrap:wrap}}
+
 
 /* Owner-approved Magic Mirror mobile entry: the existing presentation MP4 is
    the ONE real hero; the overlay is its surrounding UI, never another player.
@@ -6355,3 +6363,22 @@
  .studio[data-active-workspace="video"][data-hh-mirror-advanced="false"]:has([data-hh-mirror-screen="topic"]) .quickBuilder{gap:5px!important}
  .studio[data-active-workspace="video"] [data-hh-mirror-screen="topic"] [data-hh-mirror-quiz-card]{height:112px!important}
 }
+
+/* Desktop advanced Studio: the desktop Video workspace orders Goal / Topic / Format / Styles.
+   Personal remains concept-first and reuses the current phrase editor. */
+.desktopStepLabel{display:none}
+.mobileStepLabel{display:contents}
+@media(min-width:760px){
+  .desktopStepLabel{display:inline}
+  .mobileStepLabel{display:none}
+  .studio[data-video-advanced-open="true"] .quickBuilder{width:100%;max-width:1040px;margin-inline:auto;gap:16px}
+  .studio[data-video-advanced-open="true"] .quickBuilder>.quickSection{width:100%;min-width:0;box-sizing:border-box;padding:20px 24px;border-radius:21px}
+  .studio[data-video-advanced-open="true"] .quickBuilder [data-video-goal-topic-chips]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;min-width:0}
+  .studio[data-video-advanced-open="true"] .quickBuilder [data-video-goal-topic-chips] button{min-width:0;min-height:52px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+  .studio[data-video-advanced-open="true"] .quickBuilder .quickStyles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;overflow:visible;min-width:0}
+  .studio[data-video-advanced-open="true"] .quickBuilder .quickStyles button{min-width:0}
+  .studio [data-video-desktop-phrase-step]{padding:20px;gap:14px;scroll-margin-top:86px}
+  .studio [data-video-desktop-phrase-step] [data-video-ideas-scroll]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;overflow:visible;gap:8px}
+  .studio [data-video-desktop-phrase-step] [data-video-idea-phrase]{min-height:52px}
+}
+@media(min-width:981px){.studio[data-video-advanced-open="true"] .quickBuilder .quickStyles{grid-template-columns:repeat(6,minmax(0,1fr))}}

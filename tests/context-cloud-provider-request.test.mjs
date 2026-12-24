@@ -41,6 +41,15 @@ test('approved context reaches one provider and an interrupted voice lookup send
     } })
     const controlLookups = lookups.splice(0)
     calls.splice(0)
+    let freeAttempts=0
+    const freePayloads=[]
+    await myCoachGenerativeTurn({...body,engine:'gemini_free',geminiConsent:true,geminiFreeDataConsent:true},{
+      ...options,env:{...options.env,HH_GEMINI_FREE_API_KEY:'AIza'+'s'.repeat(32),
+        HH_MY_COACH_GEMINI_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true'},
+      reserveModelCall:async()=>{freeAttempts++},
+      fetcher:async(_url,options)=>{freePayloads.push(options.body);return new Response(null,{status:503})},
+    })
+    const freeLookups=lookups.splice(0)
     const pausedLoader = createCoachContextLoader(null, { id: 'synthetic' }, body, {
       HH_COACH_CONTEXT_ENABLED: 'true',
     })
@@ -81,13 +90,16 @@ test('approved context reaches one provider and an interrupted voice lookup send
     const interruptedLookups = lookups.splice(0)
     const dispatchedVoice = await myCoachGenerativeStreamTurn({ ...body, voiceTurn: true }, options)
     const voiceResponse = await new Response(dispatchedVoice).text()
-    console.log(JSON.stringify({ ...contextRun, controlLookups, pausedCalls, pausedLookups, pausedVoiceCalls, pausedVoiceResponse, focusChanges,
+    console.log(JSON.stringify({ ...contextRun, controlLookups, freeLookups, freeAttempts, freePayloads, pausedCalls, pausedLookups, pausedVoiceCalls, pausedVoiceResponse, focusChanges,
       interruptedCalls: interruptedCalls.length, interruptedLookups,
       voiceCalls: calls, voiceLookups: lookups, voiceResponse }))
   `], { encoding: 'utf8' })
-  const { calls, lookups, controlLookups, pausedCalls, pausedLookups, pausedVoiceCalls, pausedVoiceResponse, focusChanges,
+  const { calls, lookups, controlLookups, freeLookups, freeAttempts, freePayloads, pausedCalls, pausedLookups, pausedVoiceCalls, pausedVoiceResponse, focusChanges,
     interruptedCalls, interruptedLookups, voiceCalls, voiceLookups, voiceResponse } = JSON.parse(output)
-  assert.deepEqual(controlLookups, ['groq', 'openrouter'])
+  assert.deepEqual(controlLookups, ['groq'])
+  assert.deepEqual(freeLookups,[])
+  assert.equal(freeAttempts,1)
+  assert.ok(freePayloads.every(payload=>!payload.includes('Plan Friday in advance')))
   assert.deepEqual(pausedLookups, [])
   for (const requests of [pausedCalls, pausedVoiceCalls]) {
     assert.ok(requests.some(call => call.messages?.at(-1)?.content.includes('organize my work week')))

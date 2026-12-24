@@ -1,8 +1,14 @@
+import { isExpressAnalysisDocument } from './lib/coaching/express-analysis-document.mjs'
+import { snapshotCandidate, SNAPSHOT_PREFIX, SNAPSHOT_REWRITE } from './lib/public-html-snapshot-policy.mjs'
+import { coachVideoPilotPath, configuredCoachVideoOrigin } from './lib/coaching/coach-video-sources.mjs'
+import { coachPracticeVideoPath, COACH_PRACTICE_VIDEO_CSP } from './lib/coaching/coach-practice-videos.mjs'
+import { carmenDiariesProfilePath, CARMEN_DIARIES_MEDIA_CSP } from './lib/coaching/carmen-diaries-media.mjs'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { canonicalRedirectTarget, privateMigrationBridge } from './lib/canonical-redirect'
 import { refreshAdminAuth } from './lib/app/admin-auth-refresh'
 import { personalVideoStorageCsp } from './lib/app/personal-video-storage-csp.mjs'
+import { ownerCaesarDialogueCsp } from './lib/coaching/owner-caesar-video-csp.mjs'
 import { instantHomeLocale } from './lib/instant-home-policy.mjs'
 
 // Separate static-only CSP. Never weaken Next's nonce policy on private/API/RSC.
@@ -29,6 +35,23 @@ function privatePath(pathname: string) {
 export async function middleware(request: NextRequest) {
   const redirectTarget = canonicalRedirectTarget(request.url, request.method)
   if (redirectTarget) return NextResponse.redirect(redirectTarget, 308)
+  // Build-generated public HTML only. All query, RSC, authenticated and
+  // private paths keep their existing per-request nonce and server rendering.
+  if (request.nextUrl.pathname.startsWith(SNAPSHOT_PREFIX)) {
+    if (process.env.HH_PUBLIC_HTML_STATIC_PILOT === 'true' && request.headers.get(SNAPSHOT_REWRITE) === '1') return NextResponse.next()
+    return new NextResponse(null,{status:404,headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex'}})
+  }
+  const publicSnapshot = snapshotCandidate({
+    pathname:request.nextUrl.pathname,method:request.method,headers:request.headers,
+    search:request.nextUrl.search,enabled:process.env.HH_PUBLIC_HTML_STATIC_PILOT === 'true',
+  })
+  if (publicSnapshot) {
+    const snapshotHeaders = new Headers(request.headers)
+    snapshotHeaders.set(SNAPSHOT_REWRITE,'1')
+    return NextResponse.rewrite(new URL(SNAPSHOT_PREFIX+publicSnapshot.locale+'/'+publicSnapshot.page,request.url),{
+      request:{headers:snapshotHeaders},
+    })
+  }
   // Rewrites can traverse middleware again at their internal static document.
   // Exempt these two public files only; every private route keeps strict CSP.
   if (/^\/instant-home\/(?:en|ru)\.html$/.test(request.nextUrl.pathname)
@@ -127,15 +150,16 @@ export async function middleware(request: NextRequest) {
   // The canonical unprefixed home always renders English; /ru renders Russian.
   // Legacy ?lang=ru links redirect at the page boundary, never emit mixed-language HTML.
   const pageLocale = pathname === '/' ? 'en' : (urlLocale ?? (['en', 'ru', 'es'].includes(queryLocale ?? '') ? queryLocale : preference) ?? 'en')
+  requestHeaders.set('x-hh-document-pathname', pathname)
   requestHeaders.set('x-public-page-locale', pathname === '/commander-connect.html' ? 'ru' : pageLocale)
   if (pathname === '/commander-connect.html') requestHeaders.set('x-standalone-commander', '1')
   const nonce = crypto.randomUUID().replaceAll('-', '')
   const developmentEval = process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''
   const videoManager = pathname === '/admin/videos'
   const materialLibraryPage = pathname === '/admin/materials'
-  // Only the six-persona My Coach session may establish Gemini's direct
-  // constrained, short-lived WebSocket. Other private pages stay same-origin.
-  const geminiCoachLiveSocket = /^\/(en|ru|es)\/coaching\/sessions\/?$/.test(pathname) &&
+  // The signed-in Studio audition shares the existing constrained WebSocket
+  // with the My Coach session page. Other private pages stay same-origin.
+  const geminiCoachLiveSocket = (pathname === '/admin/my-coach/coaches/audition' || /^\/(en|ru|es)\/coaching\/sessions\/?$/.test(pathname)) &&
     process.env.HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED === 'true'
   const geminiCoachLiveOrigin = geminiCoachLiveSocket ? ' wss://generativelanguage.googleapis.com' : ''
   const liveAudioPage = /^\/(en|ru|es)\/live(?:\/host)?\/?$/.test(pathname)
@@ -204,6 +228,17 @@ export async function middleware(request: NextRequest) {
         ? ' ' + url.origin : ''
     } catch { return '' }
   })()
+  // Exact Dream page: fetch the pinned acoustic recording for local
+  // WebAudio decoding. No wildcard, media-src, or private-route expansion.
+  const dreamMusicStorageOrigin = (() => {
+    const dreamPaths = ['/en/my-coach/programs/new-year-dream-session','/ru/my-coach/programs/new-year-dream-session','/es/my-coach/programs/new-year-dream-session']
+    if (!dreamPaths.includes(pathname.endsWith('/') ? pathname.slice(0,-1) : pathname)) return ''
+    try {
+      const url = new URL(process.env.HH_APP_SUPABASE_URL || '')
+      return url.origin === 'https://shervdixkaxurnaecioe.supabase.co' && url.pathname === '/' && !url.username && !url.password
+        ? ' ' + url.origin : ''
+    } catch { return '' }
+  })()
   // Signed user-owned photos are displayed by the same private photo library
   // in My Videos and in Video Studio. The API still requires the owner's session.
   const privateSupportPhotoCabinet = /^\/(en|ru|es)\/app\/videos\/?$/.test(pathname)
@@ -227,7 +262,8 @@ export async function middleware(request: NextRequest) {
         ? ' ' + url.origin : ''
     } catch { return '' }
   })()
-  const privateDocument = privatePath(pathname)
+  const expressAnalysisDocument = isExpressAnalysisDocument(pathname, request.nextUrl.searchParams)
+  const privateDocument = privatePath(pathname) || expressAnalysisDocument
   const publicDocument = !privateDocument && !pathname.startsWith('/api/')
   const tantraReikiPage = /^\/(en|ru|es)\/academy\/reiki\/tantra-reiki(?:\/|$)/.test(pathname)
   // Public video pages use only these two reviewed embed providers. Keep the
@@ -303,6 +339,9 @@ export async function middleware(request: NextRequest) {
   const eventsPosterImageOrigin = /^\/(en|ru|es)\/events(?:\/[^/]+)?\/?$/.test(pathname)
     ? ' https://img.evbuc.com https://cdn.evbuc.com' : ''
   // Owner-only private video PUT; never widen client/guest playback CSP.
+  // Read-only weekly Daybook Pexels preview, isolated to signed-in goal plans.
+  const daybookWeeklyImageOrigin = /^\/(en|ru)\/app\/my-coaching-plan\/?$/.test(pathname)
+    ? ' https://images.pexels.com' : ''
   const externalVideoUploadOrigin = (() => {
     if ((process.env.HH_CLIENT_DELIVERY_ENABLED!=='true'&&!materialLibraryPage) ||
       process.env.HH_CLIENT_VIDEO_EXTERNAL_ENABLED!=='true' ||
@@ -313,23 +352,56 @@ export async function middleware(request: NextRequest) {
       return ' https://'+process.env.HH_CLIENT_R2_ACCOUNT_ID+'.r2.cloudflarestorage.com'
     return ''
   })()
-  const cspClass = liveAudioPage ? 'live-audio'
+  // A single authenticated synthetic avatar lab may contact only avatar transport.
+  const ownerAvatarPilotPage = /^\/admin\/coach-live-avatar\/?$/.test(pathname) && process.env.HH_COACH_AVATAR_PILOT==='owner-free-only'
+  const ownerAvatarPilotOrigin = ownerAvatarPilotPage ? (() => {
+    let extra=''
+    try{const u=new URL(process.env.HH_COACH_AVATAR_LIVEKIT_ORIGIN||'');if(u.protocol==='wss:'&&!u.username&&!u.password&&!u.port&&u.pathname==='/'&&!u.search&&!u.hash)extra=' '+u.origin+' https://'+u.host}catch{}
+    try{const storage=new URL(process.env.HH_APP_SUPABASE_URL||'');if(storage.protocol==='https:'&&/^[a-z0-9]{20}\.supabase\.co$/.test(storage.hostname)&&!storage.port&&!storage.username&&!storage.password&&storage.pathname==='/'&&!storage.search&&!storage.hash)extra+=' '+storage.origin}catch{}
+    return ' wss://api.simli.ai https://api.simli.ai wss://*.livekit.cloud https://*.livekit.cloud'+extra
+  })() : ''
+  const ownerSimliDialoguePage = /^\/(en|ru|es)\/(?:app\/messages|coaching\/sessions)\/?$/.test(pathname) &&
+    process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT==='true' &&
+    process.env.HH_SIMLI_OWNER_DIALOGUE_PILOT==='owner-non-sensitive-only' &&
+    process.env.HH_SIMLI_DIALOGUE_PRIVACY_APPROVED==='true' &&
+    process.env.HH_COACH_AVATAR_PILOT==='owner-free-only' &&
+    process.env.HH_SIMLI_FREE_ACCOUNT_VERIFIED==='true'
+  // The native Caesar route has its own narrower owner-only scope. The
+  // legacy dialogue scope above does not admit it and blocked the WebRTC SDK.
+  const ownerCaesarDialoguePage = ownerCaesarDialogueCsp(pathname, process.env)
+  const ownerLukasVideoCheckPage = /^\/(en|ru|es)\/app\/messages\/?$/.test(pathname) &&
+    process.env.NEXT_PUBLIC_HH_LUKAS_VIDEO_CHECK==='true' &&
+    process.env.HH_COACH_AVATAR_PILOT==='owner-free-only' &&
+    process.env.HH_SIMLI_FREE_ACCOUNT_VERIFIED==='true'
+  const ownerSimliDialogueOrigin = (ownerSimliDialoguePage||ownerCaesarDialoguePage||ownerLukasVideoCheckPage) ? ' wss://api.simli.ai https://api.simli.ai wss://*.livekit.cloud https://*.livekit.cloud' : ''
+  const coachVideoOrigin = coachVideoPilotPath(pathname) ? configuredCoachVideoOrigin() : ''
+  const carmenDiariesMedia = carmenDiariesProfilePath(pathname)
+  // Session transport CSP differs from public course pages and between locales.
+  // Classify by path even with providers disabled; client code cannot read their flags.
+  const coachSessionLocale = /^\/(en|ru|es)\/coaching\/sessions\/?$/.exec(pathname)?.[1]
+  const cspClass = ownerAvatarPilotPage ? 'owner-avatar-pilot' : liveAudioPage ? 'live-audio'
     : youtubePhoneUploader ? 'youtube-uploader'
     : youtubePracticeUploader ? 'practitioner-youtube'
     : videoManager ? 'video-manager'
     : privateDocument ? 'private'
       : tantraReikiPage ? 'tantra-media'
-        : publicDocument ? 'public-video'
+        : carmenDiariesMedia ? 'carmen-diaries-media'
+        : coachSessionLocale ? `coach-session-${coachSessionLocale}`
+        : coachPracticeVideoPath(pathname) ? (coachVideoOrigin ? 'coach-practice-r2' : 'coach-practice-media')
+        : coachVideoOrigin ? 'public-coach-r2'
+          : publicDocument ? 'public-video'
           : 'restricted'
   const csp = [
     "default-src 'self'", `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://www.googletagmanager.com${youtubeOAuthUploadAllowed ? ' https://accounts.google.com' : ''}${developmentEval}`, "style-src 'self' 'unsafe-inline'",
-    (academyVideoPage ? "img-src 'self' data: https://i.ytimg.com https://psitrends.com https://www.psitrends.com https://www.google-analytics.com" : publicVideoDocument ? "img-src 'self' data: https://i.ytimg.com https://psitrends.com https://www.psitrends.com https://www.google-analytics.com" : "img-src 'self' data: https://www.google-analytics.com") + (ownerMessengerImages || publicMandalaLocalImages || supportMobilePublishedMedia || privateSupportPhotoCabinet ? ' blob:' : '') + listingImageOrigin + eventsPosterImageOrigin + practitionerCourseMediaOrigin + reikiPhotoOrigin + directMessageStorageOrigin + privateSupportPhotoOrigin,
+    (academyVideoPage ? "img-src 'self' data: https://i.ytimg.com https://psitrends.com https://www.psitrends.com https://www.google-analytics.com" : publicVideoDocument ? "img-src 'self' data: https://i.ytimg.com https://psitrends.com https://www.psitrends.com https://www.google-analytics.com" : "img-src 'self' data: https://www.google-analytics.com") + (ownerMessengerImages || publicMandalaLocalImages || supportMobilePublishedMedia || privateSupportPhotoCabinet ? ' blob:' : '') + listingImageOrigin + eventsPosterImageOrigin + daybookWeeklyImageOrigin + practitionerCourseMediaOrigin + reikiPhotoOrigin + directMessageStorageOrigin + privateSupportPhotoOrigin,
     youtubeOAuthUploadAllowed ? "frame-src https://accounts.google.com" : publicVideoDocument ? "frame-src https://www.youtube-nocookie.com https://app.heygen.com" + (practitionerCourseReader || humanSpecialistVideoPage ? ' https://player.vimeo.com' : '') : messengerIntroductionVideo ? "frame-src https://app.heygen.com" : sessionEducationEmbed ? "frame-src https://www.youtube-nocookie.com" : practitionerDraftPreview ? "frame-src blob:" : "frame-src 'none'",
-    (tantraReikiPage ? "media-src 'self' https://psitrends.com" : "media-src 'self'") + ((ownerRecorderPage||deliveryOrigin||reportNarrationReader||reikiIntroAudioManager||coachingOwnerAudioManager||practitionerCourseEditor||publicMandalaLocalImages||ownerMessengerImages||liveAudioPage) ? ' blob:' : '') + deliveryOrigin + reikiIntroAudioOrigin + practitionerCourseMediaOrigin + (supportMobilePublishedMedia ? listingImageOrigin : '') + humanSpecialistPresentationOrigin  + directMessageStorageOrigin + personalVideoStorage.media + studioMusicStorageOrigin + ((messengerIntroductionVideo||studioIntroductionVideo) ? ' https://resource2.heygen.ai' : ''),
-    "font-src 'self'", "connect-src 'self'" + liveAudioOrigin + geminiCoachLiveOrigin + (youtubeOAuthUploadAllowed ? " https://www.googleapis.com https://accounts.google.com https://oauth2.googleapis.com" : "") + deliveryOrigin + directMessageStorageOrigin + personalVideoStorage.connect + studioMusicStorageOrigin + externalVideoUploadOrigin + practitionerCourseMediaOrigin + ((reikiIntroAudioManager||coachingOwnerAudioManager) ? reikiIntroAudioOrigin : '') + (privateDocument ? "" : " https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com"), "object-src 'none'", "base-uri 'none'", "form-action 'self'" + (youtubeOAuthUploadAllowed ? " https://accounts.google.com" : ""), "frame-ancestors 'none'",
+    (tantraReikiPage ? "media-src 'self' https://psitrends.com" : "media-src 'self'") + ((ownerRecorderPage||deliveryOrigin||reportNarrationReader||reikiIntroAudioManager||coachingOwnerAudioManager||practitionerCourseEditor||publicMandalaLocalImages||ownerMessengerImages||liveAudioPage||ownerAvatarPilotPage||ownerSimliDialoguePage||ownerCaesarDialoguePage||ownerLukasVideoCheckPage) ? ' blob:' : '') + deliveryOrigin + reikiIntroAudioOrigin + practitionerCourseMediaOrigin + (supportMobilePublishedMedia ? listingImageOrigin : '') + humanSpecialistPresentationOrigin + (coachVideoOrigin ? ' ' + coachVideoOrigin : '') + (carmenDiariesMedia ? ' ' + CARMEN_DIARIES_MEDIA_CSP : '') + (coachPracticeVideoPath(pathname) ? ' ' + COACH_PRACTICE_VIDEO_CSP : '') + directMessageStorageOrigin + personalVideoStorage.media + studioMusicStorageOrigin + ((messengerIntroductionVideo||studioIntroductionVideo) ? ' https://resource2.heygen.ai' : ''),
+    "font-src 'self'", "connect-src 'self'" + liveAudioOrigin + geminiCoachLiveOrigin + ownerAvatarPilotOrigin + ownerSimliDialogueOrigin + (youtubeOAuthUploadAllowed ? " https://www.googleapis.com https://accounts.google.com https://oauth2.googleapis.com" : "") + deliveryOrigin + directMessageStorageOrigin + personalVideoStorage.connect + studioMusicStorageOrigin + externalVideoUploadOrigin + dreamMusicStorageOrigin + practitionerCourseMediaOrigin + ((reikiIntroAudioManager||coachingOwnerAudioManager) ? reikiIntroAudioOrigin : '') + (privateDocument ? "" : " https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com"), "object-src 'none'", "base-uri 'none'", "form-action 'self'" + (youtubeOAuthUploadAllowed ? " https://accounts.google.com" : ""), "frame-ancestors 'none'",
   ].join('; ')
   requestHeaders.set('x-nonce', nonce)
   requestHeaders.set('x-csp-class', cspClass)
+  requestHeaders.delete('x-hh-express-analysis')
+  if(expressAnalysisDocument)requestHeaders.set('x-hh-express-analysis','1')
   requestHeaders.set('Content-Security-Policy', csp)
   // The standalone Commander sign-in document must be rendered by Next so its
   // external bootstrap script receives this request's CSP nonce. A static file
@@ -343,7 +415,7 @@ export async function middleware(request: NextRequest) {
     : NextResponse.next({ request: { headers: requestHeaders } })
   for (const { name, value, options } of authCookieChanges) response.cookies.set(name, value, options)
   response.headers.set('Content-Security-Policy', csp)
-  if (privatePath(request.nextUrl.pathname) || authCookieChanges.length) {
+  if (privateDocument || authCookieChanges.length) {
     response.headers.set('Cache-Control', 'private, no-store, max-age=0, must-revalidate')
     response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive')
     response.headers.set('Content-Security-Policy', csp)
@@ -354,4 +426,5 @@ export async function middleware(request: NextRequest) {
   return response
 }
 export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)', '/', '/books/:path*', '/sitemap.xml', '/robots.txt', '/ru/:path*', '/en/:path*', '/api/:path*', '/admin/:path*', '/document-preview/:path*'] }
+
 

@@ -17,7 +17,7 @@ test("Spanish Alchemy shares the ten media-led chapters in EN/RU", () => {
   for (const id of ["featured-video", "hero", "situations", "method", "report", "video", "reviews", "formats", "faq", "request"]) {
     assert.match(landing, new RegExp('data-alchemy-panel="' + id + '"'));
   }
-  for (const phrase of ["Alquimia del Alma", "Diagnóstico de la situación", "Constelación sistémica", "Hipnoterapia con imágenes", "Psicohomeopatía opcional"]) {
+  for (const phrase of ["Alquimia del Alma", "Alquimia interior", "Origen de la reacción", "Una parte de ti", "Apoyo", "Integración", "Transformación"]) {
     assert.ok(landing.includes(phrase), phrase);
   }
   assert.match(landing, /getServiceVideoMedia\("alchemy", locale\)/);
@@ -61,7 +61,7 @@ test("Spanish Services shares the concise personal studio with EN/RU and origina
   // The same real Studio offers are present once inside the owner-approved
   // compact catalogue; nested course/coach/video shelves split out to avoid
   // duplicate services while preserving all Spanish routes and actions.
-  assert.match(es, /<ServicesCompactCatalog locale="es">/);
+  assert.match(es, /<ServicesCompactCatalog locale="es" initialConsultationOpen=\{query\?\.consultation === "1"\}>/);
   assert.match(es, /<ServicesCompactPanel id="services"><ServicesStudioOffers locale="es" splitExtras \/><\/ServicesCompactPanel>/);
   assert.match(studio, /splitExtras = false/);
   assert.match(studio, /!splitExtras \? <ServicesCoursesShelf/);

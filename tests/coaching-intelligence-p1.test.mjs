@@ -193,3 +193,6 @@ test('spoken or written numeric scales and saved reflections preserve user evide
   assert.match(recap,/I felt supported/)
   assert.doesNotMatch(recap,/undefined/)
 })
+
+// Exercise the version-bound practice ledger in the existing protected coaching suite.
+import './practice-attempt.test.mjs'

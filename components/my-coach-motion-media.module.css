@@ -56,3 +56,29 @@
   inset:0 0 0 auto;
   height:100%;
 }
+
+/* The V4 contact-frame pair is not a crossfade. Keep the previous frame until
+   the next verified layer has actually begun playback. */
+.media .video.reactionLayer{opacity:0;transition:none;will-change:auto}
+.media .video.reactionLayer[data-reaction-visible='true']{opacity:1}
+@media(prefers-reduced-motion:reduce){.media .video.reactionLayer{display:none!important}}
+
+/* Presentation handoff: outgoing decoded frame remains visible until the next
+   layer actually renders. No opacity fade through an unrelated portrait. */
+.media .video.presentationLayer{opacity:0;transition:none;will-change:auto}
+.media .video.presentationLayer[data-presentation-visible='true']{opacity:1}
+
+/* Public catalog only: video and poster fill the enlarged cinematic hero.
+   Preserve session/HD camera composition and all other motion contexts. */
+:global([data-my-coach-catalog]) .media[data-coach-motion-context='hero'] :is(.poster,.video){object-fit:cover;object-position:60% 22%}
+
+/* The opaque media surface hides the already preloaded Mira backdrop. Paint
+   that same small asset under the original poster while it decodes. Keep the
+   old surface at the antialiased edges and if both images fail. */
+:global([data-my-coach-catalog]) .media[data-coach-motion-context='hero'][data-coach-motion-media='mira']::before{
+  content:'';position:absolute;inset:0;clip-path:inset(1px round 32px);
+  background:url('/images/holistic-house/my-coach-motion/mira-still.webp') 60% 35%/cover no-repeat;
+}
+
+/* The existing card background remains visible until its original poster is requested. */
+.media[data-coach-directory-poster='deferred']{background:transparent}

@@ -162,10 +162,15 @@ for (const engine of [chromium, webkit]) {
           assert.equal(response?.status(), 200, label + " existing mobile route");
           const root = page.locator("[data-holistic-mobile-alternative]");
           await root.waitFor({ state: "visible", timeout: 30000 });
+          // SSR range inputs are visible before React commits. Wait for this same
+          // component's existing mount marker before real keyboard interaction.
+          await root.locator('[data-support-photo-hydrated="true"]').waitFor({state:"attached",timeout:30000});
           const relationshipsInput=root.locator('[data-support-scale="relationships"] input[type="range"]');
           await relationshipsInput.waitFor({state:"visible",timeout:30000});
-          assert.equal(await root.locator('[data-support-scale] input[type="range"]').count(),4,
-            label+" four hydrated, user-operable scale controls");
+          const scaleKeys = await root.locator('[data-support-scale]:has(input[type="range"])')
+            .evaluateAll(rows => rows.map(row => row.getAttribute("data-support-scale")));
+          assert.deepEqual(scaleKeys, ["energy", "money", "relationships", "meaning", "stress"],
+            label + " four existing hydrated scales and an independent Anti-stress scale");
 
           const assessment = root.locator('[aria-labelledby="mobile-assessment-title"]');
           const photo = root.locator("[data-support-photo]");
@@ -175,8 +180,8 @@ for (const engine of [chromium, webkit]) {
           assert.equal(await launch.count(), 1, label + " one recommendation action");
           assert.equal(await root.locator("[data-support-recommendations]").count(), 1,
             label + " no duplicate focus picker");
-          assert.equal(await root.locator('[data-support-scale] input[type="range"]').count(), 4,
-            label + " four editable self-scores");
+          assert.equal(await assessment.locator('[data-support-scale] input[type="range"]:enabled').count(), 5,
+            label + " five editable self-scores");
           assert.equal(await root.locator("[data-support-active-focus]").count(), 1,
             label + " one current focus indicator");
           assert.equal(await root.locator('[data-support-detailed-analysis]').count(), 0,
@@ -209,11 +214,13 @@ for (const engine of [chromium, webkit]) {
           await relationships.press("Home");
           await relationships.press("ArrowRight");
           assert.equal(await relationships.inputValue(), "2", label + " keyboard 2/10");
+          await page.waitForFunction(()=>document.querySelector('[data-support-scale="relationships"] input')?.getAttribute("aria-valuetext")==="2 / 10",{},{timeout:10000});
           await launch.click();
           const basis = gallery.locator("[data-support-meditation-basis]");
           await basis.waitFor({ state:"visible", timeout:10000 });
-          assert.ok((await basis.innerText()).includes("2/10"),
-            label + " real selected minimum in gallery");
+          const firstBasisText=await basis.innerText();
+          assert.ok(firstBasisText.includes("2/10"),
+            label + " real selected minimum in gallery: "+firstBasisText);
           assert.ok((await basis.innerText()).includes({
             en:"Relationships",ru:"Отношения",es:"Relaciones",
           }[locale]), label + " matched lowest topic in user language");
@@ -251,6 +258,8 @@ for (const engine of [chromium, webkit]) {
           await money.focus();
           await money.press("Home");
           assert.equal(await money.inputValue(), "1", label + " lower money to 1");
+          await page.waitForFunction(()=>document.querySelector('[data-support-scale="money"] input')?.getAttribute("aria-valuetext")==="1 / 10",{},{timeout:10000});
+          await basis.waitFor({state:"detached",timeout:10000});
           assert.equal(await basis.count(), 0, label + " stale ranking is removed");
           await launch.click();
           await basis.waitFor({ state:"visible" });
@@ -265,13 +274,25 @@ for (const engine of [chromium, webkit]) {
 
           // The independent talisman flow still opens an existing SKU and local
           // quotation dialog; a click is NOT a lead, charge or delivery.
-          await root.locator('[data-support-tool="talisman"]').click();
+          const talismanTool = root.locator('[data-support-tool="talisman"]');
+          await talismanTool.tap();
+          await root.locator('[data-support-tool="talisman"][aria-pressed="true"]')
+            .waitFor({ state: "visible" });
           const viewer = root.locator("[data-support-talisman-viewer]");
           await viewer.waitFor({ state: "visible" });
           assert.equal(await viewer.locator("[data-support-talisman-thumb]").count(), 3,
             label + " three approved symbolic illustrations");
           const categories = viewer.locator("[data-support-talisman-category]");
-          assert.equal(await categories.count(), 6, label + " six real-data intent shortcuts");
+          assert.deepEqual(await categories.evaluateAll(items =>
+            items.map(item => item.getAttribute("data-support-talisman-category"))),
+            ["energy", "money", "relationships", "goals", "stress", "balance", "calm"],
+            label + " exact supported intent shortcuts");
+          const stressCategory = viewer.locator('[data-support-talisman-category="stress"]');
+          await stressCategory.scrollIntoViewIfNeeded();
+          await stressCategory.tap();
+          await viewer.locator('[data-support-talisman-category="stress"][aria-pressed="true"]')
+            .waitFor({ state: "visible" });
+          await viewer.locator('[data-support-talisman="fu-balance"]').waitFor({ state: "visible" });
           // This is an actual phone touch test (hasTouch:true), not a synthetic mouse click.
           // Keep the real selected category AND existing source SKU transitions mandatory.
           const loveCategory = viewer.locator('[data-support-talisman-category="relationships"]');
@@ -411,6 +432,8 @@ for (const engine of [chromium, webkit]) {
           assert.deepEqual(errors, [], label + " no JS exceptions");
           evidence.push({ locale, width, engine:engine.name(), firstId, fourVideos:true,
             highestNeed:"money=1", railAboveHero:true, noAutoplay:true, quoteNotSubmitted:true });
+        } catch (cause) {
+          throw new Error(label + " support recommendations case failed", { cause });
         } finally { await page.close(); }
       }
     }

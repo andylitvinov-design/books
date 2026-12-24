@@ -13,6 +13,9 @@ import curriculum from "@/data/academy/yggdrasil-curriculum.json";
 import { yggdrasilModuleLandings, type YggdrasilModuleLanding } from "@/data/academy/yggdrasil-module-map";
 import type { PublicLocale } from "@/lib/public-locales";
 import styles from "./yggdrasil-basic-landing.module.css";
+import { MyReikiHeader } from "./my-reiki-header";
+import { ReikiProgramNavigation } from "./reiki-programs";
+import proStyles from "./yggdrasil-pro-detail.module.css";
 
 const basicCopy: Record<PublicLocale, {
   kicker: string; free: string; explore: string; five: string;
@@ -91,6 +94,57 @@ export function YggdrasilModuleLandingPage({ locale, module }: { locale: PublicL
       previous: "Módulo anterior", next: "Módulo siguiente",
     },
   }[locale];
+
+  // All six Pro module details share the existing My Reiki visual system.
+  // Keep canonical routes, curriculum, module-specific resources and navigation.
+  if (module.levelId > 1) {
+    const proNumber = String(index).padStart(2, "0");
+    const t = {
+      en: { back: "Back to Pro program", kicker: "REIKI YGGDRASIL · PRO · MODULE " + proNumber, explore: "Explore " + level.steps.length + " steps", navigation: "Other modules & school resources" },
+      ru: { back: "Назад в программу Pro", kicker: "РЕЙКИ ИГГДРАСИЛЬ · PRO · МОДУЛЬ " + proNumber, explore: "Изучить программу", navigation: "Другие модули и материалы школы" },
+      es: { back: "Volver al programa Pro", kicker: "REIKI YGGDRASIL · PRO · MÓDULO " + proNumber, explore: "Explorar " + level.steps.length + " etapas", navigation: "Otros módulos y materiales de la escuela" },
+    }[locale];
+    const backToPro = "/" + locale + "/academy/principles-of-energywork?program=pro#reiki-pro-" + module.slug;
+    return (
+      <main className={proStyles.page} lang={locale} data-my-reiki-module-landing={module.slug}>
+        <div className={proStyles.shell}>
+          <MyReikiHeader locale={locale} program="pro" modulePath={`/academy/reiki/yggdrasil/${module.slug}`} />
+          <ReikiProgramNavigation locale={locale} active="pro" />
+        </div>
+        <article className={proStyles.deck}>
+          <Link className={proStyles.back} href={backToPro} prefetch={false}>← {t.back}</Link>
+          <header className={proStyles.hero} aria-labelledby="yggdrasil-pro-module-title">
+            <div className={proStyles.art}><Image unoptimized src={module.image} alt="" fill sizes="(max-width: 760px) 94vw, 790px" priority /></div>
+            <div className={proStyles.heroCopy}>
+              <p className={proStyles.kicker}>{t.kicker}</p>
+              <h1 id="yggdrasil-pro-module-title">{module.title[locale]}</h1>
+              <p className={proStyles.lead}>{module.lead[locale]}</p>
+              <div className={proStyles.stats}>
+                <span><strong>{level.steps.length}</strong>{copy.steps}</span>
+                <span><strong>{settings}</strong>{copy.attunements}</span>
+                <span><strong>{videos}</strong>{copy.videos}</span>
+              </div>
+              <a href="#yggdrasil-curriculum-title" className={proStyles.cta}>{t.explore}<ArrowDown size={19} aria-hidden="true" /></a>
+            </div>
+          </header>
+          <YggdrasilCurriculum locale={locale} levelId={module.levelId} showSupport={false} visualTheme="my-reiki" />
+          {module.levelId === 2 ? <details className={proStyles.resources}><summary>{locale === "ru" ? "Видео и материалы курса инструктора" : locale === "es" ? "Vídeos y materiales de instructor" : "Instructor videos & further material"}</summary><YggdrasilEnglishVideoGuide locale={locale} scope="instructor" /></details> : null}
+          <aside className={proStyles.notice}>{copy.notice}</aside>
+          <PublicConsultationCta locale={locale} />
+          <details className={proStyles.resources}>
+            <summary>{t.navigation}</summary>
+            <YggdrasilSideNavigation locale={locale} activeSlug={module.slug} />
+          </details>
+          <nav className={proStyles.footerNav} aria-label="Reiki Yggdrasil modules">
+            {previous ? <Link href={baseUrl + "/" + previous.slug} prefetch={false}><small>{copy.previous}</small><strong>{previous.title[locale]}</strong></Link> : null}
+            {next ? <Link href={baseUrl + "/" + next.slug} prefetch={false}><small>{copy.next}</small><strong>{next.title[locale]}</strong></Link> : null}
+            <Link href={baseUrl} prefetch={false}>{copy.back}<ArrowRight size={16} aria-hidden="true" /></Link>
+            <Link href={backToPro} prefetch={false}>{t.back}<ArrowRight size={16} aria-hidden="true" /></Link>
+          </nav>
+        </article>
+      </main>
+    );
+  }
 
   return (
     <main className={"academy-reading-shell academy-reading-shell--wide yggdrasil-module-page" + (isBasic ? " " + styles.basicPage : "")} lang={locale}>

@@ -1,3 +1,4 @@
+import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import Link from 'next/link'
 import { ArrowRight, BookOpenCheck, BriefcaseBusiness, Heart, Sparkles } from 'lucide-react'
 import styles from './profile-space-dashboard.module.css'
@@ -40,6 +41,16 @@ export function CourseSpaceIntro({ locale = 'en', root = '/en/app' }) {
       <p className={styles.eyebrow}><Sparkles size={17} aria-hidden="true"/>{t.label}</p>
       <h1 className={styles.title}>{t.title}</h1>
       <p className={styles.intro}>{t.intro}</p>
+      <Link className={styles.path} href={'/'+selected+'/app/daybook/self-discovery'} prefetch={false} data-self-discovery-course>
+        <span className={styles.pathIcon} aria-hidden="true"><Sparkles size={30}/></span>
+        <span className={styles.pathText}><strong>{coachCourseTitle('self-discovery',selected)}</strong><small>{{en:'Your tests, personal profile and measurements over time',ru:'Ваши тесты, личный профиль и история измерений',es:'Tus pruebas, perfil personal y mediciones en el tiempo'}[selected]}</small></span>
+        <ArrowRight className={styles.pathArrow} size={23} aria-hidden="true"/>
+      </Link>
+      <Link className={styles.path} href={'/'+selected+'/my-coach/programs'} prefetch={false}>
+        <span className={styles.pathIcon} aria-hidden="true"><BookOpenCheck size={30}/></span>
+        <span className={styles.pathText}><strong>{{en:'My Coach programs',ru:'Программы My Coach',es:'Programas de Mi coach'}[selected]}</strong></span>
+        <ArrowRight className={styles.pathArrow} size={23} aria-hidden="true"/>
+      </Link>
       <a className={styles.path} href="#my-courses-content" data-course-learning-path>
         <span className={styles.pathIcon} aria-hidden="true"><BookOpenCheck size={30}/></span>
         <span className={styles.pathText}><strong>{t.path}</strong><small>{t.pathDetail}</small></span>

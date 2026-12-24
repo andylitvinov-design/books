@@ -332,7 +332,9 @@ async function verifyWorkspaceHydration(browser,locale){
     await stepIs(1);
     await openDescription();
     await expect(mirror.locator('[data-hh-mirror-composer] textarea')).toBeVisible();
-    await mirror.locator('[data-hh-mirror-ideas-menu]').click();
+    const formatMenu=mirror.locator('[data-hh-mirror-ideas-menu]');
+    if(await formatMenu.getAttribute('aria-expanded')!=='true')await formatMenu.click();
+    await expect(formatMenu).toHaveAttribute('aria-expanded','true');
     await expect(mirror.locator('[data-hh-mirror-tier-option]')).toHaveCount(3);
     await mirror.locator('[data-hh-mirror-tier-option="basic"]').click();
     const customWish=locale==="ru"?"Хочу больше взаимопонимания":locale==="es"
@@ -492,6 +494,10 @@ async function verifyWorkspaceHydration(browser,locale){
     const textSize=page.locator('[data-video-montage-text] [data-video-ideas-text-size]');
     const filmCanvas=page.locator('[data-mandala-cinematic-canvas]');
     const heroPlaying=page.locator('[data-video-mandala-hero]');
+    const textSizeSettings=page.locator('[data-video-montage-text] [data-video-text-size-settings]');
+    await expect(textSizeSettings.locator("summary")).toBeVisible();
+    await expect(textSize).toBeHidden();
+    await textSizeSettings.locator("summary").tap();
     await expect(textSize).toBeVisible();
     await textSize.press("Home");
     await expect(textSize).toHaveValue("0");
@@ -513,17 +519,36 @@ async function verifyWorkspaceHydration(browser,locale){
     await expect(textSize).toHaveValue("2");
     await expect(heroPlaying).toHaveAttribute("data-preview-playing","false");
     await expect.poll(phrasePixels,{timeout:12000}).not.toBe(smallPixels);
+    // Check all three real sizes while editing, before opening playback.
+    // Do not send keyboard/range events into the editor while the mobile
+    // player is active and has scrolled the page to a different control.
+    await textSize.press("Home");
+    await expect(textSize).toHaveValue("0");
+    await textSize.press("ArrowRight");
+    await expect(textSize).toHaveValue("1");
+    await expect(heroPlaying).toHaveAttribute("data-preview-playing","false");
+    await textSizeSettings.locator("summary").tap();
+    await expect(textSize).toBeHidden();
     // Preview is local, not an export, provider call or payment action.
     await previewText.tap();
     await expect(heroPlaying).toHaveAttribute("data-preview-playing","true");
     await expect(filmCanvas).toBeVisible({timeout:15000});
     const firstFrame=await phrasePixels();
     await expect.poll(phrasePixels,{timeout:9000,intervals:[450,450,450]}).not.toBe(firstFrame);
-    // Restore the neutral size via the same slider; its real handler pauses
-    // playback and resets the playhead before the next Story check.
-    await textSize.press("ArrowLeft");
-    await expect(textSize).toHaveValue("1");
+    // Pause with the actual accessible player control. Never force a hidden
+    // input or simulate a playback state. Return to the visible Text editor.
+    const pausePreview=heroPlaying.locator('[data-video-preview-toggle]');
+    await expect(pausePreview).toBeVisible();
+    await expect(pausePreview).toHaveAttribute("aria-pressed","true");
+    await pausePreview.tap();
     await expect(heroPlaying).toHaveAttribute("data-preview-playing","false");
+    if(!await textSizeSettings.locator("summary").isVisible()){
+      await openVisibleMontageText(page,engine,"standard");
+    }
+    await expect(textSizeSettings.locator("summary")).toBeVisible();
+    await expect(textSize).toHaveValue("1");
+    if(await textSizeSettings.evaluate(node=>node.open))await textSizeSettings.locator("summary").tap();
+    await expect(textSize).toBeHidden();
     phase(engine,"montage-text-real-canvas-preview");
     await reviewStory.tap();
     await expect(page.locator('[data-video-montage-tab="concept"]')).toHaveAttribute("aria-pressed","true");
@@ -835,11 +860,20 @@ async function verifyWorkspaceHydration(browser,locale){
     // Return from Ideas leaves the completed Self quiz at step 3: reveal
     // it using the guest-visible advanced control, then back through it.
     await openAdvancedGoal();
+    // React commits the back transition before the next mobile gesture.
+    // Two consecutive clicks on the same still-rendered Back button can
+    // invoke the stale step-3 handler twice on headed WebKit.
+    await expect(goalQuiz).toHaveAttribute("data-video-goal-quiz-audience","self");
+    await expect(goalQuiz).toHaveAttribute("data-video-goal-quiz-step","3");
     const backGoal=page.locator('[data-video-goal-quiz-back]');
-    for(let step=0;step<2;step++){
+    for(const target of ["2","1"]){
       await expect(backGoal).toBeVisible();
-      await backGoal.click();
+      await expect(backGoal).toBeEnabled();
+      if(engine==="webkit")await backGoal.tap();
+      else await backGoal.click();
+      await expect(goalQuiz).toHaveAttribute("data-video-goal-quiz-step",target,{timeout:15000});
     }
+    await expect(backGoal).toHaveCount(0);
     await expect(page.locator('[data-video-quick-scope]')).toHaveCount(2);
     const others=page.locator('[data-video-quick-scope="work"]');
     await expect(page.locator('[data-video-goal-audience-option]')).toHaveCount(0);
@@ -1266,11 +1300,19 @@ for(const [engine,browserType] of [["webkit",webkit],["chromium",chromium]]
       // Free is verified by a real encoded export later in this same test.
       // Don't start a second chargeable render just to test navigation here.
       await expect(montageProOffer.locator('[data-video-montage-pro-choice="free"]')).toBeEnabled();
-      await montageProOffer.locator('[data-video-montage-pro-choice="character"]').click();
+      const characterFormat=montageProOffer.locator('[data-video-montage-pro-choice="character"]');
+      await expect(characterFormat).toBeVisible();
+      await expect(characterFormat).toBeEnabled();
+      if(engine==="webkit")await characterFormat.tap();else await characterFormat.click();
+      await expect(page.locator('[data-video-studio-hydrated]')).toHaveAttribute('data-active-workspace','effects',{timeout:15000});
       await expect(page.locator('[data-video-quick-control="effects"]')).toHaveAttribute('aria-pressed','true');
       await enterVisibleStudioWorkspace(page,"editor",engine);await montageProTab.click();
       await openVideoFormats();
-      await montageProOffer.locator('[data-video-montage-pro-choice="cinematic"]').click();
+      const cinematicFormat=montageProOffer.locator('[data-video-montage-pro-choice="cinematic"]');
+      await expect(cinematicFormat).toBeVisible();
+      await expect(cinematicFormat).toBeEnabled();
+      if(engine==="webkit")await cinematicFormat.tap();else await cinematicFormat.click();
+      await expect(page.locator('[data-video-studio-hydrated]')).toHaveAttribute('data-active-workspace','pro',{timeout:15000});
       await expect(page.locator('[data-video-quick-control="pro"]')).toHaveAttribute('aria-pressed','true');
       await enterVisibleStudioWorkspace(page,"editor",engine);await montageStyleTab.click();
       await expect(montageStyleTab).toHaveAttribute('aria-pressed','true');
@@ -1663,8 +1705,11 @@ for(const [engine,browserType] of [["webkit",webkit],["chromium",chromium]]
       if(engine==="webkit")await femaleTab.tap();else await femaleTab.click();
       await expect(femaleTab).toHaveAttribute("aria-pressed","true");
       await expect(compactVoicePanel.locator('[data-video-affirmation-voice-card="maya"]')).toBeVisible();
-      await myVoiceModeButton.click();
-      await expect(myVoiceModeButton).toHaveAttribute("aria-pressed","true");
+      // macOS WebKit must select the real device voice with an actual touch,
+      // not a compatibility click lost during the gender-filter transition.
+      if(engine==="webkit")await myVoiceModeButton.tap();
+      else await myVoiceModeButton.click();
+      await expect(myVoiceModeButton).toHaveAttribute("aria-pressed","true",{timeout:15000});
       await expect(phrases.locator("[data-video-ideas-own-upload]")).toHaveCount(1);
       await expect(phrases.locator("[data-video-ideas-record-voice]")).toHaveCount(1);
       await expect(phrases.locator("[data-video-own-voice-record]")).toBeVisible();
@@ -1672,8 +1717,9 @@ for(const [engine,browserType] of [["webkit",webkit],["chromium",chromium]]
       await expect(phrases.locator('[data-video-affirmation-voice-card="maya"]')).toBeHidden();
       // Change back to the standard voice while its controls are visible,
       // then return to Personalization for the phrase and idea review.
-      await voiceModeButton.click();
-      await expect(voiceModeButton).toHaveAttribute("aria-pressed","true");
+      if(engine==="webkit")await voiceModeButton.tap();
+      else await voiceModeButton.click();
+      await expect(voiceModeButton).toHaveAttribute("aria-pressed","true",{timeout:15000});
       await personalTab.click();
       await expect(personalTab).toHaveAttribute("aria-pressed","true");
       await expect(phrases.locator("[data-video-ideas-personalization-panel]")).toBeVisible();

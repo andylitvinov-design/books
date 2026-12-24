@@ -5,7 +5,7 @@ import styles from './personal-result-report.module.css'
 import { CompactAssessmentReport } from './compact-assessment-report'
 import { MotivatorMind } from './motivator-mind'
 
-export function PersonalResultReport({ result, locale = 'en', previous = null, focusScaleKey = null }) {
+export function PersonalResultReport({ result, locale = 'en', previous = null, focusScaleKey = null, inDiscoveryCourse = false }) {
   const report = buildAssessmentResultReport(result, locale)
   if (!report.sections.length) return <section data-personal-result-report data-unverified-assessment-result>
     <p role="note">{report.intro}</p>
@@ -14,7 +14,7 @@ export function PersonalResultReport({ result, locale = 'en', previous = null, f
   const bach = report.reportKind === 'bach'
   const verified = report.verified !== false
   // Keep the bespoke Bach ranking presentation; numeric tests use the concise dial layout.
-  if (!bach) return <CompactAssessmentReport result={result} previous={previous} report={report} locale={locale} focusScaleKey={focusScaleKey} />
+  if (!bach) return <CompactAssessmentReport result={result} previous={previous} report={report} locale={locale} focusScaleKey={focusScaleKey} inDiscoveryCourse={inDiscoveryCourse} />
   const scaleGuide = getTestScaleGuide(result?.definitionKey, locale)
   const byScale = new Map((scaleGuide?.scales || []).map(scale=>[scale.key,scale]))
   const hasTrainableSkills = Boolean(scaleGuide?.skillAxes?.length)

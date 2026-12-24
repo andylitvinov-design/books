@@ -1,3 +1,4 @@
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
 import { REIKI_FREE_COURSE_PATH } from "@/lib/academy/reiki-free-course";
 import Image from "next/image";
 import { cardArtworkUrl, hasCardArtwork } from "@/lib/public-card-artwork";
@@ -52,19 +53,19 @@ const courses = [
     detailsPath: "courses/antistress",
     en: {
       type: "INTERACTIVE AI COURSE · FREE",
-      title: "OPORA · Stress Relief",
+      title: coachCourseTitle('anti-stress-skills', 'en'),
       description: "14 gentle lessons and seven everyday stress-management skills.",
       duration: "14 days · 5–12 min/day",
     },
     ru: {
       type: "ИНТЕРАКТИВНЫЙ ИИ-КУРС · БЕСПЛАТНО",
-      title: "ОПОРА · Антистресс",
+      title: coachCourseTitle('anti-stress-skills', 'ru'),
       description: "14 коротких занятий и семь навыков работы с повседневным стрессом.",
       duration: "14 дней · 5–12 мин/день",
     },
     es: {
       type: "CURSO INTERACTIVO DE IA · GRATIS",
-      title: "OPORA · Antiestrés",
+      title: coachCourseTitle('anti-stress-skills', 'es'),
       description: "14 lecciones breves y siete habilidades para el estrés cotidiano.",
       duration: "14 días · 5–12 min/día",
     },
