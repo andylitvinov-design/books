@@ -24,7 +24,12 @@ test('My Practice surfaces actual working tools before a collapsed community sec
  assert.match(workspace,/data-practitioner-v4-dashboard/)
  assert.match(workspace,/openRequests\}<\/strong>/)
  assert.match(workspace,/services\.length\}<\/strong>/)
- assert.match(workspace,/onClick=\{\(\)=>choosePanel\('materials'\)\}/)
+ const primary=workspace.split('data-practice-simple-nav')[1]?.split('</nav>')[0]
+ assert.ok(primary,'primary navigation must remain visible')
+ assert.match(primary,/onClick=\{\(\)=>openMaterialsPanel\('articles'\)\}/)
+ const openMaterials=workspace.split('function openMaterialsPanel(tab){')[1]?.split('function addService(')[0]
+ assert.match(openMaterials,/setActivePanel\('materials'\)/)
+ assert.match(openMaterials,/setPanelRoute\('materials',tab\)/)
  assert.match(workspace,/<details className="hh-practice-v4-community">/)
  assert.match(workspace,/<details className="hh-practice-v4-extra" data-practice-more-tools>/)
  assert.match(practiceCss,/> \.hh-practice-v4-extra\{order:3\}/)

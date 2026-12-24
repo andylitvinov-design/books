@@ -5,7 +5,8 @@ import {transaction} from '@/lib/app/database'
 import {getAppConfig} from '@/lib/app/config'
 import {STANDARD_SCENARIO_RUNTIME_ROWS as rows} from '@/lib/coaching/scenario-modules/runtime-index.mjs'
 import {thematicScenarioVersion} from '@/lib/coaching/session-blueprint.mjs'
-import {compareStandardProtocolVersions,summarizeStandardProtocolRegistration} from '@/lib/coaching/studio-protocol-registration.mjs'
+import {compareStandardProtocolContents,compareStandardProtocolVersions,summarizeStandardProtocolRegistration} from '@/lib/coaching/studio-protocol-registration.mjs'
+import {standardScenarioCandidateTemplate} from '@/lib/coaching/protocol-template-seed.mjs'
 import {openCoachStudio} from '@/lib/app/my-coach-studio-drafts'
 import {listSources} from './actions'
 import Editor from './editor'
@@ -17,12 +18,21 @@ export const metadata={title:'Сценарии · My Coach Studio',robots:{index
 export default async function Page() {
   const actor=await requireAdminActor()
   if (!actor) redirect('/admin/login')
-  const heads=await transaction(getAppConfig(),actor,async db => (await db.query(
-    "select session_id,release_id,version from app_private.protocol_template_heads order by session_id, release_id"
+  const technicalHeads=await transaction(getAppConfig(),actor,async db => (await db.query(
+    `select head.session_id,head.release_id,head.version,template.payload
+      from app_private.protocol_template_heads head
+      left join app_private.protocol_templates template on template.session_id=head.session_id
+        and template.release_id=head.release_id and template.version=head.version
+      where head.session_id=any($1::text[]) and head.release_id=''
+      order by head.session_id,head.release_id`,[rows.map(row=>row.id)]
   )).rows).catch(()=>null)
+  // Payloads are read only for public source-owned scenario templates and
+  // never serialized into the client editor.
+  const heads=technicalHeads?.map(({payload,...head})=>head)??null
   const [saved,coaches]=await Promise.all([listSources(),openCoachStudio()])
   const registry=summarizeStandardProtocolRegistration(rows,heads)
   const parity=compareStandardProtocolVersions(rows,registry.registered,thematicScenarioVersion)
+  const contentParity=compareStandardProtocolContents(rows,technicalHeads,standardScenarioCandidateTemplate)
   return <main className={styles.page} data-hh-design="holistic-light">
     <Link href="/admin/my-coach/coaches">Коучи</Link> · <Link href="/admin/my-coach/scenarios/courses">Собрать курс</Link> · <Link href="/admin/learning/protocols">Проверка протоколов</Link>
     <h1>Сценарии</h1>
@@ -30,7 +40,10 @@ export default async function Page() {
     {saved.error && <p role="alert">{saved.error}</p>}
     {registry.available && <section className={styles.panel} aria-label="Регистрация протоколов">
       <p><strong>Протоколы: {registry.registered.length} из {rows.length} зарегистрированы</strong></p>
-      <p>Версия совпадает с исходником: {parity.matching.length} из {registry.registered.length}. Это не проверка содержимого или голосового запуска.</p>
+      <p>Версия совпадает с исходником: {parity.matching.length} из {registry.registered.length}.</p>
+      <p><strong>Содержимое совпадает: {contentParity.matching.length} из {rows.length}.</strong> Голосовой запуск проверяется отдельно.</p>
+      {contentParity.different.length>0&&<details><summary>Содержимое или версия отличается ({contentParity.different.length})</summary><ul>{contentParity.different.map(row=><li key={row.id}>{row.title.ru}</li>)}</ul></details>}
+      {contentParity.unknown.length>0&&<details><summary>Нет однозначного подтверждения содержимого ({contentParity.unknown.length})</summary><ul>{contentParity.unknown.map(row=><li key={row.id}>{row.title.ru}</li>)}</ul></details>}
       {parity.different.length>0 && <details><summary>Версия отличается от исходника ({parity.different.length})</summary>
         <ul>{parity.different.map(({row,version,expected})=><li key={row.id}>{row.title.ru} · в базе {version}, в коде {expected}</li>)}</ul>
       </details>}
