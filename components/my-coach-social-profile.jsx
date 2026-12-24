@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import {coachPracticeVideos} from '@/lib/coaching/coach-practice-videos.mjs'
+import {createProfilePracticePlayback} from '@/lib/coaching/profile-practice-playback.mjs'
 import {ArrowLeft,Heart,MessageCircle,Mic,Image as ImageIcon,Video,BookOpen,Quote,Play,ChevronLeft,ChevronRight,X,Leaf,Headphones} from 'lucide-react'
 import TemplePractice from './my-coach-temple-practice'
 import MyCoachExpressStart from './my-coach-express-start'
@@ -74,32 +75,31 @@ function ProfileAudioPlayer({item,label,c,playing,setPlaying}){
 function ProfilePracticeTile({item,c,playing,setPlaying,symbol}){
  const video=useRef(null)
  const [error,setError]=useState(false)
+ const controller=useRef(null)
+ if(!controller.current)controller.current=createProfilePracticePlayback({onError:setError})
  const open=playing===item.id
  useEffect(()=>{
-  const el=video.current
-  if(!open&&el?.hasAttribute('src')){el.pause();el.removeAttribute('src');el.load()}
- },[open])
+  if(!open){controller.current.stop();setError(false)}
+ },[open,item.src])
  useEffect(()=>{
-  const el=video.current
-  const stop=()=>el?.pause()
+  const player=controller.current
+  const stop=()=>{player.stop();setPlaying(active=>active===item.id?null:active)}
   const hidden=()=>{if(document.visibilityState==='hidden')stop()}
   window.addEventListener('pagehide',stop)
   document.addEventListener('visibilitychange',hidden)
-  return()=>{window.removeEventListener('pagehide',stop);document.removeEventListener('visibilitychange',hidden);stop()}
- },[])
+  return()=>{window.removeEventListener('pagehide',stop);document.removeEventListener('visibilitychange',hidden);player.stop()}
+ },[item.id,item.src,setPlaying])
  function start(){
-  const el=video.current
-  if(!el)return
-  setError(false);setPlaying(item.id)
-  if(!el.hasAttribute('src')||el.error)el.src=item.src
-  el.muted=false
-  try{void el.play()?.catch(()=>setError(true))}
-  catch{setError(true)}
+  if(document.visibilityState==='hidden')return
+  if(controller.current.start(video.current,item.src))setPlaying(item.id)
+ }
+ function finish(event){
+  if(controller.current.ended(event.currentTarget))setPlaying(active=>active===item.id?null:active)
  }
  return <article className={styles.tile} data-coach-profile-practice={item.id}>
-   <video ref={video} controls={open} style={open?undefined:{display:"none"}} playsInline preload="none" poster={item.poster} aria-label={item.title} onError={()=>setError(true)}/>
+   <video ref={video} controls={open} style={open?undefined:{display:"none"}} playsInline preload="none" poster={item.poster} aria-label={item.title} onPlaying={event=>controller.current.playing(event.currentTarget)} onError={event=>controller.current.mediaError(event.currentTarget)} onEnded={finish}/>
    {!open&&<><Poster src={item.poster} symbol={symbol}/><span className={styles.tileLabel}>{item.title}</span></>}
-   {(!open||error)&&<button type="button" className={styles.play} onClick={start} aria-label={c.play+': '+item.title}><Play size={24} fill="currentColor"/></button>}
+   {(!open||error)&&<button type="button" className={styles.play} onClick={start} aria-label={(error?c.retry:c.play)+': '+item.title}><Play size={24} fill="currentColor"/></button>}
    {error&&<span role="status">{c.error}</span>}
  </article>
 }
