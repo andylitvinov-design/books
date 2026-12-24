@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BUSINESS_EFFECTIVENESS_REGISTRY_V2 as registry} from '../data/assessments/business-effectiveness-registry-v2.mjs'
-import {instrumentCatalog,employeeTestHref,russianCbiAccountCatalogHref,hseSource,reviewedHseGroup} from '../lib/app/business-effectiveness-instruments.mjs'
+import {instrumentCatalog,employeeTestHref,russianCbiAccountCatalogHref,russianCbiAccountPin,exactRussianCbiAccountEntry,hseSource,reviewedHseGroup} from '../lib/app/business-effectiveness-instruments.mjs'
 import {METRICS,MODULES,CHECKINS,ORG} from '../lib/app/professional-discovery.mjs'
 import {getDefinitionById} from '../lib/assessments/definitions.js'
 import {buildExplorerEntries} from '../lib/assessments/test-explorer.js'
@@ -23,7 +23,7 @@ test('database-derived registry selects 15 exact instruments per language with n
  }
  assert.deepEqual(instrumentCatalog('de','employee'),[])
 })
-test('CBI uses only exact published English IDs and canonical launch eligibility, no language fallback',()=>{
+test('CBI preserves exact published English IDs and canonical guest launch eligibility',()=>{
  const entries=buildExplorerEntries({locale:'en',audience:'guest'})
  for(const row of instrumentCatalog('en','employee').filter(x=>x.mode==='existing_personal_test')){
   const d=getDefinitionById(row.definitionId)
@@ -31,7 +31,7 @@ test('CBI uses only exact published English IDs and canonical launch eligibility
   const item=entries.find(e=>e.key===row.key)
   assert.equal(item.selectable,true);assert.equal(item.guestEligible,true);assert.equal(item.definition.id,row.definitionId)
   assert.equal(employeeTestHref(row.key,'en'),'/en/client?startTests='+row.key)
-  assert.equal(employeeTestHref(row.key,'ru'),null);assert.equal(employeeTestHref(row.key,'es'),null)
+  assert.equal(employeeTestHref(row.key,'es'),null)
  }
  assert.equal(employeeTestHref('uwes-9','en'),null)
 })
@@ -55,17 +55,26 @@ test('HSE display rejects small/identifiable/extreme/unconfirmed aggregates and 
  assert.equal(reviewedHseGroup(3,100,true),3)
 })
 
-test('Russian CBI links only open the existing private catalog without granting test eligibility',()=>{
- const keys=['cbi-personal','cbi-work','cbi-client']
- for(const key of keys){
-  const url=russianCbiAccountCatalogHref(key,'ru')
-  assert.equal(url,'/ru/app/tests?explore=1&suggest='+key)
+test('Russian CBI uses only published exact account editions, never an English or guest fallback',()=>{
+ for(const key of ['cbi-work','cbi-client']){
+  const row=russianCbiAccountPin(key,'ru'),url=russianCbiAccountCatalogHref(key,'ru')
+  assert.equal(url,'/ru/app/tests?beCbi='+key)
   assert.doesNotMatch(url,/\/client\?|startTests=/)
-  assert.equal(employeeTestHref(key,'ru'),null)
-  assert.equal(instrumentCatalog('ru','employee').find(row=>row.key===key).mode,'review_hold')
+  assert.equal(employeeTestHref(key,'ru'),url)
+  const d=getDefinitionById(row.definitionId)
+  assert.equal(d.instrumentLocale,'ru');assert.equal(d.contentHash,row.contentHash);assert.equal(d.translationVersion,row.edition);assert.equal(d.questions.length,row.items)
+  const account=buildExplorerEntries({locale:'ru',audience:'account',localizedAssessmentIds:[d.id]})
+  assert.equal(exactRussianCbiAccountEntry(key,'ru',account,[d.id])?.definition.id,d.id)
+  const unregistered=buildExplorerEntries({locale:'ru',audience:'account',localizedAssessmentIds:[]})
+  assert.equal(exactRussianCbiAccountEntry(key,'ru',unregistered,[]),null)
+  const guest=buildExplorerEntries({locale:'ru',audience:'guest',localizedAssessmentIds:[d.id]})
+  assert.equal(exactRussianCbiAccountEntry(key,'ru',guest,[d.id]),null)
   assert.equal(russianCbiAccountCatalogHref(key,'en'),null)
   assert.equal(russianCbiAccountCatalogHref(key,'es'),null)
  }
+ assert.equal(russianCbiAccountCatalogHref('cbi-personal','ru'),null)
+ assert.equal(employeeTestHref('cbi-personal','ru'),null)
+ assert.equal(instrumentCatalog('ru','employee').find(row=>row.key==='cbi-personal').accountRestriction,'course_only')
  assert.equal(russianCbiAccountCatalogHref('hse-indicator-tool-35','ru'),null)
  assert.equal(russianCbiAccountCatalogHref('cbi-client&start=1','ru'),null)
 })
