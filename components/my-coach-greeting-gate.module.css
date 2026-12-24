@@ -810,3 +810,9 @@
 .practiceClipNav button{display:grid;place-items:center;width:44px;height:44px;min-width:44px;border:1px solid currentColor;border-radius:50%;background:#173e2d;color:#f7efdb;font:600 24px/1 system-ui;cursor:pointer}
 .practiceClipNav button:disabled{opacity:.45;cursor:default}
 .practiceClipNav span{font:600 13px/1.2 system-ui;min-width:44px;text-align:center}
+
+/* The existing optional voice hints panel owns local review; no new modal or dock. */
+.callHints [data-smart-live-review]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}
+.callHints [data-smart-live-review]>:is(strong,p,small){grid-column:1/-1;margin:0}
+.callHints [data-smart-live-review]>button{min-width:0;overflow-wrap:anywhere}
+.nativeRehearsal .callHints button[data-smart-confirm-review]{background:#0b745c;border-color:#87ffdd}
