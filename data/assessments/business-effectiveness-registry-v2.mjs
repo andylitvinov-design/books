@@ -1,7 +1,9 @@
 // Editorial metadata snapshot from the protected Supabase registry, 2026-12-11.
 // 48 archival rows; 45 selected key/locale pairs. No employee answers or held questionnaire text.
 // This is NOT a change to release_enabled. Only code-owned course modules, source links,
-// and previously published exact English CBI definitions may be offered at runtime.
+// and exact published CBI definitions may be offered; RU is account-only.
+// 2026-12-24: reconcile the two account-eligible Russian CBI pins with #6724.
+// Personal CBI remains restricted to its dedicated V16/course admission.
 export const BUSINESS_EFFECTIVENESS_REGISTRY_V2=[
   {
     "key": "cbi-client",
@@ -35,14 +37,17 @@ export const BUSINESS_EFFECTIVENESS_REGISTRY_V2=[
   {
     "key": "cbi-client",
     "locale": "ru",
-    "edition": "hh-ru-business-cbi-draft-v1",
+    "edition": "hh-ru-20261212-v1-unvalidated",
     "title": "Истощение при работе с клиентами (CBI)",
     "type": "standard_personal",
     "items": 6,
-    "mode": "review_hold",
-    "status": "draft_translation",
-    "rights": "translation_review_required",
-    "source": "https://nfa.dk/vaerktoejer/spoergeskemaer/spoergeskema-til-maaling-af-udbraendthed-cbi/copenhagen-burnout-inventory-cbi"
+    "mode": "account_personal_test",
+    "status": "linked_existing",
+    "rights": "free_with_attribution_translation_unvalidated",
+    "source": "https://nfa.dk/vaerktoejer/spoergeskemaer/spoergeskema-til-maaling-af-udbraendthed-cbi/copenhagen-burnout-inventory-cbi",
+    "definitionId": "9d2130f7-638c-48a8-8eb9-b0baa07526b4",
+    "contentHash": "sha256:b9080d7076d1d42bdfc020cc890ffdb17808990df1749c7a44d0fdad7d9a58f3",
+    "version": "v1"
   },
   {
     "key": "cbi-personal",
@@ -83,7 +88,13 @@ export const BUSINESS_EFFECTIVENESS_REGISTRY_V2=[
     "mode": "review_hold",
     "status": "linked_existing",
     "rights": "translation_review_required",
-    "source": "https://nfa.dk/vaerktoejer/spoergeskemaer/spoergeskema-til-maaling-af-udbraendthed-cbi/copenhagen-burnout-inventory-cbi"
+    "source": "https://nfa.dk/vaerktoejer/spoergeskemaer/spoergeskema-til-maaling-af-udbraendthed-cbi/copenhagen-burnout-inventory-cbi",
+    "accountRestriction": "course_only",
+    "coursePin": {
+      "definitionId": "bae35038-a0ad-874b-8c5a-137beeda1829",
+      "contentHash": "sha256:1b3ffdbd8ea69abb99b783b77fd9280c268b7ad26fea79c9626f06e7ae76e626",
+      "version": "v1"
+    }
   },
   {
     "key": "cbi-work",
@@ -119,14 +130,17 @@ export const BUSINESS_EFFECTIVENESS_REGISTRY_V2=[
   {
     "key": "cbi-work",
     "locale": "ru",
-    "edition": "hh-ru-business-cbi-draft-v1",
+    "edition": "hh-ru-20261212-v1-unvalidated",
     "title": "Истощение, связанное с работой (CBI)",
     "type": "standard_personal",
     "items": 7,
-    "mode": "review_hold",
-    "status": "draft_translation",
-    "rights": "translation_review_required",
-    "source": "https://nfa.dk/vaerktoejer/spoergeskemaer/spoergeskema-til-maaling-af-udbraendthed-cbi/copenhagen-burnout-inventory-cbi"
+    "mode": "account_personal_test",
+    "status": "linked_existing",
+    "rights": "free_with_attribution_translation_unvalidated",
+    "source": "https://nfa.dk/vaerktoejer/spoergeskemaer/spoergeskema-til-maaling-af-udbraendthed-cbi/copenhagen-burnout-inventory-cbi",
+    "definitionId": "cf828fa2-2ff6-4399-8c33-47861eb26a08",
+    "contentHash": "sha256:0a24f97a00c53b61d733602a1dc216bed19fe44e85ae50964e2b48b9abd2a870",
+    "version": "v1"
   },
   {
     "key": "copsoq-iii",
