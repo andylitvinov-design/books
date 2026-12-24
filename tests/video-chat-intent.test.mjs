@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+// The download intent and video-only Telegram permission ship as one user journey.
+import './personal-video-messenger-delivery.test.mjs';
 import {parseVideoChatIntent, parseVideoChatStepChoice, nextVideoChatStep, mergeVideoChatPreferences, suggestVideoChatDefaults, goalFirstVideoChatDraft, hasVideoChatFilter, isGenericVideoRequest, parseVideoChatAction} from '../lib/mandala/video-chat-intent.mjs';
 
 test('RU composite prompt fills known filters but leaves optional questions', () => {
@@ -123,7 +125,8 @@ test('generic request still asks for a real goal; explicit selections win',()=>{
 });
 test('one-message plan uses the same confirmation/render and optional filter chips',()=>{
   const ui=readFileSync(new URL('../components/mandala-video-director-chat.tsx',import.meta.url),'utf8');
-  assert.match(ui,/goalFirstVideoChatDraft\(value,recommended.theme\)/);
+  assert.match(ui,/autocompleteVideoChatTree\(draft,theme,locale\)/);
+   assert.match(ui,/videoChatTreeOptions\(draft,step,locale\)/);
   assert.match(ui,/setStep\("review"\);addLine\("assistant",t.review\)/);
   assert.match(ui,/data-video-chat-change-filter=\{key\}/);
   assert.match(ui,/data-video-chat-confirm/);

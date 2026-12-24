@@ -1,0 +1,315 @@
+{
+  "schema": "hh.mini-synthetic-free-allowance-qa.v1",
+  "recordedAt": "2026-12-01 16:01:53 UTC",
+  "parent": "dc9558f46ac47d2508a3f08abf74a01d392991bc",
+  "parentTree": "4b263a0b77583cdef4638cd7c4c44679ce889545",
+  "owner": "6022-root-team / Programs sole #6026 source writer",
+  "mode": "immutable scoped handoff; no ref update",
+  "scope": "Meter the existing staff-only synthetic Mini probe through the existing verified Gemini Live Free allowance. Do not activate any provider or change private Mini admission.",
+  "manifest": [
+    {
+      "path": "lib/coaching/gemini-unbilled-project.mjs",
+      "base": "470d2cfb9dd11fdc25075d09d60fc0b0a8a60130",
+      "sha": "bb5af26cbe8365af0592984fee91761bd5b7a66d",
+      "chars": 3696
+    },
+    {
+      "path": "lib/coaching/acquaintance-gemini-live.mjs",
+      "base": "4bf536c82013e624fe292834f4acbb7fe198a59c",
+      "sha": "e328d8a25c6c0b2ed4acdbef8000a334397aeefb",
+      "chars": 18351
+    },
+    {
+      "path": "lib/coaching/anti-stress-mini-free-live.mjs",
+      "base": "af05f55b29bc1a938d257d0c83535d8462968369",
+      "sha": "31efe0338d4f3e6a5ee4d9b095b570563279097a",
+      "chars": 11480
+    },
+    {
+      "path": "lib/app/anti-stress-mini-probe.mjs",
+      "base": "d978f75d03800267bf372e68aad4872f8f610f2a",
+      "sha": "342ea867361d7ac5e7501ea15b7a7ef59fdecd02",
+      "chars": 4305
+    },
+    {
+      "path": "app/api/app/my-coach/anti-stress-mini/probe/route.js",
+      "base": "58c4e08f3a4045c7258c242e84ea9a6bbd7c9bf4",
+      "sha": "76249d3d3b74ae57af9235724155ab030ba264ad",
+      "chars": 2168
+    },
+    {
+      "path": "tests/anti-stress-mini-free-live.test.mjs",
+      "base": "96a0c5fa569dc6bc5cd224f2fe18ab4d10ba703c",
+      "sha": "d18759d92f6423783d05034e00f24573ef4fbda8",
+      "chars": 13582
+    },
+    {
+      "path": "tests/anti-stress-mini-probe.test.mjs",
+      "base": "86669835160ac3eae9848f0672fe32eecae6d6e4",
+      "sha": "c672f5945bdd8508e7df69a390b3f6714c77f94d",
+      "chars": 6079
+    },
+    {
+      "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+      "sha": "fa97dc77e513cb3c1c31419a0dabb6c7f57ac2f4",
+      "chars": 22451,
+      "base": null
+    }
+  ],
+  "designDecisions": [
+    "Own Mini rollout flag; reuse the same region, Google key ownership, active project and disabled billing checks and WeakMap one-use 30-second proof.",
+    "The route additionally requires the existing shared-allowance switch and creates createAcquaintanceFreeAllowance for the verified account.",
+    "A single server-issued protocol ID covers all six stages; each connection must reserve before socket construction. Existing 180-second Mini and stage deadlines are retained, with the existing 18-second per-call cap and the actual daily reservedSeconds.",
+    "Setup, configuration and VAD do not activate time. First successful fixture PCM or authored continuation activates the existing time budget.",
+    "Successful content is released only after actual normal upstream close and acknowledged settlement. A forced or unknown active close retains the reservation and stops progression. Close observation is bounded at two seconds; no HTTP CPU or client elapsed time is used.",
+    "Default public authored playback retains its original unmetered close behavior. No account ID or private input enters Google frames.",
+    "Existing staff-only authentication, account header, same-origin, allowed locale/persona, fixed fixtures, regional checks, 2/hour rate and attempt quotas remain.",
+    "The final branch composition must use only these exact eight source/test paths. Programs has later independent host hunks; do not import the parent tree wholesale."
+  ],
+  "verification": {
+    "syntax": {
+      "runtime": "V8 Function parse after import/export removal; not native Node ESM or full build",
+      "files": [
+        {
+          "path": "lib/coaching/gemini-unbilled-project.mjs",
+          "pass": true
+        },
+        {
+          "path": "lib/coaching/acquaintance-gemini-live.mjs",
+          "pass": true
+        },
+        {
+          "path": "lib/coaching/anti-stress-mini-free-live.mjs",
+          "pass": true
+        },
+        {
+          "path": "lib/app/anti-stress-mini-probe.mjs",
+          "pass": true
+        },
+        {
+          "path": "app/api/app/my-coach/anti-stress-mini/probe/route.js",
+          "pass": true
+        },
+        {
+          "path": "tests/anti-stress-mini-free-live.test.mjs",
+          "pass": true
+        },
+        {
+          "path": "tests/anti-stress-mini-probe.test.mjs",
+          "pass": true
+        },
+        {
+          "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+          "pass": true
+        }
+      ]
+    },
+    "focused": {
+      "runtime": "pure V8, actual module and test bodies with explicit mocked Node/DOM adapters; not native Node/browser/DB",
+      "tests": 16,
+      "passed": 16,
+      "totalAssertions": 480,
+      "bodyAssertions": 472,
+      "adapterAssertions": 8,
+      "unclosedMockTimers": 0,
+      "results": [
+        {
+          "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+          "name": "Mini has its own switch and actual one-use Google proof without the acquaintance prerequisite",
+          "status": "PASS",
+          "assertions": 18
+        },
+        {
+          "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+          "name": "Mini proof retains region, paid-key, billing, freshness and own-flag vetoes",
+          "status": "PASS",
+          "assertions": 27
+        },
+        {
+          "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+          "name": "authored continuation is active Free content; setup is excluded and actual normal close is required",
+          "status": "PASS",
+          "assertions": 31
+        },
+        {
+          "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+          "name": "the full six-stage Mini retains its 180s clock, same protocol, fixed PCM and fractional carry",
+          "status": "PASS",
+          "assertions": 115
+        },
+        {
+          "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+          "name": "busy and exhausted shared accounts cannot construct a provider socket",
+          "status": "PASS",
+          "assertions": 35
+        },
+        {
+          "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+          "name": "setup and failed first sends settle zero only after an observed socket close",
+          "status": "PASS",
+          "assertions": 69
+        },
+        {
+          "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+          "name": "abnormal active close keeps the reserve and cannot advance to another stage",
+          "status": "PASS",
+          "assertions": 19
+        },
+        {
+          "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+          "name": "unknown close is bounded, keeps the reserve, and late close cannot mint a refund",
+          "status": "PASS",
+          "assertions": 21
+        },
+        {
+          "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+          "name": "active error is not a known-zero or refundable close",
+          "status": "PASS",
+          "assertions": 17
+        },
+        {
+          "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+          "name": "a reduced daily grant caps every received frame even when its timer is late",
+          "status": "PASS",
+          "assertions": 24
+        },
+        {
+          "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+          "name": "a stale proof while waiting for the account lock rolls back before socket construction",
+          "status": "PASS",
+          "assertions": 17
+        },
+        {
+          "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+          "name": "static authored playback keeps its default close and never creates a daily reservation",
+          "status": "PASS",
+          "assertions": 6
+        },
+        {
+          "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+          "name": "the actual Mini endpoint requires the shared flag and allowance adapter before rate or provider work",
+          "status": "PASS",
+          "assertions": 10
+        },
+        {
+          "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+          "name": "failed first fixture PCM and VAD alone are zero after actual close",
+          "status": "PASS",
+          "assertions": 24
+        },
+        {
+          "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+          "name": "a setup hang closes after its bounded setup window and cannot create an active receipt",
+          "status": "PASS",
+          "assertions": 24
+        },
+        {
+          "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+          "name": "the shared verifier preserves independent acquaintance and public editorial configuration",
+          "status": "PASS",
+          "assertions": 15
+        }
+      ]
+    },
+    "exactDependencies": {
+      "completeParentTree": true,
+      "importedBaseModules": 72,
+      "mismatches": 0,
+      "additionalExtractedBaseModules": [
+        {
+          "path": "lib/coaching/google-unbilled-project.mjs",
+          "sha": "a524f88bb85c4dca20c5e24409ca42aff1c95764",
+          "expected": "a524f88bb85c4dca20c5e24409ca42aff1c95764"
+        },
+        {
+          "path": "lib/coaching/gemini-live-upstream.mjs",
+          "sha": "9cfc3c2fc24407af423f45a0225a1c9d483bf872",
+          "expected": "9cfc3c2fc24407af423f45a0225a1c9d483bf872"
+        },
+        {
+          "path": "lib/app/acquaintance-free-allowance.js",
+          "sha": "3091ccebe2a8bb086075200de1ab1e02f369a5ae",
+          "expected": "3091ccebe2a8bb086075200de1ab1e02f369a5ae"
+        },
+        {
+          "path": "lib/app/coaching-free-day-quota.js",
+          "sha": "8cd6c91355d33ca023b1b3fe47021c5e7e5977d8",
+          "expected": "8cd6c91355d33ca023b1b3fe47021c5e7e5977d8"
+        }
+      ]
+    },
+    "retainedExistingTests": [
+      {
+        "path": "tests/anti-stress-mini-free-live.test.mjs",
+        "originalAssertionLines": 56,
+        "preserved": true,
+        "testCallbacksBefore": 11,
+        "testCallbacksAfter": 11
+      },
+      {
+        "path": "tests/anti-stress-mini-probe.test.mjs",
+        "originalAssertionLines": 29,
+        "preserved": true,
+        "testCallbacksBefore": 5,
+        "testCallbacksAfter": 5
+      }
+    ],
+    "mutants": [
+      {
+        "name": "authored-content-unmetered",
+        "caught": true,
+        "failed": [
+          "authored continuation is active Free content; setup is excluded and actual normal close is required",
+          "the full six-stage Mini retains its 180s clock, same protocol, fixed PCM and fractional carry",
+          "active error is not a known-zero or refundable close",
+          "a reduced daily grant caps every received frame even when its timer is late"
+        ]
+      },
+      {
+        "name": "abnormal-close-refund",
+        "caught": true,
+        "failed": [
+          "abnormal active close keeps the reserve and cannot advance to another stage",
+          "active error is not a known-zero or refundable close"
+        ]
+      },
+      {
+        "name": "vad-counted-active",
+        "caught": true,
+        "failed": [
+          "failed first fixture PCM and VAD alone are zero after actual close"
+        ]
+      },
+      {
+        "name": "missing-shared-gate",
+        "caught": true,
+        "failed": [
+          "the actual Mini endpoint requires the shared flag and allowance adapter before rate or provider work"
+        ]
+      }
+    ],
+    "executionSeams": [
+      "Node timers/events/Buffer/HTTP adapters are mocked in V8.",
+      "The actual source functions for the renderer, proof, Mini orchestration and existing allowance adapter execute against injected synthetic Google/socket/transaction/ledger dependencies.",
+      "The focused suite uses a small fixed PCM test buffer; original compressed fixture assertions are retained in the existing native suite.",
+      "No actual Node, PostgreSQL, browser or provider session was run for these bytes."
+    ],
+    "pending": [
+      "Native Node versions of all three Mini suites",
+      "Existing mandatory Database integration including Programs-owned actual Acquaintance/Mini cross-entry reservation race",
+      "Full exact-HEAD Core/Specialist/protected gate",
+      "Production deployment and separately authorized real provider/device LIVE acceptance"
+    ]
+  },
+  "actions": {
+    "providerCalls": 0,
+    "externalMessages": 0,
+    "flagsChanged": 0,
+    "productionDdl": 0,
+    "refUpdates": 0,
+    "ciRunsTriggered": 0,
+    "deployments": 0,
+    "addedServices": 0
+  },
+  "status": "SOURCE_AND_PORTABLE_CHECKS_ONLY; not LIVE acceptance"
+}

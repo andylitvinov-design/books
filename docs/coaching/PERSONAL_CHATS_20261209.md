@@ -1,0 +1,17 @@
+# Personal Chats · coaches and courses
+
+Owner request 9 December 2026. In the existing Messenger `?section=chats`, the personal Chats folder has two accessible subtabs: Coaches and Courses. Existing AI, Orders, Clients and News remain intact. The separate shared-dock change should target the existing `/{locale}/app/messages?section=chats` route, not create another messenger.
+
+- Empty guest/verified empty Coaches: Start talking to a coach for free. Empty Courses: free Self Discovery and Reiki Practitioner. No offers masquerading as empty history on failed/partial reads. A real started/acknowledged draft or reviewed saved protocol creates an actual coach row, newest first, one per registered public persona, with exact protected protocol links. Resume/call uses the existing authorized persona route and its own recovery rules; no new transport or invented text-chat route. Text Gemini conversation history is a separate dependency.
+- Existing account-bound enrollments and run projections drive course rows and progress. No fake enrollments; no guesses about unknown progress. Support companion stays consent-gated, no provider spend or schema changes.
+- Existing repositories remain authoritative; new GET only returns minimized history metadata. Scan is limited to five pages per source, flags partial, full archive remains accessible. Guest has no private data. Verify account crossover and 320–430 px mobile layouts RU/EN/ES.
+- Isolated model checks passed in staging JS execution; Node/Next/browser and exact-head protected CI still required. Existing archive and course links must be checked from signed-in test accounts; no LIVE claim until production release evidence. 
+
+Direct channel handoff (depends on #6543): the coach row exposes Message and Call; an eligible active ordinary draft links to its exact UUID and existing owner-bound S00 recovery; other sessions retain canonical archive and fresh start. Only metadata leaves the archive, no client transcript. Private provider admission and explicit new consent remain independent. No database schema, billing or provider flag changes.
+
+## Follow-up — continuation is distinct from a new conversation (10 Dec)
+Select the newest exact server-projected resumable ordinary draft independently of the newest record in the coach's history. A later completed/structured course must not strand a prior written conversation. Keep the exact Continue chat / Call actions, display the actual resume date when it differs from the latest history date, and provide a separate explicit New chat link without a draft ID. Show the canonical professional role. No transcript content, implicit consent, additional memory store, or new transport. Deploy #6543 (written channel) first and require current-base CI before this dependent directory becomes LIVE.
+
+
+## Voice-only history integration (10 Dec)
+The account-bound chats GET scans up to five pages of existing Daybook records and uses the identical protocol-card projection from #6570. A canonical saved voice/structured protocol can create a coach row without an ordinary chat draft. Shared native participants are resolved from matching raw chunks only when a canonical protocol exists; raw chunks alone never make a protocol card. Archive ID precedence matches the existing protocol-page reader. Never expose transcript text, grant a new chat resume, or assert course completion. Truncated/failed journal scans mark history partial. No schema, provider or transport changes.

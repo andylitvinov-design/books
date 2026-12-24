@@ -13,8 +13,8 @@ test('Free Express heavy browser and database skip Draft and re-enable on exact 
     assert.ok(yaml.includes("  "+job+":\n"+ready+"\n"),job+' must be gated on Ready');
   }
   assert.match(yaml,/^  workflow_dispatch:/m);
-  assert.ok(yaml.includes("group: hh-free-express-v2-\u0024{{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.event.before != github.event.after && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}"));
-  assert.ok(yaml.includes("cancel-in-progress: \u0024{{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.event.before != github.event.after }}"));
+  assert.ok(yaml.includes("group: hh-free-express-v2-\u0024{{ github.event_name == 'pull_request' && github.run_attempt == 1 && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}"));
+  assert.ok(yaml.includes("cancel-in-progress: \u0024{{ github.event_name == 'pull_request' && github.run_attempt == 1 && github.event.action == 'synchronize' }}"));
   assert.ok(yaml.includes("      - 'tests/ci-free-express-draft-gate.test.mjs'"));
   assert.ok(yaml.includes("node --test tests/free-express-wizard-v2.test.mjs tests/free-express-unified-v2.test.mjs tests/free-express-owner-reply.test.mjs tests/free-express-retention.test.mjs tests/ci-free-express-draft-gate.test.mjs"));
 });
@@ -36,4 +36,10 @@ test('Privacy, synthetic browser, PostgreSQL RLS and all real original gates rem
     'synthetic-ci-admin',
   ]) assert.ok(yaml.includes(required),'Lost real acceptance contract '+required);
   assert.doesNotMatch(yaml,/continue-on-error:\s*true/);
+});
+
+test('Express Analysis proposal rehearses on the existing isolated PG17 service, not production',()=>{
+ assert.ok(yaml.includes("      - 'sql/express-analysis-whatsapp-crm-proposed.sql'"));
+ assert.ok(yaml.includes("      - 'tests/express-analysis-messenger.pg17.integration.mjs'"));
+ assert.ok(yaml.includes('node --test tests/express-analysis-messenger.pg17.integration.mjs'));
 });

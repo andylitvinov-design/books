@@ -552,6 +552,10 @@ export default function OporaExperiencePlayer({locale='en',data,busy=false,onClo
     showSkill60?oporaAs60Day(cycle.day,lang):
     showSkill59?oporaAs59Day(cycle.day,lang):oporaAs58Day(cycle.day,lang)
   const showNewPlan=showCurrentSkill||answers.experienceEdition==='as-5.8-one-action-v1'
+  // Repeat the exact versioned learning target, not a claim of improvement.
+  // Historical editions and neutral safety exits retain their original receipt.
+  const dayOneTopic=cycle.day===1&&showSkill60&&!neutralSupport?dailyPlan?.title:null
+  const dayOneLearning=dayOneTopic?dailyPlan?.result:null
   const support=showCurrentSkill
     ?{title:dailyPlan?.purposeTitle,body:dailyPlan?.purpose}
     :oporaExperienceSupport(cycle.day,lang)
@@ -814,6 +818,7 @@ export default function OporaExperiencePlayer({locale='en',data,busy=false,onClo
               moment==='closingMeditation'?t.meditationKicker:
               moment==='recapFeedback'?j.recapFeedbackKicker:
               moment==='invite'?c.inviteKicker:
+             moment==='welcome'&&dayOneTopic?dayOneTopic:
              moment==='welcome'?opening.welcomeKicker:
             moment==='baseline'?opening.baselineKicker:
             moment==='checkin'?opening.checkinKicker:
@@ -1064,12 +1069,13 @@ export default function OporaExperiencePlayer({locale='en',data,busy=false,onClo
               </div>}
           </>}
           {moment==='recap'&&<div className={styles.recapSummary} data-opora-lesson-recap="true">
-            <div className={styles.summaryItem}><span aria-hidden="true">🌿</span>
-              <div><strong>{showNewPlan?dailyPlan?.result:c.notice}</strong>
+            <div className={styles.summaryItem} data-opora-recap-takeaway="true"><span aria-hidden="true">🌿</span>
+              <div><strong>{dayOneTopic||(showNewPlan?dailyPlan?.result:c.notice)}</strong>
+                {dayOneLearning&&<small data-opora-learning-outcome="day-1">{j.practiceOverviewTitle}: {dayOneLearning}</small>}
                 <small>{reportedAttempt?t.attempted:t.readOnly}</small></div></div>
           </div>}
           {moment==='recapPractice'&&<>
-            <div className={styles.recapSummary} data-opora-practice-overview={cycle.day}>
+            <div className={styles.recapSummary} data-opora-practice-overview={cycle.day} data-opora-lesson-goal={dayOneTopic?'day-1':undefined}>
               <div className={styles.summaryItem}><span aria-hidden="true">☀️</span>
                 <div><strong>{(showNewPlan?dailyPlan?.title:null)||dayCopy?.title||t.learn}</strong>
                   <small>{practiceGuide}</small></div></div>
@@ -1082,7 +1088,7 @@ export default function OporaExperiencePlayer({locale='en',data,busy=false,onClo
           </>}
           {moment==='recapNext'&&<div className={styles.recapSummary}
             data-opora-daily-homework={cycle.day}>
-            <div className={styles.summaryItem}><span aria-hidden="true">✨</span>
+            <div className={styles.summaryItem} data-opora-recap-takeaway="true"><span aria-hidden="true">✨</span>
               <div>
                 <strong>{answers.transfer==='planned'&&plan
                   ?plan:(dailyPlan?.transfer||depth?.everyday||j.noPlan)}</strong>
@@ -1114,6 +1120,13 @@ export default function OporaExperiencePlayer({locale='en',data,busy=false,onClo
           {moment==='receipt'&&<>
             <div className={styles.celebrationMark} aria-hidden="true"><CheckCircle2 size={36}/></div>
             <p className={styles.lead}>{c.congratsLead}</p>
+            {/* A neutral safety exit must not replay the practice instruction. */}
+            {!neutralSupport&&<div className={styles.learnedSkill} data-opora-learned-skill={cycle.day}>
+              <span>{c.congratsSkillLabel}</span>
+              <strong>{(showNewPlan?dailyPlan?.title:null)||dayCopy?.title||lesson.title}</strong>
+              <p><b>{c.congratsPracticeLabel}:</b> {(showNewPlan?dailyPlan?.practice:null)||dayCopy?.practice||practiceGuide}</p>
+              {dayOneLearning&&<p data-opora-receipt-learning="day-1"><b>{j.practiceOverviewTitle}:</b> {dayOneLearning}</p>}
+            </div>}
             <p className={styles.soft}>{t.savedText}</p>
             <div className={styles.receiptNote}>
               <ShieldCheck size={22}/><span>{reportedAttempt?t.attempted:t.readOnly}</span>
@@ -1192,3 +1205,4 @@ export default function OporaExperiencePlayer({locale='en',data,busy=false,onClo
     </div>}
   </div>
 }
+
