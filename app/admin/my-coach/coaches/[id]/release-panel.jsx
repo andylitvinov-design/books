@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import {startTransition, useActionState, useState} from 'react'
 import {submitCoachStudioRelease} from '../actions'
-import {submitStudioForm} from '@/lib/coaching/studio-submit-lock.mjs'
+import {submitStudioForm, studioMutationReceipt} from '@/lib/coaching/studio-submit-lock.mjs'
 import {COACH_MODULE_LOCALES} from '@/lib/coaching/coach-modules/passport-contract.mjs'
 import styles from '../studio.module.css'
 
@@ -30,7 +30,8 @@ export default function ReleasePanel({draft, releases, enabled, operationId, mut
     onBusy(true)
     try {
       const result = await submitCoachStudioRelease(previous, form)
-      if (result.draft) onDraft(result.draft)
+      if (!result?.status || ['reviewed','released'].includes(result.status) && !studioMutationReceipt(result, form, 'release')) return {status:'unconfirmed'}
+      if (['reviewed','released'].includes(result.status)) onDraft(result.draft)
       if (result.status === 'released') {
         if (result.entry) setHistory(current => [result.entry, ...current])
         setOperation(crypto.randomUUID())

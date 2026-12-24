@@ -102,9 +102,16 @@ export default function MessagesClientRequests({data,locale='en',onReload,onOpen
       if(previous){setSelectedId('');setShowContact(false)}
       return
     }
-    if(!requests.some(item=>normalizeMessagesRequestId(item.id)===requestIdFromUrl))return
-    setFilter('all');setSelectedId('request:'+requestIdFromUrl);setShowContact(false)
-  },[requestIdFromUrl,requests])
+    const target='request:'+requestIdFromUrl
+    if(!requests.some(item=>normalizeMessagesRequestId(item.id)===requestIdFromUrl)){
+      if(selectedId!==target){setSelectedId('');setShowContact(false)}
+      return
+    }
+    // Refetches of the same authorized request must not dismiss its open card.
+    if(previous!==requestIdFromUrl||selectedId!==target){
+      setFilter('all');setSelectedId(target);setShowContact(false)
+    }
+  },[requestIdFromUrl,requests,selectedId])
   const syncRequestUrl=(id,{replace=false}={})=>{
     const url=new URL(window.location.href)
     const safeId=normalizeMessagesRequestId(id)
