@@ -4,6 +4,7 @@ import {
   COACH_OPENING_IDS,COACH_OPENING_PUBLIC_IDS,COACH_OPENING_QUESTION_BANK,
   coachOpeningIntro,coachOpeningProgress,coachOpeningNextReply,coachOpeningProtocolSnapshot,coachOpeningLiveInstruction,coachOpeningQuestion,
 } from '../lib/coaching/coach-opening-protocol.mjs'
+import {COACH_MODULE_OPENING_CONTENT} from '../lib/coaching/coach-module-opening-content.mjs'
 import {COACH_PERSONALITY_OPENING_QUESTIONS} from '../lib/coaching/coach-opening-questions-20261128/personas.mjs'
 import {coachOpeningTurn} from '../lib/coaching/coach-opening-entry.mjs'
 import {GENIE_OPENING_QUESTIONS,GENIE_OPENING_REASSURANCE,GENIE_BEHAVIOR_STANDARDS,GENIE_PROFILE,genieOpeningReassurance} from '../lib/coaching/genie-coach-identity.mjs'
@@ -11,9 +12,11 @@ import {GENIE_OPENING_QUESTIONS,GENIE_OPENING_REASSURANCE,GENIE_BEHAVIOR_STANDAR
 const progress=(turns,options={})=>coachOpeningProgress({locale:'ru',personaId:'mira',...options,
   turns:turns.map(content=>({role:'user',content}))})
 
-test('all twelve personas, including eight published coaches, have exactly four unique RU/EN/ES questions at every opening gate',()=>{
-  assert.equal(COACH_OPENING_PUBLIC_IDS.length,8)
-  assert.equal(Object.keys(COACH_OPENING_QUESTION_BANK).length,12)
+const legacyPublic=['mira','max','sofia','alex','merlin','harry','genie','caesar']
+const modulePublic=['carmen','cleopatra','dion']
+test('all fifteen personas, including eleven published coaches, have exactly four unique RU/EN/ES questions at every opening gate',()=>{
+  assert.deepEqual(COACH_OPENING_PUBLIC_IDS,[...legacyPublic,...modulePublic])
+  assert.equal(Object.keys(COACH_OPENING_QUESTION_BANK).length,15)
   for(const id of Object.keys(COACH_OPENING_QUESTION_BANK)){
     for(const step of COACH_OPENING_IDS){
       for(const lang of ['ru','en','es']){
@@ -23,7 +26,8 @@ test('all twelve personas, including eight published coaches, have exactly four 
         assert.ok(questions.every(q=>typeof q==='string'&&q.length>12&&q.includes('?')))
       }
     }
-    assert.match(coachOpeningIntro(id,'ru'),/сесси/iu)
+    if(modulePublic.includes(id))assert.equal(coachOpeningIntro(id,'ru'),COACH_MODULE_OPENING_CONTENT.get(id).intro.ru+' '+coachOpeningQuestion(id,'invitation','ru'))
+    else assert.match(coachOpeningIntro(id,'ru'),/сесси/iu)
   }
 })
 test('RU newcomer completes six checkmarks, four independent lamp groups, and automatic new topic',()=>{
@@ -231,7 +235,7 @@ test('all eight public coaches have 576 original full opening questions, not a s
   ru:[/цел/iu,/трудност/iu,/себ[яе]/iu],
   es:[/meta/i,/dificultad/i,/conocerte|entenderte/i],
  }
- for(const id of COACH_OPENING_PUBLIC_IDS)for(const gate of COACH_OPENING_IDS)for(const locale of ['en','ru','es']){
+ for(const id of legacyPublic)for(const gate of COACH_OPENING_IDS)for(const locale of ['en','ru','es']){
   const editorial=id==='genie'?GENIE_OPENING_QUESTIONS:COACH_PERSONALITY_OPENING_QUESTIONS[id]
   const variants=editorial[gate][locale]
   const active=COACH_OPENING_QUESTION_BANK[id][gate][locale]
@@ -252,6 +256,25 @@ test('all eight public coaches have 576 original full opening questions, not a s
  }
  assert.equal(publicQuestions.length,576)
  assert.equal(new Set(publicQuestions).size,576)
+})
+
+test('all added public coach modules expose the exact authorized authored question sets',()=>{
+ const questions=[]
+ for(const id of modulePublic)for(const gate of COACH_OPENING_IDS)for(const locale of ['en','ru','es']){
+  const authored=COACH_MODULE_OPENING_CONTENT.get(id).questions[gate][locale]
+  assert.deepEqual(COACH_OPENING_QUESTION_BANK[id][gate][locale],authored,id+'/'+gate+'/'+locale)
+  assert.equal(authored.length,4)
+  assert.equal(new Set(authored).size,4)
+  assert.ok(Object.isFrozen(authored))
+  for(const question of authored){
+   assert.ok(question.length>12&&question.length<230)
+   assert.equal(question.split('?').length,2)
+   assert.ok(question.endsWith('?'))
+   questions.push(question)
+  }
+ }
+ assert.equal(questions.length,216)
+ // Modules may intentionally share an invitation phrase; the archived eight keep their separate global-uniqueness test.
 })
 
 test('Gemini Live receives the same six localized personality questions without authorizing progression',()=>{
@@ -351,4 +374,36 @@ test('first-party opening uses local full question evidence rather than lossy cl
  const reply=coachOpeningTurn({locale:'en',openingHistory:['Yes'],openingTurns:turns,message:'Maya'},'mira')
  assert.equal(reply.openingProgress.current,'name')
  assert.equal(reply.openingProgress.checkmarks.name,false)
+})
+
+test('correcting a pending first-party name cannot erase the required exact new echo',async()=>{
+ const {coachNameCorrectionQuestion}=await import('../lib/coaching/coach-opening-protocol.mjs')
+ const assistant=(content,flags={})=>({role:'assistant',content,...flags}),user=content=>({role:'user',content})
+ for(const [locale,yes,first,next,corrected,neutral] of [
+  ['en','Yes','Maya','Nora','Actually, call me Nora','I understand.'],
+  ['ru','Да','Анна','Мария','На самом деле меня зовут Мария','Понимаю.'],
+  ['es','Sí','María','Ana','En realidad me llamo Ana','Entiendo.'],
+ ]){
+  const scope={locale,personaId:'mira'}
+  const pending=[assistant(coachOpeningQuestion('mira','invitation',locale)),user(yes),assistant(coachOpeningQuestion('mira','name',locale)),user(first),assistant(coachNameCorrectionQuestion(first,locale)),user(corrected)]
+  const wrong=[...pending,assistant(neutral),user(yes)]
+  const unresolved=coachOpeningProgress({...scope,turns:wrong})
+  assert.equal(unresolved.checkmarks.name,false,locale)
+  assert.equal(unresolved.pendingNameCorrection.name,next)
+  const proper=[...pending,assistant(coachNameCorrectionQuestion(next,locale)),user(yes)]
+  assert.equal(coachOpeningProgress({...scope,turns:proper}).answers.name.value,next)
+ }
+})
+test('an interrupted or unanswered first-party name echo does not prove identity',async()=>{
+ const {coachNameCorrectionQuestion}=await import('../lib/coaching/coach-opening-protocol.mjs')
+ for(const [locale,yes,name] of [['en','Yes','Maya'],['ru','Да','Анна'],['es','Sí','María']]){
+  for(const flags of [{interrupted:true},{unanswered:true}]){
+   const turns=[{role:'assistant',content:coachOpeningQuestion('mira','invitation',locale)},{role:'user',content:yes},{role:'assistant',content:coachOpeningQuestion('mira','name',locale)},{role:'user',content:name},{role:'assistant',content:coachNameCorrectionQuestion(name,locale),...flags},{role:'user',content:yes}]
+   const p=coachOpeningProgress({turns,locale,personaId:'mira'})
+   assert.equal(p.checkmarks.name,false,locale+JSON.stringify(flags))
+   assert.equal(p.pendingNameCorrection.name,name)
+   turns.push({role:'assistant',content:coachNameCorrectionQuestion(name,locale)},{role:'user',content:yes})
+   assert.equal(coachOpeningProgress({turns,locale,personaId:'mira'}).answers.name.value,name)
+  }
+ }
 })
