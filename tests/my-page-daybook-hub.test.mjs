@@ -99,6 +99,7 @@ test('Daybook shows exactly four owner-approved programs in order, even for mult
   assert.equal(choices[0].href,'/'+locale+'/my-coach/programs/self-discovery')
   assert.equal(choices[0].sessionHref,'/'+locale+'/app/daybook/self-discovery?version=13')
   assert.equal(choices[1].sessions.length,7)
+  assert.equal(choices[1].detail,daybookExpressCourse(locale).detail)
   assert.equal(choices[2].href,'/'+locale+'/my-coach/programs/advanced-anti-stress')
   assert.equal(choices[3].href,'/'+locale+'/my-coach/programs/dreams-coaching')
   assert.match(choices[2].detail,/^8 /)
@@ -112,6 +113,8 @@ test('Daybook shows exactly four owner-approved programs in order, even for mult
 test('Daybook course actions use identity rather than menu position and open Self Discovery directly',()=>{
  const ui=readFileSync(new URL('../components/app/my-page-daybook.jsx',import.meta.url),'utf8')
  assert.ok(ui.includes("choices.find(c=>c.id==='express-relax')?.title"))
+ assert.ok(ui.includes("<small>{choices.find(c=>c.id==='express-relax')?.detail}</small>"))
+ assert.ok(!ui.includes('<small>7 × 3 {t.min}</small>'))
  assert.ok(!ui.includes('choices[0].title'))
  assert.ok(ui.includes("course?.kind==='catalog'&&!course.sessionHref?extra.details:sessionLabel"))
 })

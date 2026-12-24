@@ -221,7 +221,7 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
   {owner&&course&&<Link className={styles.reportsCard} data-daybook-reports href={reportsHref} prefetch={false}><BarChart3 size={34} aria-hidden="true"/><span><strong>{layout.reports}</strong><small>{layout.reportSubtitle}</small></span><ChevronRight size={23} aria-hidden="true"/></Link>}
   <section className={styles.panel} data-daybook-extra>
    <h2>{t.extra}</h2>
-   {!express&&<button type="button" className={styles.otherTask} data-daybook-express-relax onClick={()=>changeCourse('catalog:express-relax')}><span><strong>{choices.find(c=>c.id==='express-relax')?.title}</strong><small>7 × 3 {t.min}</small></span><ChevronRight size={18} aria-hidden="true"/></button>}
+   {!express&&<button type="button" className={styles.otherTask} data-daybook-express-relax onClick={()=>changeCourse('catalog:express-relax')}><span><strong>{choices.find(c=>c.id==='express-relax')?.title}</strong><small>{choices.find(c=>c.id==='express-relax')?.detail}</small></span><ChevronRight size={18} aria-hidden="true"/></button>}
    {pending.map(a=><Link className={styles.otherTask} data-daybook-task="homework" key={a.id} href={daybookActionHref(appRoot,a)} prefetch={false}><span><strong>{a.sourceReportId?t.homework:t.action}</strong><small>{a.description}</small></span><ChevronRight size={18} aria-hidden="true"/></Link>)}
    <div data-daybook-task="journal" className={styles.otherTask}><a href="#my-journal">{t.journal}</a><a href="#my-page-entry">{t.journalGoal}<ArrowRight size={15}/></a></div>
   </section>
