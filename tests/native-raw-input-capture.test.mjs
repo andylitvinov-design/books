@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
+import {nativeLiveReplyGrace} from '../lib/coaching/native-live-reply-grace.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
 import {createNativePhaseZeroSpeechGate} from '../lib/coaching/native-phase-zero-speech.mjs'
 import {resumeChoiceText,chooseResume,resumeContinueQuestion,createResumeAcknowledgement,reuseNativeNavigationAcknowledgement,directResumeAcknowledgementText} from '../lib/coaching/native-resume-voice-choice.mjs'
@@ -57,7 +58,7 @@ function host({personaId='mira',locale='en',expectCompletion=false}={}){
   player:{playing:false,append(data){played.push(data);return true},stop:()=>{},setVolume:()=>{}},socket:{readyState:1,bufferedAmount:0,send:packet=>sent.push(JSON.parse(packet)),close:()=>{}},
   view:{active:{current:null},waveRef:{current:null},setters:{}},presentation:{turns:[],drafts:{user:'',assistant:''}}}
  r.view.active.current=r
- const declarations=['publish','reviewedPresentation','saveNeutralProtocol','captureNativeDraftInput','publishCaptions','preserveFinalNativeInput','navigationChoiceNotice','clearSemanticNavigation','releaseCapture','clearPracticeHold','park','reconnect','stop','clean','pendingDraftWriterCurrent','wakePendingDraftWriter','notifyPendingDraftWriter','retirePendingDraftWriter','finishDraftWriter','flushPendingDraftWriter','stopForNativeDraftLimit','resumeParked'].map(named)
+ const declarations=['publish','clearReplyGrace','reviewedPresentation','saveNeutralProtocol','captureNativeDraftInput','publishCaptions','preserveFinalNativeInput','navigationChoiceNotice','clearSemanticNavigation','releaseCapture','clearPracticeHold','park','reconnect','stop','clean','pendingDraftWriterCurrent','wakePendingDraftWriter','notifyPendingDraftWriter','retirePendingDraftWriter','finishDraftWriter','flushPendingDraftWriter','stopForNativeDraftLimit','resumeParked'].map(named)
  declarations.push(named('retireStalledReply'),named('chooseRecoveryManually'))
  const pause=source.slice(source.indexOf('const elapsedVoice='),source.indexOf('export function nativeVoiceStartNotice'))
  const handler=source.slice(source.indexOf('  const settleInputCompletion=()=>{'),source.indexOf('  // WebSocket error is opaque in Safari.'))
@@ -67,7 +68,7 @@ function host({personaId='mira',locale='en',expectCompletion=false}={}){
  assert.ok(notification.includes('stopForNativeDraftLimit(r,status)'))
  const tick=source.slice(source.indexOf('   const tick=()=>{'),source.indexOf('   tick();r.interval=setInterval(tick,1000)'))
  assert.ok(tick.includes('nextCorrection'))
- const context={r,createNativePhaseZeroSpeechGate,resumeChoiceText,chooseResume,resumeContinueQuestion,createResumeAcknowledgement,reuseNativeNavigationAcknowledgement,
+ const context={r,nativeLiveReplyGrace,createNativePhaseZeroSpeechGate,resumeChoiceText,chooseResume,resumeContinueQuestion,createResumeAcknowledgement,reuseNativeNavigationAcknowledgement,
   nativeSemanticNavigationEnabled,nativeExplicitNavigationFallback,completeNativeNavigation,accountId:r.accountId,Date,Promise,ArrayBuffer,TextDecoder,createAntiStressObservedTranscript,finalizedObservedInputBoundary,markMissingNativeCaption,filterGeminiSessionInput,readGeminiLiveServerMessage,updateNativeResumeCheckpoint,geminiLiveDirectorMessage,nativeBackgroundAccent,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeReviewedPresentation,nativeDraftPresentation,nativeCompletionCheckpoint,isDeepRestSpec,appendObservedCaption,token:{sessionSeconds:180},document:{visibilityState:'visible'},
   viewRef:{current:r.view},boundView:r.view,setDraftSaveStatus:status=>Object.assign(r.presentation,{draftSaveStatus:status}),setSampleProtocol:snapshot=>Object.assign(r.presentation,{sampleProtocol:snapshot}),
   performance:{now:()=>now},queueMicrotask:fn=>microtasks.push(fn),setTimeout:(fn,delay)=>{const token=++nextTimer;timers.set(token,{fn,delay});return token},clearTimeout:token=>timers.delete(token),clearInterval:()=>{},navigator:{},restoreCoachIos27LiveDuplex:()=>{},
@@ -894,4 +895,66 @@ test('rejected replacement text and recovery choices never become retained chat 
   f.publishCaptions(r,phaseZero?{interrupted:true}:{inputRejected:true,turnComplete:true,inputTranscription:{text:'replacement',finished:true}})
   assert.equal(r.presentation.turns.some(t=>t.role==='user'),false)
  }
+})
+
+test('Express Relax returning to an older checkpoint retains a short partial reply without replaying the last coach question',()=>{
+ const f=host({locale:'ru'}),{r}=f;
+ r.checkpointCurrent=false;r.pauseGeneration=7;r.pendingParkedContinuation=7;
+ f.ask();f.voiced();
+ f.emit({interimInputTranscription:{text:'ну давай'}});
+ r.attunedRelax=true;
+ f.reconnect(r);
+ assert.deepEqual(clients(f),[{text:'ну давай',inputIncomplete:true}]);
+ assert.equal(r.protocolCapture.snapshot().rows.length,0);
+ assert.equal(r.pendingParkedContinuation,null);
+ assert.equal(r.inputGate.stalledAwaitInput,true);
+ assert.equal(r.presentation.phase,'reconnecting');
+ assert.equal(f.sent.length,0);
+ assert.deepEqual(f.failures,[]);
+});
+
+test('Express Relax clean checkpoint reconnect keeps its existing one-shot continuation',()=>{
+ const f=host(),{r}=f;
+ r.attunedRelax=true;r.checkpointCurrent=true;r.pauseGeneration=7;
+ f.reconnect(r);
+ assert.equal(r.pendingParkedContinuation,7);
+ assert.equal(r.inputGate.stalledAwaitInput,false);
+ assert.deepEqual(f.failures,[]);
+});
+
+test('native socket keeps an already audible Express answer while the independently delayed final caption settles',()=>{
+ const f=informationalHost(),text=f.field.options[0].answers[0],before=completedClients(f).length
+ f.r.attunedRelax=true
+ // This host uses the historical capture for verifying raw journal writes;
+ // supply the current module's ordinary-dialogue predicate at this boundary.
+ f.r.protocolCapture.liveDialogue=()=>true
+ f.voiced()
+ f.emit({interimInputTranscription:{text,finished:false},turnComplete:true})
+ f.r.player.playing=true
+ f.r.inputGate.playbackStart()
+ f.expire()
+ assert.equal(f.r.inputGate.awaitingInputCompletion(),true)
+ assert.equal(completedClients(f).length,before)
+ f.emit({inputTranscription:{text,finished:true}})
+ assert.equal(f.r.inputGate.awaitingInputCompletion(),false)
+ assert.deepEqual(completedClients(f).slice(before),[{text}])
+ assert.equal(f.r.inputCompletionTimer,null)
+ assert.deepEqual(f.failures,[])
+})
+
+test('an open ordinary Express call keeps its recognized turn during a short reply stall',()=>{
+ const f=host({personaId:'harry',locale:'ru'}),{r}=f
+ r.attunedRelax=true
+ r.protocolCapture.liveDialogue=()=>true
+ f.ask();f.voiced();f.emit({inputTranscription:{text:'Мне хочется немного отдохнуть.',finished:true}})
+ const socket=r.socket
+ f.advance(8000)
+ assert.equal(r.socket,socket)
+ assert.equal(r.ready,true)
+ assert.equal(r.presentation.notice,'Коуч готовит ответ…')
+ f.advance(2999)
+ assert.equal(r.socket,socket)
+ f.advance(1)
+ assert.equal(r.presentation.phase,'reconnecting')
+ assert.ok(f.events.some(event=>event.rows.some(row=>event.options.inputFinal===true&&row.role==='client'&&row.text==='Мне хочется немного отдохнуть.')))
 })

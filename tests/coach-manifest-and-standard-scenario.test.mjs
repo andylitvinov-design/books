@@ -48,6 +48,7 @@ test('standard scenario projections are deterministic, draft-free, and preserve 
   'guided-public-index.mjs',
   'guided-runtime-index.mjs',
   'interactive-guided-index.mjs',
+  'interactive-navigation-index.mjs',
   'public-index.mjs',
   'runtime-index.mjs'
  ])

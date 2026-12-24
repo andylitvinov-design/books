@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {journeyCards,journeyCurrent,journeyMeasurementSummary,journeyLessonAction} from '../lib/app/personality-v13-course-path.mjs'
 import {PERSONALITY_ASSESSMENT_V13_MODULES as modules} from '../lib/app/personality-assessment-v13.mjs'
+import {discoveryCourseHref} from '../lib/app/discovery-course-tabs.mjs'
 const slots=modules.flatMap(m=>m.lessons.flatMap(l=>l.tests))
 const ready=new Map(slots.map(s=>[s.slotId,{measured:[],started:[]}]))
 const build=(progress=ready,confirmed=true,eligible=()=>true)=>journeyCards(modules,progress,confirmed,eligible)
@@ -27,10 +28,20 @@ test('only full verified, nonprovisional lessons count; active saved run takes p
  const all=new Map(slots.map(s=>[s.slotId,{measured:[{}],started:[]}]))
  for(const [i,m] of modules.entries())for(const [j,l] of m.lessons.entries())assert.equal(build(all)[i].lessons[j].done,!l.provisional)
 })
-test('approved layout, actual receipts, separate history and direct canonical launch',()=>{
+test('approved shared navigation, actual receipts, separate history and direct canonical launch',()=>{
  const h=readFileSync(new URL('../components/app/personality-assessment-v13-hub.jsx',import.meta.url),'utf8')
  const css=readFileSync(new URL('../components/app/personality-v13-path.module.css',import.meta.url),'utf8')
- for(const s of ['data-v13-course-path','data-lesson-status','journeyCards(modules,progress,confirmed','launchV13Measurement','v13OwnedHistory(slots,state.results,state.id,verifiedHistoryResult)','data-v13-results-tab','/app/messages?section=ai','scrollIntoView'])assert.ok(h.includes(s),s)
+ const navigation=readFileSync(new URL('../components/app/discovery-course-tabs.jsx',import.meta.url),'utf8')
+ for(const s of ['data-v13-course-path','data-lesson-status','journeyCards(modules,progress,confirmed','launchV13Measurement','v13OwnedHistory(slots,state.results,state.id,verifiedHistoryResult)','data-v13-results-tab','<CourseTabs locale={locale} courseId="self-discovery" tab={tab}','scrollIntoView'])assert.ok(h.includes(s),s)
+ assert.doesNotMatch(h,/\/app\/messages\?section=ai/)
+ assert.match(navigation,/<select data-discovery-course-switch value=\{courseId\}/)
+ assert.match(navigation,/discoveryCourseHref\(locale,event.target.value,tab\);if\(href&&event.target.value!==courseId\)window.location.assign\(href\)/)
+ for(const locale of ['ru','en','es'])for(const courseId of ['self-discovery','business-efficiency']){
+  const href=new URL(discoveryCourseHref(locale,courseId,'results'),'https://example.test')
+  assert.equal(href.pathname,courseId==='self-discovery'?'/'+locale+'/app/daybook/self-discovery':'/'+locale+'/app/daybook/courses/business-efficiency')
+  assert.equal(href.searchParams.get('version'),courseId==='self-discovery'?'13':null)
+  assert.equal(href.searchParams.get('tab'),'results')
+ }
  assert.match(css,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/)
  assert.match(css,/position:sticky/)
  assert.match(css,/data-lesson-status=current/)

@@ -1,3 +1,6 @@
+import {TIPI_10_RU_V1} from '../data/assessments/tipi-10-ru-v1.mjs'
+import {K10_NSW_DEFINITIONS} from '../data/assessments/k10-nsw-four-weeks-v1.mjs'
+import {NATIVE_COURSE_COMPLETION_DEFINITIONS} from '../data/assessments/native-course-completion-v1.mjs'
 import {CATALOG_RU_IDS} from '../data/assessments/catalog-ru-20261210.mjs'
 import {CESD_SHORT_EN_V1} from '../data/assessments/cesd-localized-editions-v1.mjs'
 import {V16_RU_CANONICAL_IDS} from '../data/assessments/v16-russian-canonical-definitions.mjs'
@@ -129,7 +132,7 @@ test('all registered forms retain source-specific meaning while historical 230 s
   const appendedV2Ids=new Set([...splitV2Ids,...bachV2Ids])
   assert.equal(ASSESSMENT_DEFINITIONS.filter(d=>splitV2Ids.has(d.id)&&d.version==='v2').length,6)
   assert.equal(ASSESSMENT_DEFINITIONS.filter(d=>bachV2Ids.has(d.id)&&d.version==='v2').length,2)
-  const newer = new Set([...ADDITIONAL_PROFESSIONAL_DEFINITIONS,...V13_ADDITIONAL_DEFINITIONS,...IPIP_NEO_FACET_DEFINITIONS,...V14_COMPLETION_DEFINITIONS].map(d=>d.id))
+  const newer = new Set([TIPI_10_RU_V1,...K10_NSW_DEFINITIONS,...NATIVE_COURSE_COMPLETION_DEFINITIONS,...BRS_NATIVE_DEFINITIONS,...ADDITIONAL_PROFESSIONAL_DEFINITIONS,...V13_ADDITIONAL_DEFINITIONS,...IPIP_NEO_FACET_DEFINITIONS,...V14_COMPLETION_DEFINITIONS].map(d=>d.id))
   for(const id of [...V14_LOCALIZED_IDS,...V16_RU_CANONICAL_IDS,...CATALOG_RU_IDS,CESD_SHORT_EN_V1.id])newer.add(id)
   const historical = ASSESSMENT_DEFINITIONS.filter(d=>!newer.has(d.id))
   assert.equal(historical.filter(d=>!appendedV2Ids.has(d.id)).length,222)
@@ -245,3 +248,4 @@ test('continuous explanations never fabricate categories for mean fractions and 
   assert.match(model.meaning,/Mean of 6 responses/)
   assert.match(model.meaning,/Restorative sleep/)
 })
+import {BRS_NATIVE_DEFINITIONS} from '../data/assessments/brs-native-v1.mjs'

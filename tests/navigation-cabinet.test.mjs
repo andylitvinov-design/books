@@ -80,11 +80,12 @@ test('the umbrella homepage can render Russian and English chrome and copy', asy
   assert.match(explore, /Find your next step/)
   assert.match(explore, /Академия и курсы/)
   assert.match(explore, /Academy & courses/)
-  assert.match(page, /locale="en"/)
-  assert.match(page, /requested === "ru" \|\| requested === "es"/)
-  // Language-only redirects remain canonical; the opt-in full React experience survives /ru.
-  assert.match(page, /requestedFull === "1"/)
-  assert.match(page, /redirect\(/)
+  // Root is a server redirect, not another rendered or JavaScript-gated page.
+  const {resolveHomeEntry}=await import('../lib/home-entry-routing.mjs')
+  assert.match(page, /redirect\(resolveHomeEntry\(await searchParams\)\.redirectTo\)/)
+  assert.doesNotMatch(page, /HomeQuickStart|HolisticHouseLoadingScene/)
+  for(const lang of ['en','ru','es'])
+    assert.equal(resolveHomeEntry({lang,full:'1'}).redirectTo,'/'+lang+'/my-coach?lang='+lang+'&full=1')
   assert.match(russianPage, /locale="ru"/)
   assert.match(russianPage, /locale !== "ru"\) notFound\(\)/)
   assert.match(metadata, /Personal Sessions in Toronto & Online \| Holistic House/)

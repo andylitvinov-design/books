@@ -7,7 +7,7 @@ import { assertSyntheticLoopback } from './helpers/contact-channel-verifier.mjs'
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium, webkit, expect } from '@playwright/test';
-import { classifyCspNavigationCancellation, traverseCspHistory } from './csp-navigation-diagnostics.mjs';
+import { classifyCspNavigationCancellation, classifyRetiredLayoutChunk, traverseCspHistory } from './csp-navigation-diagnostics.mjs';
 import { verifyAboutPlayerHydration } from './about-player-hydration-probe.mjs';
 import { publicRouteFailureSummary, publicAuditHostResources, publicCspFailureSummary } from './public-route-failure-evidence.mjs';
 import { boundedBestEffort } from './helpers/browser-failure-evidence.mjs';
@@ -59,7 +59,7 @@ function readPublicDocumentDiagnostics() {
 }
 async function assertCspPublicHome(page) {
   await verifyMyCoachHome(page, 'en');
-  await expect(page.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
+  await expect(page.locator('body')).toHaveAttribute('data-csp-class', 'coach-practice-media');
   await expect(page.locator('body[data-fast-home]')).toHaveCount(0);
   await expect(page.locator('[data-hh-unified-dock] [data-unified-dock-item="coach"]')).toHaveAttribute('aria-current','page');
 }
@@ -893,8 +893,10 @@ async function exercise(engine, browserType, width) {
             const pathname = new URL(settled.href).pathname;
             const expectedPolicy = pathname === '/en/academy/reiki/tantra-reiki'
               ? 'tantra-media'
-              : ['/en/client/tests', '/en/app/portrait'].includes(pathname)
-                ? 'private' : 'public-video';
+              : pathname === '/en/my-coach'
+                ? 'coach-practice-media'
+                : ['/en/client/tests', '/en/app/portrait'].includes(pathname)
+                  ? 'private' : 'public-video';
             return settled.href === cspPage.url() && settled.readyState === 'complete'
               && settled.policy === expectedPolicy;
           }, { timeout: 20000, message: 'After history traversal wait for the final loaded document and matching CSP' }).toBe(true);
@@ -1012,7 +1014,7 @@ async function exercise(engine, browserType, width) {
           // Leave discovery through its visible header wordmark, then use the
           // public About content link to preserve the cross-policy history test.
           await cspPage.evaluate(() => { window.__cspDocumentProbe = 'private-before-home'; });
-          const privateWordmark = cspPage.locator('.house-header--services .house-wordmark');
+          const privateWordmark = cspPage.locator('.house-header--services a[data-hh-site-brand="en"]');
           await expect(privateWordmark).toHaveCount(1);
           await expect(privateWordmark).toBeVisible();
           await expect(privateWordmark).toHaveAttribute('href', '/en/my-coach');
@@ -1028,13 +1030,19 @@ async function exercise(engine, browserType, width) {
           await cspPage.locator('[data-hh-unified-dock] [data-unified-dock-item="services"]').click();
           await expect(cspPage).toHaveURL(origin + '/en/services');
           await waitForDocument();
-          assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),'public-home-before-about','My Coach to Support stays same-policy');
+          await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
+          assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),undefined,'Leaving My Coach removes the media-only policy with a fresh document');
+          const healthPath = '/en/services?track=wu-xing';
           const healthTab = cspPage.locator('[data-alchemy-track-tab="wu-xing"]');
           await expect(healthTab).toHaveCount(1);
           await expect(healthTab).toBeVisible();
+          await expect(healthTab).toHaveAttribute('href', healthPath);
           await healthTab.click();
-          await expect(healthTab).toHaveAttribute('aria-pressed', 'true');
+          await expect(cspPage).toHaveURL(origin + healthPath);
+          await expect(healthTab).toHaveAttribute('aria-current', 'page');
           await expect(cspPage.locator('[data-profile-space-dashboard]')).toHaveAttribute('data-alchemy-track', 'wu-xing');
+          await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
+          await cspPage.evaluate(() => { window.__cspDocumentProbe = 'support-before-about'; });
           const individualServices = cspPage.locator('details[data-support-individual-therapy]');
           await expect(individualServices).toHaveCount(1);
           await expect(individualServices.locator('summary')).toBeVisible();
@@ -1071,7 +1079,7 @@ async function exercise(engine, browserType, width) {
           await expect(cspPage.locator('main[data-core-service-detail="alchemy"][data-alchemy-soul-landing]')).toBeVisible();
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
           await waitForDocument();
-          assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),'public-home-before-about','Resources service stays same-policy');
+          assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),'support-before-about','Resources service stays same-policy');
           await expect(cspPage.locator('.site-main-menu-trigger')).toBeVisible();
           await cspPage.locator('.site-main-menu-trigger').click();
           const publicAbout = cspPage.locator('.site-main-menu-more [data-nav-item="about"]');
@@ -1095,7 +1103,7 @@ async function exercise(engine, browserType, width) {
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
           await waitForDocument();
           assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),
-            'public-home-before-about', 'Resources service About preserves same-policy soft navigation');
+            'support-before-about', 'Resources service About preserves same-policy soft navigation');
           const actualAboutClick = await cspPage.evaluate(() => window.__hhAboutClickEvidence);
           assert.equal(actualAboutClick?.href, '/en/about');
           assert.equal(actualAboutClick?.trusted, true);
@@ -1121,12 +1129,35 @@ async function exercise(engine, browserType, width) {
           await expect(cspPage).toHaveURL(origin + '/en/services/alchemy-of-soul');
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
           await waitForDocument();
+          historyPhase = 'back-to-health-track';
+          await traverseHistory('back', healthPath, 'public-video', '[data-alchemy-track="wu-xing"]');
+          await expect(healthTab).toHaveAttribute('aria-current', 'page');
+          await waitForDocument();
           historyPhase = 'back-to-support';
           await traverseHistory('back', '/en/services', 'public-video', 'main[data-support-programs-only]');
           await expect(cspPage).toHaveURL(origin + '/en/services');
           await waitForDocument();
+          if (engine === 'webkit' && readiness === 'rapid-history') {
+            // Back already reached the Services URL, but it may still be
+            // rendered by the outgoing router while its mandatory document
+            // replacement is pending. Do not issue the next native Back on
+            // that document. This does not wait for Next hydration.
+            await expect.poll(async () => {
+              try {
+                return await cspPage.evaluate(target =>
+                  location.href === target &&
+                  document.readyState !== 'loading' &&
+                  document.body?.dataset.cspClass === 'public-video' &&
+                  window.__hhOwnsHistoryEntry?.() === true,
+                  origin + '/en/services');
+              } catch (error) {
+                if (/Execution context was destroyed, most likely because of a navigation/.test(String(error?.message))) return false;
+                throw error;
+              }
+            }, { timeout: 20000, message: 'WebKit must finish owning the restored Services entry before the next Back' }).toBe(true);
+          }
           historyPhase = 'back-to-public-home';
-          await traverseHistory('back', '/en/my-coach', 'public-video', 'main[data-my-coach-catalog]');
+          await traverseHistory('back', '/en/my-coach', 'coach-practice-media', 'main[data-my-coach-catalog]');
           await assertCspPublicHome(cspPage);
           await waitForDocument();
           historyPhase = 'back-to-private';
@@ -1140,12 +1171,16 @@ async function exercise(engine, browserType, width) {
           await expect(restoredDiscoveryBottom.locator('[data-unified-dock-item="profile"]')).toHaveAttribute('href', '/en/my-page');
           await expect(cspPage.locator('.mobile-bottom-navigation')).toHaveCount(0);
           historyPhase = 'forward-to-public-home';
-          await traverseHistory('forward', '/en/my-coach', 'public-video', 'main[data-my-coach-catalog]');
+          await traverseHistory('forward', '/en/my-coach', 'coach-practice-media', 'main[data-my-coach-catalog]');
           await assertCspPublicHome(cspPage);
           await waitForDocument();
           historyPhase = 'forward-to-support';
           await traverseHistory('forward', '/en/services', 'public-video', 'main[data-support-programs-only]');
           await expect(cspPage).toHaveURL(origin + '/en/services');
+          await waitForDocument();
+          historyPhase = 'forward-to-health-track';
+          await traverseHistory('forward', healthPath, 'public-video', '[data-alchemy-track="wu-xing"]');
+          await expect(healthTab).toHaveAttribute('aria-current', 'page');
           await waitForDocument();
           historyPhase = 'forward-to-resource-service';
           await traverseHistory('forward', '/en/services/alchemy-of-soul', 'public-video', 'main[data-core-service-detail="alchemy"][data-alchemy-soul-landing]');
@@ -1175,7 +1210,13 @@ async function exercise(engine, browserType, width) {
             } catch { /* Diagnostic storage must not affect navigation. */ }
           });
           lifecycleTrace = await cspPage.evaluate(() => JSON.parse(sessionStorage.getItem('__cspLifecycleTrace') || '[]'));
-          assert.deepEqual(lifecycleTrace.filter(event => ['window-error', 'unhandled-rejection'].includes(event.type)), [], 'No uncaught browser errors during CSP navigation');
+          const unexplainedWindowErrors = lifecycleTrace.filter(event => {
+            if (!['window-error', 'unhandled-rejection'].includes(event.type)) return false;
+            const evidence = classifyRetiredLayoutChunk(event, { engine, readiness, origin, lifecycle: lifecycleTrace, failedRequests });
+            if (evidence) navigationCancellations.push(evidence);
+            return !evidence;
+          });
+          assert.deepEqual(unexplainedWindowErrors, [], 'No unexplained uncaught browser errors during CSP navigation');
           const evidenceFetches = await cspPage.evaluate(() => JSON.parse(sessionStorage.getItem('__cspRequestTelemetry') || '[]'));
           const unexpectedErrors = cspErrors.filter(error => {
             const attribution = classifyCspNavigationCancellation(error, { engine, readiness, origin, lifecycle: lifecycleTrace, fetchTelemetry: evidenceFetches });

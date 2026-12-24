@@ -17,7 +17,7 @@ test("Spanish Alchemy shares the ten media-led chapters in EN/RU", () => {
   for (const id of ["featured-video", "hero", "situations", "method", "report", "video", "reviews", "formats", "faq", "request"]) {
     assert.match(landing, new RegExp('data-alchemy-panel="' + id + '"'));
   }
-  for (const phrase of ["Alquimia del Alma", "Diagnóstico de la situación", "Constelación sistémica", "Hipnoterapia con imágenes", "Psicohomeopatía opcional"]) {
+  for (const phrase of ["Alquimia del Alma", "Alquimia interior", "Origen de la reacción", "Una parte de ti", "Apoyo", "Integración", "Transformación"]) {
     assert.ok(landing.includes(phrase), phrase);
   }
   assert.match(landing, /getServiceVideoMedia\("alchemy", locale\)/);

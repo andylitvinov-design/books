@@ -578,7 +578,13 @@ test('private tension is outside dialogue/protocol and Deep Rest may rate before
  const {liveRelaxRatingWindow,isAttunedRelaxRatingRelease}=await import('../lib/coaching/express-relax-private-rating.mjs')
  const {GUIDED_IMMERSION_RELEASE}=await import('../lib/coaching/express-relax-guided-immersion.mjs')
  assert.ok(panel.includes('const liveRating=mini&&running?liveRelaxRatingWindow(spec,sampleProtocol,matchedStageId,assessment):null'))
- assert.match(panel.slice(transcriptStart),/\{liveRating&&<ExpressRelaxTension[^>]*beforeOpen=\{liveRating==='before'\} afterOpen=\{liveRating==='after'\} finished=\{false\}/)
+ const liveRenderer=panel.slice(panel.indexOf('const renderLiveRating='),panel.indexOf('const renderChatTurn='))
+ assert.match(liveRenderer,/liveRating\?<ExpressRelaxTension[^]*?beforeOpen=\{liveRating==='before'\} afterOpen=\{liveRating==='after'\} finished=\{false\}/)
+ const portraitOpen=panel.indexOf('<CoachCallPortrait')
+ const portraitClose=panel.indexOf('</CoachCallPortrait>')
+ assert.ok(portraitOpen>=0&&portraitClose>portraitOpen&&portraitClose<transcriptStart)
+ assert.match(panel.slice(portraitOpen,portraitClose),/liveRating&&!chatOpen&&[^\n]+renderLiveRating\('portrait',true\)/)
+ assert.doesNotMatch(panel.slice(portraitClose),/renderLiveRating\(/)
  const deepSpec={releaseId:DEEP_REST_RELEASE,coachId:'mira'}
  const guided={releaseId:GUIDED_IMMERSION_RELEASE,coachId:'mira',locale:'ru'}
  const shot={...guided,id:'window'}
@@ -809,7 +815,7 @@ test('every owner-native format reserves setup/recovery margin without increasin
  assert.match(panel,/r\.attemptClock\.exhausted\(performance\.now\(\)\)/)
 })
 
-test('fresh Express locks the same five-minute clock, voice, prompt and socket for every admitted RU/EN coach',async()=>{
+test('fresh Express locks the same eight-minute clock, voice, prompt and socket for every admitted RU/EN coach',async()=>{
  const {FRESH_EXPRESS_SCENARIO_RELEASE:scenarioReleaseId,resolveExpressScenarioRelease}=await import('../lib/coaching/express-scenario-releases.mjs')
  const {GUIDED_IMMERSION_EXISTING_COURSE_IDS,GUIDED_IMMERSION_RELEASE}=await import('../lib/coaching/express-relax-guided-immersion.mjs')
  const {lockedCoachSessionVoice}=await import('../lib/coaching/gemini-voice-catalog.mjs')
@@ -823,10 +829,10 @@ test('fresh Express locks the same five-minute clock, voice, prompt and socket f
   assert.equal(spec.releaseId,scenarioReleaseId)
   assert.equal(spec.version,release.protocolEdition+'-'+personaId)
   assert.equal(spec.protocolSessionId,'express_relax_'+personaId)
-  assert.equal(spec.voicePlan.durationSeconds,300)
-  assert.equal(geminiOwnerPracticeWindow(program,courseSessionId,personaId,scenarioReleaseId),300)
+  assert.equal(spec.voicePlan.durationSeconds,480)
+  assert.equal(geminiOwnerPracticeWindow(program,courseSessionId,personaId,scenarioReleaseId),480)
   const transportSeconds=geminiOwnerTransportWindow(program,courseSessionId,personaId,scenarioReleaseId)
-  assert.equal(transportSeconds,390)
+  assert.equal(transportSeconds,570)
   const expiresAtMs=now+transportSeconds*1000
   let calls=0,locked
   const fetcher=async(_url,options)=>{
@@ -842,13 +848,15 @@ test('fresh Express locks the same five-minute clock, voice, prompt and socket f
   assert.equal(calls,1)
   assert.equal(token.voiceName,lockedCoachSessionVoice(personaId,locale))
   assert.equal(token.scenarioReleaseId,scenarioReleaseId)
-  assert.equal(token.sessionSeconds,300)
-  assert.equal(token.transportSeconds,390)
+  assert.equal(token.sessionSeconds,480)
+  assert.equal(token.transportSeconds,570)
   assert.deepEqual(locked.tools,[])
   assert.deepEqual(locked.contextWindowCompression,{slidingWindow:{}})
   const prompt=locked.systemInstruction.parts[0].text
   assert.match(prompt,/FIVE VERIFIED OPENING CHECKPOINTS/)
-  assert.match(prompt,/APPLICATION-TIMED RELAX/)
+  assert.match(prompt,/LIVE RELAX\. Reply immediately in ordinary conversation without waiting for the application/)
+  assert.match(prompt,/Only application cues authorize private rating prompts, exercise fragments and closure/)
+  assert.doesNotMatch(prompt,/Hold until that cue|Listen until that cue|The application authorizes the next spoken turn/)
   assert.doesNotMatch(prompt,/STANDALONE ANTI-STRESS MINI|RELAX CHAT DELIVERY|Never wait for a Director cue|without waiting for a Director, tool or new app cue/)
   for(const handle of [null,'fixture-resume']){
    const {setup}=geminiOwnerPracticeSetup(token.model,token.voiceName,locale,program,courseSessionId,handle,null,personaId,null,null,token.scenarioReleaseId)
@@ -864,10 +872,20 @@ test('guided release cannot expand other scopes, skip admission or change Caesar
  const {ATTUNED_DEPTH_RELEASE}=await import('../lib/coaching/express-relax-attuned-depth.mjs')
  const program='anti-stress',courseSessionId='anti_stress_mini',now=Date.now()
  const entry={type:'hh_anti_stress_native_enter',accountId:'owner',adult:true,nonpersonalOnly:true,voiceConsent:true,personaId:'caesar',locale:'ru',courseSessionId,scenarioReleaseId}
- for(const patch of [{scenarioReleaseId:ACTIVE_EXPRESS_SCENARIO_RELEASE},{scenarioReleaseId:ATTUNED_DEPTH_RELEASE},{locale:'es'},{voiceConsent:false},{nonpersonalOnly:false},{adult:false},{courseSessionId:'anti_stress_ground'},{accountId:'other'},{personaId:'dion'},{personaId:'cleopatra'},{personaId:'carmen'},{personaId:'diana'},{personaId:'unknown'}]){
+ for(const patch of [{scenarioReleaseId:ACTIVE_EXPRESS_SCENARIO_RELEASE},{scenarioReleaseId:ATTUNED_DEPTH_RELEASE},{locale:'es'},{voiceConsent:false},{nonpersonalOnly:false},{adult:false},{courseSessionId:'anti_stress_ground'},{accountId:'other'},{personaId:'diana'},{personaId:'unknown'}]){
   assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...entry,...patch}),'owner',program))
  }
- for(const persona of ['dion','carmen','diana','cleopatra','unknown'])assert.throws(()=>geminiOwnerPracticeWindow(program,courseSessionId,persona,scenarioReleaseId))
+ for(const persona of ['diana','unknown'])assert.throws(()=>geminiOwnerPracticeWindow(program,courseSessionId,persona,scenarioReleaseId))
+ for(const personaId of ['dion','cleopatra','carmen']){
+  for(const locale of ['ru','en']){
+   const fresh={...entry,personaId,locale}
+   assert.equal(readAntiStressNativeEntry(JSON.stringify(fresh),'owner',program).personaId,personaId)
+   for(const patch of [{locale:'es'},{voiceConsent:false},{scenarioReleaseId:ACTIVE_EXPRESS_SCENARIO_RELEASE},{scenarioReleaseId:ATTUNED_DEPTH_RELEASE},{courseSessionId:'anti_stress_ground'}]){
+    assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...fresh,...patch}),'owner',program))
+   }
+  }
+  assert.equal(geminiOwnerPracticeWindow(program,courseSessionId,personaId,scenarioReleaseId),480)
+ }
  assert.throws(()=>geminiOwnerPracticeWindow(program,'anti_stress_ground','caesar',scenarioReleaseId))
  for(const legacy of [undefined,CAESAR_MINI_PROTOCOL.version]){
   const selection=readAntiStressNativeEntry(JSON.stringify({...entry,scenarioReleaseId:legacy}),'owner',program)
@@ -878,7 +896,7 @@ test('guided release cannot expand other scopes, skip admission or change Caesar
    calls++
    const locked=JSON.parse(options.body).bidiGenerateContentSetup
    assert.equal(locked.contextWindowCompression,undefined)
-   assert.doesNotMatch(locked.systemInstruction.parts[0].text,/FIVE VERIFIED OPENING CHECKPOINTS|APPLICATION-TIMED RELAX/)
+   assert.doesNotMatch(locked.systemInstruction.parts[0].text,/FIVE VERIFIED OPENING CHECKPOINTS|APPLICATION-TIMED RELAX|LIVE RELAX\. Reply immediately/)
    return {ok:true,json:async()=>({name:credential})}
   }
   await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,now+390000,{now,fetcher,transportSeconds:390}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
@@ -1003,8 +1021,8 @@ test('staged audition route uses verified owner, exact mode and existing reserva
  assert.match(route,/verifiedCoachingQuotaOwner\(actor\)/)
  assert.match(route,/search==='\?mode=coach-audition'/)
  assert.ok(server.indexOf('if(!verifiedCoachingQuotaOwner(actor))')<server.indexOf('readStagedCoachAuditionEntry(JSON.stringify(body)'))
- assert.match(server,/if\(!stagedAudition\)\{/)
- assert.match(server,/stagedAudition\?null:issueExpressReviewGrant/)
+ assert.match(server,/if\(!audition\)\{/)
+ assert.match(server,/audition\?null:issueExpressReviewGrant/)
  assert.match(server,/await reserve\(config,actor,project,program,transportSeconds\)/)
 })
 

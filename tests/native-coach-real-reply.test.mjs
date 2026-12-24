@@ -131,3 +131,91 @@ test('delivery review observes microphone-evidenced pairs and preserves reminder
  g.reset(18000)
  assert.deepEqual(g.deliveryFeedback().flags,[])
 })
+
+test('a finalized human answer still has a bounded coach reply deadline during low residual mic input',()=>{
+ const g=new NativeCoachInputGate()
+ g.noteSentFrame(.02,64,100)
+ g.reconcileInputCompletion({inputTranscription:{text:'Stressed',finished:true}},600)
+ assert.equal(g.completionEvidence.explicitFinalInput(),'Stressed')
+ for(let now=900;now<8200;now+=300)g.noteSentFrame(.007,64,now)
+ assert.equal(g.stalledReply(8100),'recover')
+})
+
+test('only playback-bound PCM renews native reply progress; deliberate quiet remains separate',()=>{
+ const src=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.doesNotMatch(src,/if\(packet\.audio\.length&&!packet\.interrupted\)r\.inputGate\.noteReplyProgress/)
+ assert.doesNotMatch(src,/if\(human&&rawAudio\.length\)r\.inputGate\.notePhaseZeroProgress/)
+ assert.match(src,/if\(!packet\.interrupted&&!r\.parked&&!suppressed\)for\(const data of reply\.audio\)\{\s*if\(!r\.player\.append\(data\)\)throw Error\(\)\s*if\(!r\.outputMuted\)r\.inputGate\.noteReplyProgress/)
+})
+
+test('Express Relax does not re-offer Smart Start, while Smart Start hints do not require an extra screen',()=>{
+ const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+ const guide=readFileSync(new URL('../components/my-coach-smart-guide.jsx',import.meta.url),'utf8')
+ assert.match(gate,/showSmartStartTeaser=smartStartAllowed&&!smartStartSelected&&!\['express-relax','advanced-anti-stress'\]\.includes\(quickEntry\?\.id\)/)
+ assert.match(gate,/if\(quickEntry\?\.id==='express-relax'\)\{void openRelax\(trusted,true\);return\}/)
+ assert.match(guide,/showSuggestions=!hidden&&Boolean\(row\|\|quick\.length\)/)
+ assert.match(guide,/\{!message\.trim\(\)&&quick\.length>0&&<div data-coach-first-screen-suggestions>/)
+ assert.match(guide,/\{!speaking&&<p id=\{notice\} className=\{styles\.callVoiceDisclosure\}>\{w\.voiceNotice\}/)
+})
+
+import {createNativeAttunedRelaxCapture,nativeAttunedRelaxProtocolFields,nativeAttunedRelaxScenario} from '../lib/coaching/native-relax-attuned-capture.mjs'
+import {GUIDED_IMMERSION_EXISTING_COURSE_IDS,GUIDED_IMMERSION_RELEASE} from '../lib/coaching/express-relax-guided-immersion.mjs'
+
+for(const coachId of GUIDED_IMMERSION_EXISTING_COURSE_IDS)for(const locale of ['ru','en'])test('Live Relax audio precedes ASR and does not duplicate the next question '+coachId+' '+locale,()=>{
+ const spec={coachId,locale,releaseId:GUIDED_IMMERSION_RELEASE,program:'anti-stress',courseSessionId:'anti_stress_mini',protocolCourseId:'express-relax',protocolSessionId:'express_relax_'+coachId,compactExpress:true,mode:'relax-preferences'}
+ spec.fields=nativeAttunedRelaxProtocolFields(spec)
+ const c=createNativeAttunedRelaxCapture('session',spec,{attunedScope:{coachId,locale,releaseId:spec.releaseId,sessionId:'session',attemptId:'attempt',revision:1,readinessVerified:true}})
+ const {opening}=nativeAttunedRelaxScenario(spec)
+ const g=gate()
+ c.startCue()
+ for(let i=0;i<3;i++){
+  const q=opening[i],text=[q.lead,q.question].filter(Boolean).join(' ')
+  if(i){
+   voiced(g)
+   g.streamOrdinaryAudio=c.liveDialogue()
+   const first=g.filterHumanReply({modelTurn:{}},['pcm'],10)
+   assert.deepEqual(first.audio,['pcm'])
+   c.observe(first.content,10,{humanSpeech:true})
+  }
+  c.noteAudio();c.playbackStart()
+  c.observe({outputTranscription:{text}},20)
+  const answer=i===1?(locale==='en'?'stressed':'в стрессе'):(locale==='en'?'Okay.':'Окей.')
+  c.observe({turnComplete:true,...(i?{inputTranscription:{text:answer,finished:true}}:{})},30,{humanSpeech:i>0})
+  c.playbackEnd()
+  assert.equal(c.currentCheckpoint(),q.id)
+  assert.equal(c.takeContinuation(),null)
+  assert.equal(c.nextCorrection(),null)
+  assert.equal(c.canPractice(),false)
+  g.finishCoachTurn()
+ }
+ c.observe({inputTranscription:{text:locale==='en'?'Okay.':'Окей.',finished:true},turnComplete:true},40,{humanSpeech:true})
+ assert.equal(c.currentCheckpoint(),'practice_permission')
+ assert.equal(c.canPractice(),false)
+})
+
+for(const [label,suffix,quoted,accept] of [
+ ['literal','Если видна кнопка для голосового ввода, нажмите её и назовите число.',false,true],
+ ['no period','Если видна кнопка для голосового ввода, нажмите её и назовите число',false,true],
+ ['е/ё substitution','Если видна кнопка для голосового ввода, нажмите ее и назовите число.',false,true],
+ ['quoted example','Если видна кнопка для голосового ввода, нажмите ее и назовите число.',true,false],
+ ['not exact','Если видна кнопка для голосового ввода, нажмите её и назовите результат.',false,false],
+])test('rating card opens only after the valid audible prompt: '+label,()=>{
+ const coachId='max',locale='ru',releaseId=GUIDED_IMMERSION_RELEASE
+ const spec={coachId,locale,releaseId,program:'anti-stress',courseSessionId:'anti_stress_mini',protocolCourseId:'express-relax',protocolSessionId:'express_relax_max',compactExpress:true,mode:'relax-preferences'}
+ spec.fields=nativeAttunedRelaxProtocolFields(spec)
+ const c=createNativeAttunedRelaxCapture('session',spec,{attunedScope:{coachId,locale,releaseId,sessionId:'session',attemptId:'attempt',revision:1,readinessVerified:true}})
+ const {opening,choices}=nativeAttunedRelaxScenario(spec)
+ let time=0
+ const speak=text=>{c.noteAudio();c.playbackStart();c.observe({outputTranscription:{text},turnComplete:true},time+=10);c.playbackEnd()}
+ const reply=text=>c.observe({inputTranscription:{text,finished:true},turnComplete:true},time+=10,{humanSpeech:true})
+ c.startCue()
+ const answers=['в стрессе','да','да',choices.find(x=>x.id!=='rest').label]
+ for(let i=0;i<4;i++){
+  const q=opening[i];speak([q.lead,q.question].filter(Boolean).join(' '));reply(answers[i])
+ }
+ assert.equal(c.currentCheckpoint(),'baseline_tension')
+ const q=opening[4], prompt=[q.lead,q.question].filter(Boolean).join(' ')+' '+suffix
+ assert.equal(c.assessmentCheckpoint(),null)
+ speak(quoted?'«'+prompt+'»':prompt)
+ assert.equal(Boolean(c.assessmentCheckpoint()),accept)
+})
