@@ -434,7 +434,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   try{r.screenWakeLock?.release()}catch{}
   try{r.parkedAudioDrain?.finish(false)}catch{}
   r.parkedAudioDrain=null;r.practiceHoldSocket=null;r.allowMeditationLock=false
-  r.practiceMusic?.dispose();r.practiceMusic=null
+  try{r.practiceMusic?.dispose()}catch{};r.practiceMusic=null
   try{r.abort.abort()}catch{}
   clearTimeout(r.timer);clearTimeout(r.completionFarewellTimer);clearTimeout(r.pauseTimer);clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.inputCompletionTimer);clearTimeout(r.reconnectTimer);clearInterval(r.interval)
   if(r.visibilityHandler){document.removeEventListener('visibilitychange',r.visibilityHandler);window.removeEventListener('pagehide',r.visibilityHandler)}
@@ -444,8 +444,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(r.node?.port)r.node.port.onmessage=null
   if(r.node)r.node.onaudioprocess=null
   for(const node of [r.node,r.source,r.sink])try{node?.disconnect()}catch{}
-  for(const track of r.stream?.getTracks()||[])try{track.stop()}catch{}
-  r.unbindAudioRecovery?.();r.unbindAudioRecovery=null
+  try{for(const track of r.stream?.getTracks()||[])try{track.stop()}catch{}}catch{}
+  try{r.unbindAudioRecovery?.()}catch{};r.unbindAudioRecovery=null
   try{r.player?.stop()}catch{}
   try{void r.context?.close().catch(()=>{})}catch{}
   try{restoreCoachIos27LiveDuplex(navigator)}catch{}
