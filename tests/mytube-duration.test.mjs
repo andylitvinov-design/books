@@ -69,7 +69,7 @@ test("MyTube segmented format filters keep unknown-duration videos visible",()=>
 test("MyTube header language and full-width frame contract",()=>{
  const view=read("components/video-discovery.tsx");
  const css=read("components/library-feed.module.css");
- assert.match(view,/useState<string>\(variant==="mytube"\?locale:"all"\)/);
+ assert.match(view,/useState<string>\(academyVideoInitialAudioLanguage\(scopedAcademy,Boolean\(featured\),featuredAudioLanguage\)\?\?\(variant==="mytube"\?locale:"all"\)\)/);
  assert.match(view,/language!=="all"&&item.audioLanguage!==language/);
  assert.match(view,/\["all","practices","courses","videos","masters"\]/);
  assert.match(view,/data-mytube-header/);
