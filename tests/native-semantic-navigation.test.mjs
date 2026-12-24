@@ -492,3 +492,19 @@ test('local Phase 0 understands an explicit new-session choice without guessing 
  assert.match(shared,/data-coach-first-screen-suggestions data-coach-recovery-hints[\s\S]*?\{choiceButtons\}\{voiceChoice\}/)
  assert.match(shared,/\{!compact&&voiceChoice\}/)
 })
+
+
+test('Phase 0 prefers actual voice with an optional manual disclosure and truthful unavailable states',async()=>{
+ const {nativeResumeChoicePresentation}=await import('../lib/coaching/native-resume-voice-choice.mjs')
+ for(const phase of ['connecting','listening','speaking','thinking','reconnecting']){
+  assert.deepEqual(nativeResumeChoicePresentation({phase,micReady:true}),{hint:'voice',manualOpen:false})
+  assert.deepEqual(nativeResumeChoicePresentation({phase}),{hint:'waiting',manualOpen:false})
+ }
+ for(const [input,hint] of [[{requiresEditionChoice:true,phase:'listening',micReady:true},'edition'],[{phase:'idle'},'manual'],[{phase:'error'},'manual'],[{phase:'paused'},'paused'],[{phase:'listening',micMuted:true},'muted'],[{phase:'listening',outputMuted:true},'muted'],[{phase:'listening',stalled:true,micReady:true},'stalled']])assert.deepEqual(nativeResumeChoicePresentation(input),{hint,manualOpen:true})
+ const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.match(host,/nativeResumeChoicePresentation\(\{requiresEditionChoice:choice.requiresEditionChoice,phase,micReady,micMuted,outputMuted,stalled:active.current\?\.phaseZeroStallNotified===true\}\)/)
+ assert.match(host,/<details[^>]+data-native-manual-resume-choice open=\{recoveryPresentation.manualOpen\}>[\s\S]*?<summary>\{hintCopy.options\}<\/summary>[\s\S]*?data-express-resume-continue disabled=\{choice.remaining===0\|\|ongoing&&!micReady\}[\s\S]*?chooseRecoveryManually\(e,'continue'\)[\s\S]*?data-express-resume-restart disabled=\{ongoing&&!micReady\}[\s\S]*?chooseRecoveryManually\(e,'restart'\)/)
+ const css=readFileSync(new URL('../components/my-coach-greeting-gate.module.css',import.meta.url),'utf8')
+ assert.match(css,/\.phaseZeroManualChoice summary\{min-height:44px/)
+ assert.match(css,/\.nativeRehearsal \.phaseZeroManualChoice button\{[\s\S]*?min-height:44px/)
+})
