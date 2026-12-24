@@ -206,19 +206,30 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const shouldPlay=requestPoster&&supported&&hasVideo&&motionAllowed&&(sessionContext||inViewport)&&pageVisible&&
     (!deferPassiveHero||publicHeroPaintReady)&&
     (isModuleMotion?Boolean(src):presentationActive?Boolean(opening||presentation):sessionContext?Boolean(released||reserveActive):(!protectedHold&&(isGenie||Boolean(src))))
+  const modulePlaybackRetry=isModuleMotion?phaseState+':'+Boolean(pilotActivated):null
   useEffect(()=>{
     if(!isModuleMotion&&(presentationActive||sessionContext))return
     const video=videoRef.current
     if(!video)return
     if(!shouldPlay){video.pause();setVideoReady(false);return}
+    // A phase or explicit activation can retry a paused module video, without
+    // restarting an already playing clip or ignoring hidden/reduced-motion state.
+    if(isModuleMotion&&!video.paused)return
+    let obsolete=false
     const attempt=video.play()
-    if(attempt?.catch)void attempt.catch(()=>{
-      if(videoRef.current!==video)return
+    if(attempt?.catch)void attempt.catch(error=>{
+      if(obsolete||videoRef.current!==video)return
+      if(isModuleMotion&&['NotAllowedError','AbortError'].includes(error?.name)){
+        // Browser autoplay/interrupt rejection is not a missing media asset.
+        if(video.paused)setVideoReady(false)
+        return
+      }
       setVideoReady(false)
       if((isModuleMotion||!presentationActive)&&src)setFailedLegacy(previous=>previous.includes(src)?previous:[...previous,src])
       if(isModuleMotion&&src===moduleMotion.opening)setOpeningDone(personaId)
     })
-  },[shouldPlay,src,presentationActive,sessionContext,isModuleMotion,personaId])
+    return()=>{obsolete=true}
+  },[shouldPlay,src,presentationActive,sessionContext,isModuleMotion,personaId,modulePlaybackRetry])
   const finishPresentationOpening=useCallback(()=>setOpeningDone(personaId),[personaId])
   const finishPresentationReturn=useCallback(()=>setReturnDone(personaId),[personaId])
   if(!supported)return null
