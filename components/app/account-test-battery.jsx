@@ -116,13 +116,7 @@ function planRows(plan, data, locale) {
     }
   }).filter(Boolean)
 }
-export function AccountTestBattery(props) {
-  const params = useSearchParams()
-  const key = params.get('beCbi')
-  if (params.has('beCbi')) return <BusinessCbiAccountEntry key={props.data.account?.id+':'+props.locale+':'+key} data={props.data} locale={props.locale} testKey={key}/>
-  return <AccountTestBatteryDefault {...props}/>
-}
-function BusinessCbiAccountEntry({data,locale,testKey}) {
+export function BusinessCbiAccountEntry({data,locale,testKey}) {
   const router = useRouter(), mounted = useRef(false), lock = useRef(false), operation = useRef(null)
   const [busy,setBusy]=useState(false), [error,setError]=useState(false)
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[])
@@ -149,7 +143,7 @@ function BusinessCbiAccountEntry({data,locale,testKey}) {
     <p><Link href={'/'+locale+'/app/tests'} prefetch={false}>Все личные тесты</Link></p>
   </section>
 }
-function AccountTestBatteryDefault({ data, locale, requestedPlanId, recommendedKey = null, initialStatusFilter = null, reload }) {
+export function AccountTestBattery({ data, locale, requestedPlanId, recommendedKey = null, initialStatusFilter = null, reload }) {
   const c = COPY[locale] || COPY.en
   const router = useRouter()
   const searchParams = useSearchParams()
