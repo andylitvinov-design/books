@@ -118,6 +118,7 @@ export { appFetch }
 // (courses, tests, practice, and personal reports) on the first visit.
 const PsiMonitoring = dynamic(() => import('@/components/app/psi-monitoring'))
 const AccountTestBattery = dynamic(() => import('@/components/app/account-test-battery').then(module => module.AccountTestBattery))
+const BusinessCbiAccountEntry = dynamic(() => import('@/components/app/account-test-battery').then(module => module.BusinessCbiAccountEntry))
 const ProfileDomains = dynamic(() => import('@/components/app/profile-domains').then(module => module.ProfileDomains))
 const CabinetJourney = dynamic(() => import('@/components/app/cabinet-journey'))
 const SupportGoalCabinet = dynamic(() => import('@/components/app/support-goal-cabinet'), { ssr: false })
@@ -1036,11 +1037,14 @@ export default function AppWorkspace({ locale, path = [] }) {
                       />
                     </details>
                   )}
-                  <AccountTestBattery key={data.account.id + ':' + (searchParams.get('courseId') || '')} data={data} locale={locale}
-                    requestedPlanId={searchParams.get('plan')}
-                    recommendedKey={searchParams.get('suggest')}
-                    initialStatusFilter={searchParams.get('filter')}
-                    reload={load} />
+                  {searchParams.has('beCbi')
+                    ? <BusinessCbiAccountEntry key={data.account.id+':'+locale+':'+searchParams.get('beCbi')} data={data} locale={locale} testKey={searchParams.get('beCbi')}/>
+                    : <AccountTestBattery key={data.account.id + ':' + (searchParams.get('courseId') || '')} data={data} locale={locale}
+                        requestedPlanId={searchParams.get('plan')}
+                        recommendedKey={searchParams.get('suggest')}
+                        initialStatusFilter={searchParams.get('filter')}
+                        reload={load} />}
+
                 </>
           )}
           {page === 'runs' && (
