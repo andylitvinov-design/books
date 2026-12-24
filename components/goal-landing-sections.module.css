@@ -72,3 +72,14 @@
 .overview[data-goal-landing-tradition] .screen h2{font-size:clamp(24px,6.1vw,36px)!important}
 .overview[data-goal-landing-tradition] .screen{scroll-margin-top:96px}
 .overview[data-goal-landing-tradition] .includes p{color:var(--goal-ink)!important;font:500 15px/1.45 system-ui,sans-serif!important;margin:6px 0 0!important;overflow-wrap:anywhere}
+
+/* Personal Goal tradition photo galleries: each deity is visible, never cropped away. */
+.channelPhotos{display:grid;grid-template-columns:repeat(var(--channel-columns,1),minmax(0,1fr));gap:6px;padding:10px 10px 0;min-width:0}
+.channelPhotos[data-photo-count="2"]{--channel-columns:2}
+.channelFigure{display:flex;flex-direction:column;min-width:0;margin:0;gap:5px}
+.channelFigure img{display:block;width:100%;height:clamp(180px,36svh,300px);object-fit:contain;background:#191e1b;border:1px solid var(--goal-border);border-radius:12px;box-sizing:border-box}
+.channelFigure figcaption{min-width:0;text-align:center;overflow-wrap:anywhere;color:var(--goal-ink);font:600 13px/1.3 system-ui,sans-serif}
+.channelFigure figcaption strong,.channelFigure figcaption small{display:block}
+.channelFigure figcaption small{font:400 10px/1.35 system-ui,sans-serif;color:var(--goal-ink)}
+.channelFigure figcaption a{color:inherit!important;text-decoration:underline;text-underline-offset:2px}
+@media(max-width:374px){.channelPhotos{padding:7px 7px 0;gap:5px}.channelFigure img{height:clamp(160px,32svh,240px)}}

@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { Compass, GraduationCap, Gem, PlayCircle } from "lucide-react";
+import { Compass, GraduationCap, Sparkles, PlayCircle } from "lucide-react";
 import type { PublicLocale } from "@/lib/public-locales";
 import { academyGroups, academyHref, type AcademyGroup, type AcademySelection } from "@/lib/academy-navigation.mjs";
 import styles from "./shamanica-mobile.module.css";
 
-const icons = { diagnostics: Compass, study: GraduationCap, artifacts: Gem, myvideo: PlayCircle };
+const icons = { diagnostics: Compass, study: GraduationCap, mysteries: Sparkles, myvideo: PlayCircle };
 const labels = {
   en: { primary: "Academy sections", secondary: "Academy subsections" },
   ru: { primary: "Разделы Академии", secondary: "Подразделы Академии" },
@@ -24,7 +24,7 @@ export function AcademyNavigation({ locale, selection }: { locale: PublicLocale;
         </Link>;
       })}
     </nav>
-    {!!active?.children.length && <nav className={styles.academySecondary} style={{gridTemplateColumns:"repeat("+active.children.length+",minmax(0,1fr))"}} aria-label={labels[locale].secondary}>
+    {!!active?.children.length && <nav className={styles.academySecondary} style={{gridTemplateColumns:"repeat("+Math.min(active.children.length,4)+",minmax(0,1fr))"}} aria-label={labels[locale].secondary}>
       {active.children.map(child => <Link key={child.id} href={academyHref(locale,child.id)} prefetch={false}
         aria-current={selection.child===child.id?"page":undefined} data-academy-secondary={child.id}
         data-reiki-program-tab={child.id==="free"||child.id==="master"||child.id==="pro"?child.id:undefined}>

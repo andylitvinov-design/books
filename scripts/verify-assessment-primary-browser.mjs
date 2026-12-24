@@ -12,7 +12,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 
 const work = fileURLToPath(new URL('../', import.meta.url))
 const req = createRequire(import.meta.url)
@@ -53,12 +53,13 @@ const stubs = addVirtual('stubs', `const React=require('react');
 exports.FreeCourseBanner=({locale})=>React.createElement('aside',{'data-synthetic-banner':true},locale==='ru'?'Учебный блок':'Learning block');
 exports.ScoreGauge=({dimension})=>React.createElement('span',{'data-synthetic-gauge':true},dimension?.value);
 exports.ScoreTrend=()=>null;
+exports.MotivatorMind=()=>null;
 exports.getTestScaleGuide=()=>({scales:[]});
 exports.gaugeModel=()=>null;`, { react });
 const css = addVirtual('css', "module.exports={default:new Proxy({},{get:(_,key)=>key})}");
 addVirtual('component', transpile('components/app/compact-assessment-report.jsx'), {
   react, 'react/jsx-runtime': jsxRuntime,
-  './free-course-banner': stubs, './assessment-gauge': stubs,
+  './free-course-banner': stubs, './motivator-mind': stubs, './assessment-gauge': stubs,
   '@/lib/assessments/scale-guides': stubs, '@/lib/assessments/dashboard-gauges': stubs,
   '@/lib/assessments/result-overview': overview,
   '@/lib/assessments/assessment-evidence-status': evidenceStatus,
@@ -80,24 +81,34 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 const fixture = path.join(evidenceDirectory,'react-browser-fixture.html');
 fs.writeFileSync(fixture,html);
 let browser, page
-const fixtureUrl = pathToFileURL(fixture).href
+const fixtureUrl = 'http://127.0.0.1:3100/isolated-assessment-report-fixture.html'
 ;(async()=>{
- browser=await browserType.launch({headless:true});
+ browser=await browserType.launch({headless:true,executablePath:process.env.HH_TEST_BROWSER_EXECUTABLE || undefined});
  const context=await browser.newContext({viewport:{width:390,height:844}});
  const unexpectedRequests=[]; const consoleErrors=[];
- await context.route('**/*',route=>{const url=route.request().url();if(url!==fixtureUrl){unexpectedRequests.push(url);return route.abort()}return route.continue()});
+ await context.route('**/*',route=>{const url=route.request().url();if(url!==fixtureUrl){unexpectedRequests.push(url);return route.abort()}return route.fulfill({contentType:'text/html; charset=utf-8',body:html})});
  page=await context.newPage();page.on('pageerror',e=>consoleErrors.push(e.message));page.on('console',m=>{if(m.type()==='error')consoleErrors.push(m.text())});
- await page.goto(fixtureUrl);await page.waitForFunction(()=>window.acceptance);
+ await page.goto(fixtureUrl);
+ if (consoleErrors.length) throw new Error('Synthetic report failed to boot: '+consoleErrors.join(' | '));
+ await page.waitForFunction(()=>window.acceptance);
  const result=await page.evaluate(()=>{
    const checks=[];
    function check(name,condition,actual){checks.push({name,passed:Boolean(condition),actual});if(!condition)throw new Error(name+': '+JSON.stringify(actual))}
    const active=()=>document.querySelector('[data-active-scale]')?.getAttribute('data-active-scale');
    const selectedSource=()=>document.querySelector('[data-assessment-methodology] a')?.getAttribute('href');
    function content(props,index,label){
-     const section=props.report.sections[index],panel=document.querySelector('[data-active-scale]'),primary=panel.querySelectorAll('[data-primary-support]'),details=panel.querySelector('details');
+     const section=props.report.sections[index],panel=document.querySelector('[data-active-scale]'),primary=panel.querySelectorAll('[data-primary-support]'),details=panel.querySelector('details.details');
      const expected=section.recommendedReview?section.followUp:section.primarySupport;
      check(label+' one primary',primary.length===1,primary.length);
-     check(label+' primary visible outside disclosure',primary[0].textContent===expected&&!primary[0].closest('details')&&primary[0].getClientRects().length>0&&getComputedStyle(primary[0]).visibility!=='hidden',primary[0].textContent);
+     check(label+' exact primary text',primary[0].textContent===expected,primary[0].textContent);
+     const disclosure=primary[0].closest('details');
+     if(section.recommendedReview){
+       check(label+' professional advice is visible without disclosure',!disclosure&&primary[0].getClientRects().length>0);
+     }else{
+       check(label+' routine advice uses its own disclosure',disclosure&&disclosure!==details);
+       if(!disclosure.open)disclosure.querySelector('summary').click();
+       check(label+' routine advice is visible on request',disclosure.open&&primary[0].getClientRects().length>0);
+     }
      check(label+' exact primary not repeated',!details.textContent.includes(expected),details.textContent);
      check(label+' original guidance retained',section.steps.every(step=>panel.textContent.includes(step))&&panel.textContent.includes(section.meaning)&&panel.textContent.includes(section.followUp));
      check(label+' source at final methodology once',selectedSource()===section.source&&document.querySelectorAll('a[href="'+section.source+'"]').length===1,selectedSource());
@@ -120,7 +131,7 @@ const fixtureUrl = pathToFileURL(fixture).href
      }
      const review=acceptance.propsFor('review-'+locale,locale,false,true);acceptance.render(review);check(locale+' professional review precedence',active()==='scale-0',active());content(review,0,locale+' review');
      const guest=acceptance.propsFor('A',locale,true);acceptance.render(guest);acceptance.click('scale-2');acceptance.render(structuredClone(guest));check(locale+' guest clone retains choice',active()==='scale-2',active());
-     check(locale+' correct localized heading',document.querySelector('[data-primary-support]').previousElementSibling.textContent===(locale==='ru'?'Поддержка в вашем темпе':'Support at your own pace'));
+     check(locale+' correct localized heading',document.querySelector('[data-primary-support]').previousElementSibling.textContent===(locale==='ru'?'Рекомендации для развития':'Recommendations for development'));
      const rejected=acceptance.propsFor('unverified-'+locale,locale);rejected.report.verified=false;rejected.report.intro='Unverified synthetic result';
      rejected.report.sections=rejected.report.sections.map(section=>({...section,bandBasis:'unavailable',steps:[],primarySupport:null}));acceptance.render(rejected);
      check(locale+' unverified report has no primary',document.querySelectorAll('[data-primary-support]').length===0);
@@ -132,7 +143,7 @@ const fixtureUrl = pathToFileURL(fixture).href
  for(const locale of ['en','ru']){
    await page.evaluate(locale=>{acceptance.render(acceptance.propsFor('screenshot-'+locale,locale));document.documentElement.lang=locale},locale);
    await page.screenshot({path:path.join(evidenceDirectory,'react-browser-'+locale+'-390.png'),fullPage:true});
-   await page.locator('[data-active-scale] details summary').focus();await page.keyboard.press('Enter');
+   await page.locator('[data-active-scale] details.details > summary').focus();await page.keyboard.press('Enter');
    const footer=page.locator('[data-assessment-methodology]'),summary=footer.locator('summary');
    if(await footer.getAttribute('open')!==null){await summary.focus();await page.keyboard.press('Enter')}
    await summary.focus();await page.keyboard.press('Enter');

@@ -1310,13 +1310,17 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  assert.ok(button)
  assert.match(button,/onClick=\{event=>startQuickFormat\(event\.nativeEvent\.isTrusted\)\}/)
  assert.match(button,/aria-describedby=\{!smartStartSelected&&!separateEntry&&nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.doesNotMatch(source,/hh-profile-smart-start-voice/)
  assert.match(source,/quickLanding&&nativeOwner&&!smartStartSelected&&!separateEntry&&!disclosedModuleId&&<details[^>]*><summary id="hh-profile-live-voice-notice"/)
+ const smartStart=await readFile(new URL('../components/my-coach-smart-start.jsx',import.meta.url),'utf8')
+ assert.match(smartStart,/<small id=\{heading\+'-voice'\}>\{voiceStartNotice\}<\/small>/)
+ assert.match(smartStart,/data-smart-start-voice-confirm aria-describedby=\{heading\+'-voice'\}/)
  const dispatcher=source.split(' function startQuickFormat(trusted){')[1]?.split(' const quickCourseChooser=')[0]
  assert.ok(dispatcher)
  const calls=[]
  const session={id:'goal_result'}
  const launch=(trusted,quickSession,quickHref='/chosen',quickEntry=null,blocked={})=>runInNewContext('(function(trusted){'+dispatcher+')(trusted)',{
-  trusted,quickSession,quickHref,quickEntry,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+  trusted,quickVoiceModule:quickSession,guidedSelected:quickEntry?.execution==='local-authored-guidance',quickHref,quickEntry,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
   entryRecoveryVisible:false,nativeOwnerPending:false,accountSaving:false,accountId:null,launchIntent:{kind:'session'},mainEntry:null,...blocked,
   openSmartStart:click=>calls.push(['smart-start',click]),
   openRelax:(click,direct)=>calls.push(['relax',click,direct]),

@@ -13,10 +13,10 @@ test('12 arts, 36 localized source editions and 360 distinctively authored fragm
    assert.equal(p.beats.length,10);
    assert.ok(Object.isFrozen(p)&&Object.isFrozen(p.beats)&&p.beats.every(Object.isFrozen));
    assert.ok(p.permission.endsWith('?')&&p.focusQuestion.endsWith('?'));
-   assert.ok(p.beats.every(b=>!b.text.includes('?')&&b.quietAfterMs>=2000&&b.maxQuietAfterMs<=8000));
+   assert.ok(p.beats.every(b=>!b.text.includes('?')&&b.quietAfterMs>=2000&&b.maxQuietAfterMs<=10000));
    assert.deepEqual(p.beats.map(b=>b.id),[1,2,3,4,5,6,7,8,9,10]);
-   assert.equal(p.requiresBodyAssessment,p.id==='dion');
-   assert.equal(p.beats.some(b=>b.text.includes('{')),p.id==='dion');
+   assert.equal(p.requiresBodyAssessment,p.id==='dion'&&locale==='es');
+   assert.equal(p.beats.some(b=>b.text.includes('{')),p.id==='dion'&&locale==='es');
   }
  }
  assert.equal(guidedImmersionPractice('unknown','ru'),null);
@@ -27,12 +27,16 @@ test('method corrections and held scopes remain explicit',()=>{
  assert.equal(guidedImmersionPractice('harry','ru').method,'carefree-companionship');
  assert.equal(guidedImmersionPractice('genie','ru').method,'sensory-oasis-immersion');
  assert.equal(guidedImmersionPractice('alex','ru').method,'guided-mental-unloading');
- for(const id of ['carmen','cleopatra','diana'])assert.equal(guidedImmersionPractice(id,'ru').status,'admission-held');
- assert.equal(guidedImmersionPractice('dion','ru').status,'editorial-concept');
+ for(const id of ['carmen','cleopatra','dion'])for(const locale of ['ru','en'])
+  assert.equal(guidedImmersionPractice(id,locale).status,'course');
+ for(const locale of ['ru','en','es'])assert.equal(guidedImmersionPractice('diana',locale).status,'admission-held');
+ for(const id of ['carmen','cleopatra'])assert.equal(guidedImmersionPractice(id,'es').status,'admission-held');
+ assert.equal(guidedImmersionPractice('dion','es').status,'editorial-concept');
+ for(const locale of ['ru','en'])assert.equal(guidedImmersionPractice('dion',locale).method,'passive-rest');
  assert.equal(guidedImmersionPractice('caesar','ru').status,'course');
- assert.deepEqual(guidedImmersionPractice('dion','ru').beats.filter(b=>b.text.startsWith('{')).map(b=>b.text),['{verifiedSupport}','{verifiedTarget}']);
- assert.equal(GUIDED_IMMERSION_PACING.durationSeconds,300);
- assert.equal(GUIDED_IMMERSION_PACING.minPracticeSeconds,120);
+ assert.deepEqual(guidedImmersionPractice('dion','es').beats.filter(b=>b.text.startsWith('{')).map(b=>b.text),['{verifiedSupport}','{verifiedTarget}']);
+ assert.equal(GUIDED_IMMERSION_PACING.durationSeconds,480);
+ assert.equal(GUIDED_IMMERSION_PACING.minPracticeSeconds,205);
  assert.equal(GUIDED_IMMERSION_PACING.closingReserveSeconds,55);
 });
 
@@ -47,5 +51,6 @@ test('Caesar shares the candidate protocol but legacy Mini is immutable',()=>{
  assert.equal(current.lessonId,'express_relax_caesar');
  assert.equal(current.version,'hh-express-relax-preferences-v4-caesar');
  assert.equal(attunedExpressProtocolIdentity('caesar','unknown'),null);
- assert.equal(attunedExpressProtocolIdentity('carmen',GUIDED_IMMERSION_RELEASE),null);
+ assert.equal(attunedExpressProtocolIdentity('carmen',GUIDED_IMMERSION_RELEASE).lessonId,'express_relax_carmen');
+ assert.equal(attunedExpressProtocolIdentity('diana',GUIDED_IMMERSION_RELEASE),null);
 });

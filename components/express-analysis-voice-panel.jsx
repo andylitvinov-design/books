@@ -1,11 +1,14 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
+import {flushSync} from 'react-dom'
+import {primeStandardVoiceOutput} from '@/lib/coaching/standard-voice-gesture.mjs'
 import {useGooglePageAction} from './use-google-page-action'
 import {ReikiJoinDialog} from './reiki-join-dialog'
 import MyCoachGeminiLive from './my-coach-gemini-live'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import {appFetch} from '@/lib/app/client-fetch'
+import {withExpressAnalysisLoadDeadline} from '@/lib/coaching/express-analysis-load-deadline.mjs'
 import {createAnalysisJournalSaver,recoverAnalysisJournalOutbox} from '@/lib/coaching/express-analysis-outbox.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {ANALYSIS_SESSION_ID,ANALYSIS_COACHES,newAnalysisProtocol,analysisQuestionField,analysisAnswerField,analysisReviewProblems,analysisProtocolFields,provisionalAnalysisAnswers} from '@/lib/coaching/express-analysis-voice.mjs'
@@ -13,6 +16,7 @@ import {createAnalysisRecorder,findAnalysisIntake,readReviewedAnalysisForHandoff
 import {EXPRESS_ANALYSIS_COPY,EXPRESS_ANALYSIS_REVIEW_FIELDS,expressAnalysisFieldLabel} from '@/lib/coaching/express-analysis-intake.mjs'
 import {COACHING_FIELDS} from '@/lib/coaching/intake-model.js'
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
+import {expressRelaxSessionHref} from '@/lib/coaching/express-relax-completion.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import styles from './express-analysis-voice-panel.module.css'
 
@@ -22,8 +26,8 @@ const REVIEW_RESUME={
  es:{open:'Abrir protocolo guardado',fresh:'Iniciar otra sesión',checked:'Tus respuestas ya están revisadas. Continúa con la solicitud sin repetir la conversación.',handoff:'No se pudo verificar el protocolo guardado. Reintenta o abre el registro actual.'}
 }
 const COPY={
- ru:{loading:'Проверяем голосовой канал и сохранённый протокол…',unavailable:'Защищённый голосовой диалог пока недоступен.',login:'Войдите в My Coach, чтобы сохранить личный протокол.',go:'Открыть My Coach',voice:'Я согласен на передачу речи в одобренный приватный Gemini Live для этой сессии.',store:'Я согласен сохранять распознанные реплики и ответы в моём защищённом кабинете; до подтверждения отправки они могут временно храниться зашифрованными в этом браузере.',prepare:'Подготовить голосовую сессию',resume:'Продолжить незавершённую сессию',protocol:'Протокол разговора',saved:'Протокол сохранён',saving:'Сохраняем…',failed:'Не удалось подтвердить сохранение. Голосовой диалог остановлен; повторите сохранение и не очищайте данные сайта.',retry:'Повторить сохранение',stop:'Завершить разговор и проверить ответы',fallback:'Текстовый вариант (по желанию)',review:'Проверьте и при необходимости исправьте ответы',confirm:'Подтвердить протокол и перейти к заявке',missing:'Заполните обязательные поля перед отправкой. Можно вернуться к разговору.',back:'Вернуться к разговору',client:'Вы',coach:'Коуч',unassigned:'Нераспределённый ответ',note:'Распознанные реплики сохраняются в вашем кабинете, но не отправляются Андрею автоматически. Это предварительный сбор материалов, а не медицинская диагностика.',return:'К разговору',contact:'Сохранение реплик не означает отправку заявки.'},
- en:{loading:'Checking voice access and your saved protocol…',unavailable:'Protected voice conversation is not available yet.',login:'Sign in to My Coach to save your private protocol.',go:'Open My Coach',voice:'I consent to sending my speech to the approved private Gemini Live service for this session.',store:'I consent to storing recognized turns and answers in my protected account; pending saves may be temporarily encrypted on this browser.',prepare:'Prepare voice session',resume:'Resume unfinished session',protocol:'Conversation protocol',saved:'Protocol saved',saving:'Saving…',failed:'Saving could not be confirmed. Voice is stopped; retry saving and do not clear site data.',retry:'Retry save',stop:'Finish conversation and review answers',fallback:'Text version (optional)',review:'Check and correct your answers if needed',confirm:'Confirm protocol and continue to request',missing:'Fill the required fields before sending. You can return to the conversation.',back:'Return to conversation',client:'You',coach:'Coach',unassigned:'Unassigned answer',note:'Recognized turns are stored in your account but not automatically sent to Andrey. This is preparation for a review, not a medical diagnosis.',return:'Return to conversation',contact:'Saving turns does not submit a request.'},
+ ru:{loading:'Проверяем голосовой канал и сохранённый протокол…',unavailable:'Защищённый голосовой диалог пока недоступен.',login:'Войдите в My Coach, чтобы сохранить личный протокол.',go:'Открыть My Coach',voice:'Я согласен на передачу речи в одобренный приватный Gemini Live для этой сессии.',store:'Я согласен сохранять распознанные реплики и ответы в моём защищённом кабинете; до подтверждения отправки они могут временно храниться зашифрованными в этом браузере.',prepare:'Начать голосовой диалог',resume:'Продолжить незавершённую сессию',protocol:'Протокол разговора',saved:'Протокол сохранён',saving:'Сохраняем…',failed:'Не удалось подтвердить сохранение. Голосовой диалог остановлен; повторите сохранение и не очищайте данные сайта.',retry:'Повторить сохранение',stop:'Завершить разговор и проверить ответы',fallback:'Текстовый вариант (по желанию)',review:'Проверьте и при необходимости исправьте ответы',confirm:'Подтвердить протокол и перейти к заявке',missing:'Заполните обязательные поля перед отправкой. Можно вернуться к разговору.',back:'Вернуться к разговору',client:'Вы',coach:'Коуч',unassigned:'Нераспределённый ответ',note:'Распознанные реплики сохраняются в вашем кабинете, но не отправляются Андрею автоматически. Это предварительный сбор материалов, а не медицинская диагностика.',return:'К разговору',contact:'Сохранение реплик не означает отправку заявки.'},
+ en:{loading:'Checking voice access and your saved protocol…',unavailable:'Protected voice conversation is not available yet.',login:'Sign in to My Coach to save your private protocol.',go:'Open My Coach',voice:'I consent to sending my speech to the approved private Gemini Live service for this session.',store:'I consent to storing recognized turns and answers in my protected account; pending saves may be temporarily encrypted on this browser.',prepare:'Start voice conversation',resume:'Resume unfinished session',protocol:'Conversation protocol',saved:'Protocol saved',saving:'Saving…',failed:'Saving could not be confirmed. Voice is stopped; retry saving and do not clear site data.',retry:'Retry save',stop:'Finish conversation and review answers',fallback:'Text version (optional)',review:'Check and correct your answers if needed',confirm:'Confirm protocol and continue to request',missing:'Fill the required fields before sending. You can return to the conversation.',back:'Return to conversation',client:'You',coach:'Coach',unassigned:'Unassigned answer',note:'Recognized turns are stored in your account but not automatically sent to Andrey. This is preparation for a review, not a medical diagnosis.',return:'Return to conversation',contact:'Saving turns does not submit a request.'},
  es:{loading:'Comprobando la voz y el protocolo guardado…',unavailable:'La conversación de voz protegida aún no está disponible.',login:'Inicia sesión en My Coach para guardar tu protocolo privado.',go:'Abrir My Coach',voice:'Acepto enviar mi voz a Gemini Live privado aprobado para esta sesión.',store:'Acepto guardar las intervenciones reconocidas en mi cuenta protegida; los envíos pendientes pueden guardarse cifrados temporalmente en este navegador.',prepare:'Preparar sesión de voz',resume:'Continuar sesión incompleta',protocol:'Protocolo de conversación',saved:'Protocolo guardado',saving:'Guardando…',failed:'No se pudo confirmar el guardado. Se detuvo la voz; reintenta y no borres los datos del sitio.',retry:'Reintentar guardado',stop:'Terminar y revisar respuestas',fallback:'Versión escrita (opcional)',review:'Comprueba y corrige tus respuestas',confirm:'Confirmar y continuar a la solicitud',missing:'Completa los campos obligatorios.',back:'Volver a la conversación',client:'Tú',coach:'Coach',unassigned:'Respuesta sin asignar',note:'Las intervenciones quedan en tu cuenta y no se envían automáticamente a Andrey. No es un diagnóstico médico.',return:'Volver a la conversación',contact:'Guardar no envía una solicitud.'},
 }
 
@@ -37,6 +41,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
  const coach=ANALYSIS_COACHES.includes(personaId)?personaId:null
  const voice=coach&&lockedCoachSessionVoice(coach,lang)
  const persona=coach&&getCoachPersona(coach)
+ const caesarRelaxHref=coach==='caesar'&&['ru','en'].includes(lang)?expressRelaxSessionHref(lang,coach):null
  const [loading,setLoading]=useState(true),[owner,setOwner]=useState(null),[ready,setReady]=useState(false),[restored,setRestored]=useState(null)
  const [loadError,setLoadError]=useState(false),[loadAttempt,setLoadAttempt]=useState(0),[voiceConsent,setVoiceConsent]=useState(false),[storageConsent,setStorageConsent]=useState(false)
  const [connectionEnded,setConnectionEnded]=useState(false),[elapsedSeconds,setElapsedSeconds]=useState(0)
@@ -59,33 +64,38 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
   let local=true
   async function load(){
    try{
-    const identity=await appFetch('bootstrap?view=portrait',undefined,'GET',{signal:abort.signal})
-    const id=identity.account?.id
-    if(!id)throw Error('ACCOUNT_REQUIRED')
-    if(!local)return
-    setOwner(id)
-    if(!coach)return
-    await recoverAnalysisJournalOutbox({fetcher:appFetch,accountId:id,personaId:coach,locale:lang,signal:abort.signal})
-    const previous=await findAnalysisIntake({fetcher:appFetch,accountId:id,personaId:coach,locale:lang,signal:abort.signal,attemptId})
-    if(!local)return
-    setRestored(previous)
-    if(!voice)return
-    const capability=await appFetch('my-coach/express-analysis-live',undefined,'GET',{accountId:id,signal:abort.signal})
-    if(local)setReady(capability?.schema==='HH_EXPRESS_ANALYSIS_LIVE_V1'&&capability.ready===true)
+    const result=await withExpressAnalysisLoadDeadline(async signal=>{
+     const identity=await appFetch('bootstrap?view=portrait',undefined,'GET',{signal})
+     const id=identity.account?.id
+     if(!id)throw Error('ACCOUNT_REQUIRED')
+     if(!local||signal.aborted)return null
+     setOwner(id)
+     if(!coach)return null
+     const previousRead=async()=>{
+      await recoverAnalysisJournalOutbox({fetcher:appFetch,accountId:id,personaId:coach,locale:lang,signal})
+      return findAnalysisIntake({fetcher:appFetch,accountId:id,personaId:coach,locale:lang,signal,attemptId})
+     }
+     const [previous,capability]=await Promise.all([
+      previousRead(),
+      voice?appFetch('my-coach/express-analysis-live',undefined,'GET',{accountId:id,signal}):null,
+     ])
+     return {previous,ready:capability?.schema==='HH_EXPRESS_ANALYSIS_LIVE_V1'&&capability.ready===true}
+    },{signal:abort.signal})
+    if(local&&result){setRestored(result.previous);setReady(result.ready)}
    }catch(error){if(local&&error?.status!==401)setLoadError(true)}
    finally{if(local)setLoading(false)}
   }
   void load()
   return()=>{local=false;alive.current=false;abort.abort();voiceRef.current?.stop()}
  },[coach,lang,voice,attemptId,loadAttempt])
- async function persist(){
+ async function persist(commit=fn=>fn()){
   const current=recorder.current
   if(!current)return false
   setSaveState('saving')
   try{
    const saved=await current.flush()
    if(!alive.current||recorder.current!==current)return false
-   setSnapshot(saved);setSaveState(saved.saved?'saved':'saving')
+   commit(()=>{setSnapshot(saved);setSaveState(saved.saved?'saved':'saving')})
    if(saved.saved){try{const url=new URL(window.location.href);url.searchParams.set('attempt',saved.protocol.id);window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash)}catch{/* confirmed journal write stays successful */}}
    return saved.saved
   }catch{
@@ -117,15 +127,22 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
    setAnswers(protocol.answers);setReview(true);setReviewError(false);setHandoffError(false);setSaveState('saved')
   }catch{setLoadError(true)}
  }
- async function prepare(){
-  if(busy.current||recorder.current||!owner||!ready||!voiceConsent||!storageConsent||!coach||
+ async function prepare(trusted){
+  if(trusted!==true||busy.current||recorder.current||!owner||!ready||!voice||!voiceConsent||!storageConsent||!coach||
      (attemptId!==null&&restored?.protocol.status!=='draft'))return
   busy.current=true
+  let output
   try{
-   installRecord(restored?.protocol.status==='draft'?restored:null)
-   await persist()
-  }catch{setSaveState('error')}
-  finally{busy.current=false}
+   const protocol=installRecord(restored?.protocol.status==='draft'?restored:null)
+   const scope={owner,personaId:coach,locale:lang,courseSessionId:ANALYSIS_SESSION_ID,protocolId:protocol.id}
+   // Unlock only silent output in the consented tap. No microphone or
+   // provider traffic until the exact private draft is saved.
+   output=primeStandardVoiceOutput(scope)
+   if(!await persist(flushSync)||!alive.current)return
+   // A saved draft is not proof that the live transport accepted Start.
+   if(!output||voiceRef.current?.startPreparedAnalysis(output,scope)!==true)setConnectionEnded(true)
+  }catch{if(alive.current)setSaveState('error')}
+  finally{output?.cancel();busy.current=false}
  }
  function record(turn){
   if(!recorder.current||completed.current)return false
@@ -186,7 +203,8 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
  return <section className={styles.panel} data-express-analysis-voice lang={lang}>
   <header><h2>{copy.title} · {copy.duration}</h2><p>{({ru:'Диалог с вашим коучем. После разговора вы сами решаете, отправлять ли запрос на письменный анализ.',en:'Conversation with your coach. After the dialogue, you decide whether to request a written review.',es:'Conversación con tu coach. Después decides si deseas solicitar una revisión escrita.'})[lang]}</p><p>{t.note}</p></header>
   {!protocol&&persona&&<div className={styles.call} data-express-analysis-coach-preview><div className={styles.portrait}><MyCoachMotionMedia personaId={coach} context="session" phase="idle"/></div><strong>{localCoachText(persona.name,lang)||coach}</strong></div>}
-  {loading?<p role="status">{t.loading}</p>:!owner?<div><p>{t.login}</p><button type="button" disabled={loginGate.busy||!coach} onClick={()=>void loginGate.begin({id:ANALYSIS_SESSION_ID,locale:lang})}>{({ru:'Войти через Google',en:'Sign in with Google',es:'Acceder con Google'})[lang]}</button>{loginGate.error&&<p role="alert">{t.unavailable}</p>}{loginGate.open&&<ReikiJoinDialog mode="coach" locale={lang} busy={loginGate.busy} error={loginGate.error?t.unavailable:''} onGoogle={()=>void loginGate.signIn()} onDismiss={loginGate.dismiss}/>}</div>:!ready&&!protocol?<p role="status">{t.unavailable}</p>:null}
+  {loading?<p role="status">{t.loading}</p>:loadError?null:!owner?<div><p>{t.login}</p><button type="button" disabled={loginGate.busy||!coach} onClick={()=>void loginGate.begin({id:ANALYSIS_SESSION_ID,locale:lang})}>{({ru:'Войти через Google',en:'Sign in with Google',es:'Acceder con Google'})[lang]}</button>{loginGate.error&&<p role="alert">{t.unavailable}</p>}{loginGate.open&&<ReikiJoinDialog mode="coach" locale={lang} busy={loginGate.busy} error={loginGate.error?t.unavailable:''} onGoogle={()=>void loginGate.signIn()} onDismiss={loginGate.dismiss}/>}</div>:!ready&&!protocol?<><p role="status">{t.unavailable}</p>{voice&&<button type="button" className={styles.fallback} data-express-analysis-recheck-voice onClick={()=>setLoadAttempt(n=>n+1)}>{({ru:'Проверить голосовой канал',en:'Check live voice again',es:'Comprobar la voz en directo'})[lang]}</button>}
+    {caesarRelaxHref&&!restored&&<p data-caesar-relax-separate><Link href={caesarRelaxHref}>{({ru:'Открыть Express Relax с Цезарем',en:'Open Express Relax with Caesar'})[lang]}</Link>{' · '}{lang==='ru'?'Отдельная неперсональная сессия.':'A separate nonpersonal session.'}</p>}</>:null}
   {loadError&&<div role="alert"><p>{t.unavailable}</p>{!snapshot&&<button type="button" onClick={()=>setLoadAttempt(n=>n+1)}>{t.retry}</button>}</div>}
   {!snapshot&&owner&&!loading&&restored?.protocol.status==='reviewed'&&<section className={styles.review} data-express-analysis-exact-report={restored.protocol.id}><p>{resumeCopy.checked}</p>{attemptId!==null&&<dl className={styles.protocolFields}>{analysisProtocolFields(restored.protocol).filter(item=>item.value).map(item=><div key={item.id}><dt>{expressAnalysisFieldLabel(COACHING_FIELDS.find(f=>f.id===item.id),lang)}</dt><dd>{item.value}</dd></div>)}</dl>}<button type="button" data-express-analysis-open-reviewed onClick={openSavedReview}>{resumeCopy.open}</button></section>}
   {!snapshot&&owner&&!loading&&restored?.protocol.status==='draft'&&<section className={styles.review}>
@@ -197,7 +215,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
   {!snapshot&&owner&&ready&&!loading&&(attemptId===null||restored?.protocol.status==='draft')&&<div className={styles.consent}>
    <label><input type="checkbox" checked={voiceConsent} onChange={e=>setVoiceConsent(e.target.checked)}/>{t.voice}</label>
    <label><input type="checkbox" checked={storageConsent} onChange={e=>setStorageConsent(e.target.checked)}/>{t.store}</label>
-   <button type="button" disabled={!voiceConsent||!storageConsent||busy.current} onClick={()=>void prepare()}>{restored?.protocol.status==='draft'?t.resume:restored?.protocol.status==='reviewed'?resumeCopy.fresh:t.prepare}</button>
+   <button type="button" disabled={!voiceConsent||!storageConsent||busy.current} onClick={event=>void prepare(event.nativeEvent.isTrusted)}>{restored?.protocol.status==='draft'?t.resume:restored?.protocol.status==='reviewed'?resumeCopy.fresh:t.prepare}</button>
   </div>}
   {protocol&&<div>
    <div className={styles.saveStatus} role="status">{saveState==='saved'?t.saved:saveState==='saving'?t.saving:saveState==='error'?t.failed:''}</div>
@@ -206,7 +224,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
     <div className={styles.portrait}><MyCoachMotionMedia personaId={coach} context="session" phase={['speaking','listening','thinking'].includes(phase)?phase:'idle'}/></div>
     <strong>{localCoachText(persona?.name,lang)||coach}</strong>
     <p data-analysis-elapsed>{({ru:'Время разговора',en:'Conversation time',es:'Tiempo de conversación'})[lang]}: <time>{Math.floor(elapsedSeconds/60)}:{String(elapsedSeconds%60).padStart(2,'0')}</time><br/><small>{({ru:'Таймер информационный. Продолжайте столько, сколько нужно.',en:'Informational timer. Take as much time as needed.',es:'Cronómetro informativo. Tómate el tiempo necesario.'})[lang]}</small></p>
-    {connectionEnded&&<p role="status">{({ru:'Соединение завершилось технически. Нажмите запуск, чтобы продолжить эту же сессию.',en:'The connection reached a technical boundary. Press Start to continue this session.',es:'La conexión llegó a un límite técnico. Pulsa Iniciar para continuar la misma sesión.'})[lang]}</p>}
+    {connectionEnded&&<p role="status">{({ru:'Голос не запустился или связь прервалась. Нажмите запуск, чтобы продолжить эту же сессию.',en:'Voice did not start or the connection closed. Press Start to continue this same session.',es:'La voz no se inició o se interrumpió la conexión. Pulsa Iniciar para continuar esta misma sesión.'})[lang]}</p>}
     <MyCoachGeminiLive ref={voiceRef} locale={lang} personaId={coach} voiceName={voice} courseSessionId={ANALYSIS_SESSION_ID}
      expressIntro analysisSelection={selection} enabled={canVoice} canStart={canVoice&&snapshot.saved===true}
      playNoticeId="hh-analysis-voice-note" onVoiceStateChange={v=>{setPhase(v.phase);if(['speaking','listening','thinking'].includes(v.phase))setConnectionEnded(false)}}
@@ -236,6 +254,10 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
     {protocol.status==='draft'&&<button type="button" onClick={()=>setReview(false)}>{t.back}</button>}
    </section>}
   </div>}
-  {!snapshot&&!loading&&attemptId===null&&<button type="button" className={styles.fallback} onClick={onTextFallback}>{t.fallback}</button>}
+  {!snapshot&&!loading&&attemptId===null&&(lang==='es'
+   ?<button type="button" className={styles.fallback} onClick={onTextFallback}>{t.fallback}</button>
+   :<details data-express-analysis-written-alternative><summary>{({ru:'Другой способ',en:'Other ways to continue'})[lang]}</summary>
+     <button type="button" className={styles.fallback} onClick={onTextFallback}>{t.fallback}</button>
+    </details>)}
  </section>
 }

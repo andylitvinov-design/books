@@ -1,12 +1,12 @@
 # Holistic House · Individual assessment guides
 
-This collection has **160 separate bilingual guides**, one for every currently runnable instrument in `MONITORING_CATALOG`. Every guide is linked to a stable test key and scored scale names, offers practical observation and optional skills, and distinguishes source-backed screening from original HH self-observation and traditional Bach themes.
+This collection has **separate bilingual guides** for every currently runnable instrument in `MONITORING_CATALOG`. Every guide is linked to a stable test key and scored scale names, offers practical observation and optional skills, and distinguishes source-backed screening from original HH self-observation and traditional Bach themes.
 
 The application derives the current score-specific values and bounds from immutable versioned definitions and `lib/assessments/interpretation-registry.js`. If any catalog entry or scale changes, update this collection and its automated coverage test before merging. These documents do **not** authorize reproduction of licensed research-only instruments.
 
 ## Guide index (selected entries)
 
-The directory contains the complete set of 160 individually keyed source guides; this index highlights representative forms and recent additions.
+The directory contains the complete set of individually keyed source guides; this index highlights representative forms and recent additions.
 
 - [Эмоциональный профиль по Баху / Bach Flower Emotional Profile](./hh-bach-flower-profile.md) — 38 scales
 - [Состояние сейчас / Current State Check](./hh-current-state.md) — 5 scales
@@ -90,6 +90,9 @@ The directory contains the complete set of 160 individually keyed source guides;
 - [Эмпатическая забота / Empathic concern](./ipip-empathic-concern-10.md) — 1 descriptive IPIP dimension
 - [Личное благополучие / ONS4 Personal well-being](./ons-personal-wellbeing-4.md) — 4 separate self-report dimensions
 - [Социальная поддержка · EN / Social Support Profile](./mspss.md) — 4 scales
+- [Трёхпунктная шкала одиночества / Three-Item Loneliness Scale](./three-item-loneliness.md) — ONS three-point edition, sum 3–9; separately pinned editorial Russian translation.
+- [Удовлетворённость отношениями / Couples Satisfaction Index — CSI-4](./csi-4.md) — sum 0–21; current relationship only; skip if not applicable.
+- [Трудности регуляции эмоций / Difficulties in Emotion Regulation Scale — DERS-16](./ders-16.md) — total 16–80 and five descriptive component sums, without double counting.
 
 ## Safeguards
 

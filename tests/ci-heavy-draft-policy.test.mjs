@@ -874,8 +874,7 @@ test('auxiliary visual PRs run source contracts; real Chromium/WebKit and duplic
       'Reproduce iPhone-sized scrolling in real Chromium/WebKit']],
     ['hh-public-journey-wave1.yml',['Build exact candidate once for both real-browser suites',
       'Install Chromium and WebKit once for both journeys','Read-only EN/RU/ES Chromium and WebKit journeys on a shared local server']],
-    ['home-locale-switch.yml',['Build three home locales with reviewed dependencies',
-      'Build the real application','Install isolated browsers without changing app dependencies',
+    ['home-locale-switch.yml',['Build the real application','Install isolated browsers without changing app dependencies',
       'Delayed navigation cannot discard the first play click']],
   ];
   for (const [filename,names] of configs) {
@@ -1132,4 +1131,20 @@ test('source specialist wave: only duplicate production-PR compile and lint are 
   assert.ok(kling.includes('run: npm ci --ignore-scripts --no-audit --no-fund'));
   for(const f of ['practice-material-previews.yml','pro-reiki-master-paths.yml','hh-direct-video-notes.yml'])
     assert.match(read(f),/^      - run: npm ci /m);
+});
+
+test('personal-coaching only defers exact plain-Node duplicates in its own full build', () => {
+  const wf = read('hh-personal-coaching-session.yml');
+  const focused = wf.split('      - name: Verify private GROW model')[1]
+    .split('      - name: Verify course relay')[0];
+  const full = "github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'codex/public-book-library'";
+  assert.ok(focused.includes('HH_PERSONAL_FULL_BUILD: ${{ ('+full+") && '1' || '0' }}"));
+  assert.ok(wf.includes('      - name: Build production Next.js\n        if: ${{ '+full+' }}\n        run: npm run build'));
+  assert.match(focused, /npm config get ignore-scripts/);
+  assert.match(focused, /s\.build==='next build' && !hooks\.some\(k=>Object\.hasOwn\(s,k\)\)/);
+  assert.match(focused, /\|\| covered=''/);
+  assert.match(focused, /node --conditions=react-server --test tests\/new-year-dream-/);
+  assert.match(focused, /node --conditions=react-server --test tests\/coach-profile-proof-v3\.test\.mjs tests\/coaching-free-text-allowance\.test\.mjs/);
+  assert.match(focused, /run_focused_tests tests\/coaching-author-audio\.test\.mjs|tests\/coaching-author-audio\.test\.mjs tests\/coaching-author-audio-synthetic\.test\.mjs/);
+  assert.doesNotMatch(wf, /continue-on-error:\s*true/);
 });

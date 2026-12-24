@@ -241,10 +241,10 @@ test('the introductory start never turns an unrelated draft into the selected co
  assert.equal(resolvePrimaryCoachEntry({...input,items:[mine],cursor:{before:'page'}}).kind,'choose')
  assert.equal(resolvePrimaryCoachEntry({...input,ready:false}).kind,'lookup')
  const gate=read('components/my-coach-greeting-gate.jsx')
- const action=gate.split('function choosePrimarySession(startVoice=false){')[1].split('function showTopics')[0]
+ const action=gate.split('function choosePrimarySession(startVoice=false,fromStandardDialog=false){')[1].split('function showTopics')[0]
  assert.match(action,/chooseSession\(selectedTopic,\{startVoice\},mainEntry\)/)
  assert.match(gate,/if\(entry.kind==='resume'&&onResumeSession\)\{void onResumeSession\(entry.item\);return\}/)
- assert.match(gate,/data-coach-greeting-start disabled=\{primaryDisabled\} onClick=\{event=>choosePrimarySession\(nativeClarityEntry&&event\.nativeEvent\.isTrusted\)\}/)
+ assert.match(gate,/data-coach-greeting-start disabled=\{primaryDisabled\} aria-describedby=\{modularScenario&&disclosedModuleId\?'hh-topic-direct-module-voice':undefined\} onClick=\{event=>\{if\(modularScenario\)\{if\(!event\.nativeEvent\.isTrusted\)return;[^\n]+choosePrimarySession\(true,true\);return\}choosePrimarySession\(nativeClarityEntry&&event\.nativeEvent\.isTrusted\)\}\}/)
  assert.match(gate,/freshIntroduction:id===INTRODUCTORY_COACH_SESSION_ID/)
  assert.match(gate,/options\?\.privateProfile\?\{kind:'new'\}/)
  assert.match(gate,/Start introductory session/)
@@ -393,14 +393,14 @@ test('portrait Talk starts the selected Express Relax coach without Play or a la
   assert.equal(fallback.calls[0].startVoice,true)
  }
  assert.match(greeting,/const quickActionLabel=\(\{ru:'Чат',en:'Chat',es:'Chat'\}\)\[lang\]/)
- assert.match(greeting,/<span>\{guidedSelected\?guidedActionLabel:writtenIntake\?'Escribir':quickActionLabel\}<\/span>/)
+ assert.match(greeting,/<span>\{guidedSelected\?guidedActionLabel:writtenIntake\?'Escribir':quickEntry\?\.id==='express-relax'&&nativeOwner\?\(\{ru:'Чат голосом',en:'Voice chat',es:'Chat de voz'\}\)\[lang\]:quickActionLabel\}<\/span>/)
  // The default opens the Smart Start voice session screen; no other service is launched.
  let opened=0
  const scope={quickEntry:{id:'smart-start'},quickHref:'/ru/coaching/sessions?coach=mira&coachFormat=smart-start',entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},openSmartStart:(...args)=>{assert.deepEqual(args,[true]);opened++},openRelax:()=>assert.fail('Smart Start must not launch Relax'),selectModule:()=>assert.fail('Smart Start must not launch a module'),router:{push:()=>assert.fail('Smart Start must not navigate before confirmation')}}
  const run=Function(...Object.keys(scope),actual+'\nreturn startQuickFormat')(...Object.values(scope))
  run(false);assert.equal(opened,0);run(true);assert.equal(opened,1)
  const guided='/ru/my-coach/programs/new-year-dream-session?coach=mira',navigations=[]
- const guidedScope={...scope,quickEntry:{id:'new-year-dream-session',execution:'local-authored-guidance'},quickHref:guided,router:{push:href=>navigations.push(href)},openSmartStart:()=>assert.fail('guided is independent')}
+ const guidedScope={...scope,quickEntry:{id:'new-year-dream-session',execution:'local-authored-guidance'},quickHref:guided,quickVoiceModule:null,guidedSelected:true,router:{push:href=>navigations.push(href)},openSmartStart:()=>assert.fail('guided is independent')}
  const click=(overrides={},trusted=true)=>{const values={...guidedScope,...overrides};return Function(...Object.keys(values),actual+'\nreturn startQuickFormat')(...Object.values(values))(trusted)}
  click({},false);click({quickHref:null});click({entryPending:true});assert.deepEqual(navigations,[])
  click();assert.deepEqual(navigations,[guided])
@@ -648,7 +648,7 @@ test('greeting portrait leaves identity and action row unobstructed without drop
  assert.doesNotMatch(approved,/hh-smart-start-entry-notice|portraitNotice/)
  const smartGuide=read('components/my-coach-smart-guide.jsx')
  assert.doesNotMatch(smartGuide,/portraitNotice:/)
- assert.match(smartGuide,/<p id=\{notice\}>\{w\.voiceNotice\}<\/p>/)
+ assert.match(smartGuide,/!speaking&&<p id=\{notice\} className=\{styles\.callVoiceDisclosure\}>\{w\.voiceNotice\}<\/p>/)
  const disclosure=approved.indexOf('data-coach-quick-voice-notice')
  assert.ok(disclosure>approved.indexOf('data-coach-quick-goal'))
  assert.match(approved,/aria-describedby=\{nativeOwner\?'hh-quick-native-voice':undefined\} onClick=\{event=>void openRelax\(event.nativeEvent.isTrusted\)\}/)
@@ -1058,7 +1058,7 @@ test('Basic Coaching portrait Chat starts the exact admitted voice on its first 
   const calls=[]
   const mainEntry={kind:'new'}
   const href='/'+lang+'/coaching/sessions?coach='+personaId+'&greetingProgram=clarity&start=life-coaching'
-  const scope={quickEntry:{id:'life-coaching'},quickHref:href,quickSession:null,
+  const scope={quickEntry:{id:'life-coaching'},quickHref:href,quickVoiceModule:null,guidedSelected:false,
    entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
    entryRecoveryVisible:false,nativeOwnerPending:false,accountSaving:true,accountId:'owner',
    launchIntent:{kind:'session'},mainEntry,primaryDisabled:false,nativeClarityEntry:true,

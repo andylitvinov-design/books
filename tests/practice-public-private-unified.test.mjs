@@ -58,7 +58,7 @@ test('public showcase OAuth returns to reviewed dashboard without automatic priv
   // After login, the user explicitly reselects a protected action.
   assert.match(showcase,/appFetch\('auth\/start', \{ locale, continueTo:'practice-preview' \}\)/)
   assert.doesNotMatch(showcase,/continueTo:'practice-preview'\s*,\s*profi:/)
- assert.match(showcase,/router\.push\(destination\(locale, key\)\)/)
+ assert.match(showcase,/window\.location\.assign\(destination\(locale, key\)\)/)
  assert.match(server,/reiki:'\/app\/practice\?panel=services&create=1&starter=reiki'/)
  assert.match(server,/diagnostic:'\/app\/practice\?panel=services&create=1&starter=diagnostic'/)
  assert.match(server,/personal:'\/app\/practice\?panel=services&create=1&starter=personal'/)
