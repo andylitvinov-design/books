@@ -29,9 +29,9 @@ export default function MyCoachExpressStart({locale='en',embedded=false,href,chi
  return <>
   {className!==undefined?<a {...buttonProps} className={className||undefined} href={target} onClick={start} aria-busy={busy}>{children}</a>:
    <div className={embedded?`${styles.actionWrap} ${styles.embeddedWrap}`:styles.actionWrap} data-my-coach-mira-quick-start>
-    <button type="button" className={styles.talkButton} {...buttonProps} onClick={()=>void begin({href:target})} disabled={busy} data-my-coach-mira-talk>
+    <a className={styles.talkButton} {...buttonProps} href={target} onClick={start} aria-busy={busy} aria-disabled={busy||undefined} data-my-coach-mira-talk>
      <span className={styles.portrait} aria-hidden="true"/><Mic size={19} aria-hidden="true"/><span>{busy?t.checking:t.talk}</span><ArrowRight size={20} aria-hidden="true"/>
-    </button>
+    </a>
    </div>}
   {error&&!open&&<p role="alert" className={styles.inlineError}>{t.error}</p>}
   {open&&<ReikiJoinDialog mode="coach" locale={lang} busy={busy} error={error?t.error:''} onGoogle={()=>void signIn()} onDismiss={dismiss}/>}

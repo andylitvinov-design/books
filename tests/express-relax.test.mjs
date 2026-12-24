@@ -30,7 +30,17 @@ test('the current catalog uses only the admitted coach and language, without pro
    }
   }
  }
- for(const coachId of ['dion','diana','cleopatra','carmen','unknown']){
+ for(const coachId of ['dion','cleopatra','carmen']){
+  for(const locale of ['ru','en']){
+   const practice=guidedImmersionPractice(coachId,locale)
+   assert.equal(practice.status,'course')
+   assert.deepEqual(expressRelaxCatalogCard(coachId,locale,{...admitted,coachIds:[coachId]}),{
+    title:practice.title,description:practice.perspective,methodId:practice.method
+   })
+  }
+  assert.equal(expressRelaxCatalogCard(coachId,'es',{...admitted,coachIds:[coachId]}),variedRestCourseCard(coachId,'es'))
+ }
+ for(const coachId of ['diana','unknown']){
   assert.equal(expressRelaxCatalogCard(coachId,'ru',{...admitted,coachIds:[coachId]}),null)
  }
 })

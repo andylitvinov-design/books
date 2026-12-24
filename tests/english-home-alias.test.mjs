@@ -11,16 +11,19 @@ function destination(url){
  const parsed=new URL(url,"https://holistichouse.vercel.app");
  return entryRules.find(row=>row.source===parsed.pathname&&(!row.has||row.has.every(rule=>rule.type==="query"&&parsed.searchParams.get(rule.key)===rule.value)))?.destination;
 }
-test("bare root shows welcome; aliases and prior links still open the same My Coach catalog",()=>{
- for(const [path,target] of [["/en","/en/my-coach"],["/ru","/ru/my-coach"],["/es","/es/my-coach"],["/?lang=ru","/ru/my-coach"],["/?lang=es&full=1","/es/my-coach"],["/en?lang=ru","/ru/my-coach"],["/en?lang=es","/es/my-coach"]]){
+test("root and former welcome link open My Coach directly; locale aliases still work",()=>{
+ for(const [path,target] of [["/en","/en/my-coach"],["/ru","/ru/my-coach"],["/es","/es/my-coach"],["/en?lang=ru","/ru/my-coach"],["/en?lang=es","/es/my-coach"]]){
   assert.equal(destination(path),target,path);
   assert.equal(destination(target),undefined,"No loop "+target);
  }
- assert.equal(entryRules.length,7);
+ assert.equal(entryRules.length,5);
  assert.equal(destination("/"),undefined);
- assert.deepEqual(resolveHomeEntry({}),{locale:"en",redirectTo:null});
- assert.deepEqual(resolveHomeEntry({welcome:"ru"}),{locale:"ru",redirectTo:null});
+ assert.deepEqual(resolveHomeEntry({}),{locale:"en",redirectTo:"/en/my-coach"});
+ assert.deepEqual(resolveHomeEntry({welcome:"ru"}),{locale:"ru",redirectTo:"/ru/my-coach?welcome=ru"});
  assert.equal(resolveHomeEntry({full:"1"}).redirectTo,"/en/my-coach?full=1");
+ assert.equal(resolveHomeEntry({lang:"ru"}).redirectTo,"/ru/my-coach?lang=ru");
+ assert.equal(resolveHomeEntry({lang:"es",full:"1"}).redirectTo,"/es/my-coach?lang=es&full=1");
+ assert.match(read("app/welcome/page.tsx"),/export \{ default \} from "\.\.\/page"/);
  assert.equal(resolveHomeEntry({lang:"unknown"}).redirectTo,"/en/my-coach?lang=unknown");
  assert.ok(entryRules.every(row=>row.permanent===false));
  for(const path of ["/en/my-page","/ru/my-coach/programs","/es/services","/en/app/messages","/api/app/bootstrap","/privacy","/sitemap.xml"])assert.equal(destination(path),undefined);

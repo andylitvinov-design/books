@@ -181,6 +181,11 @@ const nextConfig: NextConfig = {
         source,
         headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
       })),
+      // The owner audition document alone can request the microphone.
+      ...["/admin/my-coach/coaches/audition"].map((source) => ({
+        source,
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
+      })),
       // Explicit Express Analysis document only, never the ordinary intake or API.
       ...["/en/coaching/intake", "/ru/coaching/intake", "/es/coaching/intake"].map((source) => ({
         source,
@@ -202,15 +207,9 @@ const nextConfig: NextConfig = {
       })),
     ];
   },
-  async rewrites() {
-    return { beforeFiles: [{ source: "/", destination: "/welcome" }], afterFiles: [], fallback: [] };
-  },
   async redirects() {
     return [
-      // Bare root is the new lightweight category chooser. The locale aliases
-      // still point to the approved localized My Coach experience.
-      { source: "/", has: [{ type: "query", key: "lang", value: "ru" }], destination: "/ru/my-coach", permanent: false },
-      { source: "/", has: [{ type: "query", key: "lang", value: "es" }], destination: "/es/my-coach", permanent: false },
+      // The locale aliases lead directly to the corresponding My Coach page.
       { source: "/en", has: [{ type: "query", key: "lang", value: "ru" }], destination: "/ru/my-coach", permanent: false },
       { source: "/en", has: [{ type: "query", key: "lang", value: "es" }], destination: "/es/my-coach", permanent: false },
       { source: "/en", destination: "/en/my-coach", permanent: false },
@@ -239,6 +238,11 @@ const nextConfig: NextConfig = {
     ],
   },
   outputFileTracingIncludes: {
+    // Studio uploads run inside the editor's Server Action.
+    "/admin/my-coach/coaches/*": [
+      "./node_modules/@img/sharp-linux-x64/**/*",
+      "./node_modules/@img/sharp-libvips-linux-x64/**/*",
+    ],
     // Only the internal public document reader traces build-generated HTML.
     "/internal-public-html/*/*": ["./assets/public-html-snapshots/*.json"],
     // Reuse the pinned encoder only when recording a missing public greeting.

@@ -720,6 +720,25 @@ test('Home first-click PR source tests use one runner; full browsers remain afte
   assert.doesNotMatch(s,/continue-on-error:\s*true/);
 });
 
+test('Home post-merge and manual QA use one build and reuse the successful source job',()=>{
+  const s=workflow('home-locale-switch.yml');
+  const [core,browser]=s.slice(s.indexOf('  core-methods:')).split('  first-click:');
+  assert.match(browser,/^    needs: core-methods$/m);
+  assert.doesNotMatch(browser,/always\(\).*needs:|continue-on-error:\s*true/);
+  assert.equal((s.match(/^\s*run: npm run build$/gm)||[]).length,1);
+  assert.doesNotMatch(core,/npm run build/);
+  assert.match(browser,/run: npm run build/);
+  assert.equal((s.match(/npx tsc --noEmit/g)||[]).length,1);
+  for(const file of ['home-locale-menu-state','home-core-methods','navigation-cabinet','page-video-release']){
+    const token='tests/'+file+'.test.mjs';
+    assert.ok(core.includes(token));
+    assert.ok(!browser.includes(token));
+  }
+  assert.match(browser,/playwright install --with-deps chromium webkit/);
+  assert.match(browser,/run: node scripts\/verify-home-locale-switch\.mjs$/m);
+  assert.match(browser,/if: github.event_name == 'push'\n\s*run: node scripts\/verify-home-locale-switch\.mjs --live/);
+});
+
 test('client Live Photo APIs do not fan out into unrelated coaching, course, Practice, interpretation or session-audio specialists', () => {
   const target = 'codex/public-book-library';
   const photoApi = [

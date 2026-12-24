@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {assertPublicMyCoachFirstFrame} from '../lib/public-home-css-delivery.mjs';
 
-function frame({eager=true, overlay=false, heading=true,src="/images/mira.webp"}={}) {
+function frame({eager=true, overlay=false, heading=true,src="/images/mira.webp",href,linkKind="a"}={}) {
  const node=(tag,attrs={},children=[])=>{
   const out={tagName:tag,attrs:Object.entries(attrs).map(([name,value])=>({name,value})),childNodes:children};
   for(const child of children)child.parentNode=out;
@@ -14,7 +14,8 @@ function frame({eager=true, overlay=false, heading=true,src="/images/mira.webp"}
   ...(overlay?[node('main',{class:'holistic-house-loading-scene_scene__cf8'})]:[]),
   node('main',{'data-my-coach-catalog':''},[
    ...(heading?[node('h1',{id:'my-coach-heading'})]:[]),
-   node('span',{'data-coach-motion-context':'hero'},[portrait])
+   node('span',{'data-coach-motion-context':'hero'},[portrait]),
+   ...(href!==undefined?[node(linkKind,{'data-my-coach-hero-start':'mira',href})]:[])
   ])
  ]);
 }
@@ -44,7 +45,10 @@ test('interaction-only modules are split without changing first-screen controls'
  const src=await readFile(new URL('../components/my-coach-express-start.jsx',import.meta.url),'utf8');
  const catalog=await readFile(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8');
  assert.match(src,/dynamic\(\(\)=>import\('.\/reiki-join-dialog'\)[\s\S]*\{open&&<ReikiJoinDialog/);
- assert.match(src,/<button type="button"[\s\S]*data-my-coach-mira-talk/);
+ const primary=src.split('\n').find(line=>line.includes('data-my-coach-mira-talk>'));
+ assert.match(primary??'',/<a\b[^\n]*href=\{target\} onClick=\{start\}[^\n]*data-my-coach-mira-talk>/);
+ assert.match(src,/if\(event.defaultPrevented\|\|event.button!==0\|\|event.metaKey\|\|event.ctrlKey\|\|event.shiftKey\|\|event.altKey\)return/);
+ assert.match(src,/event.preventDefault\(\)\s+if\(!busy\)void begin\(\{href:target\}\)/);
  assert.match(catalog,/dynamic\(\(\) => import\('.\/my-coach-communication-style'\)/);
 });
 
@@ -101,4 +105,17 @@ test('both editorial placements defer offscreen portraits and keep no-script ima
  assert.equal(card.split('const {slot,visible}=usePortraitSlot(portrait)').length-1,2);
  assert.equal(card.split('visible?image:<noscript>{image}</noscript>').length-1,2);
  assert.ok(media.includes('const requestedGroup=sessionContext&&sessionCamera?.persona===personaId?sessionCamera.group:null'));
+});
+
+test('canonical My Coach snapshot has a usable start link in its own language',()=>{
+ for(const lang of ['en','ru','es']){
+  const href='/'+lang+'/coaching/sessions?coach=mira&greetingProgram=clarity';
+  assert.equal(assertPublicMyCoachFirstFrame('',()=>frame({href}),lang),'/images/mira.webp');
+  for(const args of [{},{href,linkKind:'button'},{href:href.replace('coach=mira','coach=max')},{href:href.replace('/'+lang+'/','/xx/')}])
+   assert.throws(()=>assertPublicMyCoachFirstFrame('',()=>frame(args),lang),/start link/);
+ }
+});
+test('snapshot build passes the locale from its canonical public route',async()=>{
+ const source=await readFile(new URL('../scripts/build-public-html-snapshots.mjs',import.meta.url),'utf8');
+ assert.match(source,/heroSrc=assertPublicMyCoachFirstFrame\(html,parse,item.locale\)/);
 });

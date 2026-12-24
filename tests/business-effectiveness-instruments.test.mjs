@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BUSINESS_EFFECTIVENESS_REGISTRY_V2 as registry} from '../data/assessments/business-effectiveness-registry-v2.mjs'
-import {instrumentCatalog,employeeTestHref,hseSource,reviewedHseGroup} from '../lib/app/business-effectiveness-instruments.mjs'
+import {instrumentCatalog,employeeTestHref,russianCbiAccountCatalogHref,hseSource,reviewedHseGroup} from '../lib/app/business-effectiveness-instruments.mjs'
 import {METRICS,MODULES,CHECKINS,ORG} from '../lib/app/professional-discovery.mjs'
 import {getDefinitionById} from '../lib/assessments/definitions.js'
 import {buildExplorerEntries} from '../lib/assessments/test-explorer.js'
@@ -53,4 +53,19 @@ test('HSE display rejects small/identifiable/extreme/unconfirmed aggregates and 
  assert.equal(reviewedHseGroup(3,100,false),null)
  assert.equal(reviewedHseGroup(3,'20.5',true),null)
  assert.equal(reviewedHseGroup(3,100,true),3)
+})
+
+test('Russian CBI links only open the existing private catalog without granting test eligibility',()=>{
+ const keys=['cbi-personal','cbi-work','cbi-client']
+ for(const key of keys){
+  const url=russianCbiAccountCatalogHref(key,'ru')
+  assert.equal(url,'/ru/app/tests?explore=1&suggest='+key)
+  assert.doesNotMatch(url,/\/client\?|startTests=/)
+  assert.equal(employeeTestHref(key,'ru'),null)
+  assert.equal(instrumentCatalog('ru','employee').find(row=>row.key===key).mode,'review_hold')
+  assert.equal(russianCbiAccountCatalogHref(key,'en'),null)
+  assert.equal(russianCbiAccountCatalogHref(key,'es'),null)
+ }
+ assert.equal(russianCbiAccountCatalogHref('hse-indicator-tool-35','ru'),null)
+ assert.equal(russianCbiAccountCatalogHref('cbi-client&start=1','ru'),null)
 })
