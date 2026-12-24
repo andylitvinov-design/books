@@ -64,7 +64,7 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
  const restriction=smartStartSuggestion(options,'life-coaching')?{}:{omitLife:true}
  const recommendation=smartStartSuggestion(options,suggestion)
  const activeContext=contextScenarioId?options.find(item=>item.sessionId===contextScenarioId||item.id===contextScenarioId):null
- const recommendationOffTopic=activeContext&&activeContext.direction!=='both'&&recommendation&&
+ const recommendationOffTopic=Boolean(contextScenarioId&&!activeContext)||activeContext&&activeContext.direction!=='both'&&recommendation&&
   ![activeContext.direction,'both'].includes(recommendation.direction)
  const row=(chat&&message.trim())||recommendationOffTopic?null:recommendation
  useLayoutEffect(()=>{
