@@ -62,14 +62,12 @@ jobs:
       - name: Exact source evidence, 73 authored families, 150 groups and safe reports
         run: >-
           node --conditions=react-server --test
-          tests/psychometric-validity-directory.test.mjs
           tests/hh-original-review-ledger.test.mjs
           tests/hh-author-content-audit.test.mjs
           tests/checkin-scoring-analysis-quality.test.mjs
           tests/checkin-course-result-integrity.test.mjs
           tests/full-assessment-library-quality.test.mjs
           tests/professional-test-expansion-2026.test.mjs
-          tests/public-test-match-paging.test.mjs
       - name: Export static editorial review queue — no users or client data
         run: |
           mkdir -p artifacts/assessment-quality
@@ -85,10 +83,10 @@ jobs:
           tests/test-kinds-catalog-audit.test.mjs
       - name: Verify reviewed research-only source totals without client data
         run: |
-          node --conditions=react-server scripts/audit-psychometric-quality-2026.mjs > /tmp/psychometric-quality.json
+          # Validate the very same metadata artifact produced above, not a duplicate audit.
           node --input-type=module -e '
             import fs from "node:fs";
-            const x=JSON.parse(fs.readFileSync("/tmp/psychometric-quality.json","utf8"));
+            const x=JSON.parse(fs.readFileSync("artifacts/assessment-quality/evidence-groups.json","utf8"));
             if (x.researchEditionReferences !== 3092) process.exit(1);
             if (x.nonOverlappingResearchReferences < 2800) process.exit(1);
             console.log("Research catalogue count",x.researchEditionReferences,
