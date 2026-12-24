@@ -9,6 +9,7 @@ import { ACTIVE_COURSE_PROGRAM_ID, COURSE_PROGRAMS, getCourseProgram, courseProg
 import { getCoursePreset } from '@/lib/inner-growth/course-presets'
 import CoursePresetCatalog from './course-preset-catalog'
 import MyCoursesDashboard from './my-courses-dashboard'
+import CabinetFreeCourseBanners from './cabinet-free-course-banners'
 import { useSubscription } from './subscription-access'
 import { courseTagsForExplorerFocus, courseConcernsFromIntent } from '@/lib/inner-growth/course-entry-intent'
 import { readCourseEntryIntent } from '@/lib/inner-growth/course-entry-client'
@@ -26,7 +27,7 @@ const WORDS = {
     eyebrow: 'MY COURSE · HOLISTIC HOUSE', title: 'Feel calmer. Grow stronger.',
     intro: 'A personal 14-day journey, one small step at a time. Choose what matters to you.',
     chooseProgram: 'One course is available now', personalCourse: 'Personalize my Anti-Stress course',
-    personalPrompt: 'Choose the scales and daily goals that matter to you within OPORA Anti-Stress.',
+    personalPrompt: 'Choose the scales and daily goals that matter to you within Anti-Stress: Key Skills.',
     exploreTrack: 'Start Anti-Stress', soon: 'Coming soon', simpleSteps: 'Weekly Pulse baseline → optional tests → your focus → 14 daily lessons',
     free: 'Free to start', time: '5–12 minutes a day', note: 'Self-guided learning, not a diagnosis, psychotherapy session or emergency monitoring.',
     start: 'Start course for free', continue: 'Continue my course', consent: 'Your course choices, optional notes and practice progress are saved privately in your account when you start.',
@@ -82,7 +83,7 @@ const WORDS = {
     eyebrow: 'МОЙ КУРС · HOLISTIC HOUSE', title: 'Больше спокойствия. Больше опоры.',
     intro: 'Ваш личный путь на 14 дней. Каждый день — один небольшой шаг.',
     chooseProgram: 'Сейчас доступен один курс', personalCourse: 'Настроить мой «Антистресс»',
-    personalPrompt: 'Выберите важные лично вам шкалы и цели внутри программы «ОПОРА — Антистресс».',
+    personalPrompt: 'Выберите важные лично вам шкалы и цели внутри программы «Антистресс: ключевые навыки».',
     exploreTrack: 'Начать Антистресс', soon: 'Скоро', simpleSteps: 'Исходный тест Weekly Pulse → дополнительные тесты → ваш фокус → 14 уроков',
     free: 'Начать бесплатно', time: '5–12 минут в день', note: 'Самостоятельная практика, а не диагноз, сеанс психотерапии или экстренная помощь.',
     start: 'Начать курс бесплатно', continue: 'Продолжить мой курс', consent: 'После начала курса ваш выбор, добровольные заметки и прогресс сохраняются приватно в личном кабинете.',
@@ -153,7 +154,7 @@ function replaceCourseUrl(courseId) {
   if (courseId) {
     url.searchParams.set('courseId', courseId)
     // A chosen lesson has its own URL. The Courses tab remains an index-only entry.
-    if (url.searchParams.get('view') === 'courses') url.searchParams.delete('view')
+    if (['courses', 'discover'].includes(url.searchParams.get('view'))) url.searchParams.delete('view')
   } else url.searchParams.delete('courseId')
   window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
 }
@@ -181,6 +182,8 @@ export function MyCourse({ data, locale = 'en' }) {
   const searchParams = useSearchParams()
   // Cabinet navigation opens the complete course list; explicit courseId links still open lessons.
   const coursesIndexEntry = searchParams.get('view') === 'courses'
+  const coursesDiscoverEntry = searchParams.get('view') === 'discover' &&
+    !searchParams.get('courseId') && !searchParams.get('program')
   const router = useRouter()
   const [showCourse, setShowCourse] = useState(false)
   const requestedProgram = searchParams.get('program') === ACTIVE_COURSE_PROGRAM_ID ? getCourseProgram(ACTIVE_COURSE_PROGRAM_ID) : null
@@ -234,19 +237,21 @@ export function MyCourse({ data, locale = 'en' }) {
   useEffect(() => {
     mounted.current = true; generation.current += 1
     actionLock.current = null; newCourseId.current = null
-    setShowCourse(coursesIndexEntry || Boolean(selectedCourseFromUrl())); setBusy(false); setDirectLaunchCourseId(null); setPendingPrograms({}); pendingProgramIntent.current={}; pendingProgramConcerns.current={}
+    setShowCourse(coursesIndexEntry || coursesDiscoverEntry || Boolean(selectedCourseFromUrl())); setBusy(false); setDirectLaunchCourseId(null); setPendingPrograms({}); pendingProgramIntent.current={}; pendingProgramConcerns.current={}
     selectedCourse.current = selectedCourseFromUrl()
-    setView(coursesIndexEntry ? 'list' : selectedCourse.current ? 'detail' : 'list')
-    void refresh(selectedCourse.current, { updateUrl: Boolean(selectedCourse.current) && !coursesIndexEntry, openPrimaryToday: !coursesIndexEntry })
+    if(selectedCourse.current&&new URLSearchParams(window.location.search).get('practice')==='today')setDirectLaunchCourseId(selectedCourse.current)
+    setView(coursesIndexEntry ? 'list' : coursesDiscoverEntry ? 'new' : selectedCourse.current ? 'detail' : 'list')
+    void refresh(selectedCourse.current, { updateUrl: Boolean(selectedCourse.current) && !coursesIndexEntry && !coursesDiscoverEntry, openPrimaryToday: !coursesIndexEntry && !coursesDiscoverEntry })
     const navigate = () => {
       generation.current += 1; actionLock.current = null; setBusy(false)
       selectedCourse.current = selectedCourseFromUrl()
-      const returningToIndex = new URLSearchParams(window.location.search).get('view') === 'courses'
-      setShowCourse(returningToIndex || Boolean(selectedCourse.current))
-      setView(returningToIndex ? 'list' : selectedCourse.current ? 'detail' : 'list')
-
-
-      void refresh(selectedCourse.current, { updateUrl: Boolean(selectedCourse.current) && !returningToIndex })
+      const query = new URLSearchParams(window.location.search)
+      setDirectLaunchCourseId(selectedCourse.current&&query.get('practice')==='today'?selectedCourse.current:null)
+      const returningToIndex = query.get('view') === 'courses'
+      const returningToDiscovery = query.get('view') === 'discover' && !query.get('courseId') && !query.get('program')
+      setShowCourse(returningToIndex || returningToDiscovery || Boolean(selectedCourse.current))
+      setView(returningToIndex ? 'list' : returningToDiscovery ? 'new' : selectedCourse.current ? 'detail' : 'list')
+      void refresh(selectedCourse.current, { updateUrl: Boolean(selectedCourse.current) && !returningToIndex && !returningToDiscovery })
     }
     window.addEventListener('popstate', navigate)
     return () => {
@@ -254,7 +259,7 @@ export function MyCourse({ data, locale = 'en' }) {
       readController.current?.abort()
       window.removeEventListener('popstate', navigate)
     }
-  }, [refresh, coursesIndexEntry])
+  }, [refresh, coursesIndexEntry, coursesDiscoverEntry])
 
   useEffect(() => {
     if (billingPhase !== 'ready') return
@@ -549,7 +554,10 @@ export function MyCourse({ data, locale = 'en' }) {
     !state.course?.presetId &&
     courseProgramFromTopics(state.course?.focusTags || [])?.id === ACTIVE_COURSE_PROGRAM_ID
 
-  return <div className={styles.root + (compactBaselineNav ? ' ' + styles.compactBaselineRoot : '')} data-my-course>
+  return <div className={styles.root + (compactBaselineNav ? ' ' + styles.compactBaselineRoot : '') + (stressWelcome ? ' ' + styles.stressWelcomeRoot : '')} data-my-course>
+    {coursesIndexEntry && view === 'list' && courses.length === 0 && (
+      <CabinetFreeCourseBanners key={accountId} accountId={accountId} locale={locale} savedOnly />
+    )}
     {showDashboard && <MyCoursesDashboard key={accountId + ':' + viewGeneration}
       courses={courses} accountId={accountId} membership={state.membership || { tier: access?.tier, maxActiveCourses: access?.activeCourseLimit, occupiedCount: access?.activeCourseCount }}
       locale={locale} busy={busy} canAddCourse={canAddCourse} canManageCourses={Boolean(access)} multiCourseEnabled={access?.multiCourseEnabled === true} overLimit={access?.overLimit}
@@ -557,6 +565,7 @@ export function MyCourse({ data, locale = 'en' }) {
       onClose={course => manageCourse('close', course)} onPrimary={course => manageCourse('make-primary', course)}
     />}
     {showDashboard && <CourseHomeScreenHabit locale={locale} />}
+    {view === 'new' && atLimit && <p className={styles.error} role="status">{t.limitReached}</p>}
     {compactBaselineNav && <nav className={styles.compactBaselineNav} aria-label={ru ? 'Навигация курса' : locale === 'es' ? 'Navegación del curso' : 'Course navigation'} data-opora-baseline-compact-nav>
       <button type="button" disabled={busy} onClick={() => changeView('list')}>
         <ArrowLeft size={15} aria-hidden="true"/>{ru ? 'Мои курсы' : locale === 'es' ? 'Mis cursos' : 'My courses'}
@@ -589,7 +598,7 @@ export function MyCourse({ data, locale = 'en' }) {
         <p className={styles.heroLead}>{t.intro}</p>
         <div className={styles.meta}><span><Sparkles size={16} aria-hidden="true"/>{t.free}</span><span><BookOpen size={16} aria-hidden="true"/>{t.time}</span></div>
         <div className={styles.heroActions}>
-          <button type="button" className="hh-primary" disabled={busy} onClick={() => startSelectedCourse(null, requestedProgram?.id || ACTIVE_COURSE_PROGRAM_ID)}>{t.start}<ArrowRight size={18} aria-hidden="true"/></button>
+          <button type="button" className="hh-primary" disabled={busy || atLimit} onClick={() => startSelectedCourse(null, requestedProgram?.id || ACTIVE_COURSE_PROGRAM_ID)}>{t.start}<ArrowRight size={18} aria-hidden="true"/></button>
           <a className={styles.textLink} href="#course-details">{t.how} ↓</a>
         </div>
         <p className={styles.privacy}><LockKeyhole size={15} aria-hidden="true"/>{t.consent}</p>
@@ -607,7 +616,7 @@ export function MyCourse({ data, locale = 'en' }) {
           const Icon = [Waves, ShieldCheck, Target][index]
           return <button className={styles.programCard} key={program.id} type="button"
             data-course-program-id={program.id} data-recommended={requestedProgram?.id === program.id}
-             disabled={busy || program.id !== ACTIVE_COURSE_PROGRAM_ID}
+             disabled={busy || atLimit || program.id !== ACTIVE_COURSE_PROGRAM_ID}
              aria-disabled={program.id !== ACTIVE_COURSE_PROGRAM_ID}
              data-coming-soon={program.id !== ACTIVE_COURSE_PROGRAM_ID ? 'true' : undefined}
             onClick={() => startSelectedCourse(null,program.id)}>
@@ -620,7 +629,7 @@ export function MyCourse({ data, locale = 'en' }) {
           </button>
         })}
       </div>
-      <button className={styles.personalTrack} type="button" disabled={busy}
+      <button className={styles.personalTrack} type="button" disabled={busy || atLimit}
         data-course-personal-program onClick={() => startSelectedCourse(null,ACTIVE_COURSE_PROGRAM_ID)}>
         <SlidersHorizontal size={24} aria-hidden="true"/>
         <span><strong>{t.personalCourse}</strong><small>{t.personalPrompt}</small></span>
@@ -634,7 +643,7 @@ export function MyCourse({ data, locale = 'en' }) {
     {!showDashboard && stage === 0 && (view === 'switch' ? <CoursePresetCatalog locale={locale} busy={busy}
       onPreset={startSelectedCourse} onPersonal={() => startSelectedCourse(null)} switchMode /> : <details className={styles.overviewDisclosure} data-course-fixed-presets>
       <summary>{ru?'Курсы с фиксированным набором тестов':'Courses with fixed test sets'}</summary>
-      <CoursePresetCatalog locale={locale} busy={busy} onPreset={startSelectedCourse} onPersonal={() => startSelectedCourse(null)} />
+      <CoursePresetCatalog locale={locale} busy={busy || (view === 'new' && atLimit)} onPreset={startSelectedCourse} onPersonal={() => startSelectedCourse(null)} />
     </details>)}
     {!showDashboard && !isHistory && stage >= 1 && stage <= 2 && !fastAntistressEntry && <div className={styles.activeProgress} aria-label={t.step + ' ' + visibleStep + ' ' + t.of + ' 6'}>
       <strong>{t.step} {visibleStep} {t.of} 6</strong><progress max={6} value={visibleStep}/>
@@ -674,7 +683,7 @@ export function MyCourse({ data, locale = 'en' }) {
     </section>}
 
     {!showDashboard && stage === 4 && <CourseToday locale={locale} key={state.course.id} courseId={state.course.id} accountId={accountId} access={access} launchDirectly={directLaunchCourseId===state.course.id}
-      onLaunchConsumed={()=>setDirectLaunchCourseId(null)}
+      onLaunchConsumed={()=>{setDirectLaunchCourseId(null);const url=new URL(window.location.href);if(url.searchParams.get('practice')==='today'){url.searchParams.delete('practice');window.history.replaceState(window.history.state,'',url)}}}
       onCourseChange={courseChanged} onExit={() => { if (isSelected(state.course.id,viewGeneration)) { changeView('list'); setShowCourse(false) } }} />}
 
     {stage !== 4 && !stressWelcome && !compactBaselineNav && <footer className={styles.footer}><LockKeyhole size={15}/><span>{t.safe} {t.note}</span></footer>}

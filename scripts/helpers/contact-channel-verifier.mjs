@@ -104,16 +104,19 @@ export async function openRegisteredContactChannelChooser(scope, expect, page) {
   await expect(nameDisclosure).toHaveCount(1);
   await expect(nameDisclosure).not.toHaveAttribute('open', '');
   await nameDisclosure.locator('summary').click();
-  // A concurrent React refresh can replace the native disclosure immediately
-  // after its first click. Reopen it once if that actually happened.
-  if (!await name.isVisible() && !await nameDisclosure.evaluate(node => node.open)) {
-    await nameDisclosure.locator('summary').click();
-  }
+  // One genuine click must open the native disclosure; retrying it could
+  // mask an actual WebKit/hydration failure on the public consultation.
+  await expect(nameDisclosure).toHaveAttribute('open', '');
   await expect(name).toBeVisible();
   await name.fill('Public QA Visitor');
   await form.locator('input[autocomplete="email"]').fill('enquiry-qa@example.test');
   await expect(submit).toBeDisabled();
-  await form.locator('input[type="checkbox"]').check();
+  const replyConsent=form.locator('input[type="checkbox"][required]');
+   await expect(replyConsent).toHaveCount(1);
+   const sourceConsent=form.locator('[data-enquiry-attribution-choice] input[type="checkbox"]');
+   await expect(sourceConsent).toHaveCount(1);
+   await expect(sourceConsent).not.toBeChecked();
+   await replyConsent.check();
   await submit.click();
   await expect(chooser.locator('a[data-contact-channel]')).toHaveCount(2);
   assert.equal(submissions.length,1,'Exactly one explicitly consented synthetic registration');
@@ -170,7 +173,12 @@ export async function openRegisteredCompactPhoneChooser(scope, expect, page) {
   await expect(form).toBeVisible();
   await expect(form.locator('input[type="email"]')).toHaveCount(0);
   await form.locator('[data-phone-country-input] input[type="tel"]').fill('4165550123');
-  await form.locator('input[type="checkbox"]').check();
+  const replyConsent=form.locator('input[type="checkbox"][required]');
+   await expect(replyConsent).toHaveCount(1);
+   const sourceConsent=form.locator('[data-enquiry-attribution-choice] input[type="checkbox"]');
+   await expect(sourceConsent).toHaveCount(1);
+   await expect(sourceConsent).not.toBeChecked();
+   await replyConsent.check();
   await form.locator('button[data-contact-channel-submit="whatsapp"]').click();
 
   await expect(chooser.locator('a[data-contact-channel]')).toHaveCount(2);

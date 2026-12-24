@@ -57,9 +57,42 @@ test('same-document anchor navigation reloads published snapshot without popstat
     assert.match(script,/previous\.origin\s*===\s*destination\.origin/);
     assert.match(script,/previous\.pathname\s*===\s*destination\.pathname/);
     assert.match(script,/previous\.search\s*===\s*destination\.search/);
-    assert.match(script,/sameDocument\s*\?\s*await page\.reload\(options\)\s*:\s*await page\.goto\(destination\.href,\s*options\)/);
     assert.match(script,/await expect\(page\.locator\('main'\)\.first\(\)\)\.toBeVisible\(\)/);
   }
+  // The owner verifier needs an exact fragment after a real publish. A
+  // same-path reload cannot move to another fragment.
+  assert.match(source,/if\(sameDocument&&previous\.hash!==destination\.hash\)await page\.goto\('about:blank',options\)/);
+  assert.match(source,/sameDocument&&previous\.hash===destination\.hash\s*\?\s*await page\.reload\(options\)\s*:\s*await page\.goto\(destination\.href,\s*options\)/);
+  assert.match(source,/if\(destination\.hash\)await expect\(page\)\.toHaveURL\(destination\.href\)/);
+  assert.match(publicSource,/sameDocument\s*\?\s*await page\.reload\(options\)\s*:\s*await page\.goto\(destination\.href,\s*options\)/);
   assert.match(source,/assert\.deepEqual\(pageErrors,\[\],/);
   assert.doesNotMatch(source,/^[ \t]*pageErrors\s*=\s*\[\]/m); // no post-initialization reset.
 });
+
+// Publishing keeps the editor's client-side aria-live confirmation mounted.
+// Public route/tag invalidation is still mandatory; never publish a stale site.
+test('site-video publish invalidates public pages but does not remount active editor before feedback',()=>{
+  const actions=readFileSync('app/admin/videos/actions.js','utf8');
+  assert.match(actions,/revalidateTag\('holistic-house-published-site-videos'\)/);
+  assert.match(actions,/revalidatePath\(page\)/);
+  assert.match(actions,/if \(record\.slot === 'consultation'\) revalidatePath/);
+  assert.doesNotMatch(actions,/^\s*revalidatePath\('\/admin\/videos'\)/m);
+  const ui=readFileSync('components/site-video-manager.tsx','utf8');
+  assert.match(ui,/setRecords\(previous =>/);
+  assert.match(ui,/setNotice\(\{ key, kind: intent \}\)/);
+  assert.match(ui,/<div aria-live="polite" aria-atomic="true">/);
+  assert.match(source,/await expect\(target\.locator\('\[aria-live="polite"\]'\)\)\.toContainText\('Video published to the selected page\.', \{ timeout: 30_000 \}\)/);
+});
+
+test('draft acknowledgement follows an actual action and durable revision; only public changes invalidate',()=>{
+  const actions=readFileSync('app/admin/videos/actions.js','utf8')
+  const saved=actions.indexOf('await store.save(record, input.expectedRevision)')
+  const draft=actions.indexOf("if (input.intent === 'draft') return { ok: true, record }")
+  const invalidation=actions.indexOf("revalidateTag('holistic-house-published-site-videos')")
+  assert.ok(saved>=0&&draft>saved&&invalidation>draft)
+  assert.match(source,/target\.waitForResponse\(response => \{/)
+  assert.match(source,/input\?\.intent === 'draft' && input\.title === draftTitle/)
+  assert.match(source,/assert\.equal\(response\.status\(\), 200, 'real draft action must respond'\)/)
+  assert.match(source,/assert\.equal\(stored\.revision, input\.expectedRevision \+ 1/)
+  assert.match(source,/assert\.deepEqual\(await publishedSnapshot\(\), beforeDraft/)
+})

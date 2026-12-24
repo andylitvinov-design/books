@@ -9,6 +9,7 @@ import MessagesContactCard from './messages-contact-card'
 import DirectMessageInbox from './direct-message-inbox'
 import PracticeRequestConversation from './practice-request-conversation'
 import PublicEnquiryReply from './public-enquiry-reply'
+import MessagesLeadMetrics from './messages-lead-metrics'
 import styles from './messages-simple-inbox.module.css'
 import {availableInboxHeight} from '@/lib/app/mobile-inbox-height.mjs'
 import {filterInboxRows,inMessagesTab,inboxSourceStatus,normalizeMessagesTab} from '@/lib/app/messages-inbox-tabs.mjs'
@@ -42,7 +43,7 @@ const COPY={
     offline:'Sin conexión — conéctate para leer y enviar mensajes.',botLink:'Copiar enlace de Telegram',botCopied:'Enlace copiado',updated:'Actualizado',noMessage:'Sin descripción',private:'No se envían respuestas web automáticamente por Telegram.',
     more:'Más conversaciones',other:'Otras solicitudes',portal:'Conversaciones privadas del sitio',previewNeedsReply:'Abre el chat para responder',previewHistory:'Abrir historial de mensajes'},
 }
-const channelNames={telegram:'Telegram',whatsapp:'WhatsApp',instagram:'Instagram',messenger:'Messenger'}
+const channelNames={telegram:'Telegram · bot',telegram_business:'Telegram · @holistichouse',whatsapp:'WhatsApp',instagram:'Instagram · @tao.ideas',messenger:'Messenger'}
 const validId=value=>/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(String(value||''))
 const fmtDate=(value,locale)=>{
   const ms=Date.parse(value||'')
@@ -91,10 +92,12 @@ function PrivateAvatar({accountId,name,portrait,small=false}){
 // independent authorization, storage, consent and actual send policies.
 export default function MessagesSimpleInbox({
   locale='en',accountId,requests=[],businessEnquiries=[],telegramUrl='',
-  websiteLoading=false,websiteUnavailable=false,onReload,embedded=false,crmEnabled=true,onClientsCount,onDetailChange,
+  websiteLoading=false,websiteUnavailable=false,onReload,initialDirectThreadId='',embedded=false,crmEnabled=true,onClientsCount,onDetailChange,
 }){
   const t=COPY[locale]||COPY.en
-  const routeRequestId=normalizeMessagesRequestId(useSearchParams().get('requestId'))
+  const routeParams=useSearchParams()
+  const routeRequestId=normalizeMessagesRequestId(routeParams.get('requestId'))
+  const routeTab=normalizeMessagesTab(routeParams.get('tab'))
   const previousRequestIdRef=useRef('')
   const [crmState,setCrmState]=useState({loading:crmEnabled,error:false,threads:[],partial:false})
   const [directThreads,setDirectThreads]=useState([])
@@ -107,6 +110,7 @@ export default function MessagesSimpleInbox({
   const [openDetail,setOpenDetail]=useState(false)
   const [showCard,setShowCard]=useState(false)
   const inboxWindowRef=useRef(null)
+  const openedLinkRef=useRef('')
   const [refreshNonce,setRefreshNonce]=useState(0)
   const [offline,setOffline]=useState(false)
   useEffect(()=>{
@@ -119,10 +123,11 @@ export default function MessagesSimpleInbox({
       window.removeEventListener('offline',syncNetwork)
     }
   },[])
+  // The query string is the canonical folder when the browser returns to
+  // the list. A specific request resolves its own folder from authorized rows.
   useEffect(()=>{
-    const query=new URLSearchParams(window.location.search)
-    setTab(normalizeMessagesTab(query.get('tab')))
-  },[accountId])
+    if(!routeRequestId)setTab(routeTab)
+  },[accountId,routeTab,routeRequestId])
   const onCrmThreads=useCallback(result=>setCrmState(result),[])
   const onDirectThreads=useCallback(result=>setDirectThreads(Array.isArray(result)?result:[]),[])
   const onPortraitFound=useCallback(({threadId,messageId})=>{
@@ -131,7 +136,7 @@ export default function MessagesSimpleInbox({
   const rows=useMemo(()=>{
     const crm=(crmState.threads||[]).map(item=>({
       key:'crm:'+item.id,kind:'crm',id:item.id,contactId:item.contactId,lifecycle:item.lifecycle,name:item.name||t.choose,
-      source:channelNames[item.channel]||item.channel,unread:Number(item.unreadCount)||0,
+      source:channelNames[item.transport||item.channel]||item.channel,unread:Number(item.unreadCount)||0,
       needsReply:Boolean(item.needsReply),at:item.lastMessageAt||item.lastInboundAt,
       preview:item.needsReply?t.previewNeedsReply:t.previewHistory,
     }))
@@ -162,19 +167,35 @@ export default function MessagesSimpleInbox({
   // One canonical owner-scoped row set: filter by source, never duplicate a CRM lead.
   const chatsCount=filterInboxRows(rows,'chats').length
   const requestsCount=filterInboxRows(rows,'requests').length
-  const tabTotal=embedded?rows.length:tab==='requests'?requestsCount:chatsCount
+  const requestFocus=embedded&&tab==='requests'
+  const tabTotal=embedded&&!requestFocus?rows.length:tab==='requests'?requestsCount:chatsCount
   const {loading:tabLoading,unavailable:sourcesUnavailable}=inboxSourceStatus({websiteLoading,websiteUnavailable,
     crmLoading:crmState.loading,crmError:crmState.error})
   const displayed=embedded
-    ?rows.filter(row=>(!unreadOnly||row.unread>0)&&
+    ?rows.filter(row=>(!requestFocus||inMessagesTab(row,'requests'))&&(!unreadOnly||row.unread>0)&&
       [row.name,row.source,row.preview,row.item?.message,row.item?.question].some(value=>
         String(value||'').toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())))
     :filterInboxRows(rows,tab,search)
   useEffect(()=>{if(embedded)onClientsCount?.(rows.length)},[embedded,rows.length,onClientsCount])
   useEffect(()=>{if(embedded)onDetailChange?.(openDetail)},[embedded,openDetail,onDetailChange])
   const unreadCount=rows.reduce((sum,item)=>sum+Math.max(0,item.unread),0)
+  const telegramLeadCount=rows.filter(item=>item.kind==='crm'&&item.lifecycle==='lead'&&
+    item.unread>0&&[channelNames.telegram,channelNames.telegram_business].includes(item.source)).length
   const crmThreadId=selected?.kind==='crm'?selected.id:''
   const directThreadId=selected?.kind==='direct'?selected.id:''
+
+  // Lock-screen deep links open only after the signed-in account's own
+  // verified inbox contains the thread, never from the URL UUID alone.
+  useEffect(()=>{
+    if(!accountId||!initialDirectThreadId)return
+    const opening=accountId+':'+initialDirectThreadId
+    if(openedLinkRef.current===opening)return
+    const key='direct:'+initialDirectThreadId
+    if(!rows.some(row=>row.key===key))return
+    openedLinkRef.current=opening
+    setTab('chats');setSearch('');setSelectedKey(key);setOpenDetail(true);setShowCard(false)
+  },[accountId,initialDirectThreadId,rows])
+
 
   useEffect(()=>{
     setSelectedKey('');setOpenDetail(false);setShowCard(false);setCrmState({loading:crmEnabled,error:false,threads:[],partial:false})
@@ -194,7 +215,14 @@ export default function MessagesSimpleInbox({
       return
     }
     const row=findMessagesRequestRow(rows,routeRequestId)
-    if(!row||!accountId)return
+    if(!row||!accountId){
+      // A different URL must never leave the previous person's card visible.
+      // A transient refresh of the same selected ID can retain its draft.
+      if(!accountId||selectedKey!=='request:'+routeRequestId){
+        setSelectedKey('');setShowCard(false);setOpenDetail(Boolean(accountId))
+      }
+      return
+    }
     if(selectedKey!==row.key)setSelectedKey(row.key)
     // Reopening the same UUID via browser Forward must restore its detail.
     // Do not reset its draft for unrelated row refreshes.
@@ -236,7 +264,9 @@ export default function MessagesSimpleInbox({
       delete windowElement.dataset.keyboardOpen
       const bottom=visual?visual.offsetTop+visual.height:window.innerHeight
       const top=windowElement.getBoundingClientRect().top
-      const nav=document.querySelector('.hh-mobile-app-nav')
+      const sharedDock=document.querySelector('[data-hh-unified-dock]')
+      const nav=sharedDock&&window.getComputedStyle(sharedDock).display!=='none'
+        ?sharedDock:document.querySelector('.hh-mobile-app-nav')
       const navVisible=nav&&window.getComputedStyle(nav).display!=='none'
       const navTop=navVisible&&!focused?nav.getBoundingClientRect().top:null
       const height=availableInboxHeight({
@@ -313,6 +343,12 @@ export default function MessagesSimpleInbox({
   return <section className={styles.shell} aria-label={t.title} data-simple-messages
     data-embedded={embedded||undefined} data-detail-open={openDetail?'true':'false'}>
     {offline&&<p className={styles.offline} role="status">{t.offline}</p>}
+    {requestFocus&&<div className={styles.requestFocus} role="group" aria-label={t.requestsTab}>
+      <strong>{t.requestsTab} · {requestsCount}</strong>
+      <button type="button" onClick={()=>switchTab('chats')}>
+        {locale==='ru'?'← Все сообщения':locale==='es'?'← Todos los mensajes':'← All messages'}
+      </button>
+    </div>}
     {!embedded&&<header className={styles.heading}>
       <div><h1>{t.title}</h1><span>{t.hint}{unreadCount>0?' · '+unreadCount:''}</span></div>
       <div className={styles.headingActions}>
@@ -363,9 +399,15 @@ export default function MessagesSimpleInbox({
             title={locale==='ru'?'Только непрочитанные':locale==='es'?'Solo no leídos':'Unread only'}
             onClick={()=>setUnreadOnly(value=>!value)}><SlidersHorizontal size={20} aria-hidden="true"/></button>}
         </div>
+        {crmEnabled&&(embedded||tab==='requests')&&
+          <MessagesLeadMetrics locale={locale} accountId={accountId} requests={requests}
+            businessEnquiries={businessEnquiries}/>}
+        {telegramLeadCount>0&&<p className={styles.info} role="status" data-owner-telegram-leads>
+          {locale==='ru'?'Новых лидов Telegram':locale==='es'?'Nuevos clientes de Telegram':'New Telegram leads'}: {telegramLeadCount}
+        </p>}
         <div className={styles.peopleScroll}>
           {tabLoading?<p className={styles.info} role="status">{t.loading}</p>:null}
-          {!tabTotal&&!tabLoading&&!sourcesUnavailable?<p className={styles.info}>{embedded?t.empty:tab==='requests'?t.emptyRequests:t.emptyChats}</p>:null}
+          {!tabTotal&&!tabLoading&&!sourcesUnavailable?<p className={styles.info}>{tab==='requests'?t.emptyRequests:embedded?t.empty:t.emptyChats}</p>:null}
           {tabTotal>0&&!displayed.length&&(search.trim()||unreadOnly)&&<p className={styles.info}>{t.noMatches}</p>}
           {crmState.error&&<p role="alert" className={styles.info}>{t.crmUnavailable}</p>}
           {websiteUnavailable&&<p role="alert" className={styles.info}>{t.unavailable}</p>}
@@ -411,12 +453,12 @@ export default function MessagesSimpleInbox({
         {showCard&&selected&&<MessagesContactCard key={accountId+':'+selected.key}
           item={selected} accountId={accountId} locale={locale} onBack={()=>setShowCard(false)}/>}
         <div className={styles.chatHolder} hidden={showCard||selected?.kind!=='crm'||!crmEnabled}>
-          {crmEnabled&&<CrmMessengerPanel key={accountId+':'+refreshNonce} accountId={accountId}
+          {crmEnabled&&<CrmMessengerPanel key={accountId} accountId={accountId} refreshNonce={refreshNonce}
             locale={locale} conversationOnly onThreadsLoaded={onCrmThreads} onPortraitFound={onPortraitFound}
             initialThreadId={crmThreadId}/>}
         </div>
         <div className={styles.chatHolder} hidden={showCard||selected?.kind!=='direct'}>
-          <DirectMessageInbox key={accountId+':direct:'+refreshNonce} locale={locale}
+          <DirectMessageInbox key={accountId+':direct'} locale={locale} refreshNonce={refreshNonce}
             simpleDetail expectedAccountId={accountId} initialThreadId={directThreadId} onThreadsLoaded={onDirectThreads}/>
         </div>
         {selected?.kind==='request'&&<div className={styles.requestPane} hidden={showCard}>
@@ -429,8 +471,13 @@ export default function MessagesSimpleInbox({
               locale={locale} accountId={accountId} requestId={selected.id}
               initialMessage="" createdAt={selected.item.createdAt} onSaved={onReload} onViewed={onReload}/>:
             <div>
-              {selected.item.requestKind==='public'&&<PublicEnquiryReply key={selected.id} request={selected.item} locale={locale}
-                operatorMode={crmEnabled} accountId={accountId}/>}
+              {selected.item.requestKind==='public'&&(crmEnabled&&validId(selected.item.whatsappThreadId||selected.item.telegramThreadId)
+                ?<CrmMessengerPanel key={accountId+':linked:'+(selected.item.whatsappThreadId||selected.item.telegramThreadId)}
+                  accountId={accountId} locale={locale} conversationOnly
+                  onThreadsLoaded={onCrmThreads} onPortraitFound={onPortraitFound}
+                  initialThreadId={selected.item.whatsappThreadId||selected.item.telegramThreadId}/>
+                :<PublicEnquiryReply key={selected.id} request={selected.item} locale={locale}
+                  operatorMode={crmEnabled} accountId={accountId}/>)}
               <div className={styles.requestActions}>
                 <button type="button" onClick={()=>setShowCard(true)}>
                   {t.openCase} <ArrowRight size={16} aria-hidden="true"/></button>

@@ -6,8 +6,9 @@ import { ArrowDown, ArrowRight, BookOpen, ChevronDown, Compass, ScrollText } fro
 import { AcademyBackLink } from "@/components/academy-hub";
 import { PublicSiteHeader } from "@/components/public-site-header";
 import { TempleStudiesSideNavigation } from "@/components/reiki-course-side-nav";
-import { AcademyVideoPlayer } from "@/components/academy-video-player";
+import { AcademyVideoCourseJourney } from "@/components/academy-video-course-journey";
 import { TempleInitiationChooser } from "@/components/temple-initiation-chooser";
+import { TempleChannelLibrary } from "@/components/temple-channel-library";
 import { TempleCourseHashSync } from "@/components/temple-course-hash-sync";
 import {
   academyDisplayTitle,
@@ -193,6 +194,24 @@ export function TempleStudies({ locale }: { locale: PublicLocale }) {
 
             <TempleInitiationChooser locale={locale} />
 
+            <TempleChannelLibrary locale={locale} />
+
+            <section className="temple-learning-intro" aria-labelledby="temple-attunements-library-title">
+              <p className="homeopathy-kicker">Temple Studies · {locale === "ru" ? "Архив" : locale === "es" ? "Archivo" : "Archive"}</p>
+              <h2 id="temple-attunements-library-title">
+                {locale === "ru" ? "Библиотека храмовых настроек" : locale === "es" ? "Biblioteca de sintonizaciones" : "Temple attunement library"}
+              </h2>
+              <p>{locale === "ru"
+                ? "Стихи и настройки из авторских методичек: традиция → канал божества → отдельные записи с фотографиями и местами их создания."
+                : locale === "es"
+                  ? "Poemas y sintonizaciones originales por tradición y deidad, con fotografías y lugares documentados."
+                  : "Original attunements grouped by tradition and deity channel, with source photographs and recorded locations."}</p>
+              <Link href={`/${locale}/temple-channels`} className="temple-primary-cta" prefetch={false}>
+                {locale === "ru" ? "Найти настройку" : locale === "es" ? "Buscar sintonización" : "Find an attunement"}
+                <ArrowRight size={17} aria-hidden="true" />
+              </Link>
+            </section>
+
             {videoIndex.length > 0 ? (
               <details className="temple-video-index" aria-labelledby="temple-video-index-heading">
                 <summary className="temple-video-index-summary">
@@ -276,14 +295,19 @@ export function TempleStudies({ locale }: { locale: PublicLocale }) {
                                   <span className="temple-video-series-count">{vt.stageCount(collection.videos.length)}</span>
                                 </summary>
                                 <div className="temple-video-series-content">
-                                  <ol className="temple-video-grid">
-                                    {collection.videos.map((video) => (
-                                      <li className="temple-video-lesson" key={video.id}>
-                                        <AcademyVideoPlayer youtubeId={video.id} title={video.title} />
-                                        <p className="temple-video-lesson-title"><span>{vt.lesson(video.order)} · {vt.audio}</span>{video.title}</p>
-                                      </li>
-                                    ))}
-                                  </ol>
+                                  <AcademyVideoCourseJourney
+                                    locale={locale}
+                                    courseId={"temple:" + collection.key}
+                                    title={collection.title}
+                                    description={collection.description}
+                                    poster={collection.videos[0] ? "https://i.ytimg.com/vi/" + collection.videos[0].id + "/hqdefault.jpg" : undefined}
+                                    lessons={collection.videos.map((video, index) => ({
+                                      id: video.id,
+                                      title: video.title,
+                                      order: index + 1,
+                                      youtubeId: video.id,
+                                    }))}
+                                  />
                                   {collection.repeatedCount > 0 ? (
                                     <p className="temple-video-repeats">{vt.repeated(collection.repeatedCount)}</p>
                                   ) : null}

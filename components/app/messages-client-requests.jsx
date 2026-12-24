@@ -102,9 +102,16 @@ export default function MessagesClientRequests({data,locale='en',onReload,onOpen
       if(previous){setSelectedId('');setShowContact(false)}
       return
     }
-    if(!requests.some(item=>normalizeMessagesRequestId(item.id)===requestIdFromUrl))return
-    setFilter('all');setSelectedId('request:'+requestIdFromUrl);setShowContact(false)
-  },[requestIdFromUrl,requests])
+    const target='request:'+requestIdFromUrl
+    if(!requests.some(item=>normalizeMessagesRequestId(item.id)===requestIdFromUrl)){
+      if(selectedId!==target){setSelectedId('');setShowContact(false)}
+      return
+    }
+    // Refetches of the same authorized request must not dismiss its open card.
+    if(previous!==requestIdFromUrl||selectedId!==target){
+      setFilter('all');setSelectedId(target);setShowContact(false)
+    }
+  },[requestIdFromUrl,requests,selectedId])
   const syncRequestUrl=(id,{replace=false}={})=>{
     const url=new URL(window.location.href)
     const safeId=normalizeMessagesRequestId(id)
@@ -230,6 +237,10 @@ export default function MessagesClientRequests({data,locale='en',onReload,onOpen
           {selected.message&&!ownerCase&&<p className={styles.fullMessage}>{selected.message}</p>}
           {selected.remoteBooking&&<p className={styles.notice}>{t.booking}</p>}
           <div className={styles.detailActions}>
+            {data.ownerMessenger&&selected.telegramThreadId&&<button type="button"
+              onClick={()=>onOpenCrmThread?.(selected.telegramThreadId)}>
+              {t.crmOpen} · Telegram <ArrowRight size={15} aria-hidden="true"/>
+            </button>}
             {selected.status==='requested'&&!selected.remoteBooking&&
               <button type="button" disabled={busy} onClick={()=>statusChange(selected,'contacted')}>{t.contacted}</button>}
             {['requested','contacted'].includes(selected.status)&&!selected.remoteBooking&&
@@ -239,10 +250,11 @@ export default function MessagesClientRequests({data,locale='en',onReload,onOpen
           </div>
           {selected.requestKind==='public'?<>
             {ownerCase?<FreeExpressOwnerCase key={selected.id} request={selected}
-              locale={locale} accountId={data.accountId}/>:<p className={styles.notice}>{t.publicHint}</p>}
-            <button type="button" className={styles.contactToggle}
-              aria-expanded={showContact} onClick={()=>setShowContact(value=>!value)}>{t.editContact}</button>
-            {showContact&&<PublicEnquiryContact key={selected.id} request={selected}
+              locale={locale} accountId={data.accountId}/>:
+              <p className={styles.notice}>{selected.telegramThreadId?t.crmHint:t.publicHint}</p>}
+            {!selected.telegramThreadId&&<button type="button" className={styles.contactToggle}
+              aria-expanded={showContact} onClick={()=>setShowContact(value=>!value)}>{t.editContact}</button>}
+            {showContact&&!selected.telegramThreadId&&<PublicEnquiryContact key={selected.id} request={selected}
               locale={locale} busy={busy} onSave={saveContact}/>}
           </>:<div className={styles.conversation}>
             <PracticeRequestConversation key={selected.id} requestId={selected.id}
