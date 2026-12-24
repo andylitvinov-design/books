@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import {startTransition, useActionState, useState} from 'react'
 import {submitCoachStudioRelease} from '../actions'
+import {submitStudioForm} from '@/lib/coaching/studio-submit-lock.mjs'
 import {COACH_MODULE_LOCALES} from '@/lib/coaching/coach-modules/passport-contract.mjs'
 import styles from '../studio.module.css'
 
@@ -22,7 +23,7 @@ const messages = {
 const actionLabels = {publish: 'Публикация', rollback: 'Откат', unpublish: 'Снятие'}
 const timeFormat = new Intl.DateTimeFormat('ru', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC'})
 
-export default function ReleasePanel({draft, releases, enabled, operationId, busy, onBusy, onDraft}) {
+export default function ReleasePanel({draft, releases, enabled, operationId, mutation, busy, onBusy, onDraft}) {
   const [operation, setOperation] = useState(operationId)
   const [history, setHistory] = useState(releases)
   const [state, submit, pending] = useActionState(async (previous, form) => {
@@ -40,6 +41,7 @@ export default function ReleasePanel({draft, releases, enabled, operationId, bus
       // operation ID and editor state until a confirmed receipt is returned.
       return {status:'unconfirmed'}
     } finally {
+      mutation.current = false
       onBusy(false)
     }
   }, null)
@@ -48,12 +50,8 @@ export default function ReleasePanel({draft, releases, enabled, operationId, bus
   const prior = [...new Set(history.flatMap(entry => [entry.old_version, entry.new_version]).filter(
     version => version && version !== current,
   ))].sort((a, b) => b - a)
-  return <form className={styles.panel} onSubmit={event => {
-    event.preventDefault()
-    if (busy || pending) return
-    const form = new FormData(event.currentTarget, event.nativeEvent.submitter)
-    startTransition(() => submit(form))
-  }}>
+  return <form className={styles.panel} onSubmit={event =>
+    submitStudioForm(event, mutation, busy || pending, submit, startTransition)}>
     <h2>Публикация карточки</h2>
     <p>Достаточно фото с подтверждёнными правами; видео не нужно. Этот выпуск не включает живой голос.</p>
     {enabled && current && <p><Link href={'/ru/my-coach/studio/' + encodeURIComponent(draft.slug)} prefetch={false}>Открыть опубликованную карточку</Link></p>}
