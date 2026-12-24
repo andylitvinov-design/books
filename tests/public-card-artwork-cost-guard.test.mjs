@@ -16,7 +16,7 @@ test("browser-only artwork URL map matches pinned source manifest without leakin
     Object.fromEntries(Object.entries(registry.books).map(([key, value]) => [key, value.url])));
   assert.deepEqual(browserUrls.images,
     Object.fromEntries(Object.entries(registry.images).map(([key, value]) => [
-      key, { thumb: value.thumb, feature: value.feature },
+      key, { thumb: value.thumb, feature: value.feature, ...(value.responsive ? {responsive:value.responsive} : {}) },
     ])));
   assert.ok(JSON.stringify(browserUrls).length < JSON.stringify(registry).length * 0.6);
   const helper = read("lib/public-card-artwork.ts");
@@ -82,9 +82,9 @@ test("the eight additional manuals use only reviewed local SVG covers, never a b
   }
 });
 
-test("all 31 reviewed public academy, Library and poster sources are pinned with two variants", () => {
-  assert.equal(Object.keys(registry.images).length, 31);
-  assert.equal(entries.length, 54);
+test("all 32 reviewed public academy, Library and poster sources are pinned with two standard variants", () => {
+  assert.equal(Object.keys(registry.images).length, 32);
+  assert.equal(entries.length, 55);
   for (const [key, item] of Object.entries(registry.images)) {
     assert.ok(key.startsWith("/academy/") || key.startsWith("/images/holistic-house/") || key.startsWith("/library/") || key === "/media/remedies/arnica/message168-1.jpg");
     assert.equal(item.source, "public" + key);
@@ -141,7 +141,7 @@ test("every pinned WebP source has a complete declared RIFF body before build-ti
   }
 });
 
-test("image-only QA generates and decodes all 85 pinned WebP while Core owns production PR Next build", () => {
+test("image-only QA generates and decodes all 91 pinned WebP while Core owns production PR Next build", () => {
   const workflow = read(".github/workflows/hh-static-image-cost-guard.yml");
   const core = read(".github/workflows/hh-pr-core-release.yml");
   const fast = "if: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'codex/public-book-library' }}";
@@ -153,24 +153,63 @@ test("image-only QA generates and decodes all 85 pinned WebP while Core owns pro
   assert.match(workflow, /^  workflow_dispatch:/m);
   assert.match(workflow, /node --test tests\/public-card-artwork-generated\.test\.mjs/);
   assert.match(workflow, /node --test tests\/public-card-artwork-cost-guard\.test\.mjs tests\/public-card-artwork-reuse-secondary\.test\.mjs/);
-  assert.match(core, /^  hh-specialist:/m);
-  // Unified protected gate replaces the obsolete release-ready wrapper.
-  // The unified Scope job owns Core checks; the aggregate consumes Scope and Specialist results.
-  assert.match(core, /^  hh-merge-check:\n    name: hh-merge-check\n    needs: \[scope, hh-specialist\]/m);
+  // Required one-runner gate now combines Core and immutable-BASE Specialist.
+  // Never treat a missing specialist as green or weaken fail-closed policy.
+  assert.doesNotMatch(core, /^  hh-specialist:/m);
+  assert.match(core, /^  hh-merge-check:\n    name: hh-merge-check/m);
+  assert.match(core, /^    needs: \[scope\]/m);
+  assert.match(core, /- name: Validate exact-head risk and required specialist workflows/);
+  assert.match(core, /node "\$RUNNER_TEMP\/hh-ci-trusted\/scripts\/ci-specialist-aggregate\.mjs"/);
+  assert.match(core, /- name: Fail closed if mandatory Core failed or this is not a Ready PR/);
   // Draft PR must not get a fabricated red status. Ready PRs must still
   // pass the real Core+Specialist check before GitHub may merge.
   assert.match(core.split(/^  hh-merge-check:/m)[1],
     /^    if: \$\{\{ !cancelled\(\) && \(github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.draft == false\) \}\}$/m);
-  assert.match(core, /- name: Require real Core and specialist results from this workflow/);
+  assert.match(core, /- name: Confirm one-runner Core and independent specialist release evidence/);
   assert.match(core, /\[\[ "\$EVENT_NAME" == pull_request \]\]/);
-  assert.match(core, /\[\[ "\$SCOPE_RESULT" == success && "\$SPECIALIST_RESULT" == success \]\]/);
+  assert.match(core, /\[\[ "\$EVENT_NAME" == pull_request && "\$PR_DRAFT" != true && "\$SCOPE_RESULT" == success \]\]/);
   assert.match(core, /name: core-lint-types-build/);
   assert.match(core, /SCOPE_RESULT: \$\{\{ needs\.scope\.result \}\}/);
   assert.match(core, /ROUTE: \$\{\{ needs\.scope\.outputs\.route \}\}/);
-  assert.match(core, /\[\[ "\$SCOPE_RESULT" == success && "\$SPECIALIST_RESULT" == success \]\]/);
+  assert.match(core, /node scripts\/ci-specialist-aggregate\.mjs/);
   assert.doesNotMatch(core, /^  code:/m);
   assert.doesNotMatch(core, /CODE_RESULT|needs\.code/);
   assert.doesNotMatch(core, /^  release-ready:/m);
   assert.match(core, /run: npm run build/);
   assert.doesNotMatch(workflow, /continue-on-error:\s*true/);
+});
+
+
+test("only the two large My Coach course originals get additional responsive widths", () => {
+  const responsive = Object.entries(registry.images).filter(([,item]) => item.responsive);
+  assert.deepEqual(responsive.map(([key,item]) => [key,item.responsive.originalWidth]), [
+    ["/images/holistic-house/course-focus-mountain-boy.webp",705],
+    ["/images/holistic-house/reiki-approved-sunrise-v3.webp",756],
+  ]);
+  for (const [,item] of responsive) {
+    assert.deepEqual(item.responsive.variants.map(v=>v.width), [384,640]);
+    for (const {width,url} of item.responsive.variants) {
+      assert.equal(url, "/images/holistic-house/static-card-media/"+item.sha.slice(0,16)+"-w"+width+".webp");
+      assert.ok(width<item.responsive.originalWidth);
+    }
+  }
+  const featured = read("components/my-coach-featured-courses.jsx");
+  assert.match(featured, /const srcSet=courseCardArtworkSrcSet\(source\)/);
+  assert.match(featured, /src=\{source\} srcSet=\{srcSet\} sizes=\{srcSet\?'300px':undefined\}/);
+  assert.match(featured, /loading="lazy" decoding="async" fetchPriority="low"/);
+  assert.doesNotMatch(featured, /\/_next\/image/);
+  const mountainThumbnail = registry.images['/images/holistic-house/course-focus-mountain-boy.webp'].thumb;
+  assert.ok(read('components/my-coach-mira-landing.module.css').includes(`.compactCourseArt[data-art=mountain] {background-image:url('${mountainThumbnail}')`));
+  const verifier=read("scripts/verify-public-html-snapshot-local.mjs");
+  assert.ok(verifier.includes("if(critical){await verifyHeroWithoutHydration(browser,browserType.name());await verifyFirstHeroNetwork(browser,browserType.name());}"));
+  assert.match(verifier,/for\(const dpr of \[1,2,3\]\)await verifyCourseArtworkDpr\(browser,browserType\.name\(\),dpr\);/);
+  assert.match(verifier,/for\(const direction of \['relax','business'\]\)/);
+  assert.match(verifier,/deviceScaleFactor:dpr,javaScriptEnabled:direction==='business'/);
+  assert.ok(verifier.includes(`page.locator('[data-my-coach-landing-mode="business"]').click()`));
+  // The independent browser oracle must use the same reviewed source pins as the generator.
+  for (const [key,item] of responsive) {
+    const basename = key.split("/").at(-1);
+    assert.ok(verifier.includes("'"+basename+"','"+item.sha.slice(0,16)+"'"),
+      "Browser artwork hash differs from the pinned manifest: "+key);
+  }
 });

@@ -1,4 +1,5 @@
 import test from 'node:test'
+import './practitioner-owner-telegram-router.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {
@@ -264,3 +265,12 @@ test('Supabase migration explicitly fixes old action/mode CHECK root cause, no n
   assert.match(service,/result.status==='unavailable'/)
   assert.match(service,/sendOwnerDocument/)
 })
+
+test('task and queue commands appear only in the enabled private owner menu and keep all existing commands',()=>{
+ const existing=ownerScopedTelegramCommands({mode:'shared_practice',ownerAiEnabled:true,ownerVideoEnabled:true});
+ const updated=ownerScopedTelegramCommands({mode:'shared_practice',ownerAiEnabled:true,ownerVideoEnabled:true,ownerDotsQueueEnabled:true});
+ assert.deepEqual(updated.map(x=>x.command).slice(0,2),['task','dots_status']);
+ assert.deepEqual(updated.slice(2),existing);
+ assert.deepEqual(ownerScopedTelegramCommands({mode:'dedicated',ownerAiEnabled:true,ownerDotsQueueEnabled:true}),[]);
+ assert.deepEqual(ownerScopedTelegramCommands({mode:'shared_practice',ownerDotsQueueEnabled:true}),[]);
+});

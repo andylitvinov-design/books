@@ -1,4 +1,5 @@
 'use client'
+import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
 
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -10,20 +11,53 @@ import { authoredFollowupFor, draftCoachingActionPlan } from '@/lib/personal-coa
 import { coachingQuickChoicesAllowed, coachingConversationTurn } from '@/lib/personal-coaching/gentle-dialogue'
 import CoachingActionPlan from '@/components/coaching-action-plan'
 import CoachingChatThread from '@/components/coaching-chat-thread'
+import MyCoachLiveDialogue from '@/components/my-coach-live-dialogue'
 import CoachingQuestionVoice from '@/components/app/coaching-question-voice'
+import {normalizeAvatarSpeechEvent} from '@/lib/personal-coaching/coaching-avatar-state.mjs'
 import { appendSpokenAnswer } from '@/lib/personal-coaching/speech-text'
 import { CoachingSessionIntroduction, CoachingSessionTopic } from '@/components/coaching-session-onboarding'
 import { coachingRequestTopicLabel, isCoachingRequestTopic } from '@/lib/coaching/session-onboarding'
 import { cardArtworkUrl } from '@/lib/public-card-artwork'
 import { coachingArt, coachingSchemeArt, traditionCoachingArt, coachingWorksheetArt } from '@/lib/coaching/public-session-art'
-import { CoachingLoungeEntry } from '@/components/coaching-lounge-entry'
+import { CoachingLoungeEntry, CoachingLoungeOffers } from '@/components/coaching-lounge-entry'
 import { coachingSessionTitle, coachingSessionSummary } from '@/lib/coaching/session-presentation'
 import { coachingReportDate, downloadCoachingSessionPdf } from '@/lib/personal-coaching/session-pdf'
 import { COACHING_TOPIC_GROUPS, COACHING_OUTCOMES, COACHING_SESSION_MODES, COACHING_CATALOG_GROUPS, coachingCatalogGroupId, coachingSchemeMatchesSessionMode, coachingTopicGroup, coachingSchemeInGroup, coachingSignalInGroup, coachingTopicSchemeCount, coachingSchemeRequiresAdultConsent, coachingOutcomeFit } from '@/lib/coaching/coaching-topic-groups'
 import { stageIdeasCoachingQuestion, takeIdeasCoachingQuestion } from '@/lib/ideas-coaching-handoff'
+import { getCoachPersona, localCoachText, coachStagePrompt, personaMethodFit } from '@/lib/coaching/persona-registry.mjs'
+import {sexGuidedMayVisit,sexGuidedChoiceAllowed,sexGuidedRecord,sexGuidedNext,sexGuidedPairedMeasures} from '@/lib/coaching/sex-coaching-guided-flow.mjs'
+import SexGuidedReviewSave from './sex-guided-review-save'
 import styles from './public-coaching-discovery.module.css'
 
 
+const guidedCopy={
+ en:{note:'Reflect privately. Choices and ratings stay in this tab unless you explicitly save the optional reviewed self-report at the end. No microphone, AI or personal text.',stop:'Stop and clear',choose:'Choose an option or skip this question.',practice:'Read at your own pace. Stop if uncomfortable. No recording or timer.',change:'Your optional before/after comparison',unmeasured:'No paired rating — not measured.',complete:'Reflection complete',edit:'Review the last step',back:'Return to programs and clear'},
+ ru:{note:'Обдумывайте ответы про себя. Варианты и оценки остаются в этой вкладке, если вы отдельно не сохраните добровольный самоотчёт в конце. Без микрофона, AI и личного текста.',stop:'Остановиться и очистить',choose:'Выберите вариант или пропустите вопрос.',practice:'Читайте в своём темпе. При дискомфорте остановитесь. Без записи и таймера.',change:'Ваше добровольное сравнение до и после',unmeasured:'Парной оценки нет — не измерено.',complete:'Рефлексия завершена',edit:'Вернуться к последнему шагу',back:'К программам и очистить'},
+ es:{note:'Reflexiona en privado. Las opciones y valoraciones quedan en esta pestaña salvo que guardes expresamente el autoinforme opcional al final. Sin micrófono, IA ni texto personal.',stop:'Detener y borrar',choose:'Elige una opción u omite la pregunta.',practice:'Lee a tu ritmo. Detente si hay malestar. Sin grabación ni temporizador.',change:'Tu comparación opcional antes y después',unmeasured:'Sin par de valoraciones: no medido.',complete:'Reflexión terminada',edit:'Revisar el último paso',back:'Volver a programas y borrar'},
+}
+const preferredCoachingStarters=Object.freeze({
+  mira:['grow_reflect_v1','oskar_wellbeing_resources_v1','oskar_resources_v1'],
+  max:['grow_quick_v1','tgrow_compass_v1'],
+  sofia:['solution_relationship_dialogue_v1','clear_dialogue_v1'],
+  alex:['tgrow_compass_v1','grow_quick_v1'],
+  merlin:['appreciative_future_v1','grow_reflect_v1'],
+  harry:['oskar_resources_v1','woop_habit_v1'],
+  lea:['appreciative_future_v1','grow_reflect_v1'],
+  noah:['woop_habit_v1','woop_wellbeing_routine_v1'],
+  iris:['oskar_resources_v1','solution_focus_quick_v1'],
+  ray:['appreciative_future_v1','grow_reflect_v1'],
+})
+const coachTopicTags={
+  resilience:['stress','wellbeing','unclear'],decisions:['goal','decision','unclear'],
+  relationships:['relationships','conflict'],career:['career','business'],
+  meaning:['growth','transition'],habits:['motivation','productivity'],
+  clarity:['unclear','confidence','goal'],creativity:['creativity','growth'],
+}
+const myCoachCopy={
+  en:{eyebrow:'HOLISTIC HOUSE · YOUR AI COACH',edit:'Choose another coach',back:'Back to my coach',ready:'Here with you',start:'Start conversation',guided:'Or use a guided session',unavailable:'The guided session is temporarily unavailable. Please try again later.',note:'Text AI responds only after sign-in and explicit consent, when a privacy-preserving free model is configured. Otherwise the reviewed guided session remains available. Gemini Live Free is offered in coach settings when available, after sign-in and separate microphone consent.'},
+  ru:{eyebrow:'HOLISTIC HOUSE · ВАШ AI-КОУЧ',edit:'Выбрать другого коуча',back:'Назад к коучу',ready:'Я рядом',start:'Начать общение',guided:'Или пройти пошаговую программу',unavailable:'Сессия временно недоступна. Попробуйте снова позже.',note:'Текстовый AI отвечает после входа и явного согласия, если настроена бесплатная модель с защитой данных. Иначе доступна программа с проверенными вопросами. Gemini Live Free доступен в настройках коуча, если активирован, после входа и отдельного согласия на микрофон.'},
+  es:{eyebrow:'HOLISTIC HOUSE · TU COACH DE IA',edit:'Elegir otro coach',back:'Volver al coach',ready:'Aquí contigo',start:'Empezar conversación',guided:'O usar sesión guiada',unavailable:'La sesión guiada no está disponible ahora. Vuelve a intentarlo más tarde.',note:'La IA de texto responde tras iniciar sesión y dar consentimiento, si hay un modelo gratuito con privacidad verificada. Si no, sigue disponible la sesión guiada. Gemini Live Free está disponible en los ajustes del coach cuando se habilita, con acceso y consentimiento separado del micrófono.'},
+}
 const copy={
   en:{
     adultTitle:"Adults (18+) · Your conscious choice",
@@ -291,24 +325,30 @@ function CoachingCatalogGroup({group,items,locale,renderCard}){
   </section>
 }
 
-export default function PublicCoachingDiscovery({locale='en',catalog=null}){
+export default function PublicCoachingDiscovery({expressAvailable=false,locale='en',catalog=null,personaSelection=null,goalCourseId=null,businessCourseId=null,businessRunId=null,discoveryContext=null,guidedEntry=null}){
   const lang=copy[locale]?locale:'en',t=copy[lang]
+  const guidedOnly=Boolean(guidedEntry),g=guidedCopy[lang]
+  const selectedPersona=guidedOnly?null:getCoachPersona(personaSelection?.personaId)
+  const selectedPersonaName=selectedPersona?localCoachText(selectedPersona.name,lang):''
+  const personaBridgeText=myCoachCopy[lang]
   const privateCoachingLocale=lang==='es'?'en':lang
   const traditionHref=id=>'/'+privateCoachingLocale+'/app/coaching/'+id+(lang==='es'?'?lang=es':'')
   const [format,setFormat]=useState('all')
-  const [coachingChoice,setCoachingChoice]=useState('free')
+  const [coachingChoice,setCoachingChoice]=useState(discoveryContext?'session':'free')
   const [outcome,setOutcome]=useState('')
   const [sessionMode,setSessionMode]=useState('all')
   const [question,setQuestion]=useState('')
   useEffect(()=>{
+    if(guidedEntry)return
     const handedOff=takeIdeasCoachingQuestion()
     if(handedOff)setQuestion(handedOff)
-  },[])
+  },[guidedEntry])
   const [topic,setTopic]=useState('all')
   const [topicGroup,setTopicGroup]=useState('all')
   const [duration,setDuration]=useState(0)
   const [style,setStyle]=useState('all')
-  const [session,setSession]=useState(null)
+  const [session,setSession]=useState(guidedEntry)
+  const [liveChat,setLiveChat]=useState(Boolean(selectedPersona))
   const [entryStep,setEntryStep]=useState('intro')
   const [checkin,setCheckin]=useState('')
   const [sessionTopic,setSessionTopic]=useState('')
@@ -318,6 +358,9 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
   const [draft,setDraft]=useState('')
   const [dictating,setDictating]=useState(false)
   const [speechConsent,setSpeechConsent]=useState(false)
+  const [avatarSpeech,setAvatarSpeech]=useState({phase:'idle',beat:0})
+  const avatarPhase=dictating?'listening':avatarSpeech.phase
+  const updateCoachSpeech=event=>setAvatarSpeech(normalizeAvatarSpeechEvent(event))
   const [finished,setFinished]=useState(false)
   const [finishedAt,setFinishedAt]=useState(null)
   const [pdfError,setPdfError]=useState('')
@@ -332,7 +375,7 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
   const sessionScrollRef=useRef(null)
   const rootRef=useRef(null)
   useEffect(()=>{
-    if(!session)return
+    if(!session&&!liveChat)return
     // The public session is an immersive viewport, not a card inside the site.
     // Keep the original scroll state when returning to the model lounge.
     const previousOverflow=document.body.style.overflow
@@ -355,7 +398,7 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
       rootRef.current?.style.removeProperty('--coach-visible-height')
       rootRef.current?.style.removeProperty('--coach-visible-top')
     }
-  },[session])
+  },[session,liveChat])
   // On phones, the next question must not appear below the old viewport.
   // Focus the freshly rendered heading after each guest step; never autofocus
   // an input or open the keyboard without the visitor's action.
@@ -367,10 +410,32 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
   },[session,index,finished,pendingFollowup,entryStep])
   const models=useMemo(()=>new Map((catalog?.models||[]).map(m=>[m.modelKey,m])),[catalog])
   const schemes=useMemo(()=>(catalog?.schemes||[]).filter(s=>models.has(s.modelKey)&&Array.isArray(s.questions)&&s.questions.length>0),[catalog,models])
+  // Only a published, non-sensitive model can open directly from a fictional AI persona.
+  const starterScheme=useMemo(()=>{
+    if(!selectedPersona)return null
+    const safe=schemes.filter(s=>!coachingSchemeRequiresAdultConsent(s))
+    const preferred=preferredCoachingStarters[selectedPersona.id]||[]
+    for(const key of preferred){
+      const found=safe.find(s=>s.schemeKey===key)
+      if(found)return found
+    }
+    const topicTags=coachTopicTags[selectedPersona.topic]||[]
+    const wantsFast=personaSelection?.settings?.pace==='fast'
+    const score=s=>{
+      const tags=Array.isArray(s.tags)?s.tags:[]
+      return (tags.some(tag=>topicTags.includes(tag))?40:0)
+        +(tags.some(tag=>['goal','unclear','growth'].includes(tag))?20:0)
+        +personaMethodFit(selectedPersona.id,s.modelKey)*10
+        +(s.style===(wantsFast?'quick':'reflective')?2:0)
+        -(tags.some(tag=>['money','budget'].includes(tag))&&selectedPersona.topic!=='career'?50:0)
+    }
+    return [...safe].sort((a,b)=>score(b)-score(a)||Math.abs(a.minutes-20)-Math.abs(b.minutes-20)
+      ||a.schemeKey.localeCompare(b.schemeKey))[0]||null
+  },[schemes,selectedPersona,personaSelection?.settings?.pace])
   // A dedicated public scheme landing may link back to an explicit Start action.
   // Only a whitelisted, published scheme key is read from the URL; never a
   // visitor's raw question or response. No session is stored by this handoff.
-  const openedLinkedScheme=useRef(false)
+  const openedLinkedScheme=useRef(guidedOnly)
   useEffect(()=>{
     if(openedLinkedScheme.current||!schemes.length)return
     const schemeKey=new URLSearchParams(window.location.search).get('start')
@@ -386,7 +451,7 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
   const recommendation=useMemo(()=>recommendCoachingForQuestion(question,catalog||{models:[],schemes:[],signals:[]},{minutes:duration||30,style}),[question,catalog,duration,style])
   const suggestionKeys=useMemo(()=>new Set(question.trim().length>=8&&recommendation.recognized?recommendation.suggestions.filter(s=>s.matchedTags.length>0).map(s=>s.schemeKey):[]),[question,recommendation])
   const shown=useMemo(()=>schemes.filter(s=>coachingSchemeMatchesSessionMode(s,sessionMode)&&coachingSchemeInGroup(s,topicGroup)&&(topic==='all'||s.tags?.includes(topic))&&(duration===0||s.minutes<=duration)&&(style==='all'||s.style===style))
-    .sort((a,b)=>Number(suggestionKeys.has(b.schemeKey))-Number(suggestionKeys.has(a.schemeKey))||outcomeScore(b,outcome,topicGroup)-outcomeScore(a,outcome,topicGroup)||a.minutes-b.minutes||a.schemeKey.localeCompare(b.schemeKey)),[schemes,sessionMode,topicGroup,topic,duration,style,outcome,suggestionKeys])
+    .sort((a,b)=>Number(suggestionKeys.has(b.schemeKey))-Number(suggestionKeys.has(a.schemeKey))||outcomeScore(b,outcome,topicGroup)-outcomeScore(a,outcome,topicGroup)||(personaMethodFit(selectedPersona?.id,b.modelKey)-personaMethodFit(selectedPersona?.id,a.modelKey))||a.minutes-b.minutes||a.schemeKey.localeCompare(b.schemeKey)),[schemes,sessionMode,topicGroup,topic,duration,style,outcome,suggestionKeys,selectedPersona?.id])
   const useGroupedCatalog=format==='all'&&sessionMode==='all'&&topicGroup==='all'&&topic==='all'&&duration===0&&style==='all'&&!outcome&&!question.trim()&&shown.length>6
   const shownTraditions=useMemo(()=>{
     if(sessionMode==='express'||sessionMode==='extended')return []
@@ -401,19 +466,21 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
       traditionExplicitMatch(question,id)||fit.tags.some(tag=>(recommendation.tags||[]).includes(tag)))
       .map(([id])=>id):[]),[question,recommendation])
   const current=session?.questions?.[index]
-  const quickChoices=coachingQuickChoicesAllowed(current,index)
+  const quickChoices=guidedOnly?Boolean(current&&(current.type==='scale_0_10'||current.choices?.length)):coachingQuickChoicesAllowed(current,index)
   const previousQuestion=session?.questions?.[index-1]
   const conversationTurn=coachingConversationTurn({
     question:current,previousQuestion,previousAnswer:answers?.[previousQuestion?.id],
     previousReflection:reflections?.[previousQuestion?.id]?.text,
     index,total:session?.questions?.length||1,locale:lang,
   })
+  const personaFollowupText=selectedPersona&&pendingFollowup?coachStagePrompt(selectedPersona.id,pendingFollowup.stage,lang,personaSelection?.settings):null
   const followupTurn=pendingFollowup?coachingConversationTurn({
     question:current,previousQuestion:current,previousAnswer:answers?.[current?.id],
     index,total:session?.questions?.length||1,locale:lang,followup:true,
   }):null
   const needsCustomPlan=Boolean(session?.requiredCustomPlan&&index===session.questions.length-1)
   const requiresAdult=Boolean(session&&(coachingSchemeRequiresAdultConsent(session)||sessionTopic==='sexuality'))
+  const guidedPairs=guidedOnly&&session?sexGuidedPairedMeasures(session.questions,answers):[]
   const progressPosition=entryStep==='intro'?1:entryStep==='topic'?2:index+3
   const options=current?.type==='scale_0_10'
     ?Array.from({length:11},(_,n)=>({id:String(n),label:{en:String(n),ru:String(n),es:String(n)}}))
@@ -430,20 +497,33 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
     setTopicGroup(coachingTopicGroup(groupId).id)
     setTopic('all')
   }
-  function start(scheme){
-    if(recommendation.blocked)return
+  function start(scheme,direct=false){
+    if(!scheme||recommendation.blocked)return
     setDictating(false)
+    setAvatarSpeech({phase:'idle',beat:0})
     setAdultAcknowledged(false)
-    setSession(scheme);setEntryStep('intro');setCheckin('');setSessionTopic(isCoachingRequestTopic(topicGroup)?topicGroup:'');setIndex(0);setAnswers({});setDraft('');setFinished(false);setFinishedAt(null);setPdfError('');setCopied(false);setCopyError(false);setError('')
+    setSession(scheme);setEntryStep(direct?'questions':'intro');setCheckin('');setSessionTopic(isCoachingRequestTopic(topicGroup)?topicGroup:'');setIndex(0);setAnswers({});setDraft('');setFinished(false);setFinishedAt(null);setPdfError('');setCopied(false);setCopyError(false);setError('')
     setPendingFollowup(null);setReflectionDraft('');setReflections({});setApprovedPlan(null)
   }
   function backToModels(){
+    if(guidedOnly){
+      setAnswers({});setDraft('');setReflections({});setReflectionDraft('');setAdultAcknowledged(false)
+      window.location.assign('/'+lang+'/my-coach/programs')
+      return
+    }
     if(dictating){setError(t.stopMic);return}
+    setAvatarSpeech({phase:'idle',beat:0})
     if(!finished&&(Object.keys(answers).length>0||draft.trim())&&!window.confirm(t.discard))return
     setSession(null);setEntryStep('intro');setCheckin('');setSessionTopic('');setAdultAcknowledged(false);setIndex(0);setAnswers({});setDraft('');setFinished(false);setFinishedAt(null);setPdfError('');setError('')
     setPendingFollowup(null);setReflectionDraft('');setReflections({});setApprovedPlan(null)
   }
   function moveBack(){
+    if(guidedOnly){
+      if(index===0){backToModels();return}
+      const prev=sexGuidedNext(session.questions,index,answers,-1)
+      if(prev<0){backToModels();return}
+      setIndex(prev);setDraft(answers[session.questions[prev].id]||'');setError('');return
+    }
     if(dictating){setError(t.stopMic);return}
     if(entryStep==='intro'){backToModels();return}
     if(entryStep==='topic'){setEntryStep('intro');setError('');return}
@@ -463,6 +543,15 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
   function advance(skip=false){
     if(dictating){setError(t.stopMic);return}
     const value=skip?'':draft.trim()
+    if(guidedOnly){
+      if(!adultAcknowledged||!current)return
+      const nextAnswers=sexGuidedRecord(session.questions,index,answers,value)
+      if(!nextAnswers){setError(g.choose);return}
+      const next=sexGuidedNext(session.questions,index,nextAnswers)
+      setAnswers(nextAnswers);setError('')
+      if(next<0){setFinishedAt(new Date().toISOString());setFinished(true);setDraft('');return}
+      setIndex(next);setDraft(nextAnswers[session.questions[next].id]||'');return
+    }
     if(current.required&&!skip&&!value){setError(t.required);return}
     if(!skip&&session.requiredCustomPlan&&index===session.questions.length-1&&(value.startsWith('choice:')||value.length<10)){
       setError(t.plan);return
@@ -494,6 +583,7 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
   function summaryText(){
     if(!session)return ''
     return [t.summary+' · '+coachingSessionTitle(session.schemeKey,lang,tr(session.name,lang)),sessionTopic?t.yourTopic+': '+coachingRequestTopicLabel(sessionTopic,lang):'',question.trim()?t.yourQuestion+': '+question.trim():'',
+      ...(guidedOnly?guidedPairs.map(pair=>tr(pair.label,lang)+': '+pair.before+'/10 → '+pair.after+'/10 ('+(pair.delta>0?'+':'')+pair.delta+')'):[]),
       ...session.questions.flatMap(item=>[
         tr(item.prompt,lang)+': '+answerText(answers[item.id],item,lang,t),
         reflections[item.id]?.text?t.clarifyAnswer+': '+reflections[item.id].text:'',
@@ -511,11 +601,11 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
         slug:session.schemeKey||'guest-coaching',sessionDate:finishedAt,
         topic:sessionTopic?coachingRequestTopicLabel(sessionTopic,lang):'',
         clientQuestion:question.trim(),
-        entries:session.questions.map(item=>({
+        entries:[...session.questions.map(item=>({
           question:tr(item.prompt,lang),
           answer:answerText(answers[item.id],item,lang,t),
           reflection:reflections[item.id]?.text||'',
-        })),
+        })),...guidedPairs.map(pair=>({question:tr(pair.label,lang),answer:pair.before+'/10 → '+pair.after+'/10 ('+(pair.delta>0?'+':'')+pair.delta+')',reflection:''}))],
         actionPlan:approvedPlan?.actionText?[
           approvedPlan.goal,approvedPlan.obstacle,approvedPlan.actionText,approvedPlan.when,
           Number.isInteger(approvedPlan.confidence)?String(approvedPlan.confidence)+'/10':'',
@@ -545,9 +635,42 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
       onLanding={()=>stageIdeasCoachingQuestion(question)}
       landingHref={'/'+lang+'/coaching/session/'+s.schemeKey}/>
   }
-  return <main ref={rootRef} className={styles.root} data-public-coaching data-public-coaching-active={session?'true':undefined} lang={lang}>
+  return <main ref={rootRef} className={styles.root} data-public-coaching data-public-coaching-active={session||liveChat?'true':undefined} lang={lang}>
     <div className={styles.wrap}>
-      {!session?<>
+      {!session?selectedPersona?<section className={styles.personaWelcome} data-my-coach-handoff={selectedPersona.id} data-coach-session-layout={liveChat?'true':undefined}>
+        {liveChat?<MyCoachLiveDialogue key={selectedPersona.id+':'+(personaSelection?.methodId||'standard')+':'+(personaSelection?.clarityDay||goalCourseId||businessCourseId||(personaSelection?.continueAcquaintance?'introductions':'general'))+':'+(personaSelection?.courseRunId||businessRunId||'unbound')+':'+(personaSelection?.channelEntry?.kind||'standard')+':'+(personaSelection?.channelEntry?.draftId||'new')} expressAvailable={expressAvailable} locale={lang}
+          personaId={selectedPersona.id} channelEntry={personaSelection?.channelEntry} methodPreference={personaSelection?.methodId} settings={personaSelection?.settings} initialGoalCourseId={goalCourseId} initialBusinessCourseId={businessCourseId} businessRunId={businessRunId} continueAcquaintance={personaSelection?.continueAcquaintance} clarityDay={personaSelection?.clarityDay} courseRunId={personaSelection?.courseRunId}
+          onClose={()=>setLiveChat(false)}
+          onGuided={starterScheme?()=>{setLiveChat(false);start(starterScheme,true)}:null}/> : <>
+        <Link className={styles.personaWelcomeChange} href={clarityCoachHref('/'+lang+'/my-coach',personaSelection?.clarityDay,personaSelection?.courseRunId)} prefetch={false}>
+          <ArrowLeft size={17} aria-hidden="true"/>{personaBridgeText.edit}
+        </Link>
+        <div className={styles.personaWelcomeArt}>
+          <span className={styles.personaWelcomeGlow} aria-hidden="true"/>
+          <span className={styles.personaWelcomeFace} data-persona={selectedPersona.id}
+            role="img" aria-label={selectedPersonaName}>{selectedPersona.symbol}</span>
+          <span className={styles.personaWelcomeStatus}><Sparkles size={16} aria-hidden="true"/>{personaBridgeText.ready}</span>
+        </div>
+        <div className={styles.personaWelcomeBody}>
+          <p className={styles.personaWelcomeEyebrow}>{personaBridgeText.eyebrow}</p>
+          <h1>{selectedPersonaName}</h1>
+          <p className={styles.personaWelcomeRole}>{localCoachText(selectedPersona.role,lang)}</p>
+          <p className={styles.personaWelcomeDescription}>{localCoachText(selectedPersona.description,lang)}</p>
+          <blockquote className={styles.personaWelcomeGreeting}>“{localCoachText(selectedPersona.opening,lang)}”</blockquote>
+          <button type="button" className={styles.personaWelcomeStart} disabled={recommendation.blocked}
+            onClick={()=>setLiveChat(true)} data-my-coach-begin-conversation>
+            {personaBridgeText.start}<ArrowRight size={19} aria-hidden="true"/>
+          </button>
+          {starterScheme&&<button type="button" className={styles.personaWelcomeGuided}
+            onClick={()=>start(starterScheme,true)} data-my-coach-begin-guided-session>
+            {personaBridgeText.guided}
+          </button>}
+          {recommendation.blocked?<p className={styles.alert} role="alert">{t.alert}</p>:
+            !starterScheme?<p className={styles.alert} role="status">{personaBridgeText.unavailable}</p>:null}
+          <p className={styles.personaWelcomeNote}><LockKeyhole size={15} aria-hidden="true"/>{personaBridgeText.note}</p>
+        </div>
+        </>}
+      </section>:<>
         <CoachingLoungeEntry locale={lang} selected={coachingChoice} onSelect={setCoachingChoice} />
         <section className={styles.controls} aria-label={t.filters}>
           <fieldset className={styles.topicGroups} data-coaching-topic-first>
@@ -564,6 +687,13 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
               </button>)}
             </div>
           </fieldset>
+          {format!=='human'&&<div className={styles.discoverySearch} data-coaching-discovery-search>
+            <label className={styles.questionLabel} htmlFor="public-coaching-question">{t.question}</label>
+            <textarea id="public-coaching-question" className={styles.questionInput} rows={1} maxLength={600}
+              value={question} placeholder={t.placeholder} autoComplete="off"
+              onChange={e=>setQuestion(e.target.value)}/>
+            <p className={styles.privacy}><LockKeyhole size={14}/>{t.privateQuestion}</p>
+          </div>}
           <fieldset className={styles.sessionModes} data-coaching-session-mode-first>
             <legend><strong>{t.sessionModeTitle}</strong></legend>
             <div className={styles.sessionModeGrid} role="group" aria-label={t.sessionModeTitle}>
@@ -628,11 +758,7 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
                 </div>
               </div>
               </div>
-              <label className={styles.questionLabel} htmlFor="public-coaching-question">{t.question}</label>
-            <textarea id="public-coaching-question" className={styles.questionInput} rows={1} maxLength={600}
-              value={question} placeholder={t.placeholder} autoComplete="off"
-              onChange={e=>setQuestion(e.target.value)}/>
-            <p className={styles.privacy}><LockKeyhole size={14}/>{t.privateQuestion}</p>
+
             </>}
           </details>
         </section>
@@ -693,6 +819,7 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
             </Link>
           </p>}
         </section>}
+        <CoachingLoungeOffers locale={lang} selected={coachingChoice} onSelect={setCoachingChoice} discoveryContext={discoveryContext} />
         {format!=='self'&&<section className={styles.catalog} aria-labelledby="human-coaching-title" data-coaching-session-capture>
           <div className={styles.coachFit} data-coaching-practitioner-checklist>
             <strong>{t.coachFitTitle}</strong>
@@ -707,9 +834,10 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
       </>:<section className={styles.session} data-public-coaching-session data-intimacy-session={requiresAdult?'true':undefined}
         data-coaching-one-viewport={entryStep==='questions'&&!finished&&(!requiresAdult||adultAcknowledged)?'true':undefined}>
         <header className={styles.sessionHeader}>
-          <button type="button" className={styles.back} disabled={dictating} onClick={backToModels}><ArrowLeft size={18}/>{t.back}</button>
+          <button type="button" className={styles.back} disabled={dictating} onClick={backToModels}><ArrowLeft size={18}/>{guidedOnly?g.stop:selectedPersona?personaBridgeText.back:t.back}</button>
+          {selectedPersona&&<span className={styles.sessionPersonaMark} data-persona={selectedPersona.id} aria-hidden="true">{selectedPersona.symbol}</span>}
           <div className={styles.sessionHeaderInfo}>
-            <p className={styles.eyebrow}>{coachingSessionTitle(session.schemeKey,lang,tr(session.name,lang))} · {t.free}</p>
+            <p className={styles.eyebrow}>{coachingSessionTitle(session.schemeKey,lang,tr(session.name,lang))} · {selectedPersonaName?selectedPersonaName+' · ':''}{t.free}</p>
             {!finished&&<div className={styles.progress}>
               <span>{entryStep==='questions'?t.stage+' '+(index+1)+' '+t.of+' '+session.questions.length:progressPosition+' / '+(session.questions.length+2)}</span>
               <div role="progressbar" aria-valuemin={0} aria-valuemax={session.questions.length+2}
@@ -732,7 +860,8 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
             <div className={styles.adultGate} data-coaching-age-confirm>
               <Image src={cardArtworkUrl(coachingArt.tantric_intimacy_v1)} alt="" aria-hidden="true"
                 width={800} height={240} sizes="(max-width:600px) 100vw, 760px" unoptimized/>
-              <h1>{t.adultTitle}</h1><p>{t.adultNotice}</p>
+              <h1>{t.adultTitle}</h1><p>{guidedOnly?g.note:t.adultNotice}</p>
+              {guidedOnly&&<p>{tr(session.result,lang)}</p>}
               <p className={styles.alert}>{t.adultSafety}</p>
               <button type="button" className={styles.primary} onClick={()=>setAdultAcknowledged(true)}>
                 {t.adultConfirm}<ArrowRight size={17}/></button>
@@ -748,29 +877,43 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
                 {reflections[item.id]?.text&&<p><em>{t.clarifyAnswer}:</em> {reflections[item.id].text}</p>}
               </div>)}
             </div>
-            <CoachingActionPlan key={session.schemeKey||session.modelKey} locale={lang}
+            {guidedOnly?<section className={styles.summary} data-sex-guided-review>
+              <h2>{g.change}</h2>
+              {guidedPairs.length?guidedPairs.map(pair=><p key={pair.id}>{tr(pair.label,lang)}: {pair.before}/10 → {pair.after}/10 ({pair.delta>0?'+':''}{pair.delta})</p>):<p>{g.unmeasured}</p>}
+              <button type="button" className={styles.secondary} onClick={()=>{setFinished(false);setFinishedAt(null);setCopied(false);setCopyError(false);setPdfError('');setDraft(answers[current.id]||'')}}>{g.edit}</button>
+              <SexGuidedReviewSave key={session.scenarioId+':'+finishedAt} sessionId={session.scenarioId} answers={answers} adultConfirmed={adultAcknowledged} locale={lang} hasPairs={guidedPairs.length>0}/>
+            </section>:<CoachingActionPlan key={session.schemeKey||session.modelKey} locale={lang}
               initial={draftCoachingActionPlan(session.questions,answers,question,lang)}
-              onSave={value=>{setApprovedPlan(value);return true}}/>
+              onSave={value=>{setApprovedPlan(value);return true}}/>}
             <button type="button" className={styles.primary} data-coaching-download-pdf onClick={downloadReport}><Download size={17}/>{t.pdf}</button>
             {pdfError&&<p className={styles.alert} role="alert">{pdfError}</p>}
             <button type="button" className={styles.primary} onClick={copySummary}><ClipboardCopy size={17}/>{copied?t.copied:t.copy}</button>
             {copyError&&<><p className={styles.alert} role="alert">{t.copyFallback}</p>
               <textarea className={styles.copyFallback} readOnly value={summaryText()} rows={7}/></>}
-            <button type="button" className={styles.secondary} onClick={backToModels}>{t.restart}</button>
-            <p className={styles.disclaimer}><LockKeyhole size={14}/>{t.memory}</p>
+            <button type="button" className={styles.secondary} onClick={backToModels}>{guidedOnly?g.back:t.restart}</button>
+            <p className={styles.disclaimer}><LockKeyhole size={14}/>{guidedOnly?g.note:t.memory}</p>
           </div>:pendingFollowup?<div className={styles.questionScreen} data-public-coaching-followup>
             <p className={styles.stage}>{t.clarify}</p>
-            <CoachingChatThread turn={followupTurn} locale={lang} compact>
-              <h1 ref={titleRef} tabIndex={-1}>{tr(pendingFollowup.prompt,lang)}</h1>
+            <CoachingChatThread turn={followupTurn} locale={lang} coachPersona={selectedPersona}
+              speechPhase={avatarPhase} speechBeat={avatarSpeech.beat} compact>
+              <h1 ref={titleRef} tabIndex={-1}>{personaFollowupText||tr(pendingFollowup.prompt,lang)}</h1>
             </CoachingChatThread>
             <p className={styles.hint}>{t.clarifyWhy}</p>
             {error&&<p className={styles.alert} role="alert">{error}</p>}
           </div>:<div className={styles.questionScreen} data-public-coaching-slide={current.id}>
             <p className={styles.stage}>{tr(current.stageTitle,lang)}</p>
             <div data-public-coaching-gentle-guide>
-              <CoachingChatThread turn={conversationTurn} locale={lang} compact>
+              {guidedOnly?<div data-sex-guided-question={current.id}>
                 <h1 ref={titleRef} tabIndex={-1}>{tr(current.prompt,lang)}</h1>
-              </CoachingChatThread>
+                {current.guidedPractice&&sexGuidedMayVisit(current,answers)&&<div data-sex-guided-practice>
+                  {tr(current.guidedPractice,lang).split('\n\n').map((paragraph,i)=><p key={i}>{paragraph}</p>)}
+                  <p className={styles.hint}>{g.practice}</p>
+                </div>}
+                <p className={styles.hint}>{g.note}</p>
+              </div>:<CoachingChatThread turn={conversationTurn} locale={lang} coachPersona={selectedPersona}
+                speechPhase={avatarPhase} speechBeat={avatarSpeech.beat} compact>
+                <h1 ref={titleRef} tabIndex={-1}>{tr(current.prompt,lang)}</h1>
+              </CoachingChatThread>}
             </div>
             {question.trim()&&<p className={styles.context}><strong>{t.yourQuestion}:</strong> {question}</p>}
              {needsCustomPlan&&<p className={styles.hint}>{t.plan}</p>}
@@ -787,7 +930,7 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
           </div>}
         </div>
         {!finished&&(entryStep!=='questions'||!requiresAdult||adultAcknowledged)&&<footer className={styles.sessionFooter} data-coaching-messenger-footer={entryStep==='questions'?'true':undefined}>
-          {entryStep==='questions'&&<div className={styles.messengerReply} data-coaching-composer>
+          {entryStep==='questions'&&!guidedOnly&&<div className={styles.messengerReply} data-coaching-composer>
             <div className={styles.replyHeading}>
               <label htmlFor={pendingFollowup?'public-coaching-reflection':'public-coaching-answer'}>{pendingFollowup?t.clarifyAnswer:t.openAnswer}</label>
               <span>{lang==='ru'?'Ваше сообщение':lang==='es'?'Tu mensaje':'Your message'}</span>
@@ -807,8 +950,8 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
             <div className={styles.replyTools}>
               <CoachingQuestionVoice key={(pendingFollowup?'guest-followup-':'guest-question-')+current.id+'-'+lang}
                 compact text={pendingFollowup?[followupTurn?.speech,tr(pendingFollowup.prompt,lang)].filter(Boolean).join(' '):[conversationTurn?.speech,tr(current.prompt,lang)].filter(Boolean).join(' ')}
-                locale={lang} mode="answer" speechConsent={speechConsent} onConsent={()=>setSpeechConsent(true)}
-                onListeningChange={setDictating}
+                locale={lang} mode="answer" fictionalPersona={Boolean(selectedPersona)} speechConsent={speechConsent} onConsent={()=>setSpeechConsent(true)}
+                onListeningChange={setDictating} onSpeechChange={updateCoachSpeech}
                 onTranscript={words=>{
                   if(pendingFollowup)setReflectionDraft(old=>appendSpokenAnswer(old,words,500))
                   else setDraft(old=>appendSpokenAnswer(old.startsWith('choice:')?'':old,words))
@@ -826,16 +969,16 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null}){
           <div className={styles.sessionActions}>
             <button type="button" className={styles.secondary} disabled={dictating} onClick={moveBack}>{t.previous}</button>
             {entryStep==='intro'
-              ?<button type="button" className={styles.primary} onClick={()=>setEntryStep('topic')}>{t.continueSession}<ArrowRight size={17}/></button>
+              ?<button type="button" className={styles.primary} onClick={()=>guidedOnly?setEntryStep('questions'):setEntryStep('topic')}>{t.continueSession}<ArrowRight size={17}/></button>
               :entryStep==='topic'
               ?<button type="button" className={styles.primary} disabled={!sessionTopic} onClick={()=>setEntryStep('questions')}>{t.beginQuestions}<ArrowRight size={17}/></button>
               :pendingFollowup
               ?<button type="button" className={styles.primary} disabled={dictating} onClick={()=>finishFollowup(false)}>{t.clarifySave}<ArrowRight size={17}/></button>
-              :<button type="button" className={styles.primary} disabled={dictating} onClick={()=>advance(false)}>{index===session.questions.length-1?t.finish:(lang==='ru'?'Отправить ответ':lang==='es'?'Enviar respuesta':'Send reply')}<ArrowRight size={17}/></button>}
+              :<button type="button" className={styles.primary} disabled={dictating||(guidedOnly&&!sexGuidedChoiceAllowed(current,draft||''))} onClick={()=>advance(false)}>{index===session.questions.length-1?t.finish:guidedOnly?t.continueSession:(lang==='ru'?'Отправить ответ':lang==='es'?'Enviar respuesta':'Send reply')}<ArrowRight size={17}/></button>}
           </div>
           {entryStep==='questions'&&pendingFollowup&&<button type="button" className={styles.followupSkip} disabled={dictating} onClick={()=>finishFollowup(true)}>{t.clarifySkip}</button>}
            {entryStep==='questions'&&requiresAdult&&!pendingFollowup&&<button type="button" className={styles.sensitiveSkip} disabled={dictating} onClick={()=>advance(true)}>{t.skipSensitive}</button>}
-          <p className={styles.disclaimer}><LockKeyhole size={14}/>{t.memory}</p>
+          <p className={styles.disclaimer}><LockKeyhole size={14}/>{guidedOnly?g.note:t.memory}</p>
         </footer>}
       </section>}
     </div>

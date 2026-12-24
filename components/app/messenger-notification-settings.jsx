@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {BellRing,CheckCircle2,Clock3,MessageCircle,Send,RefreshCw} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
+import WhatsAppAccountLink from './whatsapp-account-link'
 import {
  DEFAULT_MESSENGER_TOPICS,MESSENGER_CONTACT_NOTICE_VERSION,CRM_ACCOUNT_LINK_NOTICE_VERSION,
  MESSENGER_NOTIFICATION_CHANNELS,MESSENGER_NOTIFICATION_TOPICS,
@@ -125,7 +126,7 @@ export default function MessengerNotificationSettings({locale='en',accountId}){
  // Telegram opens outside the PWA. Recheck the verified status when the user
  // returns; a deep link or a pressed Start button alone is never proof.
  useEffect(()=>{
-  if(!accountId||view?.channels?.telegram?.status!=='pending')return
+  if(!accountId||(view?.channels?.telegram?.status!=='pending'&&!view?.channels?.telegram?.reconnectPending))return
   const session=sessionRef.current
   if(!session||session.accountId!==accountId)return
   let refreshing=false
@@ -138,7 +139,7 @@ export default function MessengerNotificationSettings({locale='en',accountId}){
     })
     if(sessionRef.current===session){
      setView(next)
-     if(next.channels?.telegram?.status==='connected')setNotice(t.connected)
+     if(next.channels?.telegram?.status==='connected'&&!next.channels.telegram.reconnectPending)setNotice(t.connected)
     }
    }catch{/* The user can still use the manual connection check. */}
    finally{refreshing=false}
@@ -149,7 +150,7 @@ export default function MessengerNotificationSettings({locale='en',accountId}){
    window.removeEventListener('focus',check)
    document.removeEventListener('visibilitychange',check)
   }
- },[accountId,view?.channels?.telegram?.status,t.connected])
+ },[accountId,view?.channels?.telegram?.status,view?.channels?.telegram?.reconnectPending,t.connected])
  function update(channel,change){
   setDrafts(old=>({...old,[channel]:{...old[channel],...change}}))
   setNotice('');setError('')
@@ -190,7 +191,7 @@ export default function MessengerNotificationSettings({locale='en',accountId}){
    }
    setNotice(action==='link_crm'?t.crmLinkedNotice:action==='unlink_crm'?t.crmUnlinkedNotice:
      action==='remove'?t.removed:action==='preferences'?t.changed:
-    action==='refresh'?(next.channels?.telegram?.status==='connected'?t.connected:t.pendingNotice):t.saved)
+    action==='refresh'?(next.channels?.telegram?.status==='connected'&&!next.channels.telegram.reconnectPending?t.connected:t.pendingNotice):t.saved)
   }catch{
    if(sessionRef.current===session)setError(t.error)
   }finally{
@@ -207,7 +208,7 @@ export default function MessengerNotificationSettings({locale='en',accountId}){
    <div className={styles.cards}>
     {MESSENGER_NOTIFICATION_CHANNELS.map(channel=>{
      const existing=view.channels?.[channel]||{status:'not_connected',destinationHint:''}
-     const pending=existing.status==='pending',connected=existing.status==='connected'
+     const pending=existing.status==='pending'||existing.reconnectPending===true,connected=existing.status==='connected'&&!pending
      const draft=drafts[channel],isTelegram=channel==='telegram'
      const hasEntry=pending||connected
      const ready=isTelegram&&view.verificationAvailable===true
@@ -294,6 +295,7 @@ export default function MessengerNotificationSettings({locale='en',accountId}){
      </article>
     })}
    </div>}
+  <WhatsAppAccountLink accountId={accountId} locale={locale}/>
   <p className={styles.privacy}>{t.private}</p>
   {notice&&<p role="status" aria-live="polite" className={styles.success}>{notice}</p>}
   {error&&view&&<p role="alert" className={styles.error}>{error}</p>}

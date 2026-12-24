@@ -15,7 +15,10 @@ import { telegramEnquiryUrlFromWhatsApp } from "@/lib/whatsapp-enquiry";
 import { readOrganicEventReferral, withOrganicEventReferral } from "@/lib/organic-event-referrals";
 import { readPaidAdReferral, withPaidAdReferral } from "@/lib/paid-ad-referrals";
 import { RECEIPT_SESSION_KEY } from "@/lib/practitioners/enquiry-receipt.mjs";
+import { startBookingStatusRequest } from "@/lib/browser/optional-document-json-get.js";
 import styles from "./contact-channel-chooser.module.css";
+import {MandatoryMessengerActions} from "@/components/mandatory-messenger-actions";
+import {websiteMessengerOnlyUi} from "@/lib/crm/website-messenger-only.mjs";
 
 type AcquisitionEvent = (typeof ACQUISITION_EVENTS)[number] | PublicAnalyticsEvent;
 type SavedEnquiry = { referenceCode: string; saved: true };
@@ -137,6 +140,8 @@ const copy = {
 type Props = {
   locale: PublicLocale;
   whatsappUrl: string;
+  /** Explicit first-party course/service message URL, bypassing the unrelated diagnostic bot. */
+  telegramEnquiryUrl?: string;
   className?: string;
   label?: string;
   event?: AcquisitionEvent;
@@ -155,6 +160,8 @@ type Props = {
   bookingSku?: "express-consultation-30" | "personal-session-60";
   /** Keep the original request button but reveal the compact phone-only form. */
   compactTrigger?: boolean;
+  /** Services-only two-channel inline expansion, without the large sheet. */
+  compactMessenger?: boolean;
   /** Keep the verified receipt in place so the visitor can select a messenger after saving. */
   stayAfterSave?: boolean;
   resetKey?: string;
@@ -167,8 +174,8 @@ type Props = {
 
 /** Anonymous first-party lead save, followed by an explicit client-initiated messenger handoff. */
 export function ContactChannelChooser({
-  locale, whatsappUrl, className, label, event = "contact_click", analyticsEvent,
-  onChannelClick, onSaved, attributes, id, quick = false, cartContact = false, compactPhone = false, compactTrigger = false, stayAfterSave = false, resetKey, publicTopic, publicServiceTitle, allowSecureExpressClaim = false, bookingSku,
+  locale, whatsappUrl, telegramEnquiryUrl, className, label, event = "contact_click", analyticsEvent,
+  onChannelClick, onSaved, attributes, id, quick = false, cartContact = false, compactPhone = false, compactTrigger = false, compactMessenger = false, stayAfterSave = false, resetKey, publicTopic, publicServiceTitle, allowSecureExpressClaim = false, bookingSku,
 }: Props) {
   const [settledResetSignature, setSettledResetSignature] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -280,19 +287,19 @@ export function ContactChannelChooser({
   // to unlock the cart. Only the original signed HttpOnly cookie + RLS can read
   // the practitioner's confirmed booking status.
   useEffect(() => {
-    if (!bookingSku) return;
-    let active = true;
-    fetch("/api/service-enquiries/booking-status", {
-      credentials: "same-origin", cache: "no-store",
-    }).then(response => response.ok ? response.json() : null)
-      .then(status => {
-        if (!active || !status || status.bookingSku !== bookingSku ||
-            !/^HH-[A-F0-9]{12}$/.test(status.referenceCode || "")) return;
-        setSaved({ saved: true, referenceCode: status.referenceCode });
-        setBookingConfirmed(status.booked === true);
-        setBookingStartsAt(status.booked === true && typeof status.startsAt === "string" ? status.startsAt : null);
-      }).catch(() => { /* No signed proof or offline: never unlock payment. */ });
-    return () => { active = false; };
+    // Messenger-only renders no booking/payment controls. Do not start a
+    // private status lookup on that hidden legacy form or during its teardown.
+    if (!bookingSku || websiteMessengerOnlyUi()) return;
+    const request = startBookingStatusRequest((status: {
+      bookingSku?: string; referenceCode?: string; booked?: boolean; startsAt?: unknown;
+    }) => {
+      if (!status || status.bookingSku !== bookingSku ||
+          typeof status.referenceCode !== "string" || !/^HH-[A-F0-9]{12}$/.test(status.referenceCode)) return;
+      setSaved({ saved: true, referenceCode: status.referenceCode });
+      setBookingConfirmed(status.booked === true);
+      setBookingStartsAt(status.booked === true && typeof status.startsAt === "string" ? status.startsAt : null);
+    });
+    return () => request.cancel();
   }, [bookingSku, enquiryResetKey]);
 
   async function checkBookingStatus() {
@@ -507,6 +514,13 @@ export function ContactChannelChooser({
     preparedWhatsApp = draftUrl.toString();
   }
 
+  if (websiteMessengerOnlyUi()) return <div data-contact-channel-chooser
+    data-session-booking-flow={bookingSku?"":undefined} data-booking-sku={bookingSku||undefined}
+    data-contact-compact-messenger={compactMessenger?"true":undefined}>
+    <MandatoryMessengerActions locale={locale} whatsappUrl={referredWhatsappUrl} telegramUrl={telegramEnquiryUrl}
+      label={label||c.order} collapsed={compactMessenger||((compactPhone||compactTrigger)&&!allowSecureExpressClaim)}
+      compact={compactMessenger} id={id} className={className}/>
+  </div>;
   if (compactPhone && bookingSku) {
     const paidReady = bookingConfirmed && Boolean(saved && bookingStartsAt);
     const sessionText = bookingSku === "express-consultation-30"

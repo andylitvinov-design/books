@@ -1,16 +1,28 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import {runInNewContext} from 'node:vm';
 import { parsePrTrigger, matchesTrigger } from '../lib/ci/specialist-aggregate.mjs';
 
 const workflows = [
   'assessment-range-mobile-browser.yml',
-  'hh-benchmark-public-browser.yml',
   'hh-home-conversation.yml',
   'site-video-browser.yml',
 ];
 
 const read = name => readFileSync(new URL('../.github/workflows/' + name, import.meta.url), 'utf8');
+ 
+test('optional benchmark browser has explicit label-only entry, not a required Ready PR gate', () => {
+  const name='hh-benchmark-public-browser.yml';
+  const source=read(name);
+  const route=parsePrTrigger(source,'.github/workflows/'+name);
+  assert.deepEqual(route.types,['labeled']);
+  assert.equal(matchesTrigger(route,['scripts/benchmarking/public-browser-smoke.mjs'],'codex/public-book-library'),false);
+  assert.match(source,/github\.event\.label\.name == 'qa-optional'/);
+  assert.match(source,/^  workflow_dispatch:/m);
+  assert.doesNotMatch(source,/continue-on-error:\s*true/);
+});
+
 
 for (const name of workflows) {
   test(name + ': draft skips heavy job, but ready-for-review and later commits trigger it', () => {
@@ -67,30 +79,29 @@ test('short CI contract tests run even when expensive browser gates are draft-sk
   assert.match(guard, /^  pull_request:/m);
 });
 
-test('Draft cannot pass Specialist or required unified merge gate; Ready restores real validation',()=>{
+test('Draft, failed Core, non-PR and failed specialist cannot pass one-runner required merge gate',()=>{
  const core=read('hh-pr-core-release.yml');
- assert.ok(core.includes("  pull_request:\n") && core.includes("types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]"));
- assert.match(core,/^  hh-specialist:/m);
+ assert.ok(core.includes("  pull_request:\n") && core.includes("types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]"));
  assert.match(core,/^  hh-merge-check:/m);
- assert.doesNotMatch(core,/^  release-ready:|^  hh-core-verified:/m);
- const scope=core.split('  scope:')[1]?.split('  hh-specialist:')[0];
+ assert.doesNotMatch(core,/^  hh-specialist:|^  release-ready:|^  hh-core-verified:/m);
+ const scope=core.split('  scope:')[1]?.split('  hh-merge-check:')[0];
  assert.ok(scope?.includes("github.event.pull_request.draft == false"));
- const specialist=core.split('  hh-specialist:')[1]?.split('  hh-merge-check:')[0];
- assert.ok(specialist.includes('ci-specialist-aggregate.mjs'));
- assert.ok(specialist.includes("PR_DRAFT: ${{ github.event.pull_request.draft }}"));
- assert.ok(specialist.includes('if [[ "$EVENT_NAME" == pull_request && "$PR_DRAFT" == true ]]; then'), 'draft specialist checks stay fail-closed');
- assert.ok(specialist.includes('[[ "$EVENT_NAME" == pull_request ]] || {'), 'non-PR specialist checks stay fail-closed');
- const merged=core.split('  hh-merge-check:')[1];
- assert.match(merged,/PR_DRAFT/);
- assert.match(merged,/\[\[ "\$SCOPE_RESULT" == success && "\$SPECIALIST_RESULT" == success \]\]/);
- assert.match(merged,/Unified Core gate passed/);
+ const gate=core.split('  hh-merge-check:')[1]?.split('  hh-eslint-repair:')[0];
+ assert.ok(gate.includes('ci-specialist-aggregate.mjs'));
+ assert.ok(gate.includes("PR_DRAFT: ${{ github.event.pull_request.draft }}"));
+ assert.ok(gate.includes('if [[ "$EVENT_NAME" == pull_request && "$PR_DRAFT" == true ]]; then'),'draft specialist logic stays fail-closed');
+ assert.ok(gate.includes('[[ "$EVENT_NAME" == pull_request ]] || {'),'non-PR specialist logic stays fail-closed');
+ assert.ok(gate.includes('Fail closed if mandatory Core failed'));
+ assert.ok(gate.includes('[[ "$EVENT_NAME" == pull_request && "$PR_DRAFT" != true && "$SCOPE_RESULT" == success ]]'),'failed/missing Core must be red, not skipped green');
+ assert.ok(gate.includes('Confirm one-runner Core and independent specialist release evidence'));
+ assert.match(gate,/Unified Core gate passed/);
  assert.match(core,/run: npm run build/);
+ assert.equal((core.match(/^  hh-merge-check:/gm) || []).length,1);
 });
 
 const runGroupSuffix = "${{ github.event_name == 'pull_request' && github.run_attempt == 1 && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}";
 const prOnlyCancellation = "${{ github.event_name == 'pull_request' && github.run_attempt == 1 && github.event.action == 'synchronize' }}";
 const firstAttemptGroupSuffix = "${{ github.event_name == 'pull_request' && github.run_attempt == 1 && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}";
-const firstAttemptCancellation = "${{ github.event_name == 'pull_request' && github.run_attempt == 1 && github.event.action == 'synchronize' }}";
 const syncOnlyFirstAttemptCancellation = "${{ github.event_name == 'pull_request' && github.run_attempt == 1 && github.event.action == 'synchronize' }}";
 const supersededRunWorkflows = [
   ['hh-crm-source-check.yml', 'hh-crm-source'],
@@ -151,7 +162,6 @@ for (const name of draftStageWorkflows) {
     assert.match(source, /^concurrency:\s*\n  group:/m);
     const attemptScoped = ['hh-crm-source-check.yml', 'hh-private-audio-e2e.yml', 'practice-visual-browser.yml'].includes(name);
     const syncOnlyCondition = "github.event_name == 'pull_request' && github.run_attempt == 1 && github.event.action == 'synchronize'";
-    const firstAttemptCondition = "github.event_name == 'pull_request' && github.run_attempt == 1 && github.event.action == 'synchronize'";
     const prOnlyCondition = "github.event_name == 'pull_request' && github.run_attempt == 1 && github.event.action == 'synchronize'";
     const condition = attemptScoped ? syncOnlyCondition : prOnlyCondition;
     assert.ok(source.includes("  cancel-in-progress: ${{ " + condition + " }}"));
@@ -174,9 +184,9 @@ const prodBuildReuse = [
 test('one core TS/build per production Ready PR; specialist validation remains independent', () => {
   const core=read('hh-pr-core-release.yml');
   assert.ok(core.includes("  pull_request:\n") &&
-    core.includes("types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]") &&
+    core.includes("types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]") &&
     core.includes("    branches: ['codex/public-book-library']"),
-    'core must rerun on Ready, metadata wake, and keep production base');
+    'core must rerun on source push and signed Ready recovery, retaining the production base');
   assert.match(core,/run: npm run build/);
   assert.match(core,/^  hh-merge-check:/m);
   assert.match(core,/ci-specialist-aggregate\.mjs/);
@@ -205,7 +215,7 @@ test('Energywork cancels superseded PR commits only, never manual verification',
 
 
 const dedupWave2 = [
-  ['hh-support-guided-recommendations.yml', ['Typecheck', 'Build'], ['focused-unit-types-build','mobile-browser']],
+  ['hh-support-guided-recommendations.yml', ['Typecheck', 'Build'], ['focused-unit-types-build']],
   ['hh-my-progress-release.yml', ['Typecheck', 'Production build'], ['private-progress']],
   ['hh-messenger-notification-build.yml', ['Next.js production build (no provider keys)'], ['notification-build']],
 ];
@@ -230,15 +240,64 @@ test('wave 2: production Ready uses one shared full build but retains real speci
     assert.doesNotMatch(source,/continue-on-error:\s*true/);
   }
 });
-test('wave 2: messenger keeps scoped booking ESLint and runs tsc on non-production/manual',()=>{
+test('Support Guide checks browser syntax on PRs and runs browser QA on push or dispatch',()=>{
+  const source=read('hh-support-guided-recommendations.yml');
+  const [focused,browser]=source.split(/^  mobile-browser:\n/m);
+  assert.match(focused,/node --check scripts\/verify-holistic-support-guided-card\.mjs/);
+  assert.match(focused,/^  push:/m);
+  assert.match(focused,/^  workflow_dispatch:/m);
+  assert.match(browser,/^    if: \$\{\{ github\.event_name != 'pull_request' \}\}$/m);
+  assert.match(browser,/playwright install --with-deps chromium webkit/);
+  assert.match(browser,/^          node scripts\/verify-holistic-support-guided-card\.mjs$/m);
+});
+test('wave 2: messenger delegates duplicate booking lint and tsc only on protected production PRs',()=>{
   const source=read('hh-messenger-notification-build.yml');
   assert.ok(source.includes('npx --no-install eslint lib/app/repository.js'));
+  const booking=source.split('      - name: Booking lint and TypeScript\n')[1]?.split('      - name: Lint new notification')[0];
+  assert.ok(booking);
+  assert.match(booking,/if \[\[ "\$GITHUB_EVENT_NAME" != "pull_request" \|\| "\$HH_TARGET_BASE" != "codex\/public-book-library" \]\]; then\n\s+npx --no-install eslint lib\/app\/repository\.js/);
   assert.ok(source.includes('if [[ "$GITHUB_EVENT_NAME" != "pull_request" || "$HH_TARGET_BASE" != "codex/public-book-library" ]]; then'));
   assert.ok(source.includes('npx --no-install tsc --noEmit'));
   assert.ok(source.includes('HH_TARGET_BASE: \${{ github.event.pull_request.base.ref }}'));
   assert.ok(source.includes("cancel-in-progress: \${{ github.event_name == 'pull_request' && github.run_attempt == 1 && github.event.action == 'synchronize' }}"));
   assert.match(source,/^  workflow_dispatch:/m);
 });
+test('duplicate Profile Axis lint is delegated only to protected Core; strict writer lint and OAuth stay independent',()=>{
+  const source=read('hh-profile-axis-matching.yml');
+  const gate="if: "+ "$"+"{{ github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'codex/public-book-library' }}";
+  assert.ok(source.includes('- name: Scoped ESLint\n        '+gate+'\n        run: |'));
+  assert.match(source,/- name: Lint writer API, UI and contracts\n\s+run: npx --no-install eslint --max-warnings 0/);
+  assert.match(source,/node --conditions=react-server --test tests\/app-auth-pkce\.integration\.mjs/);
+  assert.match(source,/tests\/account-picker-disclosure-verifier\.test\.mjs/);
+  assert.match(source,/tests\/intelligence-risk\.test\.mjs/);
+  assert.doesNotMatch(source,/continue-on-error:\s*true/);
+});
+
+test('Reiki capture retains every test and installs only locked TypeScript for unchanged reviewed dependencies',()=>{
+  const source=read('reiki-enquiry-capture-ci.yml');
+  const planner=source.split('      - name: Plan exact reviewed Reiki capture dependency closure\n')[1]?.split('      - name: Install only locked TypeScript')[0];
+  assert.ok(planner);
+  assert.ok(planner.includes("github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'codex/public-book-library'"));
+  const rows=planner.split("done <<'HH_CAPTURE_REVIEWED'\n")[1]?.split('          HH_CAPTURE_REVIEWED\n')[0]?.trim().split('\n').map(line=>line.trim().split(/\s+/));
+  assert.equal(rows?.length,26);
+  assert.equal(new Set(rows.map(row=>row[1])).size,26);
+  assert.ok(rows.every(([sha])=>/^[a-f0-9]{40}$/.test(sha)));
+  for(const name of ['tests/kundalini-reiki-course.test.mjs','tests/reiki-unified-order-capture.test.mjs','tests/academy-course-capture.test.mjs','tests/reiki-landing-conversion.test.mjs','tests/contact-channel-chooser.test.mjs','tests/reiki-mobile-order-crm.test.mjs','tests/remote-energy-support-booking.test.mjs','tests/energywork-kundalini-ygg-study.test.mjs','tests/holistic-support-consultation-tests-separation.test.mjs']){
+    assert.ok(rows.some(row=>row[1]===name),name);
+    assert.ok(source.split('      - name: Confirm Kundalini and Reiki course capture behaviour')[1].includes(name),name);
+  }
+  for(const name of ['package.json','package-lock.json','lib/practitioners/public-service-enquiry-input.mjs','lib/assessments/contracts.js']) assert.ok(rows.some(row=>row[1]===name),name);
+  assert.ok(planner.includes('git hash-object -- "$file" 2>/dev/null || true'));
+  assert.ok(planner.includes('if [[ "$actual" != "$expected" ]]; then minimal=false; fi'));
+  assert.ok(source.includes("if: steps.capture-deps.outputs.minimal == 'true'"));
+  assert.ok(source.includes("if: steps.capture-deps.outputs.minimal != 'true'\n        run: npm ci --no-audit --no-fund"));
+  assert.match(source,/entry\.integrity/);
+  assert.match(source,/entry\.hasInstallScript/);
+  assert.match(source,/npm ci --prefix "\$tmp" --include=dev --ignore-scripts/);
+  assert.match(source,/npx --no-install tsc --noEmit/);
+  assert.doesNotMatch(source,/continue-on-error:\s*true/);
+});
+
 test('wave 2: My Progress production post-merge checks keep full independent compile',()=>{
   const source=read('hh-my-progress-release.yml');
   assert.match(source,/^  push:/m);
@@ -298,6 +357,9 @@ test('wave 4: App, OPORA and public-services Draft gates preserve full Ready acc
         assert.ok(jobs.includes('needs.impact.result ==') && jobs.includes('needs.impact.outputs.' + output + ' =='),
           name + '/' + job + ' must require successful scope and strict route');
       }
+    } else if (name === 'hh-app-browser.yml') {
+      assert.match(jobs, /  browser:\n[\s\S]*?    if: github\.event_name != 'pull_request'/);
+      assert.ok(jobs.split('  browser-journey-complete:\n')[1]?.includes('Fast App R1 browser-source contracts on PR'));
     } else {
       for (const job of jobNames) assert.ok(jobs.includes('  ' + job + ':\n' + gate + '\n'),
         name + '/' + job + ' must run when ready and retain non-PR events');
@@ -442,7 +504,10 @@ test('Mandala Ready executes source contracts; full encoded video/browser availa
   assert.ok(voiceSource.includes('HH_VOICE_SKIP_GUIDED_PRACTICES==="1"'), 'the opt-out is explicit and CI-only');
   assert.ok(source.includes('Restore Next.js build cache') && source.includes('Restore pinned Playwright WebKit browser'));
   const macosGuard=source.match(/^  voice-webkit-macos:\n    if: (.+)$/m)?.[1] || '';
-  assert.ok(macosGuard.includes("startsWith(github.head_ref, 'codex/mandala-cancel-stale-head-cache-')"));
+  assert.ok(macosGuard.includes("needs.webkit_preflight.outputs.media_required == 'true'"),
+    'Mac WebKit is now required by BASE-owned actual media impact, not a historical branch prefix');
+  assert.ok(source.includes('tested_base:lib/ci/merge-check-light.mjs'),
+    'missing BASE classifier must force real WebKit rather than trusting candidate code');
   assert.ok(!browserGate.includes("codex/mandala-cancel-stale-head-cache-"), 'CI-only PR does not trigger Linux product browser matrix');
   assert.match(core, /^  hh-merge-check:/m);
   assert.match(core, /npm run build/);
@@ -498,7 +563,6 @@ test('wave 5: Support Mock readiness loop is bounded, strict and ShellCheck-clea
 
 const heavyDraftStage = [
   ['ia-v2.yml', ['verify']],
-  ['hh-live-seo-audit.yml', ['audit', 'public-tests-mobile']],
   ['hh-public-performance-audit.yml', ['measure-public']],
 ];
 
@@ -512,11 +576,40 @@ for (const [name, jobs] of heavyDraftStage) {
     assert.ok(block);
     const suffix = '$' + "{{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}";
     for (const job of jobs) {
-      assert.ok(block.includes('  ' + job + ':\n    if: ' + suffix + '\n'), name + '/' + job + ' Ready gate missing');
+      if(name==='hh-public-performance-audit.yml'&&job==='measure-public'){
+        // #5212 deliberately collects Draft perf(home) evidence before owner review.
+        // Ordinary Drafts must still skip it; this never grants merge/release readiness.
+        const condition=block.match(/^  measure-public:\n    if: (.+)$/m)?.[1];
+        assert.ok(condition,name+'/'+job+' condition missing');
+        const expression=condition.replace(/^\$\{\{\s*|\s*\}\}$/g,'');
+        for(const [event,draft,title,expected] of [
+          ['pull_request',true,'feat: ordinary draft',false],
+          ['pull_request',true,'perf(home): measured candidate',true],
+          ['pull_request',true,'feat: perf(home): embedded prefix',false],
+          ['pull_request',true,'perf(home-other): unrelated',false],
+          ['pull_request',false,'feat: ready candidate',true],
+          ['workflow_dispatch',false,'manual audit',true],
+        ]){
+          const github={event_name:event,event:{pull_request:{draft,title}}};
+          const script='const github='+JSON.stringify(github)+';const startsWith=(value,prefix)=>value.startsWith(prefix);Boolean('+expression+')';
+          assert.equal(runInNewContext(script,{}, {timeout:100}),expected,name+'/'+job+' '+title);
+        }
+      }else assert.ok(block.includes('  ' + job + ':\n    if: ' + suffix + '\n'), name + '/' + job + ' Ready gate missing');
     }
     assert.doesNotMatch(source, /continue-on-error:\s*true/);
   });
 }
+
+test('optional live SEO audit requires the owner QA label while keeping published push checks',()=>{
+  const source=read('hh-live-seo-audit.yml');
+  const route=parsePrTrigger(source,'.github/workflows/hh-live-seo-audit.yml');
+  assert.deepEqual(route.types,['labeled']);
+  assert.equal(matchesTrigger(route,['data/seo.js'],'codex/public-book-library'),false);
+  assert.match(source,/github\.event\.label\.name == 'qa-optional'/);
+  assert.match(source,/^  push:/m);
+  assert.match(source,/^  workflow_dispatch:/m);
+  assert.doesNotMatch(source,/continue-on-error:\s*true/);
+});
 
 test('Draft staging keeps full IA security, SEO source-build and production monitoring', () => {
   const ia = read('ia-v2.yml');
@@ -532,13 +625,15 @@ test('Draft staging keeps full IA security, SEO source-build and production moni
   const seo = read('hh-live-seo-audit.yml');
   const sourceBlock = seo.split('  source-build:')[1]?.split('  audit:')[0];
   assert.ok(sourceBlock);
-  assert.ok(sourceBlock.includes("    if: $" + "{{ github.event_name == 'pull_request' && github.event.pull_request.draft == false }}"));
+  assert.ok(sourceBlock.includes("github.event.pull_request.draft == false"));
+  assert.ok(sourceBlock.includes("github.event.label.name == 'qa-optional'"));
+  assert.match(seo,/^  pull_request:\s*\n    types: \[labeled\]/m,'SEO extra QA runs only by explicit PR label');
   assert.match(sourceBlock, /npm run build/);
   assert.match(seo, /^  push:/m);
   assert.match(seo, /^  workflow_dispatch:/m);
   assert.match(seo, /verify-live-sitemap\.mjs/);
   const performance = read('hh-public-performance-audit.yml');
-  assert.match(performance, /^  push:/m);
+  assert.doesNotMatch(performance, /^  push:/m, 'stale LIVE alias before hourly publication is not postmerge acceptance');
   assert.match(performance, /^  workflow_dispatch:/m);
   assert.match(performance, /tests\/holistic-house-image-quota\.test\.mjs/);
 });
@@ -641,23 +736,32 @@ test('stale dirty mergeability is overridden only by an exact fast-forward Compa
   }
 });
 
-test('early readiness fails closed for stale SHA, conflicts, Draft, forks and API unknown', () => {
-  const mutations = [
+test('early readiness blocks real conflicts and identity failures, but defers transient mergeability', () => {
+  const hardBlocks = [
     [{ ...earlyLive, head: { ...earlyLive.head, sha: 'c'.repeat(40) } }, 'superseded_head'],
     [{ ...earlyLive, base: { ...earlyLive.base, sha: 'bad' } }, 'invalid_live_base_sha'],
     [{ ...earlyLive, mergeable: false }, 'conflict'],
     [{ ...earlyLive, mergeable_state: 'dirty' }, 'conflict'],
-    [{ ...earlyLive, mergeable: null }, 'mergeability_pending'],
-    [{ ...earlyLive, mergeable_state: 'unknown' }, 'mergeability_pending'],
     [{ ...earlyLive, draft: true }, 'draft'],
     [{ ...earlyLive, state: 'closed' }, 'closed'],
     [{ ...earlyLive, number: 7 }, 'pr_mismatch'],
     [{ ...earlyLive, head: { ...earlyLive.head, repo: { full_name: 'fork/external' } } }, 'fork_head'],
   ];
-  for (const [live, code] of mutations) {
+  for (const [live, code] of hardBlocks) {
     const result = assessPrReadiness(earlyEvent, live, earlyRepo);
     assert.equal(result.ready, false, code);
     assert.equal(result.code, code);
+  }
+  // GitHub's transient mergeable=null/unknown is only advisory at the
+  // *early* efficiency preflight. The required hh-merge-check and native
+  // merge authority still require full positive conflict and CI evidence.
+  for (const live of [
+    { ...earlyLive, mergeable: null },
+    { ...earlyLive, mergeable_state: 'unknown' },
+  ]) {
+    const result = assessPrReadiness(earlyEvent, live, earlyRepo);
+    assert.equal(result.ready, true);
+    assert.equal(result.code, 'mergeability_deferred');
   }
   assert.equal(assessPrReadiness({}, earlyLive, earlyRepo).ready, false);
   assert.equal(assessPrReadiness(earlyEvent, earlyLive, 'wrong/repo').ready, false);
@@ -680,13 +784,20 @@ test('existing heavy jobs preflight before dependency install; core release gate
     for (const block of jobBlocks) {
       const install = block.indexOf('      - run: npm ci');
       if (install === -1) continue;
+      if (name === 'hh-app-browser.yml' && block.startsWith('browser:\n')) {
+        assert.match(block, /    if: github\.event_name != 'pull_request'/);
+        const receipt = jobText.split('  browser-journey-complete:\n')[1];
+        assert.ok(receipt.indexOf('run: node scripts/ci-pr-readiness.mjs') >= 0);
+        assert.ok(receipt.indexOf('run: node scripts/ci-pr-readiness.mjs') < receipt.indexOf('Fast App R1 browser-source contracts on PR'));
+        continue;
+      }
       const preflight = block.indexOf('run: node scripts/ci-pr-readiness.mjs');
       assert.ok(preflight >= 0 && preflight < install, name + ' costly job starts before preflight');
     }
     assert.doesNotMatch(source, /continue-on-error:\s*true/);
   }
   const core = read('hh-pr-core-release.yml');
-  const scope = core.split('  scope:')[1]?.split('  hh-specialist:')[0];
+  const scope = core.split('  scope:')[1]?.split('  hh-merge-check:')[0];
   assert.ok(scope && scope.includes('run: node scripts/ci-pr-readiness.mjs'));
   assert.ok(scope.indexOf('run: node scripts/ci-pr-readiness.mjs') <
     scope.indexOf('name: Classify strictly documentation-only PRs'));
@@ -708,7 +819,11 @@ test('wave 4: Core owns duplicate global TypeScript on production PRs; specialis
     const yaml=read(name);
     const step=yaml.split('      - name: '+label+'\n')[1]?.split(/\n      - /)[0];
     assert.ok(step?.includes(guard),name+' delegates production-PR typecheck only');
-    assert.match(yaml,/run: npm run build/,name+' retains independent build needed by real acceptance');
+    if(name==='hh-owner-telegram-video.yml') {
+      // Full compile in BOTH lanes; only duplicate Next lint delegated to mandatory Core.
+      assert.match(yaml,/if \[\[ "\$GITHUB_EVENT_NAME" == pull_request && "\$\{GITHUB_BASE_REF:-\}" == codex\/public-book-library \]\]; then\s+npm run build -- --no-lint\s+else\s+npm run build\s+fi/);
+      assert.match(yaml,/node scripts\/ensure-owner-video-renderer\.mjs --verify-trace/);
+    } else assert.match(yaml,/run: npm run build/,name+' retains independent build needed by real acceptance');
   }
   for(const [name,required] of [
     ['hh-live-audio-ci.yml','node --test tests/live-audio-pilot.test.mjs'],
@@ -759,8 +874,7 @@ test('auxiliary visual PRs run source contracts; real Chromium/WebKit and duplic
       'Reproduce iPhone-sized scrolling in real Chromium/WebKit']],
     ['hh-public-journey-wave1.yml',['Build exact candidate once for both real-browser suites',
       'Install Chromium and WebKit once for both journeys','Read-only EN/RU/ES Chromium and WebKit journeys on a shared local server']],
-    ['home-locale-switch.yml',['Build three home locales with reviewed dependencies',
-      'Build the real application','Install isolated browsers without changing app dependencies',
+    ['home-locale-switch.yml',['Build the real application','Install isolated browsers without changing app dependencies',
       'Delayed navigation cannot discard the first play click']],
   ];
   for (const [filename,names] of configs) {
@@ -837,12 +951,55 @@ test('Browser source-only PR checks never boot synthetic PostgreSQL; full manual
     const workflow = read(name);
     const postgres = workflow.split('    services:\n      postgres:\n')[1]?.split('    env:\n')[0];
     assert.ok(postgres, name + ' must preserve the isolated PostgreSQL service for full QA');
-    assert.ok(postgres.includes(image), name + ' must not allocate Docker/PostgreSQL on source-only PR');
+    if (name === 'hh-reiki-all-slides-browser.yml') {
+      // Both one-time Daybook acceptance PRs (#5626 and #5645) have merged
+      // after real Chromium/WebKit. Full manual QA remains available.
+      const reikiGate = "github.event_name == 'workflow_dispatch'";
+      const expectedImage = "image: " + "$" + "{{ (" + reikiGate + ") && 'postgres:17-alpine' || '' }}";
+      assert.equal(postgres.split('\n').filter(line => /^\s*image:/.test(line)).map(line => line.trim()).join('\n'), expectedImage,
+        name + ' PostgreSQL must remain limited to full manual QA');
+      for (const step of ['Isolated Chromium/WebKit runtime (manual full acceptance)',
+        'Initialize synthetic isolated account database', fullQA]) {
+        assert.ok(workflow.includes('- name: ' + step + '\n        if: ' + reikiGate + '\n'),
+          name + ' expensive step must retain its manual gate: ' + step);
+      }
+      assert.ok(workflow.includes("fromJSON((" + reikiGate + ") && '[\"chromium\",\"webkit\"]' || '[\"chromium\"]')"));
+      assert.ok(workflow.includes('node scripts/verify-reiki-referral-browser.mjs'));
+      assert.doesNotMatch(workflow, /5626|reiki-daybook-fit-mobile-20261125|HH_REIKI_DAYBOOK_ONLY/);
+    } else {
+      assert.ok(postgres.includes(image), name + ' must not allocate Docker/PostgreSQL on source-only PR');
+    }
     assert.ok(workflow.includes(sourceContract), name + ' must still run its real PR source contract');
     assert.ok(workflow.includes(fullQA), name + ' must preserve real-browser manual acceptance');
     assert.match(workflow, /workflow_dispatch:/, name + ' manual QA must remain callable');
     assert.doesNotMatch(workflow, /continue-on-error:\s*true/, name + ' cannot ignore real failures');
   }
+});
+
+test('Reiki source contracts skip dependency installation only for the exact reviewed import closure', () => {
+  const workflow = read('hh-reiki-all-slides-browser.yml');
+  const planner = workflow.split('      - name: Plan reviewed dependency-free Reiki source contracts\n')[1]
+    ?.split('      - uses: actions/setup-node@v4')[0];
+  assert.ok(planner);
+  assert.ok(planner.includes("github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'codex/public-book-library'"));
+  const rows = planner.split("done <<'HH_REIKI_REVIEWED'\n")[1]?.split('          HH_REIKI_REVIEWED\n')[0]
+    ?.trim().split('\n').map(line => line.trim().split(/\s+/));
+  const reviewed = ['tests/reiki-daybook-alternative.test.mjs','tests/reiki-referral-landing.test.mjs',
+    'tests/tantra-reiki-compact-fullwidth.test.mjs','tests/tantra-reiki-photographic-landing.test.mjs',
+    'tests/tantra-reiki-level-one-focus.test.mjs','tests/tantra-reiki-mobile-chapters.test.mjs',
+    'tests/tantra-reiki-teacher-compact.test.mjs','data/academy/energywork-ai-schema.js',
+    'data/academy/reiki-initiation-request.js','package.json','package-lock.json'];
+  assert.deepEqual(rows?.map(row=>row[1]),reviewed);
+  assert.ok(rows.every(([sha])=>/^[a-f0-9]{40}$/.test(sha)));
+  assert.ok(planner.includes('git hash-object -- "$file" 2>/dev/null || true'));
+  assert.ok(planner.includes('if [[ "$actual" != "$expected" ]]; then minimal=false; fi'));
+  assert.ok(planner.includes("printf 'minimal=%s\\n' \"$minimal\""));
+  assert.ok(workflow.includes("name: Install full dependencies for manual QA or changed test inputs\n        if: steps.reiki-deps.outputs.minimal != 'true'\n        run: npm ci --no-audit --no-fund"));
+  assert.ok(workflow.includes("name: Standalone scoped lint when full dependencies are installed\n        if: github.event_name == 'pull_request' && steps.reiki-deps.outputs.minimal != 'true'\n        run: npx --no-install eslint components/tantra-reiki-journey.tsx"));
+  for (const path of reviewed.filter(path=>path.startsWith('tests/'))) assert.ok(workflow.includes(path),path);
+  assert.match(workflow,/types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft\]/);
+  assert.ok(workflow.includes("github.event.action == 'synchronize'"));
+  assert.match(workflow,/workflow_dispatch:/);
 });
 
 test('Messenger mobile Draft skips heavy runners and automatically rechecks on Ready', () => {
@@ -877,33 +1034,117 @@ test('Free Review runs for real lead/intake changes, not shared CI policy test-o
     'real functional Free Review changes must still execute their owner QA: '+real);
   const yaml=read('hh-free-review-live-mobile.yml');
   assert.match(yaml,/workflow_dispatch:/);
-  assert.match(yaml,/^  push:/m);
+  assert.doesNotMatch(yaml,/^  push:/m, 'no Free Review verification against stale alias before hourly LIVE');
+  assert.match(yaml,/^  workflow_dispatch:/m);
   assert.doesNotMatch(yaml,/continue-on-error:\s*true/);
 });
 
-test('Public Services shallow recovery never bypasses exact merged HEAD and ancestry proof', () => {
+test('Public Services ancestry proof uses exact merge parents and authenticated GitHub Compare API', () => {
   const workflow = read('hh-public-services-production.yml');
   const preflight = workflow.split('      - name: Verify bounded Public Services PR ancestry before impact routing\n')[1]
     ?.split('      - uses: actions/setup-node@v4')[0];
   assert.ok(preflight, 'Public Services must validate the real synthetic merge before routing');
   const required = [
     'fetch-depth: 2',
-    'actual_checkout="$(git rev-parse HEAD)"',
-    '"$actual_checkout" == "$GITHUB_SHA"',
-    '"$(git rev-parse --is-shallow-repository)" == true',
-    'git fetch --quiet --no-tags --deepen=2 origin "$GITHUB_SHA"',
-    'tested_base="$(git rev-parse HEAD^1 2>/dev/null || true)"',
-    'tested_head="$(git rev-parse HEAD^2 2>/dev/null || true)"',
-    '"$tested_head" == "$PR_HEAD_SHA"',
-    'git merge-base --is-ancestor "$EVENT_BASE_SHA" "$tested_base"',
+    'EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}',
+    'PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}',
+    'EXPECTED_MERGE_SHA: ${{ github.sha }}',
+    '[[ "$(git rev-parse HEAD)" == "$EXPECTED_MERGE_SHA" ]]',
+    "mapfile -t tested_parents < <(git cat-file -p HEAD | sed -n 's/^parent //p')",
+    '[[ "${#tested_parents[@]}" -eq 2 ]]',
+    'tested_base="${tested_parents[0]}"',
+    'tested_head="${tested_parents[1]}"',
+    '[[ "$tested_head" == "$PR_HEAD_SHA" && "$tested_base" =~ ^[0-9a-f]{40}$ ]]',
+    '-H "Authorization: Bearer ${GH_TOKEN}"',
+    'https://api.github.com/repos/${GITHUB_REPOSITORY}/compare/${EVENT_BASE_SHA}...${tested_base}',
+    '[[ "$relation" == "ahead" || "$relation" == "identical" ]]',
   ];
   for (const item of required) assert.ok((item === 'fetch-depth: 2' ? workflow : preflight).includes(item),
-    'Missing fail-closed checkout proof: ' + item);
-  assert.ok(preflight.indexOf('git fetch --quiet --no-tags --deepen=2 origin "$GITHUB_SHA"') <
-    preflight.lastIndexOf('[[ "$tested_head" == "$PR_HEAD_SHA"'),
-    'Limited recovery must precede repeated strict parent validation, not override it');
-  assert.doesNotMatch(preflight, /fetch-depth: 0|git fetch .*--unshallow|continue-on-error:\s*true/,
+    'Missing fail-closed exact merge / ancestry proof: ' + item);
+  assert.ok(workflow.includes('fetch-depth: 2'), 'Checkout must stay bounded');
+  assert.ok(preflight.includes('curl --fail --silent --show-error --max-time 20'), 'Comparison must fail closed');
+  assert.ok(preflight.indexOf('[[ "$tested_head" == "$PR_HEAD_SHA"') < preflight.indexOf('curl --fail'),
+    'Verify the exact head before querying the base ancestry');
+  assert.ok(preflight.indexOf('mapfile -t tested_parents') < preflight.indexOf('compare_json=') &&
+    preflight.indexOf('compare_json=') < preflight.indexOf('[[ "$relation" == "ahead" || "$relation" == "identical" ]]'),
+    'Exact merge parents must be checked before authenticated ancestry acceptance');
+  assert.doesNotMatch(preflight, /fetch-depth: 0|git fetch .*--unshallow|continue-on-error:\s*true|git merge-base --is-ancestor/,
     'No full clone or ignored failures allowed');
   assert.ok(workflow.includes("  public-services:\n    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}"),
     'Ready PR real browser source/security gating must remain enabled');
+});
+
+
+test('Core specialist uses slim only on verified non-strict paths, with unchanged real gates', () => {
+  const core = read('hh-pr-core-release.yml');
+  const job = core.split(/^  hh-merge-check:\s*$/m)[1]?.split(/^  hh-eslint-repair:\s*$/m)[0];
+  assert.ok(job, 'required specialist job must exist');
+  const fast = "needs.scope.outputs.route == 'ASSETS' || needs.scope.outputs.route == 'TEXT'";
+  const expr = '$' + '{{ ';
+  assert.ok(job.includes("runs-on: " + expr + '(' + fast + ") && 'ubuntu-slim' || 'ubuntu-24.04' }}"),
+    'CORE, unknown, FULL and DOCK must use standard Ubuntu');
+  assert.ok(job.includes("timeout-minutes: " + expr + '(' + fast + ') && 12 || 45 }}'),
+    'slim must stay under its 15-minute cap, CORE/FULL/DOCK retain original timeout');
+  assert.ok(job.includes('needs: [scope]'));
+  assert.ok(job.includes('Fail closed if mandatory Core failed')); 
+  assert.ok(job.includes('[[ "$EVENT_NAME" == pull_request && "$PR_DRAFT" != true && "$SCOPE_RESULT" == success ]]'));
+  assert.ok(job.includes('Verify ready exact PR HEAD before independently scheduled specialist'));
+  assert.ok(job.includes('Classify specialist with immutable tested-BASE policy'));
+  assert.ok(job.includes('Validate exact-head risk and required specialist workflows'));
+  assert.ok(job.includes("steps.specialist_route.outputs.route == 'FULL' || steps.specialist_route.outputs.route == 'DOCK'"));
+  assert.match(core, /^  hh-merge-check:\s*$/m);
+  assert.ok(core.includes('needs: [scope]'));
+  assert.doesNotMatch(core,/^  hh-specialist:/m);
+  assert.doesNotMatch(job, /continue-on-error:\s*true/);
+});
+
+test('source specialist wave: only duplicate production-PR compile and lint are delegated',()=>{
+  const gate="if: ${{ github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'codex/public-book-library' }}";
+  const ready="    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}";
+  const configs=[
+    ['practice-material-previews.yml','unit-types-build',['ESLint of changed interactive panels','TypeScript regression','Production Next.js build'],
+      ['tests/practice-material-preview-url.test.mjs','tests/material-library-upload-headers.test.mjs','tests/practice-private-report-materials.test.mjs','tests/client-session-owner-audio-upload.test.mjs']],
+    ['hh-kling-video.yml','kling',['Install dependencies for standalone Kling verification','Scoped ESLint','TypeScript','Next.js build'],
+      ['tests/kling-video.test.mjs','tests/kling-avatar.test.mjs']],
+    ['pro-reiki-master-paths.yml','validate-pro',['ESLint changed implementation','Type-check the application','Validate the Next.js production build'],
+      ['tests/profi-hub.test.mjs','tests/pro-master-search-placement.test.mjs','tests/temple-support-hub.test.mjs']],
+    ['hh-direct-video-notes.yml','media-contract',['Scope lint'],
+      ['tests/direct-message-media-transport.test.mjs','tests/direct-message-video-notes.test.mjs','tests/messages-private-media-pagination.test.mjs']],
+  ];
+  const core=read('hh-pr-core-release.yml');
+  assert.match(core,/^  hh-merge-check:/m);
+  assert.match(core,/run: npm run build/);
+  assert.ok(core.includes('npx --no-install eslint "${files[@]}"'));
+  for(const [file,job,steps,contracts] of configs){
+    const s=read(file);
+    assert.ok(s.includes('  pull_request:\n    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]'),file+' Ready trigger');
+    assert.ok(s.includes('  '+job+':\n'+ready),file+' Draft guard');
+    assert.match(s,/^  workflow_dispatch:/m);
+    for(const name of steps)assert.ok(s.includes('- name: '+name+'\n        '+gate+'\n        run:'),file+' nonproduction '+name);
+    for(const f of contracts)assert.ok(s.includes(f),file+' lost '+f);
+    assert.doesNotMatch(s,/continue-on-error:\s*true/);
+  }
+  // Only Kling has no third-party imports in its exact source contract graph.
+  // Practice, Pro Reiki and private media retain the complete lockfile install.
+  const kling=read('hh-kling-video.yml');
+  assert.ok(kling.includes('run: node --test tests/kling-video.test.mjs tests/kling-avatar.test.mjs'));
+  assert.ok(kling.includes('run: npm ci --ignore-scripts --no-audit --no-fund'));
+  for(const f of ['practice-material-previews.yml','pro-reiki-master-paths.yml','hh-direct-video-notes.yml'])
+    assert.match(read(f),/^      - run: npm ci /m);
+});
+
+test('personal-coaching only defers exact plain-Node duplicates in its own full build', () => {
+  const wf = read('hh-personal-coaching-session.yml');
+  const focused = wf.split('      - name: Verify private GROW model')[1]
+    .split('      - name: Verify course relay')[0];
+  const full = "github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'codex/public-book-library'";
+  assert.ok(focused.includes('HH_PERSONAL_FULL_BUILD: ${{ ('+full+") && '1' || '0' }}"));
+  assert.ok(wf.includes('      - name: Build production Next.js\n        if: ${{ '+full+' }}\n        run: npm run build'));
+  assert.match(focused, /npm config get ignore-scripts/);
+  assert.match(focused, /s\.build==='next build' && !hooks\.some\(k=>Object\.hasOwn\(s,k\)\)/);
+  assert.match(focused, /\|\| covered=''/);
+  assert.match(focused, /node --conditions=react-server --test tests\/new-year-dream-/);
+  assert.match(focused, /node --conditions=react-server --test tests\/coach-profile-proof-v3\.test\.mjs tests\/coaching-free-text-allowance\.test\.mjs/);
+  assert.match(focused, /run_focused_tests tests\/coaching-author-audio\.test\.mjs|tests\/coaching-author-audio\.test\.mjs tests\/coaching-author-audio-synthetic\.test\.mjs/);
+  assert.doesNotMatch(wf, /continue-on-error:\s*true/);
 });

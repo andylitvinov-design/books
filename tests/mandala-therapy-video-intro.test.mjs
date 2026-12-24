@@ -1,55 +1,64 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
-
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
-test("RU and EN YouTube destinations are different, no Russian audio on EN",()=>{
+test("Goal preserves one native RU intro and its one original cinematic canvas",()=>{
   const studio=read("components/mandala-free-video-studio.tsx");
   const css=read("components/mandala-video-mobile.module.css");
   const route=read("app/[locale]/holistic-support/mandala/page.tsx");
-  assert.match(studio,/const introVideoId = locale==="ru" \? "P9Wvo3gEY6U" : null;/);
-  assert.doesNotMatch(studio,/locale==="es" \? null : "P9Wvo3gEY6U"/);
-  assert.doesNotMatch(studio,/Russian audio/i);
-  assert.match(studio,/href="https:\/\/www\.youtube\.com\/@aatapro\/videos"/);
-  assert.match(studio,/href={\x60https:\/\/www\.youtube\.com\/watch\?v=\$\{introVideoId\}\x60}/);
-  assert.match(studio,/data-video-therapy-youtube="ru"/);
-  assert.match(studio,/data-video-therapy-youtube="en"/);
-  assert.match(studio,/data-video-therapy-intro="english-channel"/);
-  assert.match(studio,/Video therapy film not yet linked/,
-    "do not claim an EN Video Therapy film without its own verified YouTube ID");
-  assert.match(studio,/data-intro-spoken-locale="ru"/);
-  assert.match(studio,/src={\x60https:\/\/www\.youtube-nocookie\.com\/embed\/\$\{introVideoId\}\?autoplay=1&playsinline=1&rel=0\x60}/);
-  assert.match(studio,/<span>О видеотерапии · 52 сек<\/span>/);
-  assert.match(studio,/data-video-therapy-intro="ready"/);
-  assert.match(studio,/data-video-therapy-intro="playing"/);
-  const stage=studio.indexOf('data-video-live-stage');
-  const hero=studio.indexOf('id="video-hero"',stage);
-  const original=studio.indexOf('data-video-preview-toggle',hero);
-  const nav=studio.indexOf('data-video-quick-controls');
-  const dock=studio.indexOf('data-video-therapy-info',original);
-  const promo=studio.indexOf('data-video-therapy-intro="playing"',dock);
-  assert.ok(nav>=0&&stage>nav&&hero>stage&&original>hero&&dock>original&&promo>dock,
-    "the one six-tab rail stays above the original Canvas; intro remains Practices-only");
-  assert.doesNotMatch(studio.slice(hero,dock),/data-video-therapy-intro/,
-    "no external YouTube chrome can obscure the creative editor");
-  assert.match(studio,/<canvas key={aspect} ref={canvasRef}/);
-  assert.match(studio,/MediaRecorder/);
-  assert.match(studio,/className={videoStyles\.therapyIntroOverlay}/);
-  assert.match(css,/\.studio \.therapyIntroStandalone \.therapyIntroOverlay\{/);
-  assert.match(css,/position:relative;inset:auto/);
-  assert.match(css,/\.studio \.therapyIntroDirect:focus-visible/);
-  assert.match(css,/@media\(max-width:355px\)/);
-  assert.match(route,/<MandalaMeditationClient locale={locale}/);
+  const hero=studio.indexOf('id="video-hero"');
+  const rail=studio.indexOf('data-video-intro-my-rail',hero);
+  const frame=studio.slice(hero,rail);
+  assert.ok(hero>0&&rail>hero);
+  assert.ok(frame.includes("showIntroHero ? <div"));
+  assert.ok(frame.includes('data-video-therapy-info'));
+  assert.ok(frame.includes('locale==="ru"?<video ref={introVideoRef}'));
+  assert.ok(frame.includes('onError={()=>setIntroFailed(true)}'));
+  assert.ok(frame.includes('onEnded={closeIntro}'));
+  assert.ok(frame.includes('data-mandala-cinematic-canvas'));
+  assert.ok(frame.includes('data-video-preview-toggle'));
+  assert.ok(studio.includes('72e3e6f45c3664b0b8d75281b1b413a5'));
+  assert.equal((studio.match(/data-mandala-cinematic-canvas/g)||[]).length,1);
+  assert.equal((studio.match(/data-video-therapy-info/g)||[]).length,1);
+  assert.ok(css.includes('.studio .therapyHeroPlayback[data-playing="true"]'));
+  assert.ok(route.includes('<MandalaMeditationClient locale={locale}'));
 });
-
-test("remote iframe is mounted only on the RU visitor's deliberate click",()=>{
-  const source=read("components/mandala-free-video-studio.tsx");
-  assert.match(source,/introPlaying \? \(\s*<div className={videoStyles\.therapyIntroOverlay}/);
-  assert.match(source,/onClick=\{\(\)=>\{\s*premiumVideoRef\.current\?\.pause\(\);\s*setPreviewPlaying\(false\);\s*setIntroPlaying\(true\);/);
-  assert.match(source,/<button className={videoStyles\.heroPlay}/);
-  assert.match(source,/setActiveWorkspace\(item\.id\);[\s\S]{0,140}setIntroPlaying\(false\);[\s\S]{0,90}setStudioMode\("pump"\)/);
-  assert.match(source,/className={videoStyles\.therapyIntroClose}[\s\S]*?onClick=\{\(\)=>setIntroPlaying\(false\)\}/);
-  assert.match(source,/referrerPolicy="strict-origin-when-cross-origin"/);
-  assert.match(source,/rel="noopener noreferrer"/);
+test("EN/ES studio intro uses verified owner YouTube; no app badges/buttons on active video",()=>{
+  const studio=read("components/mandala-free-video-studio.tsx");
+  const css=read("components/mandala-video-mobile.module.css");
+  const hero=studio.indexOf('showIntroHero ? <div className={videoStyles.therapyHero}');
+  const rail=studio.indexOf('data-video-intro-my-rail',hero);
+  const frame=studio.slice(hero,rail);
+  assert.ok(studio.includes('resolveVerifiedEnglishYouTubeId()'));
+  assert.ok(read("lib/youtube/verified-english-player-client.ts").includes('credentials:"omit"'));
+  assert.ok(studio.includes('introYoutubeRequestRef.current'));
+  assert.ok(studio.includes('typeof id==="string"'));
+  assert.ok(frame.includes('data-video-therapy-youtube="verified"'));
+  assert.ok(frame.includes('https://www.youtube-nocookie.com/embed/'));
+  assert.ok(frame.includes('locale!=="ru"&&introPlaying&&introYoutubeId'));
+  assert.ok(frame.includes('locale==="ru"&&introPlaying&&introFailed'));
+  assert.ok(!frame.includes('therapyHeroClose'));
+  assert.ok(!frame.includes('Back to my video'));
+  assert.ok(!frame.includes('AI video'));
+  assert.ok(!studio.includes('app.heygen.com/embeds/8d998c778af3b563aa63233aa4fb4a06'));
+  assert.ok(!studio.includes('resource2.heygen.ai/movio/video/8d998c778af3b563aa63233aa4fb4a06'));
+  assert.ok(studio.includes('data-video-therapy-intro-close={introPlaying?"true":undefined}'));
+  assert.ok(css.includes('.studio .therapyHeroYoutube{'));
+});
+test("unpublished EN intro stays in a truthful pending state, not a HeyGen fallback",()=>{
+  const studio=read("components/mandala-free-video-studio.tsx");
+  const endpoint=read("app/api/public/english-intro-video/route.js");
+  const middleware=read("middleware.ts");
+  assert.ok(studio.includes('setIntroYoutubeStatus("missing")'));
+  assert.ok(studio.includes('data-video-english-youtube-status="unavailable"'));
+  assert.ok(studio.includes('introYoutubeStatus==="checking"'));
+  assert.ok(endpoint.includes('verifiedEnglishIntroYoutubeId(receipt,channels.en)'));
+  assert.ok(endpoint.includes("holistic-house:youtube:heygen-en:completed:v1"));
+  assert.ok(endpoint.includes('ENGLISH_YOUTUBE_MASTERS.some'));
+  assert.ok(endpoint.includes('max-age=0, s-maxage=60'));
+  assert.ok(!endpoint.includes('token_ciphertext'));
+  assert.ok(!endpoint.includes('refreshToken'));
+  assert.ok(!endpoint.includes('heygen.com'));
+  assert.ok(middleware.includes('frame-src https://www.youtube-nocookie.com https://app.heygen.com'));
 });

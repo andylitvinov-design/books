@@ -83,8 +83,10 @@ function explainPublishedLevel(code, locale) {
 
 // Only presentation changes here: instrument scores, banding and recommendations
 // are still sourced from the existing versioned result-report registry.
-export function CompactAssessmentReport({ result, previous = null, report, locale = 'en', focusScaleKey = null }) {
+export function CompactAssessmentReport({ result, previous = null, report, locale = 'en', focusScaleKey = null, inDiscoveryCourse = false }) {
   const ru = locale === 'ru'
+  const es = locale === 'es'
+  const copy = ru ? { construct:'Что это за показатель?', interpretation:'Интерпретация результата', ranges:'Все диапазоны и интерпретации', context:'Что учитывать?', support:'Рекомендации для развития' } : es ? { construct:'¿Qué mide este indicador?', interpretation:'Interpretación del resultado', ranges:'Todos los intervalos y su significado', context:'¿Qué tener en cuenta?', support:'Recomendaciones para el desarrollo' } : { construct:'What does this measure?', interpretation:'Your result explained', ranges:'All ranges and interpretations', context:'What to consider?', support:'Recommendations for development' }
   const sections = Array.isArray(report?.sections) ? report.sections : []
   const phq4 = result?.definitionKey === 'phq-4' && report?.verified !== false &&
     sections.length === 3 && ['symptoms.phq4.total', 'symptoms.phq4.depression', 'symptoms.phq4.anxiety']
@@ -108,7 +110,7 @@ export function CompactAssessmentReport({ result, previous = null, report, local
   // boundary stable for legacy records without fabricating an instrument value.
   if (!sections.length) return <section data-personal-result-report data-compact-assessment-report>
     <small>{report.rulesVersion}</small>
-    <FreeCourseBanner locale={locale} compact/>
+    {!inDiscoveryCourse && <FreeCourseBanner locale={locale} compact/>}
   </section>
   const selectedIndex = activeIndex < sections.length ? activeIndex : 0
   const section = sections[selectedIndex]
@@ -148,6 +150,59 @@ export function CompactAssessmentReport({ result, previous = null, report, local
     ? null : section.recommendedReview && section.followUp
       ? section.followUp : section.primarySupport || section.steps?.[0] || section.followUp
 
+  // Keep every recommendation grounded in this verified source scale. The first
+  // interpretation action is often a score description, not a practical step.
+  const showRecommendationPlan = Boolean(primarySupport && evidence.kind !== 'unverified')
+  const guidanceSteps = Array.isArray(section.steps)
+    ? section.steps.filter(step => typeof step === 'string' && step.trim()) : []
+  const hasScorePreface = Boolean(section.primarySupport && guidanceSteps[0] &&
+    guidanceSteps[0] !== section.primarySupport)
+  const recommendationExtras = showRecommendationPlan
+    ? [...new Set([
+        ...guidanceSteps.filter((step, index) => step !== primarySupport &&
+          !(hasScorePreface && index === 0) && step !== section.followUp),
+        ...(typeof guide?.skill === 'string' && guide.skill.trim() ? [guide.skill] : []),
+      ])].slice(0, 2)
+    : []
+  const observationPrompt = showRecommendationPlan
+    ? [guide?.watch, scoreLevelGuide?.observation, situationObservation]
+        .find(value => typeof value === 'string' && value.trim()) || null
+    : null
+  const recommendationCopy = ru ? {
+    eyebrow:'НА ОСНОВЕ ВАШИХ ОТВЕТОВ',title:'Ваш личный план',
+    lead:'Выберите то, что откликается. Это варианты для самонаблюдения, а не обязательная программа или назначение.',
+    neutral:'Это описание особенности, а не недостатка. Изучайте её только в связи с вашими собственными целями.',
+    review:'В этом результате важнее всего рекомендация профессионального обсуждения. Практики ниже не заменяют такую оценку.',
+    start:'Первый посильный шаг',reviewTitle:'С чего начать безопаснее',
+    more:'Как можно углубить работу',reviewMore:'Дополнительные наблюдения по желанию',
+    watch:'Что наблюдать в жизни',
+    question:'В каких ситуациях вы узнаёте этот опыт? Что уже помогает, а что хотелось бы изменить?',
+    followUp:'Когда нужна дополнительная поддержка',
+    reviewNote:'Не откладывайте обращение за помощью ради повторного теста или самостоятельной практики.',
+  } : es ? {
+    eyebrow:'A PARTIR DE TUS RESPUESTAS',title:'Tu plan personal',
+    lead:'Elige solo lo que te resulte útil. Son opciones de reflexión, no obligaciones ni indicaciones de tratamiento.',
+    neutral:'Esta escala describe un rasgo, no un defecto. Explóralo según tus propias metas.',
+    review:'Este resultado prioriza la valoración profesional. Las prácticas no sustituyen esa evaluación.',
+    start:'Un primer paso posible',reviewTitle:'El paso más importante',
+    more:'Cómo profundizar',reviewMore:'Observaciones adicionales, si quieres',
+    watch:'Qué observar en la vida diaria',
+    question:'¿En qué situaciones notas este patrón? ¿Qué te ayuda ya y qué te gustaría cambiar?',
+    followUp:'Cuándo buscar apoyo',
+    reviewNote:'No retrases la ayuda profesional para repetir el test o realizar prácticas por tu cuenta.',
+  } : {
+    eyebrow:'GROUNDED IN YOUR RESPONSES',title:'Your personal next steps',
+    lead:'Choose what feels useful. These are optional reflections and practical ideas, not a prescribed programme or treatment.',
+    neutral:'This scale describes a tendency, not a flaw. Explore it in the context of your own goals.',
+    review:'Professional follow-up takes priority for this result. The optional steps below do not replace that assessment.',
+    start:'One manageable first step',reviewTitle:'The most important next step',
+    more:'Ways to explore further',reviewMore:'Optional observations',
+    watch:'What to notice in daily life',
+    question:'When does this experience show up for you? What already helps, and what would you like to change?',
+    followUp:'When additional support may help',
+    reviewNote:'Do not delay seeking appropriate help to retake the questionnaire or complete a self-guided practice.',
+  }
+
   return <section className={styles.report} data-personal-result-report data-compact-assessment-report
     aria-label={ru ? 'Мои результаты и рекомендации' : 'Results and recommendations'}>
     {report.verified === false && <p className={styles.contextNote} role="note" data-unverified-assessment-result>{report.intro}</p>}
@@ -163,7 +218,7 @@ export function CompactAssessmentReport({ result, previous = null, report, local
         </p>
       </aside>}
     <section className={styles.picker} id="hh-assessment-scales" data-assessment-scales data-assessment-scale-picker
-      aria-labelledby="hh-assessment-scale-title">
+      aria-labelledby="hh-assessment-scale-title" data-single-scale={sections.length === 1 ? 'true' : undefined}>
       <div className={styles.pickerHeader}>
         <h2 id="hh-assessment-scale-title">{ru ? 'Шкалы теста' : 'Test scales'}</h2>
         <span>{sections.length} {ru ? 'показателей' : 'measures'}</span>
@@ -223,13 +278,19 @@ export function CompactAssessmentReport({ result, previous = null, report, local
             ? (ru ? 'Сохранённое значение' : 'Saved value') : (ru ? 'Баллы' : 'Score')}: {section.value} · {section.bandBasis === 'unavailable'
               ? (ru ? 'непроверенный сохранённый диапазон' : 'unverified saved range') : (ru ? 'шкала' : 'range')} {section.min}–{section.max}</p>}
           {rawNote && <p className={styles.scale} data-scale-direction>{rawNote}</p>}
-          <ScoreTrend current={result} previous={previous} dimensionKey={section.key} locale={locale}/>
         </div>
       </div>
+      <div className={styles.trendRow}><ScoreTrend current={result} previous={previous} dimensionKey={section.key} locale={locale}/></div>
       <p className={styles.evidenceStatus} data-assessment-evidence-status={evidence.kind} role="note">
         <strong>{evidence.label}:</strong> {evidence.summary}
       </p>
-      {rangeReading && <section className={styles.rangeReport} data-assessment-range-report
+      {report.purpose && <details className={styles.detailDisclosure} data-assessment-purpose-disclosure>
+        <summary>{copy.construct}</summary>
+        <p>{report.purpose}</p>
+      </details>}
+      {rangeReading && <details className={styles.detailDisclosure + ' ' + styles.interpretationDisclosure} open>
+        <summary>{copy.interpretation}</summary>
+        <section className={styles.rangeReport} data-assessment-range-report
         data-range-kind={rangeReading.kind}
         aria-label={ru ? 'Шкала, диапазоны и характеристика результата' : 'Scale, ranges and score interpretation'}>
         <p className={styles.rangeEyebrow}>{ru ? 'ХАРАКТЕРИСТИКА РЕЗУЛЬТАТА' : 'YOUR SCORE INTERPRETATION'}</p>
@@ -241,12 +302,14 @@ export function CompactAssessmentReport({ result, previous = null, report, local
           <strong>{ru ? 'Что измеряют вопросы и чего нельзя заключать:' : 'What these questions cover and cannot establish:'}</strong>
           {' '}{rangeReading.contentBoundary}
         </p>}
-        {rangeReading.contextual && <p className={styles.rangeContext} data-range-context>
+        {rangeReading.contextual && section.recommendedReview && <p className={styles.rangeContext} data-range-context>
           <strong>{ru ? 'Что можно заметить:' : 'What to look for:'}</strong> {rangeReading.contextual}
         </p>}
         {rangeReading.trait && conciseMeaning && <p className={styles.traitReading} data-personality-scale-characterization>
           <strong>{ru ? 'В каких особенностях это проявляется:' : 'How this trait may appear:'}</strong> {conciseMeaning}
         </p>}
+        <details className={styles.rangeDescriptions} data-score-range-descriptions>
+          <summary className={styles.rangeToggle}>{copy.ranges}</summary>
         <div className={styles.rangeHeader}>
           <h5>{rangeReading.rangeTitle}</h5>
           <span>{ru ? 'Ваш уровень выделен' : 'Your range is highlighted'}</span>
@@ -262,9 +325,7 @@ export function CompactAssessmentReport({ result, previous = null, report, local
             {band.current && <em>{ru ? 'Ваш' : 'Yours'}</em>}
           </li>)}
         </ol>
-        {rangeReading.rows.length > 1 && <details className={styles.rangeDescriptions} data-score-range-descriptions>
-          <summary>{ru ? 'Пояснения всех диапазонов' : 'What every range means'}</summary>
-          <ol className={styles.rangeDetailsList}>
+        {rangeReading.rows.length > 0 && <ol className={styles.rangeDetailsList}>
             {rangeReading.rows.map(band => <li key={band.code}
               data-score-range-description={band.code}
               data-selected-score-description={band.current || undefined}>
@@ -279,8 +340,8 @@ export function CompactAssessmentReport({ result, previous = null, report, local
               </small>}
               {band.current && <small>{ru ? 'Ваш текущий диапазон' : 'Your current range'}</small>}
             </li>)}
-          </ol>
-        </details>}
+          </ol>}
+        </details>
         <p className={styles.rangeCaveat} data-range-evidence-status>{rangeReading.caution}</p>
         {rangeReading.sourceQuestions?.length > 0 && <details className={styles.rangeDescriptions}
           data-author-cluster-source-items>
@@ -307,7 +368,12 @@ export function CompactAssessmentReport({ result, previous = null, report, local
             </li>)}
           </ol>
         </details>}
-      </section>}
+        </section>
+      </details>}
+      {rangeReading?.contextual && !section.recommendedReview && <details className={styles.detailDisclosure}>
+        <summary>{copy.context}</summary>
+        <p data-range-context>{rangeReading.contextual}</p>
+      </details>}
       {!rangeReading && model?.bands?.length > 0 && <div className={styles.bandStrip} data-score-band-strip
         aria-label={ru ? 'Диапазоны скрининга и ваш результат' : 'Screening intervals and your result'}>
         {model.bands.map(band => <span key={band.code}
@@ -394,20 +460,69 @@ export function CompactAssessmentReport({ result, previous = null, report, local
           : 'These ranges show which original answer option is closest to your average. They guide self-reflection, not clinical norms or a pass/fail judgement.'}</p>
       </section>}
       {showCaveatsInline && section.limitations?.map(limit => <p key={limit} className={styles.contextNote} role="note" data-scale-limitation>{limit}</p>)}
-      {primarySupport && <div className={styles.recommendations}>
-        <h4>{ru ? 'Поддержка в вашем темпе' : 'Support at your own pace'}</h4>
-        <p className={section.recommendedReview ? styles.care : styles.explanation}
-          role={section.recommendedReview ? 'note' : undefined} data-primary-support>{primarySupport}</p>
-      </div>}
+      {showRecommendationPlan && <section className={styles.recommendationPlan}
+        data-assessment-recommendations data-recommendation-scale={section.key}
+        aria-labelledby="hh-assessment-recommendation-title">
+        <header className={styles.recommendationHeader}>
+          <span className={styles.recommendationEmblem} aria-hidden="true">✦</span>
+          <div>
+            <span className={styles.recommendationEyebrow}>{recommendationCopy.eyebrow}</span>
+            <h4 id="hh-assessment-recommendation-title">{recommendationCopy.title}</h4>
+          </div>
+        </header>
+        <p className={styles.recommendationLead}>
+          {section.recommendedReview ? recommendationCopy.review
+            : section.presentationDirection === 'neutral' ? recommendationCopy.neutral : recommendationCopy.lead}
+        </p>
+        {section.recommendedReview
+          ? <aside className={styles.recommendationClinical} data-professional-review-priority>
+              <strong>{recommendationCopy.reviewTitle}</strong>
+              <p role="note" data-primary-support>{primarySupport}</p>
+            </aside>
+          : <div className={styles.recommendationFirst}>
+              <span className={styles.recommendationStepNumber} aria-hidden="true">01</span>
+              <div>
+                <h5>{recommendationCopy.start}</h5>
+                <p role="note" data-primary-support>{primarySupport}</p>
+              </div>
+            </div>}
+        {recommendationExtras.length > 0 && <div className={styles.recommendationOptions}>
+          <h5>{section.recommendedReview ? recommendationCopy.reviewMore : recommendationCopy.more}</h5>
+          <ol className={styles.recommendationGrid}>
+            {recommendationExtras.map((step, index) => <li key={step}
+              className={styles.recommendationOption} data-assessment-recommendation-action>
+              <span className={styles.recommendationStepNumber} aria-hidden="true">
+                {String(index + (section.recommendedReview ? 1 : 2)).padStart(2, '0')}
+              </span>
+              <p lang={es ? 'en' : undefined}>{step}</p>
+            </li>)}
+          </ol>
+        </div>}
+        <div className={styles.recommendationReflection}>
+          <h5>{recommendationCopy.watch}</h5>
+          <p data-recommendation-observation lang={es && observationPrompt ? 'en' : undefined}>
+            {observationPrompt || recommendationCopy.question}
+          </p>
+        </div>
+        {!section.recommendedReview && section.followUp && section.followUp !== primarySupport &&
+          <p className={styles.recommendationAftercare}>
+            <strong>{recommendationCopy.followUp}:</strong> {section.followUp}
+          </p>}
+        {section.recommendedReview && <p className={styles.recommendationAftercare}>{recommendationCopy.reviewNote}</p>}
+        {es && <small className={styles.recommendationLanguageNote}>
+          Las recomendaciones específicas de la fuente pueden mostrarse en inglés.
+        </small>}
+      </section>}
       <details className={styles.details}>
         <summary>{ru ? 'Подробнее об этой шкале' : 'More about this scale'}</summary>
         {section.bandBasis === 'descriptive' && section.band && <p className={styles.technicalBand}>{section.band}</p>}
         {section.meaning && section.meaning !== conciseMeaning && <p>{section.meaning}</p>}
         {!showCaveatsInline && section.limitations?.map(limit => <p key={limit} data-scale-limitation>{limit}</p>)}
-        {guide?.watch && <p><strong>{ru ? 'Что наблюдать:' : 'What to monitor:'}</strong> {guide.watch}</p>}
-        {guide?.skill && <p><strong>{ru ? 'Навык по желанию:' : 'Optional skill:'}</strong> {guide.skill}</p>}
-        {section.followUp && section.followUp !== primarySupport && <p>{section.followUp}</p>}
-        {section.steps?.length > 0 && <ol>{section.steps.filter(step => step !== primarySupport).map((step, index) => <li key={index}>{step}</li>)}</ol>}
+        {guide?.watch && guide.watch !== observationPrompt && <p><strong>{ru ? 'Что наблюдать:' : 'What to monitor:'}</strong> {guide.watch}</p>}
+        {guide?.skill && !recommendationExtras.includes(guide.skill) && <p><strong>{ru ? 'Навык по желанию:' : 'Optional skill:'}</strong> {guide.skill}</p>}
+        {section.followUp && section.followUp !== primarySupport && (section.recommendedReview || !showRecommendationPlan) && <p>{section.followUp}</p>}
+        {section.steps?.length > 0 && <ol>{section.steps.filter(step => step !== primarySupport &&
+          !recommendationExtras.includes(step)).map((step, index) => <li key={index}>{step}</li>)}</ol>}
         {section.bandBasis === 'screening' && <p>{ru ? 'Скрининг не устанавливает диагноз.' : 'Screening is not a diagnosis.'}</p>}
 
       </details>
@@ -454,6 +569,6 @@ export function CompactAssessmentReport({ result, previous = null, report, local
     </div>
     <MotivatorMind report={report} result={result} locale={locale} focusScaleKey={focusScaleKey} />
     <span id="hh-assessment-next-step" aria-hidden="true"/>
-    <FreeCourseBanner locale={locale} compact/>
+    {!inDiscoveryCourse && <FreeCourseBanner locale={locale} compact/>}
   </section>
 }

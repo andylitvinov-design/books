@@ -10,6 +10,12 @@ When the owner provides a screenshot, reference image, Figma export, or mockup a
 
 The canonical website is https://holistichouse.vercel.app. The GitHub default branch codex/bootstrap-books is **not** automatically production. See the CI / PR / LIVE delivery policy below for production release verification.
 
+## Production release cost guard — owner-approved hourly batching (15 November 2026)
+
+The **only ordinary Production release writer** for Vercel project `codex-public-book-library` is the existing protected control-branch GitHub Actions workflow `hh-hourly-vercel-production.yml`, scheduled at **:00 Toronto time** (`0 * * * *` UTC). Protected PRs continue through exact-HEAD Core/Specialist/`hh-merge-check` and merge to `codex/public-book-library` immediately when eligible; **merge does not authorize an additional Production build**. Do not call Vercel `create_deployment`, `request_promote`, `redeploy`, `vercel --prod`, a REST deployment POST, a Deploy Hook, or GitHub workflow manual dispatch for a routine merged PR, even when asked to "finish" or "take it live". Wait for the existing hourly batch and independently verify the served alias and SHA; report `MERGED / AWAITING_HOURLY` until that proof exists. Do not restore automatic per-commit Git Production or introduce another publisher.
+
+**Exception:** only an explicit *owner-authorized emergency Deploy Now* for the specific urgent release may use the existing `workflow_dispatch emergency=true` path. Keep it distinct from ordinary requests and never bypass CI, branch protection, privacy, consent, or service checks. Cleanup `dry-run/apply` stays separately owner-triggered and protected (current LIVE plus >=30 READY rollbacks). The hourly workflow's 60-minute gate prevents extra releases **from that workflow**; it does not technically block independent API/CLI writers, so this agent rule is mandatory for all connected delivery agents. No new tokens, paid providers, CI schedules, or additional Vercel builds for this policy.
+
 ## Sitewide UX policy — no unsolicited popup requests (owner, 2026-11-02)
 
 **P0 product decision:** Never automatically open or mount a promotional, analytics/cookie opt-in, newsletter/subscription, notification-permission, survey, review/rating, "help improve the site", upsell, or similar nonessential request as a floating dialog, modal, toast, bottom sheet, fixed overlay, or blocking full-screen prompt. This applies to first visit, route change, timers, scroll, returning visitors, mobile, RU/EN/ES and authenticated sessions. No rebranding or delayed animation may bypass this policy. In particular, do **not** restore `FirstPartyStatsNotice` or invent a replacement for it.
@@ -21,6 +27,8 @@ The canonical website is https://holistichouse.vercel.app. The GitHub default br
 **Release guard:** `tests/public-page-traffic.test.mjs` locks the approved global shell component mounts and forbids the obsolete stats prompt. An added global widget requires explicit owner UX review and a deliberate guard change, **not** an automatic whitelist update. For any changed public mobile shell, verify fresh and returning guest sessions on RU/EN/ES at phone widths 320/390/430, plus opt-out/private paths; no unrequested overlay and no blocked player or bottom navigation. CI/test success is not a substitute for rendered live mobile E2E.
 
 **Holistic Light — Warm & Alive is the shared design contract for future mockups and edited pages.** Before designing or accepting a Holistic House page, read [Design Bible v1.1](docs/design/HOLISTIC_LIGHT_DESIGN_BIBLE.md) and use opt-in semantic tokens from app/holistic-light-tokens.css. Preserve approved My Course teal and Business wood exceptions. For new/changed public UI, run tests/holistic-light-design-qa.test.mjs and route-matched browser/visual QA. Capture read-only guest public design snapshots with scripts/holistic-light-design-qa.mjs. A generic score is never a substitute for same-view screenshot overlays or real interaction E2E.  Keep existing pages/components instead of adding duplicates. Preserve EN/RU/ES routes, signed-in navigation, private data, CSP nonce, CRM, protected media, real service IDs, consent and existing E2E contracts. Never claim real delivery, booking, payment, OAuth, or photo upload from a mock, a screenshot, HTTP 200 or CI alone. Use synthetic screenshots in public artifacts and respect privacy.
+
+For design work, use the [Holistic House Design skill](.agents/skills/holistic-house-design/SKILL.md) and the versioned [DESIGN.md](DESIGN.md).
 
 ## Automatic visual QA tool order
 
@@ -36,6 +44,10 @@ Verified tool versions and project setup are declared in .codex/config.toml and 
 ## CI / PR / LIVE Delivery
 
 Follow [CI_RELEASE_POLICY.md](docs/operations/CI_RELEASE_POLICY.md) for agent ownership, CI, PR delivery and LIVE acceptance.
+
+## AI coaching scenarios
+
+Follow the [Memory and Adaptive Protocol requirements](https://github.com/andylitvinov-design/books/issues/6005) when adding or changing a coaching session. Register versioned scenarios through the existing scenario validator. Require owner-scoped S00 and an explicit Start, Continue or Restart before substantive dialogue or provider use. Continue from persisted eligible progress and keep the original protocol and author provenance. Use the existing Director and encrypted storage, and retain provider consent, safety and mandatory practice gates. Verify the same decision in every transport that invokes the session.
 
 ## Provider credential autonomy: bounded, consented, agent-first
 

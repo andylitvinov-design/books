@@ -25,6 +25,15 @@ test("alternate support screen is separate, linked and localized without replaci
   assert.match(client, /data-support-mobile-bottom-nav/);
 });
 
+test("public mobile tool buttons wait for the existing hydration effect before first Safari tap",()=>{
+  assert.match(client,/data-support-tool-hydrated=\{photoHydrated\?"true":"false"\}/);
+  assert.match(client,/data-support-tool=\{id\}[\s\S]*?disabled=\{!photoHydrated\}/);
+  const browser=read("scripts/verify-talisman-google-checkout-browser.mjs");
+  assert.match(browser,/data-support-tool-hydrated="true"/);
+  assert.match(browser,/await talismanTool\.tap\(\)/);
+  assert.match(browser,/getAttribute\('aria-pressed'\)==='true'/);
+  assert.match(browser,/await viewer\.waitFor\(\{state:"visible"\}\)/);
+});
 test("personal scores stay local; iPhone photos are previewed locally and saved only by explicit private action", () => {
   const photoHelper = read("lib/mandala/prepare-browser-photo.ts");
   assert.match(client, /type="range" min="1" max="10"/);
@@ -114,8 +123,19 @@ test("support mobile dock opens the EXISTING Messages conversations in EN/RU/ES"
     assert.ok(client.includes(pair), pair);
   // Legacy ?tab=chats still opens protected client conversations, while
   // new direct Messenger visits intentionally open the owner-approved AI tab.
-  assert.ok(orders.includes("requested==='clients'||q.has('requestId')||q.has('to')||q.has('tab')?'clients':"));
-  assert.ok(orders.includes("requested==='orders'||q.has('order')?'orders':'ai'"));
+  assert.match(orders,/messengerSection\(searchParams\)/);
+  assert.match(orders,/setSection\(messengerSection\(q\)\)/);
+  assert.match(orders,/tab=\{chatTab\} onTabChange=/);
+  const personal=read("components/app/personal-chats.jsx");
+  assert.match(personal,/id==='orders'\?'hh-orders-panel'/);
+  assert.doesNotMatch(orders,/aria-controls="hh-orders-panel"/);
+  for (const expression of [
+    "onClick={()=>chooseSection('clients')}",
+    "onClick={()=>chooseSection('news')}",
+    'aria-controls="hh-clients-panel"',
+    'aria-controls="hh-news-panel"',
+    "hidden={section!=='news'}",
+  ]) assert.ok(orders.includes(expression), "protected Messenger routing regressed: "+expression);
   assert.match(inbox, /VALID_TABS=new Set\(\['chats','requests'\]\)/);
   assert.match(page, /<MessagesOrdersClients locale=\{locale\}>\s*<MessagesHub locale=\{locale\} embedded\/>\s*<\/MessagesOrdersClients>/);
   assert.match(inbox, /<MessagesSimpleInbox/);
@@ -161,7 +181,7 @@ test("quick matching uses the lowest ratings while goal filtering expands the sa
   assert.match(client, /<HolisticSupportGoalFilter locale=\{locale\}/);
   assert.match(client, /setRecommendation\(asFocusScores\(scores\)\)/);
   assert.match(client, /goals: values\.meaning/);
-  assert.match(client, /checkinOrder: CheckinArea\[\] = \["energy", "money", "relationships", "meaning"\]/);
+  assert.match(client, /checkinOrder: CheckinArea\[\] = \["energy", "money", "relationships", "meaning", "stress"\]/);
   assert.doesNotMatch(client, /energy: 5, money: 5, relationships: 5, goals: 5, meaning: 5/);
   assert.match(client, /setRecommendation\(null\)/);
   assert.match(client, /data-support-meditation-basis role="status"/);
@@ -455,7 +475,7 @@ test("mobile Reiki center retains the photo with Main/Filter/Description/Video-a
 test("Reiki options show 3 formats and report modes, with session-only provider and non-session certificate", () => {
   const gallery = read("components/holistic-support-master-gallery.tsx");
   const css = read("components/holistic-support-master-gallery.module.css");
-  for (const label of ["Сессия","Инициация","Программа","Краткий",
+  for (const label of ["Сессия","Инициация","Курс","Краткий",
     "Личный разбор текстом","Личный разбор голосом",
     "В течение суток","В течение 3 дней","В выбранный час",
     "От практика","От Рейки-мастера","С выдачей сертификата"]) assert.ok(gallery.includes(label),label);
@@ -482,4 +502,14 @@ test("Reiki options show 3 formats and report modes, with session-only provider 
   assert.match(css, /\.reikiOptions\[data-cols="price"\]/);
   assert.match(css, /grid-template-columns: repeat\(3,minmax\(0,1fr\)\)/);
   assert.doesNotMatch(gallery, /24 (?:offers|предложения|ofertas)/);
+});
+
+test("fifth stress focus reaches real talisman viewer without new SKU or a promised outcome", () => {
+  const viewer=read("components/holistic-support-talisman-viewer.tsx");
+  assert.match(viewer,/type Focus = "energy" \| "money" \| "relationships" \| "goals" \| "stress"/);
+  assert.match(viewer,/stress: "fu-balance"/);
+  assert.match(viewer,/id: "stress", Icon: Wind/);
+  for(const name of ["Anti-stress","Антистресс","Antiestrés"])assert.ok(viewer.includes(name));
+  assert.match(viewer,/No promised results/);
+  assert.match(viewer,/Без обещания результата/);
 });

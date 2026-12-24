@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import ts from 'typescript';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import {
   parsePaths,syntaxCandidates,impactsTypes,mayDelegateTypesToNext,rootFingerprint,
-  parseTypescriptDiagnostics,summarizeFindings,formatReport,checkJavascriptSyntax,
+  parseTypescriptDiagnostics,summarizeFindings,formatReport,checkJavascriptSyntax,typecheckBuildInfoPath,
 } from '../scripts/ci-source-preflight.mjs';
 
 test('null-separated change paths deduplicate',()=>{
@@ -87,6 +89,27 @@ test('unreadable changed JavaScript fails closed instead of silently passing',()
   }
 });
 
+test('Core restores trusted Next/TypeScript cache before standalone preflight and retains real checks',()=>{
+  const workflow=readFileSync('.github/workflows/hh-pr-core-release.yml','utf8');
+  const source=readFileSync('scripts/ci-source-preflight.mjs','utf8');
+  const restore=workflow.indexOf('      - name: Restore production-owned Next compiler cache (read-only)');
+  const preflight=workflow.indexOf('      - name: Source Preflight — syntax and TypeScript before costly Next build');
+  const nextBuild=workflow.indexOf('      - name: Exact proposed release production build and TypeScript check');
+  assert.ok(restore>0&&restore<preflight&&preflight<nextBuild,
+    'trusted cache must be available before the standalone typecheck and required Next build');
+  const cache=workflow.slice(restore,preflight);
+  assert.match(cache,/id: ci_trusted_next_cache/);
+  assert.match(cache,/uses: actions\/cache\/restore@v4/);
+  assert.match(cache,/tsconfig\.tsbuildinfo/);
+  assert.match(cache,/hh-core-next-v2-/);
+  assert.ok(cache.includes("steps.diff.outputs.ci_only != 'true'"),'no untrusted CI-only cache promotion');
+  assert.doesNotMatch(workflow,/actions\/cache\/save@v4/,'PR never publishes compiler cache');
+  assert.match(source,/run\(tsc,\['--noEmit','--incremental','--tsBuildInfoFile','tsconfig\.tsbuildinfo','--pretty','false'\]\)/);
+  assert.match(workflow,/run: npm run build -- --no-lint/,'mandatory Next build still independently checks TypeScript');
+  assert.match(source,/const typechecked=fullTypes\|\|\(!typecheckDelegated&&impactsTypes\(paths\)\)/,
+    'privileged and unknown routes still get standalone tsc');
+});
+
 test('Core preflight skips only redundant CSS/data typing; Next and DOCK remain type-safe',()=>{
   const workflow=readFileSync('.github/workflows/hh-pr-core-release.yml','utf8');
   const source=readFileSync('scripts/ci-source-preflight.mjs','utf8');
@@ -106,18 +129,25 @@ test('Core preflight skips only redundant CSS/data typing; Next and DOCK remain 
   assert.equal(impactsTypes(['package-lock.json']),true);
   assert.match(workflow,/name: Exact proposed release production build and TypeScript check/);
   assert.match(workflow,/run: npm run build/);
-  assert.match(workflow,/^  hh-specialist:/m);
+  assert.doesNotMatch(workflow,/^  hh-specialist:/m);
   assert.match(workflow,/^  hh-merge-check:/m);
 });
 
-test('CORE and only exact non-sensitive Mandala media FULL share mandatory Next TypeScript',()=>{
+test('CORE and safely scoped public FULL UI share mandatory exact-HEAD Next TypeScript',()=>{
   const cfg=readFileSync('next.config.ts','utf8');
   const p=(paths,route='CORE',ciOnly='false',eventName='pull_request',nextConfig=cfg)=>
     mayDelegateTypesToNext(paths,{eventName,route,ciOnly,nextConfig});
   assert.equal(p(['components/mandala-free-video-studio.tsx']),true);
   assert.equal(p(['app/en/explore/page.tsx','app/en/explore/page.module.css']),true);
-  // The BASE-trusted FULL route owns browser/codec/consent checks as before.
-  // Delegation removes only the duplicate early TypeScript compile.
+  // The mandatory Next build already typechecks these public UI diff sets.
+  for (const files of [
+    ['components/holistic-house-home.tsx','app/es/page.tsx','tests/home-carousel-first-screen-cta.test.mjs'],
+    ['components/my-space-topics.jsx','components/my-space-topics.module.css'],
+    ['components/mandala-free-video-studio.tsx','tests/mandala-workspace-tabs.test.mjs'],
+    ['app/[locale]/explore/page.tsx','docs/design/HOLISTIC_LIGHT_DESIGN_BIBLE.md'],
+  ]) assert.equal(p(files,'FULL'),true,'public FULL route: '+files);
+  // Safe public FULL UI and reviewed media edits retain BASE-trusted
+  // specialist/consent gates; only the duplicate early tsc is removed.
   const reviewed=[
     'components/mandala-free-video-studio.tsx',
     'components/mandala-auto-video-director.tsx',
@@ -135,7 +165,9 @@ test('CORE and only exact non-sensitive Mandala media FULL share mandatory Next 
     'components/mandala-affirmation-voice.tsx',
     'lib/crm/direct-messages.ts','lib/auth/session.ts',
     'lib/payments/checkout.ts','supabase/migrations/001.sql',
-    'app/[locale]/client/page.tsx','tests/mandala-workspace-tabs.test.mjs',
+    'app/[locale]/client/page.tsx','tests/pr-fast-lane.test.mjs',
+    'components/app/messages-bottom-navigation.jsx','components/app/cabinet-today.jsx',
+    'components/coaching-session.tsx','components/my-voice-controls.tsx',
     'scripts/verify-affirmation-voice-browser.mjs','public/videos/scene.mp4',
     'package-lock.json','next.config.ts','tsconfig.json',
     '.github/workflows/hh-pr-core-release.yml',
@@ -151,7 +183,8 @@ test('CORE and only exact non-sensitive Mandala media FULL share mandatory Next 
     ['components/public.tsx','scripts/ci-source-preflight.mjs'],
   ];
   for(const files of denied)assert.equal(p(files),false,'must keep standalone tsc: '+files);
-  for(const route of ['FULL','DOCK','ASSETS','TEXT','UNKNOWN'])
+  assert.equal(p(['components/public.tsx'],'FULL'),true,'safe simple FULL source uses Next typecheck');
+  for(const route of ['DOCK','ASSETS','TEXT','UNKNOWN'])
     assert.equal(p(['components/public.tsx'],route),false,'route '+route);
   assert.equal(p(['components/public.tsx'],'CORE','true'),false);
   assert.equal(p(['components/mandala-free-video-studio.tsx'],'FULL','true'),false);
@@ -171,7 +204,7 @@ test('delegated preflight reports unchecked types honestly and still demands exa
   const step=flow.split('      - name: Source Preflight — syntax and TypeScript before costly Next build')[1]
     ?.split('      - name: Upload Source Preflight root diagnostics on failure')[0]||'';
   const build=flow.split('      - name: Exact proposed release production build and TypeScript check')[1]
-    ?.split('  hh-specialist:')[0]||'';
+    ?.split('  hh-merge-check:')[0]||'';
   for(const marker of ['HH_PREFLIGHT_ROUTE:', 'HH_PREFLIGHT_CI_ONLY:',
     '--defer-types-to-next', '--full-types'])assert.ok(step.includes(marker),'missing '+marker);
   assert.ok(step.includes('steps.fast.outputs.route'), 'require BASE-trusted router');
@@ -180,15 +213,82 @@ test('delegated preflight reports unchecked types honestly and still demands exa
   assert.ok(source.includes('FULL_MEDIA_EDITOR_ONLY'));
   assert.ok(source.includes("route==='FULL'"));
   assert.match(flow,/run: npm run build/);
-  assert.match(flow,/^  hh-specialist:/m);
+  assert.doesNotMatch(flow,/^  hh-specialist:/m);
   assert.ok(build.includes('run: npm run build'));
   assert.ok(build.includes("steps.diff.outputs.ci_only != 'true'"));
   assert.ok(build.includes("steps.fast.outputs.route != 'DOCK'"));
-  assert.ok(flow.includes('hh-specialist:')&&flow.includes('hh-merge-check:'));
+  assert.ok(!flow.includes('  hh-specialist:')&&flow.includes('  hh-merge-check:'));
+  assert.ok(flow.includes('ci-specialist-aggregate.mjs'), 'independent specialist cannot disappear');
   assert.ok(source.includes('CONFLICTING_TYPECHECK_OWNERS'));
   assert.ok(source.includes('mayDelegateTypesToNext(paths'));
   const report=formatReport(['components/public.tsx'],[],false,true);
   assert.equal(report.typechecked,false);
   assert.equal(report.typecheckDelegated,true);
   assert.equal(report.status,'passed');
+});
+
+
+test('only proven additive test registration can delegate duplicate tsc with a manifest edit',()=>{
+  const cfg=readFileSync('next.config.ts','utf8');
+  const files=['package.json','tests/coach-new.test.mjs'];
+  const p=(paths,extra={})=>mayDelegateTypesToNext(paths,{eventName:'pull_request',route:'FULL',ciOnly:'false',nextConfig:cfg,additiveTestRegistration:true,...extra});
+  assert.equal(p(files),true);
+  assert.equal(p(files,{route:'CORE'}),true);
+  assert.equal(p(files,{additiveTestRegistration:false}),false);
+  assert.equal(p(files,{ciOnly:'true'}),false);
+  assert.equal(p(files,{eventName:'workflow_dispatch'}),false);
+  assert.equal(p(files,{route:'DOCK'}),false);
+  for(const path of ['package-lock.json','tsconfig.json','next.config.ts','lib/ci/specialist-aggregate.mjs','app/api/coaching/route.js','components/coaching-session.tsx','lib/auth/session.ts'])assert.equal(p([...files,path]),false,path);
+  assert.equal(p([...files,'components/public.tsx'],{route:'CORE'}),true);
+  assert.equal(p(files,{nextConfig:cfg+'\nconst x={typescript:{ignoreBuildErrors:true}};'}),false);
+  const source=readFileSync('scripts/ci-source-preflight.mjs','utf8');
+  assert.ok(source.includes("git(['show',base+':'+policy])!==readFileSync(policy,'utf8')"));
+  assert.ok(source.includes("git(['diff','--no-renames','--name-only','-z',base,'HEAD'])"));
+  assert.ok(source.includes("classifyPackageImpact({changed,basePackage,currentPackage}).mode==='core'"));
+  assert.ok(source.includes('verifiedAdditiveTypeRegistration(base,paths)'));
+});
+
+test('reuse the exact Next incremental graph only on known compatible real Core builds',()=>{
+  const nextConfig=readFileSync('next.config.ts','utf8');
+  const tsconfig=JSON.parse(readFileSync('tsconfig.json','utf8'));
+  const opts={eventName:'pull_request',route:'FULL',ciOnly:'false',nextVersion:'15.5.21',nextConfig,tsconfig,paths:['components/example.jsx']};
+  const p=extra=>typecheckBuildInfoPath({...opts,...extra});
+  assert.equal(p({}),'.next/cache/.tsbuildinfo');
+  assert.equal(p({route:'CORE'}),'.next/cache/.tsbuildinfo');
+  for(const extra of [{route:'DOCK'},{route:'TEXT'},{route:'UNKNOWN'},{ciOnly:'true'},{eventName:'workflow_dispatch'},{nextVersion:'16.0.0'},{nextConfig:'unknown'},{nextConfig:nextConfig+'\nconst cfg={distDir:"other"};'}, {nextConfig:nextConfig+'\nconst cfg={typescript:{ignoreBuildErrors:true}};'}, {paths:['package-lock.json']},{paths:['tsconfig.json']},{paths:['.github/workflows/hh-pr-core-release.yml']},{paths:['scripts/ci-source-preflight.mjs']},{tsconfig:{...tsconfig,compilerOptions:{...tsconfig.compilerOptions,incremental:false}}},{tsconfig:{...tsconfig,compilerOptions:{...tsconfig.compilerOptions,tsBuildInfoFile:'other'}}}])
+    assert.equal(p(extra),'tsconfig.tsbuildinfo',JSON.stringify(extra));
+});
+test('real Next checker and standalone tsc safely share compiler metadata, including red test diagnostics',async t=>{
+  const version=JSON.parse(readFileSync('node_modules/next/package.json','utf8')).version;
+  if(version!=='15.5.21')return t.skip('unreviewed Next version uses original standalone graph');
+  const nextModule=await import('next/dist/lib/typescript/runTypeCheck.js');
+  const runTypeCheck=nextModule.runTypeCheck??nextModule.default?.runTypeCheck;
+  assert.equal(typeof runTypeCheck,'function');
+  const dir=mkdtempSync(join(tmpdir(),'hh-shared-ts-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const cache=join(dir,'.next/cache'),config=join(dir,'tsconfig.json');
+  mkdirSync(cache,{recursive:true});
+  writeFileSync(config,JSON.stringify({compilerOptions:{strict:true,incremental:true,noEmit:true,target:'ES2017',module:'esnext',moduleResolution:'bundler',jsx:'preserve',skipLibCheck:true,esModuleInterop:true,resolveJsonModule:true,isolatedModules:true,types:[]},include:['**/*.ts']}));
+  const entry=join(dir,'index.ts'),testFile=join(dir,'example.test.ts');
+  const tsc=resolve('node_modules/typescript/lib/tsc.js');
+  const run=()=>spawnSync(process.execPath,[tsc,'--noEmit','--incremental','--tsBuildInfoFile','.next/cache/.tsbuildinfo','--pretty','false'],{cwd:dir,encoding:'utf8'});
+  const next=()=>runTypeCheck(ts,dir,join(dir,'.next'),config,cache,true);
+  writeFileSync(entry,'export const n:number=1;');
+  writeFileSync(testFile,'export const testValue:number=1;');
+  assert.equal(run().status,0);
+  assert.equal((await next()).incremental,true);
+  writeFileSync(entry,'export const n:number="bad";');
+  await assert.rejects(next());
+  const redSource=run();
+  assert.notEqual(redSource.status,0);
+  assert.match(redSource.stdout,/TS2322/);
+  writeFileSync(entry,'export const n:number=1;');
+  writeFileSync(testFile,'export const testValue:number="bad";');
+  await next(); // Next deliberately filters test-file diagnostics.
+  const redTest=run();
+  assert.notEqual(redTest.status,0);
+  assert.match(redTest.stdout,/TS2322/); // Standalone checker MUST remain red.
+  writeFileSync(testFile,'export const testValue:number=1;');
+  assert.equal(run().status,0);
+  assert.equal((await next()).incremental,true);
 });

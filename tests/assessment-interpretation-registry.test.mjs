@@ -1,6 +1,7 @@
 import { syntheticTraumaContext } from './helpers/trauma-context-fixtures.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 
 import { MONITORING_CATALOG } from '../data/assessments/catalog.js'
 import { ASSESSMENT_DEFINITIONS, getAssessmentDefinition } from '../lib/assessments/definitions.js'
@@ -94,8 +95,9 @@ test('every score dimension in each runnable test has a localized report at vali
 
 test('synthetic scores across instrument ranges have an unambiguous supported or unavailable interpretation', () => {
   let checked = 0
-  let cfpbValid = 0, cfpbInvalid = 0
+  const cfpbCoverage = {}
   for (const def of runnable) {
+    let cfpbValid = 0, cfpbInvalid = 0
     const scored = scoreAssessment(def, answersFor(def, 'min'), syntheticTraumaContext(def))
     for (const d of scored.dimensions) {
       const min = d.min, max = d.max
@@ -150,10 +152,15 @@ test('synthetic scores across instrument ranges have an unambiguous supported or
         assert.ok(dimensionPlan.label.en.length && dimensionPlan.label.ru.length)
       }
     }
+    if (def.scoringKey === 'cfpb-short-2017') {
+      cfpbCoverage[def.instrumentLocale] = { valid: cfpbValid, invalid: cfpbInvalid }
+    }
   }
   assert.ok(checked > 1200, 'Coverage must exercise a broad set of score/locale combinations')
-  assert.equal(cfpbValid, 56 * 2, 'Every valid CFPB lookup value is interpreted in EN/RU')
-  assert.equal(cfpbInvalid, 45 * 2, 'Every off-table CFPB integer remains unavailable in EN/RU')
+  assert.deepEqual(cfpbCoverage, {
+    en: { valid: 56 * 2, invalid: 45 * 2 },
+    ru: { valid: 56 * 2, invalid: 45 * 2 },
+  }, 'Both forms exercise all attainable and off-table scores in each report language')
 })
 
 test('Bach weighted profiles keep 38 separately authored themes instead of converting weighted matches into clinical thresholds', () => {
@@ -282,3 +289,23 @@ test('item-level PHQ-9 safety remains independent from total-score interpretatio
   assert.equal(signal?.type, 'self_harm')
   assert.equal(signal?.questionId, item.id)
 })
+
+const rangeDisclosureSource=readFileSync(new URL('../components/app/compact-assessment-report.jsx',import.meta.url),'utf8');
+const details=rangeDisclosureSource.match(/<details[^>]*data-score-range-descriptions[^>]*>[\s\S]*?<\/details>/u)?.[0];
+assert.ok(details);
+test('all ranges are collapsed until the user opens the existing disclosure',()=>{
+ assert.doesNotMatch(details.slice(0,details.indexOf('>')),/\sopen(?:\s|=|$)/u);
+ assert.match(details,/<summary[^>]*>\{copy\.ranges\}<\/summary>/u);
+});
+test('both score bands and existing meanings are still present on expand',()=>{
+ assert.match(details,/band\.displayRange/u);
+ assert.match(details,/band\.note/u);
+ assert.match(details,/data-selected-score-description/u);
+});
+test('the current range, recommendation context, and evidence warning stay outside the collapsed list',()=>{
+ const before=rangeDisclosureSource.slice(0,rangeDisclosureSource.indexOf(details));
+ const after=rangeDisclosureSource.slice(rangeDisclosureSource.indexOf(details)+details.length);
+ assert.match(before,/rangeReading\.current\.displayRange/u);
+ assert.match(before,/rangeReading\.contextual && section\.recommendedReview/u);
+ assert.match(after,/data-range-evidence-status/);
+});
