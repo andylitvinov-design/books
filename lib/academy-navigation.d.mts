@@ -11,3 +11,10 @@ export function academySelection(program?: string, section?: string): AcademySel
 export const mysteryViews: readonly MysteryView[];
 export function resolveMysterySection(raw?: string | string[]): MysteryView | undefined;
 export function resourcesArtifactsHref(locale: PublicLocale, tradition?: string, view?: "grid" | "video"): string;
+export type AcademyVideoTopic = "energy" | "money" | "egypt" | "greek";
+export type AcademyVideoFeed = "practices" | "courses";
+export type AcademyVideoSelection = {topic:AcademyVideoTopic;feed:AcademyVideoFeed;legacy:boolean};
+export const academyVideoTopics:readonly {id:AcademyVideoTopic;label:string}[];
+export function academyVideoSelection(topic?:unknown,feed?:unknown):AcademyVideoSelection;
+export function academyVideoHref(locale:PublicLocale,selection:Pick<AcademyVideoSelection,"topic"|"feed">,video?:string):string;
+export function academyVideoLocaleHref(locale:PublicLocale,selection:AcademyVideoSelection,video?:string):string;

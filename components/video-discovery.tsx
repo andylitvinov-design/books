@@ -85,20 +85,21 @@ const labels={
   },
 } as const;
 const safeId=(x:unknown):x is string=>typeof x==="string"&&x.length>0&&x.length<=180;
-export function VideoDiscovery({locale,videos,variant="library",subtitle,navigation,featured,featuredAudioLanguage,embedded=false}:{locale:PublicLocale;videos:LibraryFeedItem[];variant?:"library"|"mytube";subtitle?:string;navigation?:{back:string;library:string};featured?:ReactNode;featuredAudioLanguage?:LibraryFeedItem["audioLanguage"];embedded?:boolean}){
+export function VideoDiscovery({locale,videos,variant="library",subtitle,navigation,featured,featuredAudioLanguage,embedded=false,academyPracticeOnly=false}:{locale:PublicLocale;videos:LibraryFeedItem[];variant?:"library"|"mytube";subtitle?:string;navigation?:{back:string;library:string};featured?:ReactNode;featuredAudioLanguage?:LibraryFeedItem["audioLanguage"];embedded?:boolean;academyPracticeOnly?:boolean}){
   const t=labels[locale];
+  const scopedAcademy=embedded&&variant==="mytube"&&academyPracticeOnly;
   const [area,setArea]=useState("all");
   const [goal,setGoal]=useState("all");
   // Public guest-chat referrals can preselect only a reviewed category.
   useEffect(()=>{
-    if(variant!=="mytube")return;
+    if(variant!=="mytube"||scopedAcademy)return;
     const requested=new URLSearchParams(window.location.search).get("goal");
     if(requested&&VIDEO_GOALS.includes(requested))setGoal(requested);
-  },[variant]);
+  },[variant,scopedAcademy]);
   const [contentType,setContentType]=useState("all");
   const [direction,setDirection]=useState("all");
   const [tradition,setTradition]=useState("all");
-  const [language,setLanguage]=useState<string>(variant==="mytube"?locale:"all");
+  const [language,setLanguage]=useState<string>(scopedAcademy&&featured?(["ru","en","es"].includes(featuredAudioLanguage||"")?featuredAudioLanguage!:"all"):variant==="mytube"?locale:"all");
   const [sort,setSort]=useState<Order>("for-you");
   const [savedOnly,setSavedOnly]=useState(false);
   const [savedIds,setSavedIds]=useState<string[]>([]);
@@ -300,7 +301,7 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle,navigat
   ].filter(Boolean).join(" › ")||t.mytubeAny;
   const index=VIDEO_GOALS.indexOf(goal);
   // Show third-party recommendations only after the complete owned MyTube feed.
-  const youtubeContinuation=variant==="mytube"&&myVideoCategory==="all"&&formatMode!=="all"&&!savedOnly&&source==="all"&&!search.trim()
+  const youtubeContinuation=!scopedAcademy&&variant==="mytube"&&myVideoCategory==="all"&&formatMode!=="all"&&!savedOnly&&source==="all"&&!search.trim()
     ?<MyTubeYoutubeContinuation
       key={[formatMode,mytubeCategoryId,mytubeSubcategoryId,mytubeTopicId,activePracticeCollection,goal,language].join(":")}
       locale={locale} shelf={formatMode} category={mytubeCategoryId}
@@ -353,7 +354,7 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle,navigat
           </button>)}
         </div>
       </section>:null;
-  const inlineCollections=compactMyVideo&&practiceShelf?<details className={styles.embeddedCollections}
+  const inlineCollections=compactMyVideo&&!scopedAcademy&&practiceShelf?<details className={styles.embeddedCollections}
     data-myvideo-compact-collections><summary>{t.practiceCollectionsTitle}</summary>{practiceShelf}</details>:undefined;
   return <div className={[styles.wrapper,variant==="mytube"&&styles.mytube,variant==="mytube"&&embedded&&styles.academyEmbedded].filter(Boolean).join(" ")} data-hh-video-discovery="v1" data-discovery-variant={variant}>
     {variant==="mytube"&&<>
@@ -397,7 +398,7 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle,navigat
         </label>
       </div>
       {myVideoCategory==="all"&&(language==="all"||featuredAudioLanguage===language)&&featured}
-      {compactMyVideo?<>{formatTabs}{topicTabs}</>:<>{topicTabs}{formatTabs}</>}
+      {!scopedAcademy&&(compactMyVideo?<>{formatTabs}{topicTabs}</>:<>{topicTabs}{formatTabs}</>)}
       {!compactMyVideo&&formatMode==="practices"&&<>{practiceGoals}{practiceShelf}</>}
 
 
@@ -407,7 +408,7 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle,navigat
         <h2><Sparkles size={23} aria-hidden="true"/>{t.title}</h2>
         <p>{t.lead}</p>
       </div>}
-      <div className={styles.areaSection} data-mytube-taxonomy="v2">
+      {!scopedAcademy&&<div className={styles.areaSection} data-mytube-taxonomy="v2">
         {variant!=="mytube"&&<>
           <div className={styles.groupHeading}><strong>{t.mytubeCategoryTitle}</strong></div>
           <div className={styles.taxonomyPrimary}>
@@ -510,7 +511,7 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle,navigat
           }</p>
         </div>:null}
         </div>
-      </div>
+      </div>}
       <div className={styles.moreControls} id={variant==="mytube"?"mytube-more-controls":undefined}
         hidden={variant==="mytube"&&!filtersOpen}>
       <div className={styles.controls}>
