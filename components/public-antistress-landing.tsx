@@ -1,9 +1,11 @@
 "use client";
 
+import { coachCourseTitle } from "@/lib/coaching/course-catalog.mjs";
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, BookOpenCheck, CalendarDays, Check, ChevronDown, CircleHelp, Clock3, Heart, Leaf, LockKeyhole, PauseCircle, ShieldCheck, Sparkles, Target, Waves } from "lucide-react";
 import { PublicSiteHeader } from "@/components/public-site-header";
+import { CompactLeadCapture } from "@/components/compact-lead-capture";
 import Course14DayOverview from "@/components/app/course-14-day-overview";
 import { PublicAntistressRouteMap } from "@/components/public-antistress-route-map";
 import { oporaRecoveryStages } from "@/lib/inner-growth/antistress-recovery-pathway";
@@ -17,9 +19,7 @@ import styles from "./public-antistress-landing.module.css";
 
 const copy = {
   "ru": {
-    "eyebrow": "HOLISTIC HOUSE · ОПОРА",
-    "brand": "ОПОРА",
-    "heroTitle": "Антистресс",
+    "eyebrow": "HOLISTIC HOUSE · МЕТОД ОПОРА",
     "heroLine": "Меньше борьбы с собой. Больше внутренней опоры.",
     "heroText": "14 коротких занятий, чтобы замечать напряжение раньше, находить посильную паузу и пробовать способы поддержки, которые подходят именно вам.",
     "heroImageAlt": "Человек на фоне спокойного горного пейзажа — образ паузы и личной опоры",
@@ -134,7 +134,7 @@ const copy = {
     ],
     "processEyebrow": "НЕ ЛЕКЦИИ, А ОПЫТ",
     "processTitle": "Как проходит одно занятие",
-    "processLead": "Каждый день исследуем один навык через тело, эмоции, мысли и план, образ с необязательной музыкой, короткую практику и ритуал.",
+    "processLead": "Короткая последовательность: заметить состояние, выбрать фокус, попробовать упражнение и решить, что сохранить.",
     "steps": [
       {
         "number": "01",
@@ -149,7 +149,7 @@ const copy = {
       {
         "number": "03",
         "title": "Практика",
-        "text": "Отдельные телесный, эмоциональный и ментальный опыты, образная медитация под музыку и маленький ритуал. Можно пропустить."
+        "text": "Фото, короткая инструкция, выбор ответа; доступна мягкая альтернатива."
       },
       {
         "number": "04",
@@ -218,14 +218,12 @@ const copy = {
     "finalEyebrow": "ВАШИ 14 ЗАНЯТИЙ",
     "finalTitle": "Опора начинается с небольшого шага.",
     "finalText": "Не нужно быть «готовым ко всему». Достаточно выбрать, что было бы посильно сегодня.",
-    "finalLink": "Начать «ОПОРА — Антистресс»",
+    "finalLink": "Начать «Антистресс: ключевые навыки»",
     "otherLink": "Узнать о методе ОПОРА",
     "legal": "Образовательная программа для повседневного стресса. Не предназначена для диагностики, лечения ПТСР, шоковых травм или экстренной помощи. При серьёзных симптомах обратитесь за профессиональной поддержкой."
   },
   "en": {
-    "eyebrow": "HOLISTIC HOUSE · OPORA",
-    "brand": "OPORA",
-    "heroTitle": "Stress Relief",
+    "eyebrow": "HOLISTIC HOUSE",
     "heroLine": "Less pressure on yourself. More room to find your footing.",
     "heroText": "Fourteen short lessons to notice tension earlier, make a manageable pause and explore forms of support that work for you.",
     "heroImageAlt": "A person in a calm mountain landscape, illustrating a moment of pause and steadiness",
@@ -340,7 +338,7 @@ const copy = {
     ],
     "processEyebrow": "PRACTICE, NOT JUST THEORY",
     "processTitle": "What happens in a lesson",
-    "processLead": "Each day explores one skill through body, feelings, thoughts and a future plan, guided imagery with optional music, a small experiment and a ritual.",
+    "processLead": "A small sequence: notice how you are, choose a focus, try something and decide what is worth keeping.",
     "steps": [
       {
         "number": "01",
@@ -355,7 +353,7 @@ const copy = {
       {
         "number": "03",
         "title": "Guided practice",
-        "text": "Separate body, emotional and mental exercises, optional imagery and gentle music, plus a personal ritual. Skip whenever needed."
+        "text": "An image, brief instructions and a choice of responses, with gentler alternatives."
       },
       {
         "number": "04",
@@ -424,14 +422,12 @@ const copy = {
     "finalEyebrow": "YOUR 14 LESSONS",
     "finalTitle": "Finding your footing begins with one small step.",
     "finalText": "You do not have to be ready for everything. Start with what feels manageable today.",
-    "finalLink": "Start OPORA Stress Relief",
+    "finalLink": "Start Anti-Stress: Key Skills",
     "otherLink": "Explore the OPORA Method",
     "legal": "Self-guided education for everyday stress. Not a diagnostic tool, treatment for PTSD or shock trauma, or emergency support. Seek professional care for significant symptoms."
   },
   "es": {
-    "eyebrow": "HOLISTIC HOUSE · OPORA",
-    "brand": "OPORA",
-    "heroTitle": "Antiestrés",
+    "eyebrow": "HOLISTIC HOUSE",
     "heroLine": "Menos exigencia contigo. Más espacio para encontrar apoyo.",
     "heroText": "Catorce lecciones breves para reconocer antes la tensión, hacer una pausa posible y explorar formas de apoyo que se adapten a ti.",
     "heroImageAlt": "Una persona ante un paisaje tranquilo de montaña, imagen de pausa y estabilidad",
@@ -546,7 +542,7 @@ const copy = {
     ],
     "processEyebrow": "PRÁCTICA, NO SOLO TEORÍA",
     "processTitle": "Cómo es una lección",
-    "processLead": "Cada día explora una habilidad con cuerpo, emoción, pensamiento y plan, imagen con música opcional, un experimento y un ritual.",
+    "processLead": "Una secuencia sencilla: observar tu estado, elegir un enfoque, probar algo y decidir qué conservar.",
     "steps": [
       {
         "number": "01",
@@ -561,7 +557,7 @@ const copy = {
       {
         "number": "03",
         "title": "Práctica guiada",
-        "text": "Cinco experiencias: cuerpo, emociones, pensamiento y plan, imagen con música opcional y un ritual seguro."
+        "text": "Una imagen, instrucciones breves y opciones, con alternativas suaves."
       },
       {
         "number": "04",
@@ -630,7 +626,7 @@ const copy = {
     "finalEyebrow": "TUS 14 LECCIONES",
     "finalTitle": "Encontrar apoyo empieza con un pequeño paso.",
     "finalText": "No necesitas estar preparado para todo. Basta con elegir lo que te resulte posible hoy.",
-    "finalLink": "Empezar OPORA Antiestrés",
+    "finalLink": "Empezar Antiestrés: habilidades clave",
     "otherLink": "Conocer el método OPORA",
     "legal": "Educación autónoma para el estrés cotidiano. No sirve para diagnosticar ni tratar el TEPT o el trauma agudo, ni para emergencias. Ante síntomas importantes, busca atención profesional."
   }
@@ -646,6 +642,12 @@ const outcomeIcons = [Target, PauseCircle, BookOpenCheck, Heart] as const;
 
 export function PublicAntistressLanding({ locale }: { locale: PublicLocale }) {
   const t = copy[locale];
+  const scenePhotos = [
+    "/images/holistic-house/course-start-heron.webp",
+    "/images/holistic-house/report-lighthouse-coast.avif",
+    "/images/holistic-house/hero-olive-incense.webp",
+    "/images/holistic-house/books-library.webp",
+  ] as const;
   const programme = antiStressBlueprint(locale) as unknown as {
     outcomes: {title:string;text:string}[];
     skills: {id:string;title:string;description:string;days:[number,number];outcome:string}[];
@@ -656,24 +658,25 @@ export function PublicAntistressLanding({ locale }: { locale: PublicLocale }) {
   const previewDay=(day:number)=>previewModuleId==='AS2' ? programme.days[day-1]?.title || '' : moduleDayMeta(previewModuleId,day,locale,ANTISTRESS_ROUTER_VERSION)?.title || programme.days[day-1]?.title || '';
   const previewTitle=antistressModuleTitle(previewModuleId,locale);
   const recoveryStages = oporaRecoveryStages(locale);
+  const courseTitle = coachCourseTitle("anti-stress-skills", locale);
   const enrollmentLocale = locale === "es" ? "en" : locale;
   const enrollmentPath = "/" + enrollmentLocale + "/app/course?program=stress";
-  const aboutPath = "/" + locale + "/courses";
+  const aboutPath = "/" + locale + "/my-coach/programs";
   const methodPath = "/" + locale + "/courses/methodology";
 
   return (
-    <main className={styles.root} lang={locale} data-opora-antistress-landing data-course-visual-style="academy-light">
+    <main className={styles.root} lang={locale} data-opora-antistress-landing data-public-visual-landing="antistress" data-course-visual-style="academy-light">
       <PublicSiteHeader locale={locale} showAssessmentStrip={false} />
       <div className={styles.container}>
         <nav className={styles.crumbs} aria-label={t.back}>
           <Link href={aboutPath}><ArrowLeft size={15} aria-hidden="true" />{t.back}</Link>
           <span aria-hidden="true">/</span>
-          <span aria-current="page">{t.brand} · {t.heroTitle}</span>
+          <span aria-current="page">{courseTitle}</span>
         </nav>
         <section className={styles.hero} aria-labelledby="antistress-hero-title">
           <div className={styles.heroText}>
             <p className={styles.eyebrow}><Sparkles size={16} aria-hidden="true" />{t.eyebrow}</p>
-            <h1 id="antistress-hero-title">{t.brand} <span>{t.heroTitle}</span></h1>
+            <h1 id="antistress-hero-title">{courseTitle}</h1>
             <p className={styles.heroLine}>{t.heroLine}</p>
             <p className={styles.heroLead}>{t.heroText}</p>
             <div className={styles.facts} aria-label={t.factDays}>
@@ -720,9 +723,13 @@ export function PublicAntistressLanding({ locale }: { locale: PublicLocale }) {
           <div className={styles.challengeGrid}>
             {t.pains.map((pain, index) => {
               const Icon = challengeIcons[index];
-              return <article className={styles.challenge} key={pain.title}>
-                <span className={styles.challengeIcon}><Icon size={22} strokeWidth={1.7} aria-hidden="true" /></span>
-                <h3>{pain.title}</h3><p>{pain.text}</p>
+              return <article className={styles.challenge} key={pain.title} data-antistress-visual-screen={index+1}>
+                <div className={styles.scenePhoto}><img src={scenePhotos[index%scenePhotos.length]}
+                  alt="" loading="lazy" decoding="async" /></div>
+                <div className={styles.sceneWords}>
+                  <span className={styles.challengeIcon}><Icon size={22} strokeWidth={1.7} aria-hidden="true" /></span>
+                  <h3>{pain.title}</h3><p>{pain.text}</p>
+                </div>
               </article>;
             })}
           </div>
@@ -736,9 +743,13 @@ export function PublicAntistressLanding({ locale }: { locale: PublicLocale }) {
           <div className={styles.outcomeGrid}>
             {programme.outcomes.map((item, index) => {
               const Icon = outcomeIcons[index];
-              return <article className={styles.outcome} key={item.title}>
-                <span className={styles.outcomeIcon}><Icon size={24} aria-hidden="true" /></span>
-                <h3>{item.title}</h3><p>{item.text}</p>
+              return <article className={styles.outcome} key={item.title} data-antistress-visual-screen={index+1}>
+                <div className={styles.scenePhoto}><img src={scenePhotos[(index+1)%scenePhotos.length]}
+                  alt="" loading="lazy" decoding="async" /></div>
+                <div className={styles.sceneWords}>
+                  <span className={styles.outcomeIcon}><Icon size={24} aria-hidden="true" /></span>
+                  <h3>{item.title}</h3><p>{item.text}</p>
+                </div>
               </article>;
             })}
           </div>
@@ -761,7 +772,8 @@ export function PublicAntistressLanding({ locale }: { locale: PublicLocale }) {
               const stageDays=previewModuleId==='AS2'?skill.days:[index * 2 + 1,index * 2 + 2];
               return <details className={styles.skill} key={skill.id} data-antistress-skill={index + 1}>
               <summary>
-                <span className={styles.skillArtwork} aria-hidden="true"><span className={styles.skillNumber}>{String(index + 1).padStart(2, "0")}</span></span>
+                <span className={styles.skillArtwork} aria-hidden="true"><img src={scenePhotos[index % scenePhotos.length]}
+                  alt="" loading="lazy" decoding="async" /><span className={styles.skillNumber}>{String(index + 1).padStart(2, "0")}</span></span>
                 <span className={styles.skillCopy}>
                   <small>{t.dayWord} {stageDays[0]} + {stageDays[1]}</small>
                   <strong>{previewModuleId==='AS2'?skill.title:(recoveryStages[index]?.title||skill.title)}</strong>
@@ -790,14 +802,19 @@ export function PublicAntistressLanding({ locale }: { locale: PublicLocale }) {
             <p>{t.processLead}</p>
           </div>
           <div className={styles.processGrid}>
-            {t.steps.map(step => <article className={styles.processCard} key={step.number}>
-              <span className={styles.processNumber}>{step.number}</span>
-              <h3>{step.title}</h3><p>{step.text}</p>
+            {t.steps.map((step,index) => <article className={styles.processCard} key={step.number} data-antistress-visual-screen={index+1}>
+              <div className={styles.scenePhoto}><img src={scenePhotos[index % scenePhotos.length]} alt=""
+                loading="lazy" decoding="async" /></div>
+              <div className={styles.sceneWords}>
+                <span className={styles.processNumber}>{step.number}</span>
+                <h3>{step.title}</h3><p>{step.text}</p>
+              </div>
             </article>)}
           </div>
         </section>
 
-        <section className={styles.practiceDemo} aria-labelledby="antistress-practice-demo">
+        <section className={styles.practiceDemo} aria-labelledby="antistress-practice-demo" data-antistress-visual-screen="try">
+          <div className={styles.scenePhoto}><img src={scenePhotos[0]} alt="" loading="lazy" decoding="async" /></div>
           <div className={styles.demoCopy}>
             <p className={styles.sectionEyebrow}>{t.samplerEyebrow}</p>
             <h2 id="antistress-practice-demo">{t.samplerTitle}</h2>
@@ -823,15 +840,21 @@ export function PublicAntistressLanding({ locale }: { locale: PublicLocale }) {
 
         <PublicAntistressEvidence locale={locale} />
 
-        <section className={styles.safety} aria-labelledby="antistress-safety">
+        <section className={styles.safety} aria-labelledby="antistress-safety" data-antistress-visual-screen="safety">
+          <div className={styles.scenePhoto}><img src={scenePhotos[1]} alt="" loading="lazy" decoding="async" /></div>
+          <div className={styles.safetyBody}>
           <div className={styles.safetyHeader}>
             <span className={styles.safetyIcon}><ShieldCheck size={31} aria-hidden="true" /></span>
             <div><p className={styles.sectionEyebrow}>{t.trustEyebrow}</p><h2 id="antistress-safety">{t.trustTitle}</h2></div>
           </div>
           <ul className={styles.safetyList}>{t.trustItems.map(item => <li key={item}><Check size={19} aria-hidden="true" />{item}</li>)}</ul>
+          </div>
         </section>
 
-        <section className={styles.section} id="questions" aria-labelledby="antistress-faq">
+        <section className={[styles.section,styles.faqScene].join(" ")} id="questions" aria-labelledby="antistress-faq"
+          data-antistress-visual-screen="faq">
+          <div className={styles.scenePhoto}><img src={scenePhotos[2]} alt="" loading="lazy" decoding="async" /></div>
+          <div className={styles.faqBody}>
           <div className={styles.sectionIntro}>
             <p className={styles.sectionEyebrow}>{t.faqEyebrow}</p>
             <h2 id="antistress-faq">{t.faqTitle}</h2>
@@ -842,9 +865,12 @@ export function PublicAntistressLanding({ locale }: { locale: PublicLocale }) {
               <p>{entry.a}</p>
             </details>)}
           </div>
+          </div>
         </section>
 
-        <section className={styles.final} aria-labelledby="antistress-final">
+        <section className={styles.final} aria-labelledby="antistress-final" data-antistress-visual-screen="start">
+          <div className={styles.scenePhoto}><img src={scenePhotos[0]} alt="" loading="lazy" decoding="async" /></div>
+          <div className={styles.finalContent}>
           <p className={styles.finalEyebrow}><Sparkles size={18} aria-hidden="true" />{t.finalEyebrow}</p>
           <h2 id="antistress-final">{t.finalTitle}</h2>
           <p>{t.finalText}</p>
@@ -853,6 +879,16 @@ export function PublicAntistressLanding({ locale }: { locale: PublicLocale }) {
             <Link href={methodPath} className={styles.finalSecondary}>{t.otherLink}<ArrowRight size={17} aria-hidden="true" /></Link>
           </div>
           <p className={styles.finalDisclaimer}><CircleHelp size={16} aria-hidden="true" />{t.legal}</p>
+          </div>
+        </section>
+        <section className={styles.finalCapture} data-antistress-visual-screen="final-capture">
+          <div className={styles.scenePhoto}><img src={scenePhotos[1]} alt="" loading="lazy" decoding="async" /></div>
+          <CompactLeadCapture locale={locale} variant="inline"
+            sourcePath={"/" + locale + "/courses/antistress"}
+            serviceTitle={courseTitle}
+            title={locale==="ru"?"Есть вопрос о программе?":locale==="es"?"¿Tienes una pregunta sobre el programa?":"Have a question about the programme?"}
+            lead={locale==="ru"?"Оставьте контакт для ответа. Бесплатный курс доступен без отправки заявки.":locale==="es"?"Deja un contacto para recibir respuesta. Puedes empezar gratis sin enviar esta solicitud.":"Leave a contact for a reply. You can start the free course without this request."}
+          />
         </section>
       </div>
     </main>

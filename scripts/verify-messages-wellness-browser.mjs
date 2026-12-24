@@ -1,5 +1,6 @@
 // Signed-in *synthetic* Messages UI only. No Google, production, customer data or real sends.
 import assert from 'node:assert/strict'
+import {verifyWrittenCoachMessenger} from './verify-written-coach-chat-browser.mjs'
 import {createRequire} from 'node:module'
 import {mkdir,writeFile} from 'node:fs/promises'
 const require=createRequire(import.meta.url)
@@ -36,6 +37,8 @@ async function intercept(page){
  await page.route('**/api/app/**',async route=>{
    const url=new URL(route.request().url()),path=url.pathname
    if(route.request().method()!=='GET')return json(route,403,{error:'SYNTHETIC_READ_ONLY'})
+   if(path==='/api/app/session')
+     return json(route,200,{authenticated:true,accountId})
    if(path==='/api/app/messages/my-orders')
      return json(route,200,{accountId,orders:[synthetic],hasPractice:true,hasMore:false})
    if(path==='/api/app/messages/requests')
@@ -92,7 +95,7 @@ for(const browserType of [chromium,webkit]){
    })
    try{
     await intercept(page)
-    const result=await page.goto(origin+'/'+locale+'/app/messages',
+    const result=await page.goto(origin+'/'+locale+'/app/messages?section=orders',
       {waitUntil:'domcontentloaded',timeout:90000})
     assert.equal(result?.status(),200,key+' route')
     const root=page.locator('[data-orders-clients-hub]')
@@ -126,12 +129,26 @@ for(const browserType of [chromium,webkit]){
         card:box(root.querySelector('[data-order-card]'))}
     })
     assert.ok(metrics.scrollWidth<=metrics.clientWidth+3,key+' horizontal overflow '+JSON.stringify(metrics))
-    assert.ok(metrics.heading.bottom<=metrics.intro.top+4&&
-      metrics.intro.bottom<=metrics.tabs.top+4&&metrics.tabs.bottom<=metrics.search.top+4,
+    assert.ok(metrics.tabs.bottom<=metrics.heading.top+4&&
+      metrics.heading.bottom<=metrics.intro.top+4&&metrics.intro.bottom<=metrics.search.top+4,
       key+' section order '+JSON.stringify(metrics))
     assert.ok(metrics.card.width>200&&metrics.card.right<=width+3,
       key+' order card fits '+JSON.stringify(metrics))
     if(width===390)await page.screenshot({path:dir+'/'+key+'-orders.png',fullPage:false})
+    const shell=()=>page.evaluate(()=>{
+      const root=document.querySelector('[data-orders-clients-hub]')
+      const header=root.querySelector('header').getBoundingClientRect()
+      const tabs=root.querySelector('[data-chat-top-tabs]').getBoundingClientRect()
+      return {top:header.top,height:header.height,tabsTop:tabs.top,tabsHeight:tabs.height,
+        subtitle:root.querySelector('header p')?.textContent}
+    })
+    const orderShell=await shell()
+    const sameShell=(next,name)=>{
+      for(const measure of ['top','height','tabsTop','tabsHeight'])
+        assert.ok(Math.abs(orderShell[measure]-next[measure])<=2,
+          key+' '+name+' '+measure+' jumped: '+JSON.stringify({orderShell,next}))
+      assert.equal(next.subtitle,orderShell.subtitle,key+' '+name+' header subtitle changed')
+    }
     await root.getByRole('tab',{name:new RegExp(labels[locale].clients)}).click()
     const customer=page.locator('[data-embedded="true"][data-simple-messages]')
     await customer.waitFor({state:'visible',timeout:30000})
@@ -140,6 +157,115 @@ for(const browserType of [chromium,webkit]){
       .getAttribute('aria-selected'),'true')
     assert.equal(await customer.locator('[role="tablist"]').count(),0,
       key+' no nested tabs')
+    sameShell(await shell(),'clients')
+    const aiTab=root.getByRole('tab',{name:locale==='ru'?'ИИ':locale==='es'?'IA':'AI',exact:true})
+    await aiTab.click()
+    await root.locator('#hh-ai-panel').waitFor({state:'visible',timeout:15000})
+    // The AI view is intentionally viewport-pinned; unlike list folders, its
+    // header must not be compared to the page-flow position of Orders.
+    const aiComposer=root.locator('#hh-ai-panel textarea').first()
+    await aiComposer.waitFor({state:'visible',timeout:15000})
+    const aiGeometry=await aiComposer.evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      const hub=el.closest('[data-orders-clients-hub]').getBoundingClientRect()
+      return {composerBottom:r.bottom,hubBottom:hub.bottom,position:getComputedStyle(el.closest('[data-orders-clients-hub]')).position}
+    })
+    assert.equal(aiGeometry.position,'fixed',key+' AI chat viewport pinned')
+    const more=root.locator('[data-hh-ai-more] > summary')
+    await more.waitFor({state:'visible',timeout:15000})
+    await more.click()
+    const popup=root.locator('[data-hh-ai-composer-popup]')
+    await popup.waitFor({state:'visible',timeout:15000})
+    const native=await popup.evaluate(el=>typeof el.showPopover==='function')
+    if(native){
+      await page.waitForFunction(()=>{
+        const el=document.querySelector('[data-hh-ai-composer-popup]')
+        if(!el?.matches(':popover-open'))return false
+        const r=el.getBoundingClientRect(),v=window.visualViewport
+        const x=v?.offsetLeft||0,y=v?.offsetTop||0,w=v?.width||innerWidth,h=v?.height||innerHeight
+        return r.left>=x-2&&r.top>=y-2&&r.right<=x+w+2&&r.bottom<=y+h+2
+      },null,{timeout:10000})
+      await page.keyboard.press('Escape')
+      await popup.waitFor({state:'hidden',timeout:10000})
+      assert.equal(await more.evaluate(el=>document.activeElement===el),true,key+' Escape returns focus')
+    }else await more.click()
+
+    assert.ok(aiGeometry.composerBottom<=aiGeometry.hubBottom+3,
+      key+' visible composer '+JSON.stringify(aiGeometry))
+    // A separate, optional native transcription edits the draft and never submits.
+    await page.evaluate(()=>{
+      class MockRecognition {
+        start(){queueMicrotask(()=>{
+          const event={results:[{isFinal:true,0:{transcript:'Synthetic dictated segment'}}]}
+          this.onresult?.(event);this.onresult?.(event);this.onend?.()
+        })}
+        stop(){this.onend?.()}
+        abort(){this.onend?.()}
+      }
+      Object.defineProperty(window,'SpeechRecognition',{value:MockRecognition,configurable:true,writable:true})
+    })
+    await aiComposer.fill('Existing draft')
+    await more.click()
+    await popup.waitFor({state:'visible',timeout:10000})
+    page.once('dialog',dialog=>dialog.accept())
+    await popup.locator('[data-hh-dictation-mic]').click()
+    await page.waitForFunction(()=>document.querySelector('#hh-ai-panel textarea')?.value==='Existing draft Synthetic dictated segment')
+    assert.equal(await aiComposer.inputValue(),'Existing draft Synthetic dictated segment',key+' optional native dictation remains editable')
+    if(await popup.isVisible()){
+      if(native)await page.keyboard.press('Escape')
+      else await more.click()
+    }
+    await aiComposer.fill('')
+    const directions=root.locator('[data-hh-genie-extra-directions]')
+    async function openDirections(){
+      await aiComposer.blur()
+      if(!await directions.evaluate(el=>el.open))await directions.locator('summary').press('Enter')
+      await root.locator('[data-hh-genie-extra-directions][open]').waitFor({state:'visible'})
+    }
+    await openDirections()
+    await directions.locator('[data-hh-alchemist-topic]').first().click()
+    assert.ok((await aiComposer.inputValue()).length>20,key+' topic prepares an editable prompt')
+    assert.equal(await root.locator('[data-hh-chat-turn="user"]').count(),0,key+' topic does not submit the prompt')
+    await aiComposer.fill('One line\n'.repeat(12))
+    const multiline=await aiComposer.evaluate(el=>({
+      height:el.getBoundingClientRect().height,
+      bottom:el.getBoundingClientRect().bottom,
+      visualBottom:(window.visualViewport?.offsetTop||0)+(window.visualViewport?.height||window.innerHeight)
+    }))
+    assert.ok(multiline.height>44&&multiline.height<=102,
+      key+' multiline composer grows within cap '+JSON.stringify(multiline))
+    assert.ok(multiline.bottom<=multiline.visualBottom+3,
+      key+' editable field stays in viewport '+JSON.stringify(multiline))
+    // Headless WebKit has no native software keyboard: focus alone must not
+    // hide the dock or apply keyboard-only compact layout.
+    await page.waitForFunction(()=>document.querySelector('.hh-messages-page')?.dataset.hhMobileKeyboardOpen==='false')
+    assert.equal(await root.getAttribute('data-keyboard-open'),'false',
+      key+' keyboard state follows visual viewport, not focus alone')
+    await aiComposer.fill('Synthetic unsent AI draft')
+    const chatMenu=root.locator('[data-hh-ai-chat-menu]')
+    if(await chatMenu.getAttribute('aria-expanded')==='false')await chatMenu.click()
+    await root.locator('[data-chat-top-tabs] button[aria-controls="hh-personal-chats-panel"]').click()
+    await root.locator('#personal-chats-tab-orders').click()
+    await aiTab.click()
+    assert.equal(await aiComposer.inputValue(),'Synthetic unsent AI draft',
+      key+' AI draft survives switching folders')
+    await openDirections()
+    const shortcuts=directions.locator('[data-hh-chat-shortcut]')
+    const links=await shortcuts.evaluateAll(nodes=>nodes.map(node=>({
+      key:node.dataset.hhChatShortcut, href:node.getAttribute('href'),
+      left:node.getBoundingClientRect().left,right:node.getBoundingClientRect().right,
+    })))
+    assert.deepEqual(links.map(link=>link.key),['ai','page','orders','clients'])
+    assert.deepEqual(links.map(link=>link.href),[
+      '/'+locale+'/app/messages?section=ai','/'+locale+'/app/portrait',
+      '/'+locale+'/app/messages?section=orders','/'+locale+'/app/messages?section=clients',
+    ])
+    assert.ok(links.every(link=>link.left>=-2&&link.right<=width+2),key+' AI shortcuts fit mobile viewport')
+    if(await chatMenu.getAttribute('aria-expanded')==='false')await chatMenu.click()
+    await root.getByRole('tab',{name:new RegExp(labels[locale].clients)}).click()
+    await customer.waitFor({state:'visible',timeout:15000})
+    // The list header returns to its stable page-flow geometry after AI.
+    sameShell(await shell(),'clients return')
     const clientWidth=await page.evaluate(()=>document.documentElement.scrollWidth)
     assert.ok(clientWidth<=width+3,key+' clients overflow '+clientWidth)
     if(width===390)await page.screenshot({path:dir+'/'+key+'-clients.png',fullPage:false})
@@ -147,7 +273,7 @@ for(const browserType of [chromium,webkit]){
     assert.equal(await customer.getAttribute('data-detail-open'),'true',key+' client detail')
     const fullscreen=await customer.locator('[class*="window"]').first().evaluate(el=>{
       const r=el.getBoundingClientRect()
-      const nav=document.querySelector('.hh-messages-page .hh-mobile-app-nav')
+      const nav=document.querySelector('[data-hh-unified-dock]')
       return {position:getComputedStyle(el).position,top:r.top,width:r.width,height:r.height,
         visualHeight:window.visualViewport?.height||window.innerHeight,
         navDisplay:nav?getComputedStyle(nav).display:'missing'}
@@ -198,7 +324,8 @@ for(const browserType of [chromium,webkit]){
       key+' Send fits reduced visual viewport '+JSON.stringify(compactSend))
     await page.setViewportSize({width,height:844})
     await customer.locator('[class*="personBar"] button[class*="back"]').click()
-    await root.getByRole('tab',{name:new RegExp(labels[locale].orders)}).click()
+    await root.locator('[data-chat-top-tabs] button[aria-controls="hh-personal-chats-panel"]').click()
+    await root.locator('#personal-chats-tab-orders').click()
     const orderButton=root.locator('#hh-orders-panel [data-order-card="'+orderId+'"]')
     await orderButton.click()
     const orderChat=root.locator('[class*="conversation"]').first()
@@ -209,7 +336,7 @@ for(const browserType of [chromium,webkit]){
     const send=orderChat.locator('[class*="compose"] > button').last()
     const geometry=await send.evaluate(element=>{
       const r=element.getBoundingClientRect()
-      const nav=document.querySelector('.hh-messages-page .hh-mobile-app-nav')
+      const nav=document.querySelector('[data-hh-unified-dock]')
       const navTop=nav&&getComputedStyle(nav).display!=='none'
         ?nav.getBoundingClientRect().top:window.innerHeight
       return {bottom:r.bottom,navTop}
@@ -219,9 +346,64 @@ for(const browserType of [chromium,webkit]){
     if(width===390)await page.screenshot({path:dir+'/'+key+'-chat.png',fullPage:false})
     assert.equal(new URL(page.url()).pathname,'/'+locale+'/app/messages',
       key+' must remain on private Messenger route')
-    report.push({key,status:'pass',metrics,clientWidth,
+    // Owner-approved Chats list: synthetic owner-scoped previews only.
+    await page.route('**/api/app/my-coach/chats',route=>{
+      if(route.request().method()!=='GET')return json(route,403,{error:'SYNTHETIC_READ_ONLY'})
+      const at='2026-12-12T10:00:00Z'
+      return json(route,200,{accountId,coaches:['harry','max','genie','alex'].map((coachId,i)=>({
+       coachId,sessions:[{id:[orderId,requestId,crmThreadId,accountId][i],state:'saved',at}],
+       latest:{role:'assistant',text:['fixture-alpha','fixture-beta','fixture-gamma','fixture-delta'][i],at},
+       readStatus:i%2===0?'unread':'read'
+      })),courses:[],coachesPartial:false,coursesPartial:false})
+    })
+    await page.goto(origin+'/'+locale+'/app/messages?section=chats',{waitUntil:'domcontentloaded',timeout:90000})
+    const inbox=root.locator('[data-personal-chats]')
+    const rows=inbox.locator('[data-personal-coach]')
+    await page.waitForFunction(()=>document.querySelectorAll('[data-personal-chats] [data-personal-coach]').length===4,null,{timeout:30000})
+    const search=inbox.locator('[data-personal-chat-search]')
+    const unread=inbox.locator('[data-personal-chat-unread-filter]')
+    const help=root.locator('[data-hh-chats-inline-help]')
+    await help.waitFor({state:'visible'})
+    const chatsMetrics=await page.evaluate(()=>{
+      const hub=document.querySelector('[data-orders-clients-hub]')
+      const box=el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}}
+      const controls=[...hub.querySelectorAll('[data-hh-ai-assistant-actions] button,[data-hh-messenger-language-switcher] label,[data-personal-chat-unread-filter],[data-personal-chat-call]')].filter(el=>el.getClientRects().length)
+      const dock=document.querySelector('[data-hh-unified-dock]')
+      const launcher=document.querySelector('[data-hh-ihelp-trigger]')
+      return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
+       controls:controls.map(box),dockVisible:!!dock&&getComputedStyle(dock).display!=='none',
+       launcherVisible:!!launcher&&getComputedStyle(launcher).display!=='none'}
+    })
+    assert.ok(chatsMetrics.overflow<=3,key+' Chats overflow '+JSON.stringify(chatsMetrics))
+    assert.ok(chatsMetrics.controls.every(b=>b.width>=43.5&&b.height>=43.5&&b.left>=-2&&b.right<=width+2),key+' Chats touch targets '+JSON.stringify(chatsMetrics))
+    assert.equal(chatsMetrics.launcherVisible,false,key+' no floating iHelp overlap')
+    assert.equal(chatsMetrics.dockVisible,true,key+' original dock visible')
+    if(width===390)await page.screenshot({path:dir+'/'+key+'-personal-chats.png',fullPage:false})
+    await search.fill('fixture-alpha')
+    assert.equal(await rows.count(),1,key+' search matches preview')
+    assert.equal(await rows.first().getAttribute('data-personal-coach'),'harry')
+    await search.fill('')
+    await unread.click()
+    assert.equal(await unread.getAttribute('aria-pressed'),'true')
+    assert.equal(await rows.count(),2,key+' real unread filter')
+    await unread.click()
+    assert.equal(await rows.count(),4,key+' clear unread filter')
+    await search.fill('no-matching-fixture')
+    await inbox.locator('[data-personal-chat-no-matches]').waitFor({state:'visible'})
+    assert.equal(await rows.count(),0,key+' empty search result')
+    await search.fill('')
+    assert.equal(await rows.count(),4,key+' clear search')
+    await inbox.locator('#personal-chats-tab-courses').click()
+    assert.equal(await inbox.locator('#personal-chats-panel-courses').isVisible(),true,key+' courses tab')
+    await inbox.locator('#personal-chats-tab-coaches').click()
+    assert.equal(await rows.count(),4,key+' coaches tab')
+    await help.click()
+    await root.locator('[aria-controls="hh-ai-panel"][aria-selected="true"]').waitFor({state:'attached'})
+    await root.locator('#hh-ai-panel').waitFor({state:'visible'})
+    report.push({key,status:'pass',metrics,clientWidth,chatsMetrics,
       incidentalPublicPracticePrefetchWarnings:incidentalPrefetch.length})
     if(errors.length)throw Error(key+' page errors: '+JSON.stringify(errors))
+    if(width===390)report.push(...await verifyWrittenCoachMessenger(browser,origin,locale,{width,dir}))
    }finally{await page.close()}
   }
  }finally{await browser.close()}

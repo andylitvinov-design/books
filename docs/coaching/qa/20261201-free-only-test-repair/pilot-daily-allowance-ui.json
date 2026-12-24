@@ -1,0 +1,131 @@
+{
+  "schema": "hh-acquaintance-free-pilot-allowance-ui-v1",
+  "recordedAt": "2026-12-01T15:35:44Z",
+  "files": [
+    {
+      "path": "components/app/my-coach-acquaintance-free-pilot.jsx",
+      "base": "3a3aee48820ebace8d784355800a6a5dce839417",
+      "sha": "666c80a99582a65536e6c8a4a31f1a4b0dc0c720",
+      "characters": 14047
+    },
+    {
+      "path": "tests/acquaintance-free-pilot-allowance-ui.test.mjs",
+      "base": null,
+      "sha": "b645894775a069d85b53173f09d986e1131c13c2",
+      "characters": 10623
+    }
+  ],
+  "presentationHelper": {
+    "path": "lib/coaching/coaching-allowance-presentation.mjs",
+    "sha": "37743a186a4ab89deda506b8df8cf66b4de6b056"
+  },
+  "contract": {
+    "source": "Programs sole #6026 writer: server-issued started/clock/complete dailyAllowance",
+    "sameAccountOnly": true,
+    "dailyLimitSeconds": 2700,
+    "setupActiveFalseDoesNotCount": true,
+    "activeDisplayCountdown": "Estimate from the most recent active receipt only; never admission authority.",
+    "settlement": "Only valid complete receipt may retain server busy:false/active:false balance; no client refund arithmetic.",
+    "failure": "Error, incomplete stream, playback failure, user abort and account change clear the displayed daily value.",
+    "independentPreviewSeconds": 180,
+    "ui": "One conditional paragraph using existing EN/RU/ES presenter, explicit Gemini Live Free label and localized reset time; no new CSS."
+  },
+  "verification": {
+    "type": "V8 portable whole actual callback execution with explicit Node/Audio/fetch/React-state seams. No actual provider call or browser claim.",
+    "tests": 8,
+    "passed": 8,
+    "callbackAssertions": 79,
+    "sourceExtractionAssertions": 3,
+    "adapterAssertions": 8,
+    "totalAssertions": 90,
+    "parsedModules": 8,
+    "unclosedMockTimers": 0,
+    "mutants": [
+      {
+        "name": "setup countdown",
+        "caught": true,
+        "failures": [
+          {
+            "name": "daily display is account-bound, bounded and localized, while setup never consumes it",
+            "error": "Error: equal: 44:01 != 45:00"
+          },
+          {
+            "name": "active receipts only reduce a display estimate and later server snapshots replace that estimate",
+            "error": "Error: equal: 0:00 != 1:57"
+          },
+          {
+            "name": "actual started, clock and complete callbacks keep setup, 180-second preview and settled daily balance independent",
+            "error": "Error: equal: error != done"
+          }
+        ]
+      },
+      {
+        "name": "cross-account display",
+        "caught": true,
+        "failures": [
+          {
+            "name": "daily display is account-bound, bounded and localized, while setup never consumes it",
+            "error": "Error: equal: [object Object] != null"
+          },
+          {
+            "name": "actual account-change cleanup cancels the old attempt and cannot publish old-owner allowance",
+            "error": "Error: equal: running != idle"
+          }
+        ]
+      },
+      {
+        "name": "invented refund",
+        "caught": true,
+        "failures": [
+          {
+            "name": "active receipts only reduce a display estimate and later server snapshots replace that estimate",
+            "error": "Error: equal: 45:00 != 1:55"
+          },
+          {
+            "name": "actual started, clock and complete callbacks keep setup, 180-second preview and settled daily balance independent",
+            "error": "Error: equal: error != done"
+          }
+        ]
+      }
+    ],
+    "nativeNode": "PENDING: executor unavailable",
+    "reactJsxBuild": "PENDING: sole integrator parser/native CI",
+    "browser": "NOT RUN",
+    "live": "NOT RUN"
+  },
+  "inputModules": [
+    {
+      "path": "lib/coaching/coach-acquaintance.mjs",
+      "sha": "dedd737f2a4e9a6196935751e8d2b18fcbaa52b7"
+    },
+    {
+      "path": "lib/coaching/course-catalog.mjs",
+      "sha": "68969fccb050bb354a849a19c23035816def7e21"
+    },
+    {
+      "path": "lib/coaching/public-persona-ids.mjs",
+      "sha": "82a73012d924afdd7439e00f18540f64e52cdf19"
+    },
+    {
+      "path": "lib/coaching/acquaintance-v5-scenario.mjs",
+      "sha": "b6d893d1a2d7eae96f7bc38d2e18abc43e049ca5"
+    },
+    {
+      "path": "lib/coaching/coach-scenario-contract.mjs",
+      "sha": "e7e4b029c7bbba09e38e1c1e2a4cd76c42759603"
+    },
+    {
+      "path": "lib/coaching/gemini-live-provider.mjs",
+      "sha": "d3a70ede19335c111be7ecd9d903555f6312a4a8"
+    },
+    {
+      "path": "lib/coaching/coaching-allowance-presentation.mjs",
+      "sha": "37743a186a4ab89deda506b8df8cf66b4de6b056"
+    }
+  ],
+  "refUpdate": false,
+  "providerRequests": 0,
+  "flagsChanged": false,
+  "productionDDL": false,
+  "spend": false
+}

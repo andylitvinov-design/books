@@ -1,4 +1,5 @@
 import test from 'node:test'
+import './practitioner-owner-telegram-router.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {
@@ -39,9 +40,9 @@ test('only verified private Telegram owner commands are recognized',()=>{
   assert.equal(parseOwnerAiUpdate({update_id:'not a number',message:base.message},now),null)
 })
 test('owner inline keyboard is bot-authored and a ForceReply selects the next model',()=>{
-  assert.deepEqual(OWNER_AI_COMMANDS.map(x=>x.command),['all','audio','combine','done','video','video_edit','materials','track'])
+  assert.deepEqual(OWNER_AI_COMMANDS.map(x=>x.command),['all','audio','combine','done','video','video_story','video_edit','materials','track'])
   assert.deepEqual(ownerScopedTelegramCommands({mode:'shared_practice',ownerVideoEnabled:true})
-    .map(x=>x.command),['audio','combine','done','video','video_edit','materials','track'])
+    .map(x=>x.command),['audio','combine','done','video','video_story','video_edit','materials','track'])
   assert.deepEqual(ownerScopedTelegramCommands({mode:'dedicated',ownerAiEnabled:true,ownerVideoEnabled:true}),[])
   const live=ownerAiMenu({five:{enough:true,available:['ux','product','engineering','critic','chair']},gemini:{ready:true},free:{ready:true},mistral:{ready:false,reason:'HTTP 429'}})
   const buttons=live.reply_markup.inline_keyboard.flat().map(x=>x.callback_data)
@@ -264,3 +265,12 @@ test('Supabase migration explicitly fixes old action/mode CHECK root cause, no n
   assert.match(service,/result.status==='unavailable'/)
   assert.match(service,/sendOwnerDocument/)
 })
+
+test('task and queue commands appear only in the enabled private owner menu and keep all existing commands',()=>{
+ const existing=ownerScopedTelegramCommands({mode:'shared_practice',ownerAiEnabled:true,ownerVideoEnabled:true});
+ const updated=ownerScopedTelegramCommands({mode:'shared_practice',ownerAiEnabled:true,ownerVideoEnabled:true,ownerDotsQueueEnabled:true});
+ assert.deepEqual(updated.map(x=>x.command).slice(0,2),['task','dots_status']);
+ assert.deepEqual(updated.slice(2),existing);
+ assert.deepEqual(ownerScopedTelegramCommands({mode:'dedicated',ownerAiEnabled:true,ownerDotsQueueEnabled:true}),[]);
+ assert.deepEqual(ownerScopedTelegramCommands({mode:'shared_practice',ownerDotsQueueEnabled:true}),[]);
+});

@@ -1,20 +1,8 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { HolisticHouseHome } from "@/components/holistic-house-home";
-import { homeMetadataFor } from "@/lib/home-seo";
+import { resolveHomeEntry } from "@/lib/home-entry-routing.mjs";
 
-type Props = { searchParams: Promise<{ lang?: string | string[] }> };
-
-export async function generateMetadata(): Promise<Metadata> {
-  return homeMetadataFor("en");
-}
-
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 export default async function HomePage({ searchParams }: Props) {
-  const { lang } = await searchParams;
-  const requested = Array.isArray(lang) ? lang[0] : lang;
-  // Preserve existing shared links, but keep locale content on stable URLs.
-  if (requested === "ru" || requested === "es") redirect(`/${requested}`);
-  return (
-    <HolisticHouseHome locale="en" />
-  );
+  // One ordinary server redirect, with no intermediate screen to render.
+  redirect(resolveHomeEntry(await searchParams).redirectTo);
 }

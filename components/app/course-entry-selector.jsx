@@ -1,5 +1,6 @@
 'use client'
 
+import {coachCourseTitle} from '../../lib/coaching/course-catalog.mjs'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { ArrowRight, BookOpen, Check, Crown, Heart, Leaf, LockKeyhole, MoreVertical, Archive, Plus, ShieldCheck, Sparkles, TrendingUp, UsersRound, X } from 'lucide-react'
@@ -25,9 +26,9 @@ const COPY = {
     setup: 'Setting up your course', programme: '14-day learning journey', focus: 'My development directions',
     lesson: 'Day', of: 'of', completed: 'Lessons completed', finished: 'Course completed', loading: 'Loading progress…', progressUnavailable: 'Progress temporarily unavailable',
     continue: 'Continue course', completeSetup: 'Continue setup', review: 'Review my course',
-    add: 'Add a new course', first: 'Start OPORA Anti-Stress',
+    add: 'Add a new course', first: 'Start Anti-Stress: Key Skills',
     addNote: 'A new topic and its own 14-day journey', firstNote: '5 stress routes · 14 lessons each · your choice',
-    courseLabel: 'OPORA · STRESS RELIEF', nextLabel: 'EXPLORE COURSES', courseAction: 'Start for free', nextAction: 'View options',
+    courseLabel: coachCourseTitle('anti-stress-skills', 'en'), nextLabel: 'EXPLORE COURSES', courseAction: 'Start for free', nextAction: 'View options',
     freeLimit: 'Free · 1 active course', currentLimit: 'The current course remains available for free.',
     upgrade: 'Add another learning journey', upgradeNote: 'Free includes one active course and a closing course offer. Advanced and Premium include up to five simultaneous courses without ads.',
     plans: 'Membership plans', free: 'Free', advanced: 'Advanced', premium: 'Premium', ads: 'Final course offer',
@@ -55,9 +56,9 @@ const COPY = {
     setup: 'Настройка курса', programme: '14-дневный курс развития', focus: 'Направления моей работы',
     lesson: 'День', of: 'из', completed: 'Уроков завершено', finished: 'Курс завершён', loading: 'Загружаем прогресс…', progressUnavailable: 'Прогресс временно недоступен',
     continue: 'Продолжить курс', completeSetup: 'Продолжить настройку', review: 'Посмотреть мой курс',
-    add: 'Добавить новый курс', first: 'Начать «ОПОРА — Антистресс»',
+    add: 'Добавить новый курс', first: 'Начать «Антистресс: ключевые навыки»',
     addNote: 'Ещё одна тема и отдельный путь на 14 дней', firstNote: '5 маршрутов · по 14 занятий · ваш выбор',
-    courseLabel: 'ОПОРА · АНТИСТРЕСС', nextLabel: 'ДРУГИЕ НАПРАВЛЕНИЯ', courseAction: 'Начать бесплатно', nextAction: 'Посмотреть условия',
+    courseLabel: coachCourseTitle('anti-stress-skills', 'ru'), nextLabel: 'ДРУГИЕ НАПРАВЛЕНИЯ', courseAction: 'Начать бесплатно', nextAction: 'Посмотреть условия',
     freeLimit: 'Free · 1 активный курс', currentLimit: 'Текущий курс остаётся доступен бесплатно.',
     upgrade: 'Добавить ещё один курс', upgradeNote: 'Free — один активный курс с рекламным слайдом в конце программы. Advanced и Premium — до пяти курсов одновременно, без рекламы.',
     plans: 'Тарифы подписки', free: 'Free', advanced: 'Advanced', premium: 'Premium', ads: 'Реклама в финале курса',

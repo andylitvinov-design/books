@@ -142,10 +142,20 @@ test('Services: optional booking-style search lives in the dedicated directory f
     readFile(new URL('../app/api/marketplace/intent-match/route.ts',import.meta.url),'utf8'),
   ])
   for(const page of [main,es]){
-    assert.ok(page.indexOf('<ServicesStudioOffers')>page.indexOf('<ServicesConversionHero'))
-    assert.ok(page.indexOf('<PersonalTestimonials')>page.indexOf('<ServicesStudioOffers'))
-    assert.ok(page.indexOf('<PublicConsultationCta')>page.indexOf('<ServicesConversionHero'))
-    assert.ok(page.indexOf('<PublicConsultationCta')<page.indexOf('<PersonalTestimonials'))
+    // Mysteries now live in Academy and Artifacts have their own Resources view.
+    const panels=['consultation','homeopathy','services','business','browse','courses',
+      'video','coach','reiki','reading','about','testimonials','mytube','directory']
+    const actualPanels=Array.from(page.matchAll(/<ServicesCompactPanel id="([^"]+)"/g), match=>match[1])
+    assert.deepEqual(actualPanels,panels,
+      'compact Services must contain exactly the approved panels in order in EN/RU/ES')
+    const panel=(id)=>{
+      const start=page.indexOf('<ServicesCompactPanel id="'+id+'">')
+      return page.slice(start,page.indexOf('</ServicesCompactPanel>',start))
+    }
+    assert.match(panel('consultation'),/<PublicConsultationCta/)
+    assert.match(panel('services'),/<ServicesStudioOffers/)
+    assert.match(panel('browse'),/<ServicesConversionHero/)
+    assert.match(panel('testimonials'),/<PersonalTestimonials/)
     assert.match(page,/<ServicesIntroMedia/)
     assert.match(page,/<ServicesMethodVideos/)
     assert.doesNotMatch(page,/<ServicesSmartDiscovery|<ServiceCart/)

@@ -4,7 +4,6 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: ['codex/public-book-library']
     paths:
-      - '.github/workflows/hh-free-express-wizard-v2.yml'
       - 'components/free-express-wizard.tsx'
       - 'components/free-express-wizard.module.css'
       - 'components/personal-express-enquiry.tsx'
@@ -23,6 +22,8 @@ on:
       - 'tests/free-express-retention.test.mjs'
       - 'tests/free-express-rls-isolated.sql'
       - 'tests/free-express-rls-isolated.integration.mjs'
+      - 'sql/express-analysis-whatsapp-crm-proposed.sql'
+      - 'tests/express-analysis-messenger.pg17.integration.mjs'
       - 'components/app/practice-workspace.jsx'
       - 'components/app/profile-domains.jsx'
       - 'components/app/free-express-owner-media.jsx'
@@ -38,8 +39,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: hh-free-express-v2-${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.event.before != github.event.after && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && github.event.before != github.event.after }}
+  group: hh-free-express-v2-${{ github.event_name == 'pull_request' && github.run_attempt == 1 && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 && github.event.action == 'synchronize' }}
 jobs:
   protected-wizard:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
@@ -133,3 +134,5 @@ jobs:
       - run: npm ci --include=dev --no-audit --no-fund
       - name: Real PG17 SQL syntax, private RLS and anonymous/account crossover negative checks
         run: node --test tests/free-express-rls-isolated.integration.mjs
+      - name: Express Analysis exact messenger peer, drawing and private receipt SQL
+        run: node --test tests/express-analysis-messenger.pg17.integration.mjs

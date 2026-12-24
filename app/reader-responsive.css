@@ -36,7 +36,6 @@
 .reader-translation-error, .reader-translation-progress { line-height: 1.6; }
 .reader-translation-error button, .reader-translation-error a, .reader-translation-progress a { display: inline-flex; align-items: center; min-height: 44px; margin: 8px 12px 0 0; padding: 8px 12px; border: 1px solid currentColor; border-radius: 8px; font: inherit; }
 .reader-translation-error button:focus-visible, .reader-translation-error a:focus-visible, .reader-translation-progress a:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
-.personal-consultation-form__resume { display: inline-flex; align-items: center; min-height: 44px; grid-column: 1 / -1; text-decoration: underline; }
 
 .latest-alchemy-publications { margin-top: 3rem; }
 .latest-alchemy-safety { margin: 1rem 0 1.5rem; border: 1px solid #decdbd; border-radius: 18px; background: #fffaf4; padding: 14px 16px; color: #75665b; font-size: 13px; line-height: 1.55; }
@@ -144,4 +143,28 @@
     min-height: 86px;
     padding: 13px 14px;
   }
+}
+
+/* One clearly labelled reading path: original tradition manual ↔ searchable cards. */
+.reader-shell .reader-temple-switch {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  max-width: 920px; padding: 10px; margin-top: 18px;
+  background: var(--hh-light-surface, #fffcf7);
+  border: 1px solid var(--hh-light-border, #e9dfd1); border-radius: 18px;
+}
+.reader-shell .reader-temple-switch__label { padding: 0 10px; color: #5d6a71; font-size: 13px; font-weight: 700; }
+.reader-shell .reader-temple-switch__current,
+.reader-shell .reader-temple-switch__link {
+  display: inline-flex; justify-content: center; align-items: center;
+  min-height: 44px; padding: 9px 16px; border-radius: 13px;
+  font-size: 14px; line-height: 1.4; font-weight: 750; text-align: center;
+}
+.reader-shell .reader-temple-switch__current { background: #e6f6f1; color: #143d3a; border: 1px solid #81bdae; }
+.reader-shell .reader-temple-switch__link { background: #067a67; color: #fff; text-decoration: none; border: 1px solid #067a67; }
+.reader-shell .reader-temple-switch__link:hover { background: #036656; }
+.reader-shell .reader-temple-switch__link:focus-visible { outline: 3px solid #176e6e; outline-offset: 3px; }
+@media (max-width: 520px) {
+  .reader-shell .reader-temple-switch__label { flex: 0 0 100%; }
+  .reader-shell .reader-temple-switch__current,
+  .reader-shell .reader-temple-switch__link { flex: 1 1 170px; }
 }

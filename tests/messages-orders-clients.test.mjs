@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {messengerSection} from '../lib/app/messenger-chat-navigation.mjs'
 
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
 
@@ -32,7 +33,13 @@ test('My Orders / Clients shell uses real cards, order-specific existing private
   const hub=read('components/app/messages-orders-clients.jsx')
   assert.match(page,/<MessagesOrdersClients locale=\{locale\}>/)
   assert.match(page,/<MessagesHub locale=\{locale\} embedded\/>/)
-  assert.match(hub,/q\.get\('section'\)==='clients'/)
+  assert.match(hub,/const requested=q\.get\('section'\)/)
+  assert.match(hub,/messengerSection\(searchParams\)/)
+  assert.match(hub,/setSection\(messengerSection\(q\)\)/)
+  for(const query of ['section=clients','requestId=existing-request','section=chats&chatTab=orders&requestId=existing-request'])
+    assert.equal(messengerSection(new URLSearchParams(query)),'clients',query)
+  for(const query of ['section=orders','order=existing-order','section=chats&chatTab=orders'])
+    assert.equal(messengerSection(new URLSearchParams(query)),'orders',query)
   assert.doesNotMatch(page,/showOrders\?/)
   assert.match(hub,/data-orders-clients-hub/)
   assert.match(hub,/section==='orders'/)
