@@ -1,3 +1,4 @@
+import {resolveHomeEntry} from '../lib/home-entry-routing.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {safeSessionExitTarget,sessionExitActionTarget,rememberSessionSaveTarget,consumeSessionSaveTarget} from '../lib/app/session-exit-navigation.js'
@@ -96,8 +97,10 @@ test('homepage language remains on chosen first-party route after Google save',(
   assert.equal(consumeSessionSaveTarget(id,'ru',origin,store),null)
   const config=read('next.config.ts')
   assert.equal(config.includes('{ source: "/ru", destination: "/?lang=ru", permanent: true }'),false)
-  assert.match(read('app/page.tsx'), /requested === "ru" \|\| requested === "es"/)
-  assert.match(read('app/page.tsx'), /redirect\(`\/\$\{requested\}`\)/)
+  assert.match(read('app/page.tsx'), /redirect\(resolveHomeEntry\(await searchParams\)\.redirectTo\)/)
+  assert.equal(resolveHomeEntry({lang:'ru'}).redirectTo,'/ru/my-coach?lang=ru')
+  assert.equal(resolveHomeEntry({lang:'en'}).redirectTo,'/en/my-coach?lang=en')
+  assert.equal(resolveHomeEntry({lang:'es',full:'1'}).redirectTo,'/es/my-coach?lang=es&full=1')
   assert.match(read('app/[locale]/page.tsx'), /locale="ru"/)
   assert.equal(safeSessionExitTarget('/ru',origin,current),'/ru')
 })

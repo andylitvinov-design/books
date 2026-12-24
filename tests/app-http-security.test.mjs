@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes, X509Certificate } from 'node:crypto'
 import { seal, openSealed, operationHash } from '../lib/app/crypto.js'
-import { appEnabled, getAppConfig, requireSameOrigin, testRuntime } from '../lib/app/config.js'
+import { appEnabled, getAppConfig, requestOrigin, requireSameOrigin, testRuntime } from '../lib/app/config.js'
 import { resolveDatabaseUrl } from '../lib/app/database-url.js'
 import { readBody, safeError, PRIVATE_HEADERS } from '../lib/app/http.js'
 import { SUPABASE_ROOT_2021_CA, SUPABASE_ROOT_2021_SHA256 } from '../lib/app/supabase-ca.js'
@@ -68,6 +68,27 @@ test('mutation guard rejects missing/hostile origin and cross-site requests', ()
   )
   for (const headers of [{},{origin:'https://evil.example'},{origin:'https://test.example','sec-fetch-site':'cross-site'}])
     assert.throws(() => requireSameOrigin(new Request('https://test.example/api/app/runs',{headers}),cfg))
+})
+test('the verified .pro alias supports same-origin auth without retiring the legacy host', () => {
+  const legacy = 'https://holistichouse.vercel.app', pro = 'https://holistichouse.pro'
+  const fixture = {
+    HH_APP_ENABLED:'true', HH_APP_PRODUCTION_APPROVED:'true', VERCEL_ENV:'production',
+    HH_APP_SUPABASE_URL:'https://fixture.supabase.co',
+    HH_APP_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_synthetic_abcdefghijklm',
+    HH_APP_DATABASE_URL:'postgresql://hh_app_runtime:fixture@db.example.test/postgres',
+    HH_APP_ENCRYPTION_KEY:Buffer.alloc(32).toString('base64'), HH_APP_ALLOWED_ORIGINS:legacy,
+  }
+  const cfg=getAppConfig(fixture)
+  assert.deepEqual(cfg.origins,[legacy,pro])
+  for (const origin of cfg.origins) {
+    const host=new URL(origin).host
+    assert.equal(requestOrigin(new Request(origin+'/api/app/auth/callback',{headers:{host}}),cfg),origin)
+    assert.equal(requireSameOrigin(new Request(origin+'/api/app/runs',{method:'POST',headers:{host,origin}}),cfg),origin)
+  }
+  assert.throws(()=>requireSameOrigin(new Request(pro+'/api/app/runs',{method:'POST',headers:{host:'holistichouse.pro',origin:legacy}}),cfg))
+  assert.throws(()=>requestOrigin(new Request(pro+'/api/app/auth/callback',{headers:{host:'holistichouse.pro.example.test'}}),cfg))
+  assert.deepEqual(getAppConfig({...fixture,VERCEL_ENV:'preview'}).origins,[legacy])
+  assert.deepEqual(getAppConfig({...fixture,HH_APP_ALLOWED_ORIGINS:'https://different.example.test'}).origins,['https://different.example.test'])
 })
 test('stream bounded JSON rejects invalid type, arrays, syntax and oversized payload', async () => {
   const req = (body, headers = {}) => new Request('https://test.example',{method:'POST',headers:{'content-type':'application/json',...headers},body})

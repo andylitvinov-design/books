@@ -123,6 +123,7 @@ test('P0 nonessential popup policy: approved global shell only, no automatic req
  // noninterruptive UX review, not a silent addition of another popup.
  const mounted=[...layout.matchAll(/<([A-Z][A-Za-z0-9]*)\b/g)].map(match=>match[1])
  assert.deepEqual(mounted,[
+  'DocumentPathProvider', // Context only: stable SSR state for existing navigation.
   'PwaRegistration',
   'NativeLinkHandler',
   'NativeExternalLinks',
@@ -130,13 +131,24 @@ test('P0 nonessential popup policy: approved global shell only, no automatic req
   'Ga4Analytics',
   'SitewideAntistressBanner',
   'HomePersonalSpaceProvider',
-  'SitewideLeadCapture',
+  'SitewideLeadCaptureDeferred',
   'AnalyticsConsent',
   'PublicPageTraffic',
   'MobileBottomNavigation',
   // Approved shared six-tab dock is a persistent navigation surface, not an auto-open popup.
-  'UnifiedMobileDock'
+  'UnifiedMobileDock',
+  // Owner-requested iHelp is a small button; the dialogue exists only after an explicit click.
+  'SitewideIHelp'
  ],'Unexpected global widget: review for nonessential auto-open prompts before changing this guard')
+ const deferred=readFileSync(new URL('../components/sitewide-lead-capture-deferred.tsx',import.meta.url),'utf8')
+ assert.match(deferred,/if \(!route\) return null;/)
+ assert.match(deferred,/if \(Capture\) return <Capture \/>;/)
+ assert.doesNotMatch(deferred,/<(?:dialog|AlertDialog|Modal|Toast|BottomSheet)\b/)
+ const dock=readFileSync(new URL('../components/unified-mobile-dock.tsx',import.meta.url),'utf8')
+ assert.match(dock,/if \(!visible\) return null;/,'Global MyTube nav stays route-scoped')
+ assert.match(dock,/<nav ref=\{navRef\} data-hh-unified-dock/,'Only the approved navigation region is mounted')
+ assert.match(dock,/UNIFIED_DOCK_IDS\.map\(id =>/,'Only the six approved destinations are used')
+ assert.doesNotMatch(dock,/<(?:dialog|AlertDialog|Modal|Toast|BottomSheet)\b/,'Navigation must not introduce a popup')
  assert.equal(existsSync(new URL('../components/first-party-stats-notice.tsx',import.meta.url)),false,
    'Delete obsolete notice rather than remounting or renaming its popup')
  assert.doesNotMatch(layout,/FirstPartyStatsNotice|[<]dialog\b|[<](?:AlertDialog|Modal|Toast|BottomSheet)\b/,
@@ -146,3 +158,23 @@ test('P0 nonessential popup policy: approved global shell only, no automatic req
  assert.match(privacy,/<FirstPartyStatsPreferences\s*\/>/,
    'Privacy settings must remain accessible without an unsolicited prompt')
 })
+
+test('owner-invoked sitewide iHelp reuses the existing guest-safe agent and never auto-opens',()=>{
+ const layout=readFileSync(new URL('../app/layout.tsx',import.meta.url),'utf8')
+ const trigger=readFileSync(new URL('../components/sitewide-ihelp.tsx',import.meta.url),'utf8')
+ const chat=readFileSync(new URL('../components/holistic-agent-chat.tsx',import.meta.url),'utf8')
+ assert.match(layout,/<SitewideIHelp\s*\/>/)
+ assert.match(trigger,/data-hh-ihelp-trigger/)
+ assert.match(trigger,/setOpen\(true\)/)
+ assert.match(trigger,/function show\(\)/)
+ assert.match(trigger,/pageHelpFromRoute/)
+ assert.match(trigger,/<HolisticAgentChat locale=\{locale\} compact messengerView pageHelp=\{context\}/)
+ assert.match(trigger,/\[data-orders-clients-hub\]/)
+ assert.doesNotMatch(trigger,/useEffect\(\(\)=>\{\s*setOpen\(true\)/)
+ assert.match(chat,/data-hh-ihelp-actions/)
+ const start=readFileSync(new URL('../components/assistant-start.tsx',import.meta.url),'utf8')
+ assert.match(chat,/import \{AssistantStart\} from "@\/components\/assistant-start"/)
+ assert.match(chat,/<AssistantStart locale=\{locale\} pageHelp section=\{pageHelp.section\} onAsk=\{\(\)=>\{\s*composerRef.current\?\.focus\(/)
+ assert.match(start,/<button[^>]+data-hh-ihelp-ask=\{pageHelp\|\|undefined\} onClick=\{onAsk\}/)
+ assert.match(chat,/data-page-help=\{pageHelp\?/)
+});

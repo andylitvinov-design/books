@@ -1,12 +1,49 @@
 import test from 'node:test'
 // Include the new consent and manual campaign guards in the existing protected CRM check.
 import './crm-telegram-campaigns.test.mjs'
+// The verified WhatsApp link regressions run in the EXISTING CRM job (no workflow change).
+import './crm-whatsapp-account-link.test.mjs'
+import './crm-whatsapp-guided-intake.test.mjs'
+import './crm-whatsapp-replay-receipts.test.mjs'
+import './crm-whatsapp-receipt-isolation.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {canReply,channelTransportReady,telegramPilotReady,telegramBotBusinessId,messengerSetupStatus,validateMessageText,MESSENGER_CHANNELS} from '../lib/crm/messenger-policy.js'
+import {canReply,channelTransportReady,telegramPilotReady,telegramBotBusinessId,messengerSetupStatus,validateMessageText,MESSENGER_CHANNELS,normalizeReplyFailure,evaluateMessengerReplyEligibility} from '../lib/crm/messenger-policy.js'
 import {messengerCursor,parseMessengerCursor} from '../lib/crm/messenger-pagination.js'
 const root=new URL('..',import.meta.url)
 const source=path=>readFileSync(new URL(path,root),'utf8')
+test('one reply policy is used before reserving and again before provider dispatch',()=>{
+  const now=Date.parse('2026-11-04T13:40:00Z')
+  const lastInboundAt=new Date(now-4*24*3600000).toISOString()
+  const base={channel:'telegram',lastInboundAt,enabled:true,suppressed:false,now}
+  assert.equal(evaluateMessengerReplyEligibility({...base,diagnosticConsentRequired:true,diagnosticConsented:false}).reason,'CONSENT_REQUIRED')
+  assert.equal(evaluateMessengerReplyEligibility({...base,diagnosticConsentRequired:true,diagnosticConsented:true}).ok,true)
+  assert.equal(evaluateMessengerReplyEligibility({...base,diagnosticConsentRequired:true,diagnosticConsented:true,suppressed:true}).reason,'CONTACT_BLOCKED')
+  assert.equal(evaluateMessengerReplyEligibility({...base,diagnosticConsentRequired:false}).ok,true)
+  const code=source('lib/crm/messenger-store.js')
+  assert.equal((code.match(/evaluateMessengerReplyEligibility\(/g)||[]).length,3)
+  assert.match(code,/for update of t/)
+  assert.match(code,/diagnosticConsented:thread[.]diagnostic_consented===true/)
+  assert.match(code,/diagnosticConsented:row[.]diagnostic_consented===true/)
+})
+test('blocked and uncertain replies retain only a safe encrypted reason and never become delivered',()=>{
+  assert.deepEqual(normalizeReplyFailure('blocked','CONSENT_REQUIRED','eligibility'),
+    {code:'CONSENT_REQUIRED',stage:'eligibility'})
+  assert.deepEqual(normalizeReplyFailure('failed','server-secret-example','provider'),
+    {code:'PROVIDER_REJECTED',stage:'provider'})
+  assert.deepEqual(normalizeReplyFailure('unknown','token=private','weird'),
+    {code:'PROVIDER_STATUS_UNKNOWN',stage:'persistence'})
+  assert.equal(normalizeReplyFailure('accepted','CONSENT_REQUIRED','provider'),null)
+  const store=source('lib/crm/messenger-store.js')
+  const route=source('app/api/app/crm/messenger/route.js')
+  const ui=source('components/app/crm-messenger.jsx')
+  assert.match(store,/deliveryFailure:diagnostic/)
+  assert.match(store,/body_ciphertext=coalesce\(\$5::text,body_ciphertext\)/)
+  assert.match(store,/for update/)
+  assert.match(route,/stage:'eligibility'/)
+  assert.match(route,/stage:'provider'/)
+  assert.match(ui,/m[.]failure[?][.]code/)
+})
 test('only supported official messenger channels',()=>{
   assert.deepEqual(MESSENGER_CHANNELS,['telegram','whatsapp','instagram','messenger'])
   assert.deepEqual(canReply({channel:'unknown',lastInboundAt:new Date().toISOString(),enabled:true,suppressed:false}).reason,'INVALID_CHANNEL')
@@ -168,7 +205,7 @@ test('v3 conversation workflow: late response from another client cannot replace
   assert.match(ui,/activeRef\.current=id/)
   assert.match(ui,/if\(activeRef\.current===id\)\{\s*setData\(previous=>\(\{/)
   assert.match(ui,/setData\(previous=>previous\?\{\.\.\.previous,messages:\[\],followups:\[\]/)
-  assert.match(ui,/if\(id===activeRef\.current\)\{\s*setData\(previous=>\(\{/)
+  assert.match(ui,/if\(id===activeRef\.current\)\{\s*setData\(previous=>\{\s*if\(previous\?\.historyRevision>result\.historyRevision\)return previous/)
   assert.match(ui,/aria-busy=\{threadLoading\}/)
   assert.match(ui,/threadLoading\|\|!selected\.reply\.ok/)
 })
@@ -225,7 +262,7 @@ test('v3 async chat switching never mixes the previous client conversation into 
   assert.match(ui,/activeRef\.current=id/)
   assert.match(ui,/if\(activeRef\.current===id\)\{\s*setData\(previous=>\(\{/)
   assert.match(ui,/setData\(previous=>previous\?\{\.\.\.previous,messages:\[\],followups:\[\]/)
-  assert.match(ui,/if\(id===activeRef\.current\)\{\s*setData\(previous=>\(\{/)
+  assert.match(ui,/if\(id===activeRef\.current\)\{\s*setData\(previous=>\{\s*if\(previous\?\.historyRevision>result\.historyRevision\)return previous/)
   assert.match(ui,/aria-busy=\{threadLoading\}/)
 })
 test('v3 internal note and followup authorizations reuse encrypted owner storage only',()=>{
@@ -285,7 +322,8 @@ test('v3 quick replies are neutral owner-selected drafts, not scheduled or auto-
   assert.match(ui,/role="group" aria-label=\{lang==='ru'\?'Быстрые ответы'/)
   assert.match(ui,/onClick=\{\(\)=>\{pendingRequest\.current=null;setText\(item\.text\);setShowQuickReplies\(false\)\}\}/)
   assert.match(ui,/disabled=\{busy\|\|threadLoading\|\|!selected\.reply\.ok\}/)
-  assert.doesNotMatch(ui,/setInterval\(|sendOneMessengerMessage\(/)
+  assert.doesNotMatch(ui,/sendOneMessengerMessage\(/)
+  assert.match(ui,/document\.visibilityState!=='visible'/)
   assert.match(api,/action==='send'/)
 })
 
@@ -467,8 +505,12 @@ test('owner sees actionable missing-consent state; terminal blocks do not strand
   const route=source('app/api/app/crm/messenger/route.js')
   const ui=source('components/app/crm-messenger.jsx')
   assert.ok(store.includes('as diagnostic_consented'))
-  assert.ok(store.includes("reason:'CONSENT_REQUIRED'"))
-  assert.ok(store.includes("row.status==='queued'&&check.ok&&customerConsent"))
+  const policy=source('lib/crm/messenger-policy.js')
+  assert.match(policy,/if\(diagnosticConsentRequired&&diagnosticConsented!==true\)/)
+  assert.match(policy,/reason:'CONSENT_REQUIRED'/)
+  assert.ok(store.includes("row.status==='queued'&&check.ok"))
+  assert.ok(store.includes('diagnosticConsentRequired:false'))
+  assert.ok(store.includes('diagnosticConsented:row.diagnostic_consented===true'))
   assert.ok(route.includes('reason:dispatch.reason'))
   assert.ok(ui.includes('CONSENT_REQUIRED:'))
   assert.ok(ui.includes('pendingRequest.current=null'))

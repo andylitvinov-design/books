@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { buildMyProgress } from '../lib/app/my-progress.mjs'
+// Exercise the full Personal Progress model under the existing required gate.
+import './personal-progress.test.mjs'
 
 const time = (day) => '2026-10-' + day + 'T10:00:00.000Z'
 function fixture() {

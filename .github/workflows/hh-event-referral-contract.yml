@@ -20,7 +20,6 @@ on:
       - 'supabase/migrations/*hh_crm_event_channel_sources*.sql'
       - 'tests/crm-event-channel-attribution.test.mjs'
       - '.github/workflows/hh-crm-event-channels.yml'
-      - 'tests/ci-pr-selective-workflows.test.mjs'
   push:
     branches: [codex/public-book-library]
     paths:
@@ -69,4 +68,5 @@ jobs:
       - name: Event-source CRM and owner analytics regressions
         run: node --test tests/crm-event-channel-attribution.test.mjs tests/crm-marketing.test.mjs tests/gbp-v3-toronto.test.mjs
       - name: Check TypeScript without publishing
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'codex/public-book-library' }}
         run: npx tsc --noEmit

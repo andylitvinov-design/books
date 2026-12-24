@@ -18,7 +18,6 @@ on:
       - 'lib/assessments/portrait-sectors.js'
       - 'scripts/verify-portrait-mobile.mjs'
       - 'tests/portrait-report-actions.test.mjs'
-      - '.github/workflows/hh-portrait-mobile-browser.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,7 +37,8 @@ jobs:
     timeout-minutes: 23
     services:
       postgres:
-        image: postgres:17-alpine
+        # PR executes source contracts only; PostgreSQL is reserved for manual QA.
+        image: ${{ github.event_name != 'pull_request' && 'postgres:17-alpine' || '' }}
         env:
           POSTGRES_DB: hh_app_test
           POSTGRES_PASSWORD: synthetic-ci-admin

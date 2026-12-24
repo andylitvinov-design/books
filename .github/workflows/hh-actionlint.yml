@@ -24,6 +24,16 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+          # Syntax and the two Node contracts need source only, not the large
+          # public media tree. Keep every workflow, script and test plus the
+          # current contract's isolated CI/YouTube source dependencies.
+          sparse-checkout: |
+            .github
+            scripts
+            tests
+            lib/ci
+            lib/youtube
+            app/qa/youtube-phone
       - name: Pin exact PR event base before shallow changed-workflow audit
         if: github.event_name == 'pull_request'
         shell: bash
@@ -46,12 +56,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Fail cheap, on ubuntu-slim: do not wait for the production Core
-          # runner to discover a deterministic unit-contract typo.
-          # These tests use only Node built-ins and do not run npm install.
-          if [[ -f tests/pr-fast-lane.test.mjs ]]; then
-            node --test tests/pr-fast-lane.test.mjs
-          fi
+          # On ubuntu-slim keep only the inexpensive worker contract. The
+          # synthetic Git topology suite in tests/pr-fast-lane.test.mjs already
+          # runs on mandatory Core (ubuntu-24.04); running it again here caused
+          # spawnSync git ETIMEDOUT under runner contention (PR #3497).
+          # YAML syntax and changed-workflow ShellCheck remain mandatory below.
           if [[ -f tests/ci-deterministic-eslint-repair.test.mjs ]]; then
             [[ -f scripts/ci-deterministic-eslint-repair.mjs ]] || {
               echo 'Repair contract exists but its worker source is missing' >&2
@@ -82,6 +91,18 @@ jobs:
             echo 'No workflow YAML files found; refusing empty validation' >&2
             exit 1
           fi
+          # Independently prove the sparse workspace includes every tracked
+          # YAML definition. Missing files must fail, never shrink validation.
+          tracked=0
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              *.yml|*.yaml)
+                [[ -f "$file" ]] || { echo "Missing tracked workflow: $file" >&2; exit 1; }
+                tracked=$((tracked + 1))
+                ;;
+            esac
+          done < <(git ls-tree -r --name-only -z HEAD -- .github/workflows/)
+          (( tracked == ${#files[@]} )) || { echo 'Workflow inventory mismatch' >&2; exit 1; }
           printf 'Full workflow validation: %s definitions\n' "${#files[@]}" >> "$GITHUB_STEP_SUMMARY"
           # Full baseline syntax/expression audit: historical shell warnings are
           # inventoried separately; changed workflows still get strict shellcheck.

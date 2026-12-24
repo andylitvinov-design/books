@@ -10,6 +10,12 @@ import {parseOwnerVideoUpdate} from '../lib/practitioners/owner-telegram-video-m
 import {inspectStoryPlotCoverage} from '../lib/practitioners/owner-telegram-story-render.mjs';
 import {requiredStoryRightsCredits,storyYoutubeDescription} from '../lib/practitioners/owner-telegram-story-rights.mjs';
 import {listTelegramStoryCategories,listTelegramStorySubcategories,listTelegramStoryTopics,listTelegramStoryScenarios,listTelegramStoryPlots} from '../lib/mandala/telegram-story-plots.mjs';
+// Run first-party-photo and Supabase scene-bound Pexels acceptance under the existing owner video specialist.
+import './dot-story-pexels-photo-selection.test.mjs';
+import './dot-story-v3-scene-photos.test.mjs';
+// Execute the new photo fallback's provenance, First Light and plan tests in the
+// existing owner-video specialist without adding a new CI workflow.
+import './dot-story-photo-fallback.test.mjs';
 
 const rights={kind:'existing_approved_first_party_master'};
 const scenes=Array.from({length:4},(_,i)=>({
@@ -23,6 +29,7 @@ const manifests={
  moneyManifest:{sourceLicense:'https://supareels.com/stock-footage-licence',scenes:[]},
  filmManifest:{license:'https://supareels.com/stock-footage-licence',scenes:scenes.map(s=>({
   id:s.id,video:s.video,bytes:12000,durationSeconds:5,
+  width:1280,height:720,originalSourcePage:'https://example.org/shot/'+s.id,
  }))},
  stockManifest:[],
 };
@@ -39,6 +46,9 @@ test('all candidates require a distinct approved first-party physical record',()
  assert.equal(selected.length,4);
  assert.equal(selected[0].expectedSha256,null);
  assert.equal(selected[0].durationSeconds,5);
+ assert.deepEqual(selected[0].allowedAspects,['landscape']);
+ assert.equal(selected[0].width,1280);
+ assert.equal(selected[0].originMasterKeys.length,1);
  assert.throws(()=>storySceneCandidates({...manifests,
   catalog:{count:4,scenes:[...scenes.slice(0,3),{...scenes[3],status:'pending'}]},
  }),/NOT_APPROVED/);
@@ -60,15 +70,15 @@ test('verified local MP4s and timing are admissible to final FFmpeg compiler',as
   assert.equal(verified.scenes.length,4);
   assert.equal(verified.scenes[0].sha256,digest);
   assert.equal(verified.verifiedFiles[scenes[0].id].durationMs,5000);
-  const plan={ok:true,version:'hh-dot-story-cut-plan-v1',audioDurationMs:48000,
+  const plan={ok:true,version:'hh-dot-story-cut-plan-v1',audioDurationMs:20000,
    shots:verified.scenes.map((s,i)=>({
     index:i,stage:i,sceneId:s.id,sourcePath:s.video,
-    startMs:i*12000,durationMs:12000,sourceDurationMs:5000,
+    startMs:i*5000,durationMs:5000,sourceDurationMs:5000,
    }))};
   const args=compileDotStoryFfmpegArgs({plan,scenes:verified.scenes,
    verifiedFiles:verified.verifiedFiles,audioFile:join(dir,'soundtrack.m4a'),
    outputFile:join(dir,'result.mp4')});
-  assert.equal(args.filter(a=>a==='-stream_loop').length,4);
+  assert.equal(args.filter(a=>a==='-stream_loop').length,0);
   assert.ok(args.join(' ').includes('concat=n=4:v=1:a=0[v]'));
  }finally{await rm(dir,{recursive:true,force:true});}
 });
@@ -111,12 +121,16 @@ test('storyboard choice preview is honest about editorial coverage and physical 
  const topic=listTelegramStoryTopics(category.id,sub.id)[0];
  const scenario=listTelegramStoryScenarios(topic.id)[0];
  const plots=listTelegramStoryPlots(scenario.id);
- assert.equal(plots.length,4);
+ assert.equal(plots.length,6); // six canonical MyTube variants; physical footage stays unverified
  for(const plot of plots){
   const proof=inspectStoryPlotCoverage(plot.id);
   assert.equal(proof.minimumSources,4);
   assert.equal(proof.physicalMediaVerified,false);
-  assert.equal(proof.readyForPlanning,proof.candidateCount>=4);
+  assert.equal(proof.readyForPlanning,true); // four CC BY first-party stills are available
+  assert.equal(proof.photoCount,4);
+  assert.ok(['licensed_still_photos','licensed_mp4'].includes(proof.plannedSource));
+  if(proof.plannedSource==='licensed_still_photos')
+    assert.equal(proof.mediaFidelity,'symbolic_category_illustration');
   assert.equal(proof.plotId,plot.id);
  }
  const invalid=inspectStoryPlotCoverage('invalid--plot');
@@ -148,13 +162,37 @@ test('actual MyTube topic coverage enables real matched story clips; unbound con
  for(const plot of listTelegramStoryPlots('stress-relief-s1')){
   const result=inspectStoryPlotCoverage(plot.id);
   assert.equal(result.readyForPlanning,true,plot.id);
-  assert.ok(result.candidateCount>=4);
-  assert.equal(result.mediaFidelity,'topic_matched_symbolic_approximation');
+  assert.equal(result.photoCount,4);
+  assert.ok(Number.isInteger(result.candidateCount)&&result.candidateCount>=0);
+  if(result.candidateCount<result.minimumSources){
+    assert.equal(result.plannedSource,'licensed_still_photos');
+    assert.equal(result.mediaFidelity,'symbolic_category_illustration');
+  }
   assert.equal(result.physicalMediaVerified,false);
  }
  for(const plot of listTelegramStoryPlots('life-purpose-s1')){
   const result=inspectStoryPlotCoverage(plot.id);
-  assert.equal(result.readyForPlanning,false,plot.id);
+  assert.equal(result.readyForPlanning,true,plot.id);
+  assert.equal(result.photoCount,4);
   assert.equal(result.physicalMediaVerified,false);
  }
+});
+
+test('landscape verification rejects a physically portrait source',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'hh-dot-story-'));
+ try{
+  const candidates=storySceneCandidates(manifests);
+  await assert.rejects(verifyStoryShotSources({
+    scenes:candidates,sceneIds:candidates.map(s=>s.id),tempDir:dir,
+    executable:'/usr/bin/ffmpeg',fetcher:fakeFetch,
+    requireAspect:'landscape',
+    probe:async()=>({durationMs:5000,width:720,height:1280}),
+  }),/PHYSICAL_ASPECT_MISMATCH/);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
+test('missing physical source dimensions cannot masquerade as horizontal',()=>{
+ const fm={...manifests.filmManifest,
+   scenes:manifests.filmManifest.scenes.map(s=>({...s,width:undefined}))};
+ assert.throws(()=>storySceneCandidates({...manifests,filmManifest:fm}),
+   /SOURCE_GEOMETRY_MISSING/);
 });
