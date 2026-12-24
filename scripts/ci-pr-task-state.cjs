@@ -27,16 +27,24 @@ function validPR(pr){
   !ls.has('hh:direction-override:invalid'));
 }
 function laneOf(pr){
+ const l=labels(pr);
+ // A currently verified DIRTY conflict always outranks the historical
+ // manual-preflight lane. Manual status must never turn a real conflict into
+ // a harmless cloud preflight or hide it from the semantic-conflict owner.
+ // This route is triage-only; it never authorizes a source write.
+ const dirtyConflict=Boolean(pr&&pr.state==='open'&&!pr.draft&&
+  pr.base?.ref===PROD&&pr.head?.repo?.full_name===REPO&&
+  pr.user?.login===REPO.split('/')[0]&&SHA.test(pr.head?.sha||'')&&
+  l.has('hh:conflict-repair-needed')&&pr.mergeable===false&&
+  pr.mergeable_state==='dirty');
+ if(dirtyConflict)return 'conflict';
+ // Manual status blocks source writes, but keeps the bounded read-only legacy
+ // preflight lane for non-conflict historical tasks.
  if(validLegacyPrep(pr))return 'legacy';
  if(!validPR(pr))return null;
- const l=labels(pr);
  // Retain a recovery lane only while stale CI queue hint still exists.
  // A confirmed undelivered wake can finish its two-label cleanup later.
  if(l.has('hh:ci-wake-unverified'))return l.has('hh:ci-needed')?'ci':null;
- // A verified DIRTY merge conflict wins over stale source-repair labels.
- // This classification permits conflict triage, never source writes.
- if(l.has('hh:conflict-repair-needed')&&pr.mergeable===false&&
-    pr.mergeable_state==='dirty')return 'conflict';
  if(l.has('hh:repair-needed'))return 'repair';
  if(l.has('hh:ci-needed')&&!l.has('hh:ci-bootstrap-attempted'))return 'ci';
  if(l.has('hh:conflict-repair-needed'))return 'conflict';
@@ -147,7 +155,7 @@ function externalOwnerLeaseStatus(comments,headSha,now){
   // without a head_sha, or abbreviate the new commit SHA. A past completed
   // release for *other* heads must not poison every future PR revision.
   // An abbreviated prefix matching THIS head stays unverified, never free.
-  const released=/^released(?:_|$)/.test(String(doc.state||''))||
+  const released=/^release(?:d)?(?:_|$)/.test(String(doc.state||''))||
    (!doc.state&&/^release(?:_|$)/.test(String(doc.last_action||'')));
   // Historical owner/Codex releases may use previous_head + new_head instead
    // of old_head + new_head. A complete, unrelated RELEASED pair is not
@@ -203,6 +211,31 @@ function externalOwnerLeaseStatus(comments,headSha,now){
    if(expiry>now)holders.set(key,{legacy:true,expires:expiry});
    continue;
   }
+  // Owner-issued pre-ID lease receipts used short expires_at windows and
+  // sometimes a descriptive \"heartbeat: ...\" / \"release: ...\" action.
+  // Without this bounded compatibility, an expired owner release is forever
+  // misread as OWNER_LEASE_UNVERIFIED and blocks protected base recovery.
+  // Modern ID-bearing leases are deliberately NOT eligible for TTL release.
+  const trustedBoundedLegacy=!doc.lease_id&&!doc.run_id&&doc.state==null&&
+   doc.head_sha===headSha&&entry.user?.login==='andylitvinov-design'&&
+   entry.user?.id===274943885&&typeof doc.last_action==='string'&&
+   doc.last_action.length>=4&&doc.last_action.length<=650&&
+   !/[\r\n\0]/.test(doc.last_action)&&
+   Number.isFinite(Date.parse(doc.expires_at||''))&&
+   Number.isFinite(Date.parse(entry.created_at||''));
+  if(trustedBoundedLegacy){
+   const expiry=Date.parse(doc.expires_at),created=Date.parse(entry.created_at);
+   // Invalid/overlong leases remain blocked. Historical bounded owner claims
+   // can expire; current claims still reserve the exact HEAD until expiry.
+   if(created>now+60000||expiry>created+4*3600000||
+      expiry<created-60000||!actor||!owner)
+    return 'OWNER_LEASE_UNVERIFIED';
+   if(/^release(?::|_|$)/.test(state)||/^released(?::|_|$)/.test(state))
+    holders.delete(key);
+   else if(expiry>now)
+    holders.set(key,{legacy:true,expires:expiry});
+   continue;
+  }
   if(activeStates.has(state)){
    if(doc.head_sha!==headSha)continue;
    // An unidentifiable active writer must NOT be unlocked by a stranger.
@@ -211,7 +244,7 @@ function externalOwnerLeaseStatus(comments,headSha,now){
    }else{
     holders.set(key,{legacy:false});
    }
-  }else if(/^released(?:_|$)/.test(state)||
+  }else if(/^release(?:d)?(?:_|$)/.test(state)||
       /^release(?:_|$)/.test(String(doc.last_action||''))){
    // An unverified release (missing author/owner/id or from another
    // account) cannot cancel another active writer's protection.

@@ -1,0 +1,27 @@
+# Optional existing Oracle micro VM adapter. Install only after OCI auth/free entitlement and review.
+# No timer, public listener or new schedule; invoke through the existing authorized dispatcher.
+[Unit]
+Description=Holistic House bounded public HTTP evidence (micro worker)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+StateDirectory=hh-cloud-worker
+StateDirectoryMode=0700
+ExecStart=/usr/bin/node --max-old-space-size=48 /opt/hh-cloud-worker/scripts/ci-public-live-evidence.mjs /var/lib/hh-cloud-worker/evidence --http-only
+TimeoutStartSec=180
+MemoryMax=150M
+CPUQuota=25%
+TasksMax=16
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077

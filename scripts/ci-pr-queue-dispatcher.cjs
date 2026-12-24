@@ -1,17 +1,83 @@
 'use strict';
 /** Trusted default-branch single-writer queue dispatcher: no source checkout, no merge. */
 const {REPO,PROD,DEFAULT,SHA,laneOf,validPR,validLegacyPrep,taskFor,reservation,commentBody,reservationStatus,parseRecords,readCompleteIssueComments,trustedControlComment,DEFINITIVE_DISPATCH_DENIAL}=require('./ci-pr-task-state.cjs');
+const {latestErrorTaskId,dispatchAcceptance,dispatchAcceptanceBody,
+ REPAIR_EXECUTOR,CI_EXECUTOR}=require('./ci-pr-error-task.cjs');
 const {priorityFor,rankedCandidates}=require('./ci-pr-priority.cjs');
 const {run:reconcileLegacyCiDenial}=require('./ci-pr-ci-legacy-recovery.cjs');
-const {WORKFLOWS,admission,snapshot}=require('./ci-pr-capacity.cjs');
+const {WORKFLOWS,admission,snapshot,verifiedGhostRepairCapacity,
+ verifiedStaleMergedRepairCapacity,GHOST_REPAIR_MODE,STALE_MERGED_REPAIR_MODE}
+ =require('./ci-pr-capacity.cjs');
 const {repairMode,safeFiles,hasVerifiedSourceHandoff,verifiedCoreCodeFailure}=require('./ci-pr-repair-worker.cjs');
-const {verifiedRunnerReceipt}=require('./ci-pr-runner-evidence.cjs');
+const {trustedWorkerWake,trustedControlPush}=require('./ci-pr-commander-pr-completion.cjs');
+const {trustedEvent:trustedCoreSlotWake}=require('./ci-pr-slot-wakeup.cjs');
+const {eligibleMachineTruncation}=require('./ci-pr-manual-resume.cjs');
+const {sourceRepairBudget}=require('./ci-pr-autonomous-repair-budget.cjs');
+const {safeSourcePath: safeFreeSourcePath,
+ assessCompleteFreeRepairScope}=require('./ci-pr-repair-free-agent.cjs');
+const {verifiedRunnerReceipt,recentlyStartedRunner}=require('./ci-pr-runner-evidence.cjs');
 const {reconcileCiWake,recoverVerifiedCiManualHold}=require('./ci-pr-ci-wake-reconcile.cjs');
+const {recoverStaleMachineManual}=require('./ci-pr-manual-hold-recovery.cjs');
 const {classifyIndependentSpecialistChecks,latestByName}=require('./ci-pr-ten-minute-watchdog.cjs');
+const {PATHS:QUALITY_EVENT_PATHS,isTrustedQualityFailureEvent,qualityEventMatchesPR}=require('./ci-pr-quality-event.cjs');
 const WORKER_PATH={repair:'hh-pr-repair-worker.yml',legacy:'hh-pr-repair-worker.yml',
  conflict:'hh-pr-repair-worker.yml',ci:'hh-pr-ci-worker.yml'};
 const MAX_DISPATCH=2, MAX_MANUAL_CONFLICT_HANDOFFS=2, MAX_INSPECT=16, MAX_CONFLICT_ONLY_INSPECT=6, MAX_API=55, MIN_RATE=250;
-const RELEVANT=new Set(['HH PR 10-minute watchdog','HH PR source Repair Worker','HH zero-cost PR CI worker','HH PR core release gate']);
+// DIRTY manual PRs may enter only the read-only semantic conflict lane.
+// The free code writer, CI bootstrap, leases and merge checks still use validPR.
+function validReadOnlyConflict(pr){
+ return laneOf(pr)==='conflict'&&(validPR(pr)||validLegacyPrep(pr));
+}
+// Only after a terminally handled hourly candidate: bounded alternative PR
+// checks, not additional worker executions or source authorisations.
+const MAX_LEGACY_BACKUPS=4, MAX_LEGACY_HOURLY_HISTORY=20;
+// Match the actual :13/:33/:53 Watchdog cadence. A 10-minute stride
+// advances two windows per real scheduled observation and can permanently
+// skip half of a stable backlog (e.g. 56 candidates and width 4).
+// Event wakes within the same recovery window reuse the bounded sample;
+// they do not add worker slots or authorize any source mutation.
+const WATCHDOG_ROTATION_MS=20*60_000;
+function watchdogRotationStart(total,width,now){
+ if(!Number.isSafeInteger(total)||total<=0||
+    !Number.isSafeInteger(width)||width<=0||
+    !Number.isFinite(now)||now<0)return 0;
+ return ((Math.floor(now/WATCHDOG_ROTATION_MS)%total)*Math.min(width,total))%total;
+}
+function legacyFallbackStart(total,now){
+ return watchdogRotationStart(total,MAX_LEGACY_BACKUPS,now);
+}
+const RELEVANT=new Set(['HH PR 10-minute watchdog','HH PR source Repair Worker','HH zero-cost PR CI worker','HH PR core release gate',...Object.keys(QUALITY_EVENT_PATHS)]);
+// Two independent routes: owner-authored manual workflow dispatch, OR a
+// signed owner intent already authenticated inside THIS protected Watchdog
+// runner (GitHub #3890 owner comment / private OIDC queue with atomic CAS).
+// The latter never comes from workflow_dispatch inputs or PR-authored code.
+// Neither route grants source-write or merge rights: the normal exact-HEAD,
+// signed failed-Core, owner-lease and capacity gates remain mandatory.
+function validOwnerRepairTarget(context,target,ownerProof=null){
+ if(!(target&&typeof target==='object'&&!Array.isArray(target)&&
+  context?.repo?.owner==='andylitvinov-design'&&context.repo.repo==='books'&&
+  context.ref==='refs/heads/codex/bootstrap-books'&&
+  Number.isSafeInteger(target.prNumber)&&target.prNumber>0&&target.prNumber<=99999999&&
+  SHA.test(target.expectedSha||'')&&
+  Object.keys(target).every(key=>key==='prNumber'||key==='expectedSha')))return false;
+ if(context.eventName==='workflow_dispatch'&&context.actor==='andylitvinov-design')
+  return true;
+ const signedWorkerWake=ownerProof?.source==='OIDC_SIGNED_QUEUE'&&trustedWorkerWake(context);
+ const signedControlPush=ownerProof?.source==='OIDC_SIGNED_QUEUE'&&trustedControlPush(context);
+ if(!(['schedule','workflow_dispatch'].includes(context.eventName)||signedWorkerWake||signedControlPush)||
+    !ownerProof||typeof ownerProof!=='object'||Array.isArray(ownerProof)||
+    ownerProof.prNumber!==target.prNumber||
+    ownerProof.expectedSha!==target.expectedSha)return false;
+ const keys=Object.keys(ownerProof).sort().join(',');
+ if(ownerProof.source==='OWNER_ISSUE_3890')
+  return context.eventName!=='workflow_run'&&keys==='commentId,expectedSha,prNumber,source'&&
+   Number.isSafeInteger(ownerProof.commentId)&&ownerProof.commentId>0;
+ if(ownerProof.source==='OIDC_SIGNED_QUEUE')
+  return keys==='expectedSha,leaseToken,prNumber,requestId,source'&&
+   /^[a-f0-9-]{36}$/i.test(ownerProof.requestId||'')&&
+   /^[a-f0-9-]{36}$/i.test(ownerProof.leaseToken||'');
+ return false;
+}
 function verifiedSourceGreen(checks){
  if(!checks||!Array.isArray(checks.check_runs)||
     !Number.isSafeInteger(checks.total_count)||
@@ -27,9 +93,20 @@ function verifiedSourceGreen(checks){
 function verifiedSpecialistProductFailure(checks){
  if(classifyIndependentSpecialistChecks(checks)!=='PRODUCT_FAILURE'||
     !verifiedSourceGreen(checks))return false;
- const specialist=latestByName(checks.check_runs).get('hh-specialist');
- return specialist?.app?.id===15368&&specialist.status==='completed'&&
-   specialist.conclusion==='failure';
+ const latest=latestByName(checks.check_runs);
+ const specialist=latest.get('hh-specialist'),merge=latest.get('hh-merge-check');
+ // Modern Core runs the independent specialist validator inside hh-merge-check;
+ // the old separate hh-specialist job no longer exists. Never classify a
+ // product failure from a red Core alone: independent product QA must already
+ // be independently authenticated by classifyIndependentSpecialistChecks.
+ const legacy=specialist?.app?.id===15368&&
+   specialist.status==='completed'&&specialist.conclusion==='failure';
+ const embedded=merge?.app?.id===15368&&merge.status==='completed'&&
+   merge.conclusion==='failure';
+ // Both historically real topologies must remain valid: the old independent
+ // hh-specialist without a merge-check, or the new embedded merge-check.
+ // Independent product QA and green Core are mandatory in either case.
+ return legacy||embedded;
 }
 // Red aggregate gates with green source and no failed independent QA are
 // policy/stale-base blockers, not a source-writing authorization.
@@ -39,9 +116,10 @@ function verifiedAggregatePolicyHold(checks){
     !verifiedSourceGreen(checks))return false;
  const latest=latestByName(checks.check_runs);
  const specialist=latest.get('hh-specialist'),merge=latest.get('hh-merge-check');
- if(specialist?.app?.id!==15368||specialist.status!=='completed'||
-    specialist.conclusion!=='failure'||merge?.app?.id!==15368||
-    merge.status!=='completed'||merge.conclusion!=='failure')return false;
+ if(merge?.app?.id!==15368||merge.status!=='completed'||
+    merge.conclusion!=='failure'||(specialist&&
+    (specialist.app?.id!==15368||specialist.status!=='completed'||
+     specialist.conclusion!=='failure')))return false;
  const inherited=new Set(['hh-specialist','hh-merge-check','hh-specialists-verified',
    'release-ready','hh-core-verified','classify-change','core-lint-types-build']);
  const trustedPolicyJobs=new Set(['guard-unit','actionlint-changed']);
@@ -67,10 +145,11 @@ function trustedContext(context){
   const verifiedCoreFailure=w?.name==='HH PR core release gate' &&
     w.event==='pull_request' &&
     ['failure','timed_out','startup_failure'].includes(w.conclusion);
+  const verifiedQualityFailure=isTrustedQualityFailureEvent(context);
   const trustedWorker=w?.name!=='HH PR core release gate' &&
     ['workflow_dispatch','schedule'].includes(w?.event);
   return !!(w&&RELEVANT.has(w.name)&&w.status==='completed'&&
-    (verifiedCoreFailure||trustedWorker)&&
+    (verifiedCoreFailure||verifiedQualityFailure||trustedWorker||trustedCoreSlotWake(context))&&
     w.repository?.full_name===REPO&&
     (!w.head_repository?.full_name||w.head_repository.full_name===REPO));
  }
@@ -123,8 +202,27 @@ function planCandidates(prs,now){
  const legacyStart=legacy.length?Math.floor(now/3600000)%legacy.length:0;
  const oldCandidates=Number.isFinite(now)&&now>=0&&legacy.length?
   [legacy[legacyStart]]:[];
+ // GitHub PR list does not include mergeability. A historical manual label
+ // can hide a verified DIRTY conflict until an exact-HEAD live PR read.
+ // Sample at most two rotating manual-conflict hints (read-only) each turn.
+ const manualConflictHints=legacy.filter(pr=>
+  (pr.labels||[]).some(label=>label.name==='hh:conflict-repair-needed'));
+ const manualConflictProbes=slots=>{
+  // Keep the stable hint population as the rotation denominator. Removing
+  // the hourly candidate before computing the offset shifts all positions.
+  const pool=manualConflictHints;
+  const excluded=new Set(oldCandidates.map(pr=>pr.number));
+  const count=Math.min(2,Math.max(0,slots),pool.filter(pr=>!excluded.has(pr.number)).length);
+  const start=watchdogRotationStart(pool.length,2,now);
+  const probes=[];
+  for(let i=0;i<pool.length&&probes.length<count;i++){
+   const pr=pool[(start+i)%pool.length];
+   if(!excluded.has(pr.number))probes.push(pr);
+  }
+  return probes;
+ };
  // During conflict-only backlogs, rotate a bounded window rather than reread
- // the same 16 already handed-off exact HEADs on each ten-minute cycle.
+ // the same 16 already handed-off exact HEADs on each actual recovery window.
  if(!source.length&&!ci){
   const conflicts=ranked.filter(pr=>laneOf(pr)==='conflict');
   const room=Math.min(MAX_CONFLICT_ONLY_INSPECT,conflicts.length);
@@ -132,23 +230,39 @@ function planCandidates(prs,now){
   // lower-priority conflicts are never permanently excluded. A handoff is
   // only a receipt: the code-writing Chat/Codex lane owns the actual repair.
   const fast=conflicts.slice(0,Math.min(2,room));
-  const tail=conflicts.slice(fast.length),rotating=room-fast.length;
-  const offset=tail.length?(Math.floor(now/600000)*Math.max(1,rotating))%tail.length:0;
-  return [...oldCandidates,...fast,
+  const probes=manualConflictProbes(MAX_CONFLICT_ONLY_INSPECT-fast.length-oldCandidates.length);
+  const tail=conflicts.slice(fast.length);
+  const rotating=Math.max(0,Math.min(tail.length,
+   MAX_CONFLICT_ONLY_INSPECT-fast.length-oldCandidates.length-probes.length));
+  const offset=watchdogRotationStart(tail.length,rotating,now);
+  const hintNumbers=new Set(probes.map(pr=>pr.number));
+  return [...fast,...oldCandidates,...probes,
    ...Array.from({length:rotating},(_,i)=>tail[(offset+i)%tail.length])]
    .slice(0,MAX_CONFLICT_ONLY_INSPECT)
-   .map(pr=>taskFor(pr,priorityFor(pr,now)));
+   .map(pr=>{
+    const task=taskFor(pr,priorityFor(pr,now));
+    return task&&hintNumbers.has(pr.number)?
+     {...task,manual_conflict_probe:true}:task;
+   });
  }
  const picked=[],chosen=new Set();
  const add=pr=>{if(pr&&!chosen.has(pr.number)&&picked.length<MAX_INSPECT){picked.push(pr);chosen.add(pr.number);}};
  if(fairnessTurn)add(conflict);
  add(source[0]);add(ci);
- for(const old of oldCandidates)add(old);
- // Keep priority among the first three sources and rotate the remainder.
+ // Under GHOST_409_ONE_REPAIR the first admitted worker is the ONLY worker.
+ // Do not let a P5 read-only legacy preflight steal that slot before a P1
+ // exact-HEAD source repair merely because the first source candidate lacks
+ // current signed Core proof (SOURCE_PROOF_MISSING). Keep the legacy hourly
+ // candidate, but inspect the next two urgent repairs FIRST.
  for(const pr of source.slice(1,3))if(picked.length<MAX_INSPECT-(conflict&&!chosen.has(conflict.number)?1:0))add(pr);
+ for(const old of oldCandidates)add(old);
+ // Preserve source/CI priority and a real-conflict slot before manual probes.
+ const probes=manualConflictProbes(MAX_INSPECT-picked.length-
+  (conflict&&!chosen.has(conflict.number)?1:0));
+ for(const pr of probes)add(pr);
  const sourceRoom=Math.max(0,MAX_INSPECT-picked.length-(conflict&&!chosen.has(conflict.number)?1:0));
  const tail=source.filter(pr=>!chosen.has(pr.number));
- const offset=tail.length?(Math.floor(now/600000)*Math.max(1,sourceRoom))%tail.length:0;
+ const offset=watchdogRotationStart(tail.length,sourceRoom,now);
  for(let i=0;i<tail.length&&picked.length<MAX_INSPECT-(conflict&&!chosen.has(conflict.number)?1:0);i++)add(tail[(offset+i)%tail.length]);
  add(conflict);
  // Legacy is a read-only hourly lane; never let the generic refill loop
@@ -156,9 +270,14 @@ function planCandidates(prs,now){
  const rest=ranked.filter(pr=>!chosen.has(pr.number)&&laneOf(pr)!=='legacy')
   .sort((a,b)=>a.number-b.number);
  const room=Math.min(MAX_INSPECT-picked.length,rest.length);
- const start=rest.length?(Math.floor(now/600000)*Math.max(1,room))%rest.length:0;
+ const start=watchdogRotationStart(rest.length,room,now);
  for(let i=0;i<room;i++)add(rest[(start+i)%rest.length]);
- return picked.map(pr=>taskFor(pr,priorityFor(pr,now)));
+ const hintNumbers=new Set(probes.map(pr=>pr.number));
+ return picked.map(pr=>{
+  const task=taskFor(pr,priorityFor(pr,now));
+  return task&&hintNumbers.has(pr.number)?
+   {...task,manual_conflict_probe:true}:task;
+ });
 }
 // This is a label-only inventory observation, NOT a source-repair admission.
 // Hold/Draft/conflict/specialist labels may overlap. No extra GitHub reads.
@@ -272,17 +391,54 @@ function trustedWatchdogSample(evidence,productionCount){
  return sample;
 }
 
-async function run({github,core,context,now=Date.now(),dryRun=false,capacityFn=snapshot,focusPrNumber=null,focusPrSnapshot=null,inventorySnapshot=null,watchdogEvidence=null}){
+
+/**
+ * Fail closed on ambiguous existing Repair Worker history. GitHub lists
+ * workflow runs newest first: every current-UTC-hour dispatch, even failed or
+ * already completed, occupies the ONE allowed legacy preflight opportunity.
+ * A source repair in that hour conservatively reserves this same slot.
+ * Reads do not authorize a source write, a manual-hold removal or a merge.
+ */
+function legacyHourlyWorkerSlot(data,now){
+ if(!Number.isFinite(now)||now<0||!data||
+    !Number.isSafeInteger(data.total_count)||data.total_count<0||
+    !Array.isArray(data.workflow_runs)||
+    data.workflow_runs.length>MAX_LEGACY_HOURLY_HISTORY||
+    data.total_count<data.workflow_runs.length||
+    (data.total_count>0&&!data.workflow_runs.length)||
+    (data.total_count>data.workflow_runs.length&&
+     data.workflow_runs.length<MAX_LEGACY_HOURLY_HISTORY))
+  return 'HISTORY_UNVERIFIED';
+ const hourStart=Math.floor(now/3600000)*3600000;
+ let previous=Infinity;
+ for(const r of data.workflow_runs){
+  const created=Date.parse(r?.created_at||'');
+  if(!Number.isSafeInteger(r?.id)||r.id<1||
+     r.name!=='HH PR source Repair Worker'||
+     r.event!=='workflow_dispatch'||r.head_branch!==DEFAULT||
+     r.repository?.full_name!==REPO||
+     !Number.isFinite(created)||created>now+60000||
+     created>previous)return 'HISTORY_UNVERIFIED';
+  previous=created;
+  if(created>=hourStart)return 'HOURLY_SLOT_USED';
+ }
+ return 'FREE';
+}
+
+async function run({github,core,context,now=Date.now(),dryRun=false,capacityFn=snapshot,focusPrNumber=null,focusPrSnapshot=null,inventorySnapshot=null,watchdogEvidence=null,manualTarget=null,ownerProof=null}){
  const summary={schema:'HH_CONTROL_DISPATCH_V1',checkedAt:new Date(now).toISOString(),
   dryRun,discovered:0,production:0,actionable:0,candidates:0,
   inspected:0,dispatchAccepted:0,wouldDispatch:0,
   staleConflictCleared:0,wouldClearStaleConflict:0,
-  manualConflictHandoffs:0,wouldManualConflictHandoffs:0,dependentPrsLinked:0,
+  manualConflictHandoffs:0,wouldManualConflictHandoffs:0,
+  verifiedManualConflictReroutes:0,verifiedSourceConflictReroutes:0,dependentPrsLinked:0,
   conflictQueueReleased:0,unconfirmedHandoffs:0,
+  staleMachineManualReleased:0,wouldReleaseStaleMachineManual:0,
   manualSourceEscalations:0,wouldManualSourceEscalations:0,
   specialistReclassified:0,wouldSpecialistReclassify:0,
   policyReclassified:0,wouldPolicyReclassify:0,
   definitiveDispatchRejections:0,repairDispatchAccepted:0,
+  dispatchReceiptsConfirmed:0,dispatchReceiptsUnverified:0,
   actionableByLane:{repair:0,legacy:0,ci:0,conflict:0},
   legacyDispatchAccepted:0,
   capacityReason:null,blocked:{},legacyCiRecovery:null,
@@ -291,7 +447,7 @@ async function run({github,core,context,now=Date.now(),dryRun=false,capacityFn=s
   ciWakeEscalated:0,ciWakePending:0,
   apiRequests:0,apiRemaining:null,cronState:'NOT_PROBED',
   eventFocused:focusPrNumber!==null,
-  inventoryScope:focusPrNumber!==null?'EVENT_SINGLE_PR':
+  inventoryScope:manualTarget!==null?'OWNER_PM_EXACT_PR':focusPrNumber!==null?'EVENT_SINGLE_PR':
    inventorySnapshot!==null?'WATCHDOG_SHARED_SNAPSHOT':'ALL_OPEN_PRS',reason:null};
  // An accepted dispatch is NOT execution: only a signed real-runner
  // receipt contributes to the separate confirmation count.
@@ -312,6 +468,18 @@ async function run({github,core,context,now=Date.now(),dryRun=false,capacityFn=s
    .addHeading('HH Control Tower 2.0 — queue dispatch')
    .addCodeBlock(JSON.stringify(summary,null,2)).write();return summary;};
  if(!trustedContext(context)){summary.reason='UNTRUSTED_EVENT';return finish();}
+ // Green Core is only a global capacity signal; it must never provide
+ // source-specific evidence or act as a signed owner command.
+ if(trustedCoreSlotWake(context)&&(focusPrNumber!==null||focusPrSnapshot!==null||
+    inventorySnapshot!==null||watchdogEvidence!==null||manualTarget!==null||ownerProof!==null)){
+  summary.reason='CORE_SUCCESS_REFILL_MUST_USE_LIVE_QUEUE';return finish();
+ }
+ if(manualTarget!==null&&!validOwnerRepairTarget(context,manualTarget,ownerProof)){
+  summary.reason='UNTRUSTED_OWNER_TARGET';return finish();
+ }
+ if(manualTarget!==null&&(focusPrNumber!==null||inventorySnapshot!==null)){
+  summary.reason='OWNER_TARGET_CONFLICTING_SOURCE';return finish();
+ }
  const conflictEvent=context.eventName==='pull_request_target';
  if(conflictEvent&&(focusPrNumber===null||!focusPrSnapshot)){
   summary.reason='CONFLICT_EVENT_REQUIRES_SNAPSHOT';return finish();
@@ -333,7 +501,19 @@ async function run({github,core,context,now=Date.now(),dryRun=false,capacityFn=s
  };
  let prs=[];
  try{
-  if(inventorySnapshot!==null){
+  if(manualTarget!==null){
+    const res=await limited('pm-owner-pr',()=>github.rest.pulls.get({
+      owner,repo,pull_number:manualTarget.prNumber
+    }));
+    const selected=res?.data;
+    if(!selected||selected.number!==manualTarget.prNumber||
+       selected.head?.sha?.toLowerCase()!==manualTarget.expectedSha.toLowerCase()||
+       !((validPR(selected)&&laneOf(selected)==='repair')||
+         (ownerProof?.source==='OIDC_SIGNED_QUEUE'&&
+          validLegacyPrep(selected)&&laneOf(selected)==='legacy')))
+      throw Error('OWNER_TARGET_NOT_REPAIR_ELIGIBLE');
+    prs=[selected];
+   }else if(inventorySnapshot!==null){
    // Only the in-memory Watchdog runner passes this full-PR snapshot.
    // Untrusted PR events cannot reuse the scheduled inventory.
    if(!['schedule','workflow_dispatch','push'].includes(context.eventName)||
@@ -405,7 +585,8 @@ async function run({github,core,context,now=Date.now(),dryRun=false,capacityFn=s
  // Watchdog verifies the corresponding merge commit's second parent.
  let focusedPR=null;
  if(focusPrNumber!==null){
-  const selected=production.filter(pr=>pr.number===focusPrNumber && validPR(pr));
+  const selected=production.filter(pr=>pr.number===focusPrNumber &&
+   (conflictEvent?validReadOnlyConflict(pr):validPR(pr)));
   if(conflictEvent){
    const event=context.payload?.pull_request;
    if(selected.length!==1||selected[0].head?.sha!==event?.head?.sha||
@@ -417,18 +598,26 @@ async function run({github,core,context,now=Date.now(),dryRun=false,capacityFn=s
    }
   }else{
    const event=context.payload?.workflow_run,associated=event?.pull_requests;
+   const coreEvent=context.eventName==='workflow_run'&&
+      event?.name==='HH PR core release gate'&&
+      event?.status==='completed'&&event?.event==='pull_request'&&
+      ['failure','timed_out','startup_failure'].includes(event?.conclusion)&&
+      event?.repository?.full_name===REPO&&event?.head_repository?.full_name===REPO;
+   const qualityEvent=selected.length===1&&qualityEventMatchesPR(event,selected[0]);
    if(!Number.isSafeInteger(focusPrNumber)||focusPrNumber<1||
-      context.eventName!=='workflow_run'||event?.name!=='HH PR core release gate'||
-      event?.status!=='completed'||event?.event!=='pull_request'||
-      !['failure','timed_out','startup_failure'].includes(event?.conclusion)||
+      context.eventName!=='workflow_run'||(!coreEvent&&!qualityEvent)||
       selected.length!==1||event.head_branch!==selected[0].head?.ref||
-      (Array.isArray(associated)&&associated.length>0&&
-       !associated.some(link=>link.number===focusPrNumber))){
+      (coreEvent&&Array.isArray(associated)&&associated.length>0&&
+       !associated.some(link=>link.number===focusPrNumber&&
+        (!link.head?.sha||link.head.sha===selected[0].head?.sha)))){
     summary.reason='EVENT_FOCUS_UNVERIFIED';return finish();
    }
   }
   focusedPR=selected[0];
   summary.legacyCiRecovery={status:'SKIPPED_FOCUSED_EVENT'};
+ }else if(manualTarget!==null){
+  // Owner-selected Repair must never also run unrelated legacy CI recovery.
+  summary.legacyCiRecovery={status:'SKIPPED_OWNER_TARGET'};
  }else{
   try{
    summary.legacyCiRecovery=await reconcileLegacyCiDenial({
@@ -439,9 +628,11 @@ async function run({github,core,context,now=Date.now(),dryRun=false,capacityFn=s
     reason:'RECOVERY_UNVERIFIED',detail:String(e.message||e).slice(0,120)};
   }
  }
- const candidates=focusedPR
-  ? (laneOf(focusedPR)?[taskFor(focusedPR,priorityFor(focusedPR,now))]:[])
-  : planCandidates(production,now);
+ const candidates=manualTarget!==null
+   ? [taskFor(production[0],priorityFor(production[0],now))]
+   : focusedPR
+     ? (laneOf(focusedPR)?[taskFor(focusedPR,priorityFor(focusedPR,now))]:[])
+     : planCandidates(production,now);
  // Source-write eligibility must remain separate from safe legacy preparation.
  // Legacy preparation is routable but NEVER authorizes source mutation.
  // Report both populations so the monitor does not reject a safe prep task.
@@ -468,25 +659,104 @@ async function run({github,core,context,now=Date.now(),dryRun=false,capacityFn=s
   return finish();
  }
  // Metadata-only handoffs survive runner saturation or unknown inventory.
+ // This trusted GitHub run ID rotates the same three ghost candidate hints
+ // on each event while preserving deterministic same-run readback and quota.
+ const eventRotation=Number.isSafeInteger(context?.runId)&&context.runId>0
+   ? context.runId : null;
  let capacity=null,capacityReason=null;
- try{capacity=await capacityFn(github,owner,repo);}
+ try{capacity=await capacityFn(github,owner,repo,now,eventRotation);}
  catch(e){capacityReason='CAPACITY_UNVERIFIED: '+String(e.message||e).slice(0,120);}
  // A transitional partial inventory must never admit CI. Re-read once so a
  // settled GitHub snapshot can unblock this sweep without waiting for cron.
  // If the recheck fails, retain the conservative partial snapshot.
  if(capacity?.inventoryConfidence==='BOUNDED_PARTIAL'&&candidates.some(t=>t?.lane==='ci')){
-  try{capacity=await capacityFn(github,owner,repo);}
+  try{capacity=await capacityFn(github,owner,repo,now,eventRotation);}
   catch(e){log('CI capacity recheck unavailable: '+String(e.message||e).slice(0,120));}
+ }
+ // Only trusted same-run jobless-409 proof may unlock ONE existing source
+ // Repair or manual legacy preflight; no new runner, CI or hold removal.
+ if(!capacity?.known&&capacity?.reason==='RUN_CAPACITY_SATURATED'&&
+    candidates.some(t=>['repair','legacy'].includes(t?.lane))&&
+    watchdogEvidence?.jobless409?.code==='QUEUED_WITH_ZERO_JOBS_CANCEL_409'){
+  const narrow=await verifiedGhostRepairCapacity(github,owner,repo,
+   watchdogEvidence.jobless409,now);
+  if(narrow.known){capacity=narrow;capacityReason=null;
+   log('GHOST_409_ONE_WORKER_SLOT_VERIFIED');}
+  else log('GHOST_409_HOLD '+narrow.reason);
+ }
+ // A direct event handoff has no same-run cancellation-409 receipt. Reuse
+ // only bounded, READ-ONLY hints from this capacity census; verify again
+ // against live run, uniquely merged PR, source ancestry, all active jobs,
+ // and zero Repair Worker runs. Never retry cancellation or wake Core.
+ if(!capacity?.known&&capacity?.reason==='RUN_CAPACITY_SATURATED'&&
+    capacity.saturatedBy==='QUEUED'&&
+    Array.isArray(capacity.ghostQueueCandidates)&&
+    capacity.ghostQueueCandidates.length>0&&
+    candidates.some(t=>['repair','legacy'].includes(t?.lane))){
+  const narrow=await verifiedStaleMergedRepairCapacity(github,owner,repo,
+    capacity.ghostQueueCandidates,now);
+  if(narrow.known){capacity=narrow;capacityReason=null;
+   log('GHOST_STALE_MERGED_ONE_WORKER_SLOT_VERIFIED run='+narrow.ghostProofRunId);}
+  else log('GHOST_STALE_MERGED_HOLD '+narrow.reason);
  }
  if(quota.state.paused){summary.reason='API_PAUSED_CAPACITY';return finish();}
  if(!capacity?.known)capacityReason||='CAPACITY_UNVERIFIED: '+(capacity?.reason||'unknown');
  summary.capacityReason=capacityReason;
- if(capacity?.known)summary.capacity={activeRuns:capacity.activeRuns,queuedRuns:capacity.queuedRuns,
+ if(capacity?.known)summary.capacity={known:true,activeRuns:capacity.activeRuns,queuedRuns:capacity.queuedRuns,
   runningJobs:capacity.runningJobs,queuedJobs:capacity.queuedJobs,
+  coreQueuedRuns:capacity.coreQueuedRuns??null,
+  coreQueuedJobs:capacity.coreQueuedJobs??null,
   inventoryConfidence:capacity.inventoryConfidence||'VERIFIED',
-  unknownActiveRuns:capacity.unknownActiveRuns||0,
-  unknownQueuedRuns:capacity.unknownQueuedRuns||0,
+  unknownActiveRuns:capacity.unknownActiveRuns??null,
+  unknownQueuedRuns:capacity.unknownQueuedRuns??null,
+  verifiedTerminalOverhangRuns:capacity.verifiedTerminalOverhangRuns??null,
   conservativeJobPressure:capacity.conservativeJobPressure??null};
+ else if(capacity?.reason==='RUN_CAPACITY_SATURATED'){
+  // Preserve exact GitHub counts for the current Monitor snapshot. An
+  // over-100 count is a blocked queue, not an invalid API or worker success.
+  summary.capacity={known:false,activeRuns:capacity.activeRuns??null,
+   queuedRuns:capacity.queuedRuns??null,
+   inventoryConfidence:capacity.inventoryConfidence||'SATURATED_UNVERIFIED',
+   saturatedBy:capacity.saturatedBy||'CAPACITY_LIMIT',
+   safeToDispatch:false};
+ }
+ // A terminally handled or DIRTY legacy candidate must not strand the
+ // entire UTC-hour window. Inspect up to four OTHER existing PRs without
+ // creating any extra runner quota or changing labels/HEAD.
+ const ordered=[...candidates];
+ const candidateIds=new Set(ordered.map(t=>t?.pr_number).filter(Number.isSafeInteger));
+ const fallbackPool=manualTarget===null&&focusPrNumber===null?
+  production.filter(pr=>validLegacyPrep(pr)&&laneOf(pr)==='legacy')
+   .sort((a,b)=>{
+    // A historical conflict hint is more likely already handed off. Prefer
+    // safely readable non-hinted legacy PRs without inferring mergeability.
+    const hint=x=>(x.labels||[]).some(l=>l.name==='hh:conflict-repair-needed')?1:0;
+    const av=hint(a),bv=hint(b);
+    return av-bv||
+     (priorityFor(a,now).mergeRank||10)-(priorityFor(b,now).mergeRank||10)||
+     a.number-b.number;
+   }):[];
+ const fallbackStart=legacyFallbackStart(fallbackPool.length,now);
+ let fallbackCursor=0,fallbacksAdded=0,legacyDispatchAttempted=false;
+ let hourlyLegacyProof=null;
+ const queueLegacyFallback=()=>{
+  if(fallbacksAdded>=MAX_LEGACY_BACKUPS||legacyDispatchAttempted||
+     summary.legacyDispatchAccepted>0||quota.state.paused)return false;
+  while(fallbackCursor<fallbackPool.length){
+   const pr=fallbackPool[(fallbackStart+fallbackCursor++)%fallbackPool.length];
+   if(candidateIds.has(pr.number))continue;
+   const task=taskFor(pr,priorityFor(pr,now));
+   if(!task||task.lane!=='legacy')continue;
+   candidateIds.add(pr.number);
+   ordered.push(task);
+   summary.candidates=ordered.length;
+   fallbacksAdded++;
+   log('LEGACY_TERMINAL_FALLBACK_QUEUED #'+pr.number+
+    ' HEAD='+pr.head.sha.slice(0,12));
+   return true;
+  }
+  return false;
+ };
  // Both types of addressed Worker are per PR. Project the next queued run
  // immediately because the global Actions capacity snapshot is delayed.
  const occupyWorkerSlot=worker=>{
@@ -497,22 +767,24 @@ async function run({github,core,context,now=Date.now(),dryRun=false,capacityFn=s
   }
  };
  // Preserve the source/CI-first plan. Conflict receipts are not code writes.
- const ordered=candidates;
- for(const task of ordered){
+ for(let task of ordered){
   if(summary.dispatchAccepted>=MAX_DISPATCH||quota.state.paused)break;
-  if(task?.lane==='legacy'&&summary.legacyDispatchAccepted>=1)continue;
+  if(task?.lane==='legacy'&&
+     (summary.legacyDispatchAccepted>=1||legacyDispatchAttempted))continue;
   currentTask=task;
   if(!task){blocked('UNCLASSIFIED');continue;}
   summary.inspected++;
-  if(conflictEvent&&task.lane!=='conflict'){
+  // Legacy is allowed only for a read-only fresh PR proof here.
+  // After that proof, a conflict event MUST be in the real conflict lane.
+  if(conflictEvent&&task.lane!=='conflict'&&task.lane!=='legacy'){
    blocked('CONFLICT_EVENT_LANE_MISMATCH');continue;
   }
-  const worker=WORKFLOWS[task.lane];
+  let worker=WORKFLOWS[task.lane];
   // A child based on this branch must not strand its parent. The trusted
   // executor receives this link, but never mutates or retargets the child.
   let children=prs,heads=prs;
-  if(focusPrNumber!==null){
-   // A single PR cannot prove whether its source branch is shared or
+  if(focusPrNumber!==null||manualTarget!==null){
+    // A single PR cannot prove whether its source branch is shared or
    // children depend on it: scoped reads preserve the existing safety gates.
    try{
     const byBase=await limited('event-children-by-base',()=>github.rest.pulls.list({
@@ -541,26 +813,143 @@ async function run({github,core,context,now=Date.now(),dryRun=false,capacityFn=s
   let fresh;
   try{fresh=(await limited('live-pr',()=>github.rest.pulls.get({owner,repo,pull_number:task.pr_number}))).data;}
   catch(err){blocked('LIVE_PR_UNAVAILABLE');log('PR #'+task.pr_number+' unavailable '+err.message);continue;}
+  // A list snapshot may omit mergeability: a dual-labelled DIRTY PR then
+  // looks like a source repair. Only a fresh exact-HEAD and owner-scoped
+  // read can upgrade source OR legacy into an owner-only conflict handoff.
+  // This route never grants a source-write worker or merge permission.
+  const wasLegacy=task.lane==='legacy',wasSource=task.lane==='repair';
+  const verifiedDirtyConflict=(wasLegacy||wasSource)&&
+   fresh?.head?.sha===task.head_sha&&fresh.head?.ref===task.head_ref&&
+   fresh.base?.ref===PROD&&
+   (wasLegacy?validLegacyPrep(fresh):validPR(fresh))&&
+   fresh.mergeable===false&&fresh.mergeable_state==='dirty'&&
+   (fresh.labels||[]).some(label=>label.name==='hh:conflict-repair-needed')&&
+   laneOf(fresh)==='conflict';
+  if(verifiedDirtyConflict){
+   // The chosen legacy candidate is a real DIRTY owner handoff, not the
+   // hourly read-only candidate. Continue to another independent PR.
+   if(wasLegacy&&!task.manual_conflict_probe)queueLegacyFallback();
+   const converted=taskFor(fresh,priorityFor(fresh,now));
+   if(converted?.lane!=='conflict'||converted.head_sha!==task.head_sha){
+    blocked('DIRTY_CONFLICT_TASK_UNVERIFIED');continue;
+   }
+   task=converted;currentTask=task;worker=WORKFLOWS.conflict;
+   if(wasLegacy)summary.verifiedManualConflictReroutes++;
+   else summary.verifiedSourceConflictReroutes++;
+   log((wasLegacy?'VERIFIED_MANUAL':'VERIFIED_SOURCE')+
+    '_DIRTY_CONFLICT_REROUTE #'+task.pr_number+' '+task.head_sha.slice(0,12));
+  }
+  if(task.manual_conflict_probe&&!verifiedDirtyConflict){
+   // A manual probe never authorizes source repair, only DIRTY owner handoff.
+   blocked('MANUAL_CONFLICT_PROBE_NOT_DIRTY');continue;
+  }
   if(!fresh||fresh.head?.sha!==task.head_sha||fresh.base?.ref!==PROD||
-     !(task.lane==='legacy'?validLegacyPrep(fresh):validPR(fresh))||
+     !(task.lane==='conflict'?validReadOnlyConflict(fresh):
+       wasLegacy?validLegacyPrep(fresh):validPR(fresh))||
       laneOf(fresh)!==task.lane){blocked('STALE_SHA_OR_STATE');continue;}
+  if(conflictEvent&&task.lane!=='conflict'){
+   blocked('CONFLICT_EVENT_LANE_MISMATCH');continue;
+  }
   let comments;
   try{
    comments=await readCompleteIssueComments(github,owner,repo,task.pr_number,limited);
    if(!comments){blocked('OWNER_HISTORY_INCOMPLETE');continue;}
   }catch(err){blocked('OWNER_HISTORY_UNAVAILABLE');continue;}
+  const repairBudget=task.lane==='repair'?
+   sourceRepairBudget(comments,{prNumber:task.pr_number}):null;
+  if(repairBudget&&repairBudget.status!=='ELIGIBLE'){
+   if(repairBudget.status!=='EXHAUSTED'){
+    blocked(repairBudget.status);continue;
+   }
+   blocked('AUTONOMOUS_SOURCE_PATCH_LIMIT_REACHED');
+   const marker='<!-- HH_AUTONOMOUS_SOURCE_BUDGET_V1 pr='+task.pr_number+
+    ' head='+task.head_sha+' -->';
+   if(comments.some(c=>trustedControlComment(c)&&String(c.body||'').includes(marker))){
+    blocked('AUTONOMOUS_SOURCE_PATCH_LIMIT_ALREADY_RECORDED');continue;
+   }
+   if(dryRun){summary.wouldManualSourceEscalations++;continue;}
+   try{
+    const exact=(await limited('source-budget-exact-head',()=>
+     github.rest.pulls.get({owner,repo,pull_number:task.pr_number}))).data;
+    if(!validPR(exact)||exact.head?.sha!==task.head_sha||
+       laneOf(exact)!=='repair'){
+     blocked('SOURCE_BUDGET_HEAD_MOVED');continue;
+    }
+    await limited('source-budget-owner-receipt',()=>github.rest.issues.createComment({
+     owner,repo,issue_number:task.pr_number,
+     body:marker+'\nThe protected automatic Repair Worker has already published '+
+      repairBudget.count+' distinct source commits. The current PR HEAD '+
+      task.head_sha+' still needs review. Automatic repair limit reached: '+
+      'no fourth model call, code write, paid fallback, or CI bypass authorized.'
+    }));
+    const after=(await limited('source-budget-after-comment',()=>
+     github.rest.pulls.get({owner,repo,pull_number:task.pr_number}))).data;
+    if(!validPR(after)||after.head?.sha!==task.head_sha){
+     blocked('SOURCE_BUDGET_FINAL_HEAD_MOVED');continue;
+    }
+    await limited('source-budget-owner-hold',()=>github.rest.issues.addLabels({
+     owner,repo,issue_number:task.pr_number,labels:['hh:repair-manual']
+    }));
+    const held=(await limited('source-budget-held-head',()=>
+     github.rest.pulls.get({owner,repo,pull_number:task.pr_number}))).data;
+    if(held?.head?.sha===task.head_sha&&held.labels?.some(l=>l.name==='hh:repair-manual')){
+     try{await limited('source-budget-retire-hint',()=>
+      github.rest.issues.removeLabel({owner,repo,issue_number:task.pr_number,
+       name:'hh:repair-needed'}));}
+     catch(err){if(err?.status!==404)throw err;}
+    }
+    summary.manualSourceEscalations++;
+    log('AUTONOMOUS_SOURCE_PATCH_LIMIT #'+task.pr_number+
+     ' count='+repairBudget.count+' HEAD='+task.head_sha.slice(0,12));
+   }catch(error){
+    blocked('SOURCE_BUDGET_ESCALATION_UNAVAILABLE');
+    log('Source repair budget escalation #'+task.pr_number+': '+error.message);
+   }
+   continue;
+  }
+  // This one-shot recovery is available only to a NEW OIDC-authenticated
+  // owner request and an exact-HEAD, Actions-bot-signed model truncation.
+  // A public issue comment or a machine-only Watchdog scan cannot grant it.
+  const ownerModelRetry=manualTarget!==null&&task.lane==='legacy'&&
+    ownerProof?.source==='OIDC_SIGNED_QUEUE'&&
+    eligibleMachineTruncation(fresh,comments);
+  if(manualTarget!==null&&task.lane==='legacy'&&!ownerModelRetry){
+   blocked('OWNER_MANUAL_RETRY_PROOF_MISSING');continue;
+  }
   if(task.lane==='ci'){
    const sample=signedCiWakeTiming(task,comments,now);
    if(sample)summary.ciWakeTelemetry.push(sample);
   }
   const realRunner=verifiedRunnerReceipt(comments,task);
-  if(realRunner){
+  // Historical execution receipts remain meaningful task history, but must
+  // not inflate the current dashboard's recently started Worker count.
+  if(realRunner&&recentlyStartedRunner(realRunner,now)){
    summary.runnerStartedConfirmed++;
    summary.runnerEvidence.push({pr_number:task.pr_number,task_key:task.task_key,
     run_id:realRunner.runner.run_id,job_id:realRunner.runner.job_id,
     runner_id:realRunner.runner.runner_id});
   }
   const status=reservationStatus(task,comments,now);
+  // Release only an obsolete BOT-issued MANUAL marker from an older HEAD,
+  // after independently verified success of the CURRENT source Core job and
+  // a signed exact-run BASE_ADVANCED-only merge-gate failure. This step can
+  // mutate labels only: never starts Core, AI, writes source or merges.
+  if(task.lane==='legacy'&&status==='FREE'){
+   const recovery=await recoverStaleMachineManual({
+    github,owner,repo,pr:fresh,comments,now,dryRun,limited
+   });
+   if(recovery.status==='RELEASED'){
+    summary.staleMachineManualReleased++;
+    log('STALE_MACHINE_MANUAL_RELEASED #'+task.pr_number+
+      ' old='+recovery.old_head.slice(0,12)+
+      ' current='+task.head_sha.slice(0,12));
+    continue;
+   }
+   if(recovery.status==='WOULD_RELEASE'){
+    summary.wouldReleaseStaleMachineManual++;
+    continue;
+   }
+  }
   if(task.lane==='ci'&&fresh.labels?.some(l=>l.name==='hh:ci-wake-unverified')){
    // Signed "wake undelivered" describes the former attempt, not necessarily
    // the current PR HEAD. Only a genuine, completed exact-HEAD Core runner
@@ -608,6 +997,10 @@ async function run({github,core,context,now=Date.now(),dryRun=false,capacityFn=s
     continue;
    }
    blocked(status);
+   // Skip an exact-HEAD terminally processed legacy PR, not the next free
+   // independent backlog candidate. Never follow active/uncertain leases.
+   if(wasLegacy&&!task.manual_conflict_probe&&status==='ALREADY_HANDLED')
+    queueLegacyFallback();
    // A reserved/claimed HEAD with no terminal result must not be reported
    // as repaired. After a bounded grace, verify the worker is no longer
    // active and append one diagnostic receipt rather than redispatching
@@ -729,9 +1122,11 @@ async function run({github,core,context,now=Date.now(),dryRun=false,capacityFn=s
         before.head?.repo?.full_name!==REPO||before.base?.ref!==PROD){
       blocked('CONFLICT_RELEASE_RECHECK_CHANGED');return false;
      }
-     await limited('conflict-manual-owner-label',()=>github.rest.issues.addLabels({
-      owner,repo,issue_number:task.pr_number,labels:['hh:repair-manual']
-     }));
+     if(!before.labels?.some(l=>l.name==='hh:repair-manual')){
+      await limited('conflict-manual-owner-label',()=>github.rest.issues.addLabels({
+       owner,repo,issue_number:task.pr_number,labels:['hh:repair-manual']
+      }));
+     }
      // Revalidate after the label mutation; do not delete newer-HEAD work.
      const after=(await limited('conflict-release-postcheck',()=>
       github.rest.pulls.get({owner,repo,pull_number:task.pr_number}))).data;
@@ -789,11 +1184,10 @@ async function run({github,core,context,now=Date.now(),dryRun=false,capacityFn=s
    }
    continue;
   }
-  // Capacity is a source-writing gate, not a metadata-only conflict handoff
-  // gate. The manual owner queue must progress during runner saturation.
-  if(!capacity?.known){blocked('CAPACITY_UNVERIFIED');continue;}
-  const permission=admission(task.lane,capacity);
-  if(permission!=='ADMIT'){blocked(permission);continue;}
+  // Metadata-only source-hint classification is safe even if all GitHub
+  // runners are unavailable. Inspect exact-HEAD bot-signed Core proof and
+  // product/aggregate checks BEFORE the worker capacity admission gate.
+  // Only actual worker dispatches reserve runner/queue capacity.
   // Source must have an exact-HEAD trusted Watchdog diagnosis; labels alone
   // are stale hints and must not give privileged source write permission.
   if(task.lane==='repair'&&(!hasVerifiedSourceHandoff(comments,task.head_sha)||
@@ -849,15 +1243,58 @@ async function run({github,core,context,now=Date.now(),dryRun=false,capacityFn=s
    }
    continue;
   }
+  // Capacity is a source-writing gate, not a metadata-only conflict handoff
+  // gate. The manual owner queue must progress during runner saturation.
+  if(!capacity?.known){blocked('CAPACITY_UNVERIFIED');continue;}
+  const permission=admission(task.lane,capacity);
+  if(permission!=='ADMIT'){blocked(permission);continue;}
+  if([GHOST_REPAIR_MODE,STALE_MERGED_REPAIR_MODE]
+      .includes(capacity?.inventoryConfidence)&&summary.dispatchAccepted>=1){
+   blocked('GHOST_ONLY_ONE_WORKER_PER_SWEEP');continue;
+  }
   if(task.lane==='repair'){
+   // GitHub temporarily reports mergeable:null while it calculates the
+   // current merge state. Never discard a proven P1 Core error solely because
+   // the initial API response was inconclusive; perform ONE bounded readback.
+   // Authorization still requires the same exact PR, HEAD, base, safe lane
+   // and independently verified non-conflicting mergeability.
+   if(repairMode(fresh)!=='lint'&&
+      (fresh.mergeable==null||fresh.mergeable_state==='unknown')){
+    try{
+     const rechecked=(await limited('source-mergeability-recheck',()=>
+      github.rest.pulls.get({owner,repo,pull_number:task.pr_number}))).data;
+     if(rechecked?.number===task.pr_number&&
+        rechecked.state==='open'&&rechecked.head?.sha===task.head_sha&&
+        rechecked.head?.ref===task.head_ref&&
+        rechecked.base?.ref===PROD&&
+        rechecked.base?.sha===fresh.base?.sha&&
+        rechecked.head?.repo?.full_name===REPO&&
+        validPR(rechecked)&&laneOf(rechecked)==='repair'&&
+        repairMode(rechecked)==='lint'){
+      fresh=rechecked;
+      log('SOURCE_MERGEABILITY_RECHECK_VERIFIED #'+task.pr_number+
+        ' HEAD='+task.head_sha.slice(0,12));
+     }
+    }catch(error){
+     log('SOURCE_MERGEABILITY_RECHECK_UNAVAILABLE #'+task.pr_number);
+    }
+   }
    if(repairMode(fresh)!=='lint'){blocked('SOURCE_MERGEABILITY_UNVERIFIED');continue;}
    let files;
    try{files=(await limited('repair-files',()=>github.rest.pulls.listFiles({
     owner,repo,pull_number:task.pr_number,per_page:100,page:1}))).data;}
    catch(e){blocked('SOURCE_FILES_UNAVAILABLE');continue;}
+   // Do not let the eight-path worker shortlist hide any later sensitive
+   // path, configuration change or colocated test from the pre-dispatch gate.
+   const inventory=assessCompleteFreeRepairScope(files);
    const safe=safeFiles(files);
-   if(!safe||!safe.length){
-    blocked('SOURCE_SCOPE_NOT_ACTIONABLE');
+   const freeScopeSafe=inventory.allowed&&Array.isArray(safe)&&
+     safe.length===inventory.files.length&&
+     safe.every(safeFreeSourcePath)&&
+     safe.every((path,i)=>path===inventory.files[i]);
+   if(!freeScopeSafe){
+    const scopeReason=inventory.allowed?'SOURCE_SCOPE_UNSAFE_FOR_FREE_AI':inventory.reason;
+    blocked(scopeReason);
     // Verified source CI can affect files outside the source-writing sandbox.
     // Escalate once to the PR owner instead of repeatedly re-enqueueing an
     // unauthorized code-write attempt. NEVER auto-publish these files.
@@ -882,10 +1319,11 @@ async function run({github,core,context,now=Date.now(),dryRun=false,capacityFn=s
      await limited('scope-owner-terminal-receipt',()=>github.rest.issues.createComment({
       owner,repo,issue_number:task.pr_number,
       body:marker+'\n@'+ownerPr.user.login+
-       ' — Core failed at this exact HEAD, but no file is within the permitted '+
-       'automatic source-repair scope. Authorized human/Code Repair review needed. '+
+       ' — Core failed at this exact HEAD, but the changed source scope is '+
+       'unsupported or sensitive for the existing free automatic repair. '+
+       'Authorized human/Code Repair review is required. '+
        'No source write or required CI bypass occurred.\n'+commentBody({
-        ...task,state:'MANUAL',reason_code:'SOURCE_SCOPE_NOT_ACTIONABLE',
+        ...task,state:'MANUAL',reason_code:scopeReason,
         source_published:false,owner_run_id:String(context.runId||'unknown'),
         created_at:new Date(now).toISOString()
        })
@@ -920,6 +1358,27 @@ async function run({github,core,context,now=Date.now(),dryRun=false,capacityFn=s
     continue;
    }
   }
+  // Respect one existing cloud preflight opportunity per UTC hour across
+  // multiple Watchdog sweeps. An HTTP dispatch may be accepted before a
+  // runner starts; even a prior failed/completed worker reserves this hour.
+  // This is deliberately more conservative than an extra paid CI wave.
+  if(task.lane==='legacy'&&!dryRun){
+   if(hourlyLegacyProof===null){
+    try{
+     const response=await limited('legacy-hourly-worker-history',()=>
+      github.rest.actions.listWorkflowRuns({owner,repo,
+       workflow_id:WORKER_PATH.legacy,event:'workflow_dispatch',
+       per_page:MAX_LEGACY_HOURLY_HISTORY,page:1}));
+     hourlyLegacyProof=legacyHourlyWorkerSlot(response?.data,now);
+    }catch(error){hourlyLegacyProof='HISTORY_UNVERIFIED';}
+   }
+   if(hourlyLegacyProof!=='FREE'){
+    blocked(hourlyLegacyProof==='HOURLY_SLOT_USED'?
+     'LEGACY_HOURLY_WORKER_ALREADY_DISPATCHED':
+     'LEGACY_HOURLY_HISTORY_UNVERIFIED');
+    continue;
+   }
+  }
   // Global busy/cooldown history belongs to OTHER PRs. Only signed exact-HEAD
   // reservation history and per-PR workflow concurrency authorize execution.
   if(dryRun){summary.wouldDispatch++;summary.workerRuns.push({task_key:task.task_key,
@@ -928,25 +1387,66 @@ async function run({github,core,context,now=Date.now(),dryRun=false,capacityFn=s
   // The trusted single writer reserves the exact task before dispatch.
   // On interrupted dispatch this reservation fails closed pending a human
   // inspection of worker history: never duplicate a possible source write.
-  const claim=reservation(task,now,context.runId||'unspecified');
+  const errorTaskId=task.lane==='repair'?
+    latestErrorTaskId(comments,task.pr_number,task.head_sha):null;
+  const claim={...reservation(task,now,context.runId||'unspecified'),
+    ...(ownerModelRetry?{
+      owner_retry_kind:'TRUNCATED_FREE_MODEL',
+      owner_retry_source:'OIDC_SIGNED_QUEUE',
+      owner_retry_request_id:ownerProof.requestId}:{}),
+    assigned_executor_id:task.lane==='ci'?CI_EXECUTOR:REPAIR_EXECUTOR,
+    executor_kind:'github_actions',assignment_status:'SELECTED_RESERVED_NOT_STARTED',
+    ...(task.lane==='repair'?{autonomous_source_patch_attempt:repairBudget.nextAttempt,
+      autonomous_source_patch_max:3}:{}),
+    ...(errorTaskId?{error_task_id:errorTaskId}:{})};
+  const reservedBody=commentBody(claim);
+  let reservationCommentId=null;
   try{
-   await limited('reserve-task',()=>github.rest.issues.createComment({
-    owner,repo,issue_number:task.pr_number,body:commentBody(claim)}));
+   const stored=await limited('reserve-task',()=>github.rest.issues.createComment({
+    owner,repo,issue_number:task.pr_number,body:reservedBody}));
+   reservationCommentId=stored?.data?.id||null;
   }catch(err){blocked('RESERVATION_FAILED');log('Reserve #'+task.pr_number+' '+err.message);continue;}
   const inputs={pr_number:String(task.pr_number),expected_sha:task.head_sha,
     task_key:task.task_key,reservation_run_id:String(context.runId||''),
     dry_run:'false'};
   try{
-   await limited('dispatch-worker',()=>github.rest.actions.createWorkflowDispatch({
+   // Even an ambiguous provider response counts as the single attempt
+   // in this sweep. The next sweep rechecks authenticated run history.
+   if(task.lane==='legacy')legacyDispatchAttempted=true;
+   const delivered=await limited('dispatch-worker',()=>github.rest.actions.createWorkflowDispatch({
     owner,repo,workflow_id:WORKER_PATH[task.lane],ref:DEFAULT,inputs}));
+   // A successful HTTP 204 proves GitHub accepted the dispatch request;
+   // it does not prove a worker run exists or that it claimed this HEAD.
+   if(delivered?.status!==204)throw Error('DISPATCH_HTTP_204_UNVERIFIED');
    summary.dispatchAccepted++;
    if(task.lane==='repair')summary.repairDispatchAccepted++;
    if(task.lane==='legacy')summary.legacyDispatchAccepted++;
-   summary.workerRuns.push({task_key:task.task_key,pr_number:task.pr_number,
-    head_sha:task.head_sha,lane:task.lane,outcome:'DISPATCH_ACCEPTED',
-    sourceCommitConfirmed:false});
+   const workerRun={task_key:task.task_key,pr_number:task.pr_number,
+    head_sha:task.head_sha,lane:task.lane,error_task_id:errorTaskId,
+    executor_id:claim.assigned_executor_id,outcome:'DISPATCH_ACCEPTED',
+    acceptanceReceiptPersisted:false,sourceCommitConfirmed:false};
+   // Patch the SAME reservation comment, keeping its first signed
+   // HH_PR_TASK_V1 JSON and RESERVED state exactly intact. The worker still
+   // requires the original reservation and records CLAIMED independently.
+   try{
+    if(!Number.isSafeInteger(reservationCommentId)||reservationCommentId<1)
+      throw Error('RESERVATION_COMMENT_ID_UNVERIFIED');
+    const ack=dispatchAcceptance(claim,now);
+    const body=reservedBody+'\n'+dispatchAcceptanceBody(ack);
+    const updated=await limited('persist-dispatch-acceptance',()=>github.rest.issues.updateComment({
+      owner,repo,comment_id:reservationCommentId,body}));
+    if(updated?.data?.body!==body)throw Error('DISPATCH_RECEIPT_WRITE_READBACK_UNVERIFIED');
+    workerRun.acceptanceReceiptPersisted=true;
+    summary.dispatchReceiptsConfirmed++;
+   }catch(error){
+    summary.dispatchReceiptsUnverified++;
+    blocked('DISPATCH_ACCEPTANCE_RECEIPT_UNVERIFIED');
+    log('Dispatch accepted but receipt not verified #'+task.pr_number+' '+String(error.message||error).slice(0,120));
+   }
+   summary.workerRuns.push(workerRun);
    occupyWorkerSlot(worker);
-   log('DISPATCH_ACCEPTED '+task.lane+' #'+task.pr_number+' '+task.head_sha.slice(0,12));
+   log('DISPATCH_ACCEPTED '+task.lane+' #'+task.pr_number+' '+task.head_sha.slice(0,12)+
+     ' executor='+claim.assigned_executor_id+' ack='+workerRun.acceptanceReceiptPersisted);
   }catch(err){
    blocked(classify(err)?'DISPATCH_RATE_LIMIT':'DISPATCH_DENIED');log('Dispatch #'+task.pr_number+' '+err.message);
    // Never release an ambiguous reservation. A definite non-accepted HTTP
@@ -1057,6 +1557,6 @@ async function wakeDirectionWatcher({github,core,context,now=Date.now(),dryRun=f
  }
  log();return state;
 }
-module.exports={trustedContext,planCandidates,run,wakeDirectionWatcher,workerBusyOrCooling,
- DIRECTION_IDLE_MS,DIRECTION_WORKFLOW,verifiedSpecialistProductFailure,backlogLabelHints,
+module.exports={trustedContext,validOwnerRepairTarget,planCandidates,legacyHourlyWorkerSlot,legacyFallbackStart,run,wakeDirectionWatcher,workerBusyOrCooling,
+ DIRECTION_IDLE_MS,DIRECTION_WORKFLOW,validReadOnlyConflict,verifiedSpecialistProductFailure,backlogLabelHints,
  signedCiWakeTiming};

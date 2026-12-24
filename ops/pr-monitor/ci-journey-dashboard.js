@@ -1,7 +1,7 @@
 'use strict';
 /* Central persistent Core CI history, no client-side polling or API tokens. */
 (()=>{
- window.__hhCiArchiveActive=true;
+ if(typeof window!=='undefined')window.__hhCiArchiveActive=true;
  const periods=[1,6,24,72];
  const STAGES=[['workflow_wait','Запуск workflow → создание jobs'],
    ['runner_wait','Ожидание runner'],
@@ -14,12 +14,93 @@
  const fmtMin=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0?
    (n<1?Math.round(n*60)+' сек':n<60?Number(n.toFixed(1))+' мин':Number((n/60).toFixed(2))+' ч'):'—';
  const fmtMs=n=>fmtMin(typeof n==='number'?n/60000:null);
+ const archiveConflictNote=coverage=>{
+   const n=coverage?.archive_conflicts;
+   if(!Number.isSafeInteger(n)||n<0)return 'Проверка противоречий архива ещё не подтверждена.';
+   return n>0?'Исключено конфликтующих запусков: '+n+'. Их время неизвестно и не включено в статистику.':'';
+ };
+ const csvStageMinutes=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0?
+   Math.round(value/60000*100)/100:null;
  const el=(tag,cls,value)=>{const v=document.createElement(tag);if(cls)v.className=cls;
     if(value!==undefined)v.textContent=String(value);return v;};
  const link=raw=>typeof raw==='string'&&
    /^https:\/\/github\.com\/andylitvinov-design\/books\/actions\/runs\/\d+(?:\/job\/\d+)?$/.test(raw)?raw:null;
  const commitLink=sha=>typeof sha==='string'&&/^[0-9a-f]{40}$/.test(sha)?
    'https://github.com/andylitvinov-design/books/commit/'+sha:null;
+
+ // Public GitHub fallback for older monitor deployments. Only called when
+ // a human opens ONE PR; no polling, token, source write or new CI workflow.
+ const GH='https://api.github.com/repos/andylitvinov-design/books';
+ const SHA=/^[a-f0-9]{40}$/i;
+ const LABEL_CODES=Object.freeze({
+  'hh:hold':'EXPLICIT_OWNER_HOLD',
+  'hh:blocked':'POLICY_BLOCKED',
+  'hh:worker-claimed':'SOURCE_OWNER_CLAIMED',
+  'hh:repair-manual':'SEMANTIC_SOURCE_REPAIR_PENDING',
+  'hh:conflict-repair-needed':'MERGE_CONFLICT_TRIAGE',
+  'hh:repair-needed':'SAFE_REPAIR_QUEUED'
+ });
+ function parseGithubBlockerContext(pr,events,live){
+   if(!Number.isSafeInteger(pr)||pr<1||pr>999999||!Array.isArray(events)||
+      events.length>100||!live||live.number!==pr||
+      live.base?.ref!=='codex/public-book-library'||
+      live.head?.repo?.full_name!=='andylitvinov-design/books'||
+      !SHA.test(live.head?.sha||'')||!Array.isArray(live.labels))return null;
+   const labels=live.labels.map(x=>x?.name).filter(x=>Object.hasOwn(LABEL_CODES,x));
+   const reason=live.state==='open'&&live.mergeable===false&&
+     live.mergeable_state==='dirty'?'MERGE_CONFLICT_DIRTY_NOW':
+     live.state==='open'&&labels.includes('hh:hold')?'EXPLICIT_OWNER_HOLD':
+     live.state==='open'&&labels.includes('hh:blocked')?'POLICY_BLOCKED':
+     live.state==='open'&&labels.includes('hh:worker-claimed')?'SOURCE_OWNER_CLAIMED':
+     live.state==='open'&&labels.includes('hh:repair-manual')?'SEMANTIC_SOURCE_REPAIR_PENDING':
+     live.state==='open'&&labels.includes('hh:conflict-repair-needed')?'MERGE_CONFLICT_TRIAGE':
+     live.state==='open'&&labels.includes('hh:repair-needed')?'SAFE_REPAIR_QUEUED':
+     live.state==='open'?'OPEN_NO_PROVEN_BLOCKER':'CLOSED_NOT_CURRENTLY_WAITING';
+   const at=value=>{const time=Date.parse(value||'');return Number.isFinite(time)?time:null;};
+   const observed=events.filter(e=>['labeled','unlabeled'].includes(e?.event)&&
+     Object.hasOwn(LABEL_CODES,e?.label?.name)&&at(e.created_at)!==null&&
+     /^[A-Za-z0-9_\[\]-]{1,80}$/.test(e?.actor?.login||'')).map(e=>({
+       at:e.created_at,label:e.label.name,reason_code:LABEL_CODES[e.label.name],
+       transition:e.event,actor:e.actor.login,
+       evidence:'GITHUB_ISSUE_LABEL_EVENT',cause_verified:false
+     })).sort((a,b)=>at(a.at)-at(b.at)).slice(-50);
+   return {schema:'HH_CI_GAP_BLOCKER_CONTEXT_V1',
+     status:events.length===100?'PARTIAL':'VERIFIED',
+     history_complete:events.length<100,pr,current_status:live.state,
+     current_head:live.head.sha,current_reason_code:reason,current_labels:labels,
+     current_is_historical_cause:false,observed_events:observed};
+ }
+ async function readBrowserBlockerContext(pr,fetchImpl=fetch){
+   if(!Number.isSafeInteger(pr)||pr<1||pr>999999)return null;
+   const controller=new AbortController();
+   const timer=setTimeout(()=>controller.abort(),6500);
+   try{
+     const get=async url=>{
+       const response=await fetchImpl(url,{headers:{Accept:'application/vnd.github+json'},
+         cache:'no-store',signal:controller.signal});
+       if(!response.ok)throw Error('GITHUB_BLOCKER_EVIDENCE_NOT_AVAILABLE');
+       return response.json();
+     };
+     const [events,live]=await Promise.all([
+       get(GH+'/issues/'+pr+'/events?per_page=100'),get(GH+'/pulls/'+pr)
+     ]);
+     return parseGithubBlockerContext(pr,events,live);
+   }catch{
+     // Missing public API or exhausted read quota is UNKNOWN, never "no blocker".
+     return null;
+   }finally{clearTimeout(timer);}
+ }
+ function attachBrowserBlockerContext(detail,ctx){
+   if(!ctx||!Array.isArray(detail?.waves)||!Array.isArray(ctx.observed_events))return detail;
+   const at=value=>{const n=Date.parse(value||'');return Number.isFinite(n)?n:null;};
+   return {...detail,blocker_context:ctx,waves:detail.waves.map(w=>{
+     const start=at(w.started_at),end=at(w.ended_at);
+     return {...w,cause_verified:false,
+       observed_blocker_events:start!==null&&end!==null?
+         ctx.observed_events.filter(e=>at(e.at)>=start&&at(e.at)<=end).slice(0,8):[]};
+   })};
+ }
+
  let target,card,body,meta,toolbar,status,exportBtn;
  let current=null,active=24,busy=false,lastKey='',lastAt=0;
  function period(){
@@ -31,7 +112,8 @@
    const strong=card.querySelector('strong'),small=card.querySelector('small');
    const n=data?.summary?.n;
    if(strong)strong.textContent=n>0?'≥ '+fmtMin(data.summary.median_minutes):'—';
-   if(small)small.textContent=n>0?'n='+n+' PR · архив (выборка)':'Нет подтверждённых PR';
+   if(small)small.textContent=(n>0?'n='+n+' PR · архив (выборка)':'Нет подтверждённых PR')+
+     (Number.isSafeInteger(data.coverage?.archive_conflicts)&&data.coverage.archive_conflicts>0?' · есть исключённые конфликты':'');
    card.title='Медиана первой сохранённой Core CI queued → последнего сохранённого Core job completed. Историческое покрытие неполное; 0 и отсутствие данных различаются.';
  }
  function runLink(url,label){
@@ -45,14 +127,37 @@
    try{
      const response=await fetch('/api/ci-journey-summary?hours='+h+'&pr='+pr,
        {headers:{Accept:'application/json'},cache:'default'});
-     const data=await response.json();
+     let data=await response.json();
      if(!response.ok||data.schema!=='HH_CI_WAVE_DETAIL_V1'||data.pr!==pr||
         data.period_hours!==h||!Array.isArray(data.waves)||data.total_waves!==data.waves.length)
        throw Error(data.error||'Список интервалов не подтверждён');
+     // If the deployment's server API predates #4870, read actual public
+     // GitHub evidence only on this user-expanded PR. Do not create a wave.
+     if(data.available&&!data.blocker_context){
+       const ctx=await readBrowserBlockerContext(pr);
+       if(ctx)data=attachBrowserBlockerContext(data,ctx);
+     }
      host.replaceChildren();
+     const conflictNote=archiveConflictNote(data);
+     if(conflictNote)host.append(el('p','hh-ci-archive-note',conflictNote));
      if(!data.available){
        host.append(el('p','hh-ci-archive-note','В выбранном периоде нет подтверждённых интервалов; это не ноль.'));
        return;
+     }
+     const ctx=data.blocker_context;
+     if(ctx?.schema==='HH_CI_GAP_BLOCKER_CONTEXT_V1'&&
+        ['VERIFIED','PARTIAL'].includes(ctx.status)){
+       const meanings={MERGE_CONFLICT_DIRTY_NOW:'Сейчас конфликт с production',
+        SEMANTIC_SOURCE_REPAIR_PENDING:'Ожидает семантического исправления кода',
+        EXPLICIT_OWNER_HOLD:'Явная блокировка владельца',
+        POLICY_BLOCKED:'Блокировка политики безопасности',
+        SOURCE_OWNER_CLAIMED:'Исходники заняты другим исполнителем',
+        MERGE_CONFLICT_TRIAGE:'Ожидает разбора merge-конфликта',
+        SAFE_REPAIR_QUEUED:'Задача ожидает Repair Worker'};
+       host.append(el('p','hh-ci-archive-note',
+         'Текущий статус PR: '+(meanings[ctx.current_reason_code]||ctx.current_reason_code)+
+         '. Это текущее состояние, а не доказанная причина каждой прошлой паузы.'+
+         (!ctx.history_complete?' История событий неполная.':'')));
      }
      if(!data.waves.length){
        host.append(el('p','hh-ci-archive-note','Запуски пересекались по времени либо нет подтверждённых пауз.'));
@@ -72,7 +177,18 @@
        const commit=commitLink(w.next_head);
        if(commit){const a=el('a','',' · Коммит');a.href=commit;a.target='_blank';
          a.rel='noopener noreferrer';links.append(a);}
-       item.append(head,note,links);host.append(item);
+       item.append(head,note,links);
+       if(Array.isArray(w.observed_blocker_events)&&w.observed_blocker_events.length){
+         for(const e of w.observed_blocker_events){
+           if(!e||e.evidence!=='GITHUB_ISSUE_LABEL_EVENT'||e.cause_verified!==false)continue;
+           item.append(el('p','hh-ci-archive-note',
+             'Наблюдаемое событие '+dt(e.at)+': '+
+             (e.transition==='labeled'?'добавлена ':'снята ')+
+             e.label+' · '+e.reason_code+' · '+e.actor+
+             '. Факт из GitHub; не подтверждает причину всей паузы.'));
+         }
+       }
+       host.append(item);
      }
      host.append(el('p','hh-ci-archive-note',
        'Смена SHA доказывает новый исходный код, а не причину задержки.'+
@@ -90,11 +206,13 @@
    for(const [title,value] of [
       ['Замерено CI путей',n+' PR'],['Медиана наблюдений',n?'≥ '+fmtMin(s.median_minutes):'—'],
       ['P90 наблюдений',n?'≥ '+fmtMin(s.p90_minutes):'—'],
-      ['Повторных CI',String(s.repeats)] ]){
+      ['Повторных CI',n?String(s.repeats):'—'] ]){
      const item=el('div','hh-ci-mini');
      item.append(el('span','',title),el('strong','',value));header.append(item);
    }
    body.append(header);
+   const conflictNote=archiveConflictNote(data.coverage);
+   if(conflictNote)body.append(el('p','hh-ci-archive-note',conflictNote));
    const jobless=data.coverage?.jobless_startup_runs;
    if(Number.isSafeInteger(jobless)&&jobless>0)
      body.append(el('p','hh-ci-archive-note',
@@ -160,6 +278,14 @@
            '), без подтверждённого SHA — '+kind.unverified_head+
            '. На смену HEAD приходится '+share+' времени пауз. После неуспешной CI — '+
            head.after_failed_count+' пауз. Смена HEAD доказывает новую версию исходников, но не причину ожидания; это НЕ очередь runner и не доказанное время Repair.'));
+       if(Number.isSafeInteger(head.new_head_after_success_count)&&
+          head.new_head_after_success_count>0){
+         body.append(el('p','hh-ci-archive-note',
+           'Из них смена HEAD после успешной предыдущей Core CI: '+
+           head.new_head_after_success_count+' пауз ('+
+           fmtMs(head.new_head_after_success_ms)+
+           '). Это повод проверить необходимость новой публикации, НЕ доказательство лишнего коммита: Specialist, Guard и другие обязательные проверки могли ещё выполняться либо завершиться ошибкой.'));
+       }
        if(Array.isArray(head.top_delays)&&head.top_delays.length){
          const examples=el('div','hh-ci-archive-list');
          for(const row of head.top_delays){
@@ -232,6 +358,22 @@
          (r.wave_head_evidence?.new_head_count??'—')+' · ошибки: '+r.failures+
          ' · startup без jobs: '+(r.jobless_startup_runs||0)+
          ' · наблюдаемая история CI может не включать старые запуски.'),pr);
+       if(r.failures>0&&r.repeats>0){
+         const drill=el('button','hh-ci-repair-drill','Ожидание агента · Repair · публикация');
+         drill.type='button';
+         drill.disabled=!document.getElementById('hh-pr-audit-form');
+         drill.title=drill.disabled?'История этого PR доступна в разделе «Хронология PR»':
+           'Открыть подтверждённые интервалы исправления для PR #'+r.pr;
+         drill.addEventListener('click',()=>{
+           const form=document.getElementById('hh-pr-audit-form');
+           const field=form?.querySelector('input[type="number"]');
+           if(!form||!field)return;
+           field.value=String(r.pr);
+           form.requestSubmit();
+           form.scrollIntoView({behavior:'smooth',block:'start'});
+         });
+         detail.append(drill);
+       }
        row.append(detail);
        if(index<4)list.append(row);else moreList.append(row);
      }
@@ -270,7 +412,8 @@
        throw Error(data.error||'Ошибка API '+response.status);
      if(h!==period())return;
      render(data);lastKey=key;lastAt=Date.now();
-     status.textContent='Данные обновлены · '+data.summary.n+' PR с наблюдаемыми CI.';
+     status.textContent='Данные обновлены · '+data.summary.n+' PR с наблюдаемыми CI.'+
+       (data.coverage?.archive_conflicts>0?' Исключены конфликтующие записи.':'');
    }catch(e){
      status.textContent='Архив временно недоступен: '+String(e.message||e).slice(0,100)+
        '. Старый срез не заменён нулями.';
@@ -283,7 +426,7 @@
       'first_url','last_url',...STAGES.map(([k])=>k+'_minutes')];
    const lines=[fields.join(','),...current.rows.map(r=>fields.map(k=>{
      const stage=k.endsWith('_minutes')&&k!=='elapsed_minutes';
-     const value=stage?Math.round((r.stages_ms?.[k.slice(0,-8)]||0)/60000*100)/100:r[k];
+     const value=stage?csvStageMinutes(r.stages_ms?.[k.slice(0,-8)]):r[k];
      return '"'+String(value??'').replaceAll('"','""')+'"';
    }).join(','))];
    const url=URL.createObjectURL(new Blob(['\ufeff',lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));
@@ -327,6 +470,12 @@
      '.hh-ci-archive-more>.hh-ci-archive-list{margin-top:8px}';
    document.head.append(style);
    active=period();void load(false);return true;
+ }
+ if(typeof document==='undefined'){
+   if(typeof module!=='undefined'&&module.exports)module.exports={
+     parseGithubBlockerContext,readBrowserBlockerContext,attachBrowserBlockerContext,archiveConflictNote,csvStageMinutes
+   };
+   return;
  }
  if(mount())return;
  const watch=new MutationObserver(()=>{if(mount())watch.disconnect();});

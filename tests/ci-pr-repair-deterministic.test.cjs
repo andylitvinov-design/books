@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {repairTypeOnlyImports,trustedRepairScope}=require('../scripts/ci-pr-repair-deterministic.cjs');
+const {repairTypeOnlyImports,repairDuplicateParameterBinding,trustedRepairScope}=require('../scripts/ci-pr-repair-deterministic.cjs');
 
 test('mixed signed JS/TS scope is accepted without permitting unsafe or duplicate paths',()=>{
  const sha='a'.repeat(40),files=['components/page.jsx','lib/helper.mjs','components/types.tsx'];
@@ -145,4 +145,68 @@ test('oversized source stays untouched while an independent small TS import is s
   assert.match(fs.readFileSync(small,'utf8'),/import \{ type Shape \} from/);
   assert.deepEqual(git('diff','--name-only').split('\n'),['components/small.ts']);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('strict one-line TS2304 may restore only the exact protected source line',()=>{
+ const {exactProtectedBaseTs2304Line:repair}=require('../scripts/ci-pr-repair-deterministic.cjs');
+ const file='components/site-navigation.tsx',symbol='hhRepairCanaryMissingV3';
+ const baseline='before\n    className="site-nav-free-entry"\nafter\n';
+ const source='before\n    className={'+symbol+'}\nafter\n';
+ const col=source.split('\n')[1].indexOf(symbol)+1;
+ const diagnostic=file+'(2,'+col+"): error TS2304: Cannot find name '"+symbol+"'.";
+ const actual=repair({file,source,baseline,diagnostics:diagnostic});
+ assert.equal(actual.changed,true);
+ assert.equal(actual.code,baseline);
+ assert.equal(actual.line,2);
+ for(const changed of [
+  {diagnostics:diagnostic+'\n'+diagnostic},
+  {diagnostics:diagnostic.replace('TS2304','TS2322')},
+  {diagnostics:diagnostic.replace('(2,','(1,')},
+  {diagnostics:diagnostic.replace(','+col+')',',1)')},
+  {source:source.replace('before','other')},
+  {source:source.replace('after','other')},
+  {source:source+source},
+  {baseline:baseline.replace('site-nav-free-entry',symbol)},
+  {file:'app/admin/auth.tsx'},
+  {file:'tests/home.test.ts'},
+  {source:source.slice(0,-1)},
+  {baseline:baseline.slice(0,-1)}
+ ])assert.equal(repair({file,source,baseline,diagnostics:diagnostic,...changed}).changed,false,
+   'invalid compiler proof or nonunique changes must be rejected');
+});
+
+
+test('repairs a parameter/local TS2300 collision without model reasoning or changing prior parameter usage',()=>{
+ const before=[
+  'export function buildPublicVideoDiscoveryItems(locale: string, publishedVideos: string[]) {',
+  ' const feed = buildLibraryFeedItems(locale,publishedVideos);',
+  ' const publishedVideos = buildPublishedVideoIndex([feed]);',
+  ' return [...publishedVideos, ...listApprovedLocalFilmScenes(locale)];',
+  '}',
+  ''
+ ].join('\n');
+ const repair=repairDuplicateParameterBinding(before,'components/library-hub.tsx');
+ assert.equal(repair.changed,true);
+ assert.equal(repair.edits,2);
+ assert.match(repair.code,/buildLibraryFeedItems\(locale,publishedVideos\)/);
+ assert.match(repair.code,/const indexedVideos = buildPublishedVideoIndex/);
+ assert.match(repair.code,/return \[\.\.\.indexedVideos,/);
+ assert.equal(repairDuplicateParameterBinding(repair.code,'components/library-hub.tsx').changed,false);
+});
+test('duplicate repair refuses ambiguous identifiers, nested references, and unrelated code',()=>{
+ const cases=[
+  'function f(items: string[]) { const items = []; console.log(items); return items; }\n',
+  'function f(items: string[]) { const items = []; return items.map(x => x); }\n',
+  'function f(items: string[]) { const items = []; return [...items]; const items = []; }\n',
+  'function f(items: string[]) { const items = []; return [...items]; }\nfunction g(x: number[]) { const x = []; return [...x]; }\n',
+  'export const items = 12;\n',
+ ];
+ for(const source of cases){
+  const result=repairDuplicateParameterBinding(source,'src/sample.tsx');
+  assert.equal(result.changed,false,source);
+  assert.equal(result.code,source);
+ }
+ assert.equal(repairDuplicateParameterBinding(
+  'function f(items: string[]) { const items = []; return [...items]; }',
+  'src/sample.js').changed,false);
 });

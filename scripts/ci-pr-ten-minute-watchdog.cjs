@@ -38,6 +38,34 @@ const {readCompleteIssueComments,externalOwnerLeaseStatus}=require('./ci-pr-task
 const {hasVerifiedSourceHandoff}=require('./ci-pr-repair-worker.cjs');
 const {stageLine}=require('./ci-pr-stage-receipts.cjs');
 const {classifyRedCiError}=require('./ci-pr-red-ci-classifier.cjs');
+const {verifiedSpecialistTerminalEvidence}=require('./ci-pr-hermes-event-bridge.cjs');
+const {makeCoreTask,taskBody,taskStatus,taskLifecycle,reclassificationBody,reclassificationStatus}=require('./ci-pr-error-task.cjs');
+const {VERIFIED_CORE_SOURCE_CONTRACTS}=require('./ci-pr-core-source-contracts.cjs');
+const {isTrustedQualityFailureEvent,qualityEventMatchesPR}=require('./ci-pr-quality-event.cjs');
+
+
+/**
+ * A verified complete inventory is reusable even when only this Watchdog's
+ * deep-inspection API CALL budget was reached. It is not a GitHub rate limit:
+ * the dispatcher runs under its OWN smaller read/lease budget and re-verifies
+ * PR HEAD, worker status and exact-HEAD entitlement before every mutation.
+ * Never recover from an external rate reserve, GraphQL exhaustion, an
+ * incomplete inventory or an untrusted event-scope snapshot.
+ */
+function canShareCompleteWatchdogInventory(report) {
+ if(report?.inventoryComplete!==true||
+    report.inventoryScope!=='ALL_OPEN_PRS'||
+    !Number.isSafeInteger(report.open)||report.open<1||
+    !Number.isSafeInteger(report.production)||report.production<0||
+    report.production>report.open)return false;
+ if(report.apiRateLimited===false)return true;
+ return report.apiRateLimited===true &&
+   report.apiBudgetReason==='LOCAL_REQUEST_BUDGET' &&
+   Number.isSafeInteger(report.apiRequests) &&
+   report.apiRequests>0&&report.apiRequests<=MAX_API_CALLS &&
+   Number.isSafeInteger(report.apiRemaining) &&
+   report.apiRemaining>=2000;
+}
 
 /**
  * One GraphQL read obtains mergeability for all selected PRs instead of one
@@ -76,10 +104,15 @@ function normalizeLiveBatchPR(node, listed) {
 }
 
 function boundedRestFallback(selected) {
-  // Keep two most recently edited PRs and four rotating ones. Without GraphQL
-  // the oldest 180 PRs must still get attention rather than only hot PRs.
+  // Without GraphQL retain two priority/event slots and the independent
+  // audit ring. Preserve one existing safe source-repair QUEUE HINT so an
+  // event wake cannot accidentally omit the selected third-slot repair.
+  // It is only a read; exact-HEAD job, owner and lease proof still gate writes.
   if (selected.length <= MAX_REST_FALLBACK_LOOKUPS) return selected;
-  return [...selected.slice(0,2),...selected.slice(4,8)].slice(0,MAX_REST_FALLBACK_LOOKUPS);
+  const top=selected.slice(0,2);
+  const repair=selected.slice(2).find(pr=>isFreeFor(pr,'repair'))||null;
+  const ring=selected.slice(4).filter(pr=>pr!==repair).slice(0,repair?3:4);
+  return [...top,...(repair?[repair]:[]),...ring].slice(0,MAX_REST_FALLBACK_LOOKUPS);
 }
 
 function selectCandidates(prs,now,rotatedSize=12,urgentSize=4,priorityNumber=null){
@@ -100,7 +133,23 @@ function selectCandidates(prs,now,rotatedSize=12,urgentSize=4,priorityNumber=nul
     top.push(anchor);
     chosen.add(anchor.number);
   }
-  // Rotate fast slots within the highest ten-level operational rank.
+  // A confirmed source-queue LABEL is a high-value inspection hint, not a
+  // write grant. Reserve at most one remaining fast slot and rotate it each
+  // 10-minute tick. Without this, a P5 source fix can wait behind 100+ P1
+  // review-only PRs even when both existing Repair Workers are available.
+  // Manual/held/claimed PRs are excluded; downstream exact-HEAD Core proof,
+  // file safety and owner lease checks stay completely unchanged.
+  const repairQueue=ranked.filter(pr=>!chosen.has(pr.number)&&
+    isFreeFor(pr,'repair')&&pr.base?.ref===PROD&&
+    pr.head?.repo?.full_name==='andylitvinov-design/books'&&
+    /^[0-9a-f]{40}$/i.test(pr.head?.sha||''));
+  if(top.length<urgentSize&&repairQueue.length){
+    const offset=Math.floor(now/(10*MINUTE))%repairQueue.length;
+    const source=repairQueue[offset];
+    top.push(source);
+    chosen.add(source.number);
+  }
+  // Rotate other fast slots within the highest operational rank.
   // The independent audit ring still prevents starvation of other ranks.
   const rank=anchor?priorityFor(anchor,now).mergeRank:null;
   const peers=ranked.filter(pr=>priorityFor(pr,now).mergeRank===rank &&
@@ -186,6 +235,14 @@ function transientFailure(run, jobs, now) {
       /^(checkout|set ?up|install dependencies|download|fetch|restore cache|prepare runner)/i.test(step.name || '')));
 }
 
+function shouldRetryTransientCoreFailure({diagnosis,run,jobs,now,ciRoom,reruns=0}={}){
+  return ciRoom===true&&reruns<MAX_STALE_RUNS&&
+    diagnosis?.category==='INFRASTRUCTURE'&&
+    diagnosis.retry?.allowed===true&&
+    Number.isSafeInteger(diagnosis.retry.max_attempts)&&diagnosis.retry.max_attempts>0&&
+    transientFailure(run,jobs,now);
+}
+
 function classifyCoreFailureJobs(jobs) {
   // No complete job evidence => no source-repair claim or gate diagnosis.
   if (!Array.isArray(jobs) || !jobs.length) return 'UNVERIFIED';
@@ -207,8 +264,9 @@ function classifyCoreFailureJobs(jobs) {
   // Modern Core no longer emits classify-change / hh-core-verified.
   // A successful real source build plus both modern gates proves source success.
   const modernCore=scope===undefined && core===undefined &&
-    byName.has('hh-merge-check') && byName.has('hh-specialist') &&
-    build?.conclusion==='success';
+    byName.has('hh-merge-check') && build?.conclusion==='success' &&
+    (!byName.has('hh-specialist') ||
+     ['success','failure'].includes(byName.get('hh-specialist')?.conclusion));
   const sourceGreen=(scope?.conclusion==='success'||modernCore) &&
     (build?.conclusion==='success' || build?.conclusion==='skipped') &&
     coreVerified;
@@ -323,18 +381,22 @@ function needsFailedCoreCronBackstop(state) {
 // Match the authenticated run to exactly one live same-repo production PR.
 // This lookup does NOT prove a code failure: the normal exact-HEAD Core/job
 // verifier below must still authorize every Repair handoff.
+// A failed Core or allowlisted specialist/browser workflow callback concerns
+// one PR, not the complete 100+ PR inventory. The quality path additionally
+// requires the signed event's sole PR association to match the live exact HEAD.
 async function eventOnlyPR(github,owner,repo,limited,context) {
   const run=context?.payload?.workflow_run;
   const full=owner+'/'+repo;
-  if(context?.eventName!=='workflow_run'||run?.name!==CORE_NAME||
-     run?.event!=='pull_request'||run?.status!=='completed'||
-     !['failure','timed_out','startup_failure'].includes(run.conclusion)||
-     run?.repository?.full_name!==full||run?.head_repository?.full_name!==full||
-     !Number.isSafeInteger(run.id)||run.id<1||
-     !/^[a-f0-9]{40}$/i.test(run.head_sha||'')||
-     typeof run.head_branch!=='string'||!run.head_branch||
-     run.head_branch.length>255)return null;
-  const {data}=await limited('failed-core-exact-branch',()=>
+  const coreEvent=context?.eventName==='workflow_run'&&run?.name===CORE_NAME&&
+    run?.path?.split('@')[0]==='.github/workflows/hh-pr-core-release.yml'&&
+    run?.event==='pull_request'&&run?.status==='completed'&&
+    ['failure','timed_out','startup_failure'].includes(run.conclusion)&&
+    run?.repository?.full_name===full&&run?.head_repository?.full_name===full&&
+    Number.isSafeInteger(run.id)&&run.id>0&&/^[a-f0-9]{40}$/i.test(run.head_sha||'')&&
+    typeof run.head_branch==='string'&&run.head_branch.length>0&&run.head_branch.length<=255;
+  const qualityEvent=isTrustedQualityFailureEvent(context);
+  if(!coreEvent&&!qualityEvent)return null;
+  const {data}=await limited('failed-workflow-exact-branch',()=>
     github.rest.pulls.list({owner,repo,state:'open',head:owner+':'+run.head_branch,
       per_page:100}));
   // A shared source branch is ambiguous. Never choose a candidate speculatively.
@@ -343,10 +405,12 @@ async function eventOnlyPR(github,owner,repo,limited,context) {
   if(pr?.state!=='open'||pr.draft||pr.base?.ref!==PROD||
      pr.head?.ref!==run.head_branch||pr.head?.repo?.full_name!==full||
      !/^[a-f0-9]{40}$/i.test(pr.head?.sha||''))return null;
+  if(qualityEvent&&!qualityEventMatchesPR(run,pr))return null;
   // GitHub sometimes returns pull_requests: [] for genuine Core events.
-  // A nonempty association must, however, agree with the selected PR.
-  if(!Array.isArray(run.pull_requests)||
-     (run.pull_requests.length>0&&!run.pull_requests.some(link=>link?.number===pr.number)))
+  // A nonempty Core association must, however, agree with the selected PR.
+  if(coreEvent&&(!Array.isArray(run.pull_requests)||
+     (run.pull_requests.length>0&&!run.pull_requests.some(link=>
+       link?.number===pr.number&&(!link.head?.sha||link.head.sha===pr.head.sha)))))
     return null;
   return [pr];
 }
@@ -441,7 +505,8 @@ async function recordRepairHandoff(github, owner, repo, pr, run, jobs, dryRun, l
     'Source Preflight — syntax and TypeScript before costly Next build',
     'Mobile Dock Core geometry and iPhone keyboard contracts',
     'Exact proposed release production build and TypeScript check',
-    'TypeScript check','TypeScript build'
+    'TypeScript check','TypeScript build',
+    ...VERIFIED_CORE_SOURCE_CONTRACTS
   ]);
   const sourceJob=(jobs || []).find(j=>j.name==='core-lint-types-build'&&
     j.conclusion==='failure');
@@ -488,6 +553,59 @@ async function recordRepairHandoff(github, owner, repo, pr, run, jobs, dryRun, l
   }
   log(`${dryRun ? 'WOULD_QUEUE' : 'QUEUED'} repair handoff (not an AI coding run) for #${pr.number} HEAD ${pr.head.sha.slice(0,12)}`);
   return true;
+}
+
+/** Record a trusted diagnostic task per exact failed Core run/attempt.
+ * Existing PR comments are the durable store, not a new worker/queue.
+ */
+async function recordErrorTask(github,owner,repo,pr,run,diagnosis,root,
+  dryRun,log,limited,now){
+  const task=makeCoreTask({pr,run,classification:diagnosis,root,now});
+  if(dryRun)return 'WOULD_RECORD';
+  const comments=await readCompleteIssueComments(github,owner,repo,pr.number,limited);
+  const status=taskStatus(comments,task);
+  if(status===null)return 'UNVERIFIED_HISTORY';
+  if(status==='ALREADY_RECORDED'){
+    const lifecycle=taskLifecycle(comments,task);
+    log('HH_CI_ERROR_TASK_LIFECYCLE #'+pr.number+' '+lifecycle.state+
+      ' next='+lifecycle.next_action);
+    if(lifecycle.state==='HISTORY_UNVERIFIED')return 'UNVERIFIED_HISTORY';
+    const revision=reclassificationStatus(comments,task);
+    if(revision===null)return 'UNVERIFIED_RECLASSIFICATION_HISTORY';
+    if(revision==='READY'){
+      const current=(await limited('reclassification-head-recheck',()=>
+        github.rest.pulls.get({owner,repo,pull_number:pr.number}))).data;
+      if(current?.state!=='open'||current.draft||current.base?.ref!==PROD||
+         current.head?.sha!==pr.head.sha||current.head?.ref!==pr.head.ref||
+         current.head?.repo?.full_name!==owner+'/'+repo)
+        return 'STALE_OR_UNTRUSTED_HEAD';
+      await limited('signed-reclassification',()=>github.rest.issues.createComment({
+        owner,repo,issue_number:pr.number,body:reclassificationBody(task)}));
+      const checked=await readCompleteIssueComments(github,owner,repo,pr.number,limited);
+      if(reclassificationStatus(checked,task)!=='ALREADY_RECLASSIFIED')
+        return 'RECLASSIFICATION_READBACK_UNVERIFIED';
+      log('HH_CI_ERROR_TASK_RECLASSIFIED #'+pr.number+' '+task.task_id+
+        ' category='+task.category);
+      return 'RECLASSIFIED';
+    }
+    return 'ALREADY_RECORDED';
+  }
+  const current=(await limited('error-task-head-recheck',()=>
+    github.rest.pulls.get({owner,repo,pull_number:pr.number}))).data;
+  if(current?.state!=='open'||current.draft||current.base?.ref!==PROD||
+     current.head?.sha!==pr.head.sha||current.head?.ref!==pr.head.ref||
+     current.head?.repo?.full_name!==owner+'/'+repo)
+    return 'STALE_OR_UNTRUSTED_HEAD';
+  await limited('signed-error-task-receipt',()=>github.rest.issues.createComment({
+    owner,repo,issue_number:pr.number,body:taskBody(task)}));
+  // GitHub accepted the write; prove durable signed readback before claiming
+  // creation or allowing an unchanged-HEAD transient retry.
+  const verified=await readCompleteIssueComments(github,owner,repo,pr.number,limited);
+  if(taskStatus(verified,task)!=='ALREADY_RECORDED')
+    return 'TASK_RECEIPT_READBACK_UNVERIFIED';
+  log('HH_CI_ERROR_TASK_CREATED #'+pr.number+' '+task.task_id+
+    ' category='+task.category+' strategy='+task.strategy_code);
+  return 'CREATED';
 }
 
 function coreRunForCurrentPR(r,pr) {
@@ -688,7 +806,7 @@ async function run({github, repairGithub=null, core, context, dryRun=false, hasM
   }).join(' | ');
   const summary = {open:eventFastPath?null:all.length,
     production:eventFastPath?null:prod.length,
-    inventoryScope:eventFastPath?'VERIFIED_SINGLE_CORE_EVENT_PR':'ALL_OPEN_PRS',
+    inventoryScope:eventFastPath?(context.payload?.workflow_run?.name===CORE_NAME?'VERIFIED_SINGLE_CORE_EVENT_PR':'VERIFIED_SINGLE_QUALITY_EVENT_PR'):'ALL_OPEN_PRS',
     inventoryComplete:true,
     eligibleToInspect:review.length,inspected:0,
     priorityTop,priorityAmbiguous:review.filter(pr=>priorityFor(pr,now).conflicted).length,
@@ -696,6 +814,8 @@ async function run({github, repairGithub=null, core, context, dryRun=false, hasM
       '#'+availableRepair.number+' '+priorityFor(availableRepair,now).tier+
       ' '+priorityFor(availableRepair,now).direction : 'no eligible source repair',
     greenUnarmed:0,mergeCoordinatorDispatched:0,pendingCi:0,coreFailures:0,ciErrorByCategory:{},
+    errorTasksCreated:0,errorTasksExisting:0,errorTasksReclassified:0,errorTasksDeferred:0,errorTasksDryRun:0,
+    errorTaskReceiptVerified:0,errorTaskReceiptUnverified:0,
     releaseGateOnly:0,releaseGateQueued:0,specialistFailures:0,specialistQueued:0,
     specialistPolicyHolds:0,specialistContractFailures:0,specialistEvidenceUnverified:0,
     staleGateReclassified:0,wouldReclassifyStaleGate:0,
@@ -1135,41 +1255,113 @@ async function run({github, repairGithub=null, core, context, dryRun=false, hasM
     // Immediately hand verified source failures to Repair when capacity is idle.
     // A delayed, infrastructure-only retry is still guarded by transientFailure().
     let jobs=null;
-    try {jobs=await listJobs(github,owner,repo,latest.id,limited);} catch(e) {log(`#${pr.number} jobs lookup: ${e.message}`);continue;}
-    if (ciRoom && summary.transientCiReruns < MAX_STALE_RUNS && transientFailure(latest,jobs,now)) {
+    try {jobs=await listJobs(github,owner,repo,latest.id,limited);}
+    catch(e){log('#'+pr.number+' jobs lookup unavailable: '+e.message);jobs=[];}
+    // Every confirmed red Core event is classified before any retry, reroute,
+    // or source-repair decision. Retry requires both the classifier policy and
+    // the existing bounded exact-run timing/attempt gate.
+    const root=classifyCoreFailureJobs(jobs);
+    // A green source job and red modern hh-merge-check is NOT proof of a
+    // source defect. Read at most one authenticated, exact-run gate log through
+    // the existing bounded GitHub API budget. The shared bridge validates
+    // the complete Core job topology and returns only typed markers, never
+    // log bytes, secrets or arbitrary PR-controlled text.
+    let failureMessage='',verifiedSpecialistWorkflows=[];
+    if(['RELEASE_GATE_ONLY','SPECIALIST_FAILED'].includes(root)&&
+       Array.isArray(jobs)&&
+       jobs.some(j=>['hh-merge-check','hh-specialist'].includes(j.name)&&
+         j.conclusion==='failure')&&!budget.exhausted){
+      try{
+        const proof=await verifiedSpecialistTerminalEvidence({
+          github:{request:(route,args)=>limited('exact-core-gate-log',()=>
+            github.request(route,args))},
+          owner,repo,jobData:{total_count:jobs.length,jobs}
+        });
+        if(proof?.kind==='BASE_ADVANCED')
+          failureMessage='BASE_ADVANCED: PR_HEAD_BASE_OR_RELEASE_STATE_CHANGED:PRODUCTION_BASE_CHANGED';
+        else if(proof?.kind==='SPECIALIST_FAILURE')
+          verifiedSpecialistWorkflows=proof.workflows;
+      }catch(error){
+        log('#'+pr.number+' causal gate evidence deferred: '+
+          String(error?.name||'Error').slice(0,60));
+      }
+    }
+    const diagnosis=classifyRedCiError({pr:live,jobs,coreRoot:root,
+      failureMessage,verifiedSpecialistWorkflows});
+    summary.ciErrorByCategory[diagnosis.category]=
+      (summary.ciErrorByCategory[diagnosis.category]||0)+1;
+    const blocker=summary.blockerCases.find(c=>c.pr_number===live.number&&
+      c.root_code==='CORE_REQUIRED_CHECK_FAILED');
+    if(blocker){
+      blocker.ci_error_category=diagnosis.category;
+      blocker.ci_error_ruleset_version=diagnosis.ruleset_version||null;
+      blocker.ci_error_confidence=Number.isFinite(diagnosis.confidence)?diagnosis.confidence:null;
+      blocker.ci_error_reason_code=diagnosis.reason_code||null;
+      blocker.ci_error_evidence_code=diagnosis.evidence_code||null;
+      blocker.ci_error_recommended_status=diagnosis.recommended_status||'UNCLASSIFIED';
+      blocker.ci_error_responsible_role=diagnosis.responsible_role||'ci-diagnostic-triage';
+      blocker.ci_error_next_action=diagnosis.recommended_action||'Preserve evidence and continue bounded diagnostics.';
+      blocker.ci_error_retry_policy=diagnosis.retry||{allowed:false,max_attempts:0};
+      if(diagnosis.failed_job)blocker.failed_job=diagnosis.failed_job;
+      if(diagnosis.failed_step)blocker.failed_step=diagnosis.failed_step;
+    }
+    log('HH_RED_CI_CATEGORY #'+live.number+' '+diagnosis.category+
+      ' root='+root+' HEAD='+live.head.sha.slice(0,12));
+    // Classification is never a no-op: write one versioned owner/strategy
+    // task even when no source-edit privilege or complete jobs are available.
+    let errorTaskDurable=false;
+    if(!budget.exhausted && (dryRun||summary.errorTasksCreated<3)){
+      try {
+        const result=await recordErrorTask(github,owner,repo,live,latest,
+          diagnosis,root,dryRun,log,limited,now);
+        if(result==='CREATED'){summary.errorTasksCreated++;errorTaskDurable=true;}
+        else if(result==='ALREADY_RECORDED'){summary.errorTasksExisting++;errorTaskDurable=true;}
+        else if(result==='RECLASSIFIED'){summary.errorTasksReclassified++;errorTaskDurable=true;}
+        else if(result==='WOULD_RECORD')summary.errorTasksDryRun++;
+        else {summary.errorTasksDeferred++;log('HH_CI_ERROR_TASK_DEFERRED #'+pr.number+' '+result);}
+        if(errorTaskDurable)summary.errorTaskReceiptVerified++;
+        else if(!dryRun)summary.errorTaskReceiptUnverified++;
+      }catch(error){
+        summary.errorTasksDeferred++;
+        log('HH_CI_ERROR_TASK_DEFERRED #'+pr.number+' '+String(error.message||error).slice(0,100));
+      }
+    }else summary.errorTasksDeferred++;
+    if(!jobs.length){summary.coreFailureUnverified++;continue;}
+    if(!dryRun&&!errorTaskDurable){
+      log('HH_CI_ERROR_TASK_BLOCKED_PENDING_SIGNED_RECEIPT #'+pr.number);
+      continue;
+    }
+    if ((dryRun||errorTaskDurable) && shouldRetryTransientCoreFailure({diagnosis,run:latest,jobs,now,ciRoom,
+        reruns:summary.transientCiReruns})) {
       if (!dryRun) {
         try {
           await limited('retry-failed-ci',()=>github.request('POST /repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed-jobs',{owner,repo,run_id:latest.id}));
         } catch(e) { log(`CI retry #${pr.number} failed: ${e.message}`);continue; }
       }
       summary.transientCiReruns++;
-      log(`${dryRun?'WOULD_RERUN':'RERUN'} transient core CI #${pr.number} run=${latest.id} HEAD ${pr.head.sha.slice(0,12)}`);
-    } else if (latest.conclusion === 'failure' && latest.run_attempt >= 1) {
-      const root=classifyCoreFailureJobs(jobs);
-      // Reuse the already fetched trusted exact-HEAD jobs. Diagnostic only:
-      // this category cannot authorize a source write, retry or merge.
-      const diagnosis=classifyRedCiError({pr:live,jobs,coreRoot:root});
-      summary.ciErrorByCategory[diagnosis.category]=
-        (summary.ciErrorByCategory[diagnosis.category]||0)+1;
-      const blocker=summary.blockerCases.find(c=>c.pr_number===live.number&&
-        c.root_code==='CORE_REQUIRED_CHECK_FAILED');
-      if(blocker){
-        blocker.ci_error_category=diagnosis.category;
-        if(diagnosis.failed_job)blocker.failed_job=diagnosis.failed_job;
-        if(diagnosis.failed_step)blocker.failed_step=diagnosis.failed_step;
-      }
-      log('HH_RED_CI_CATEGORY #'+live.number+' '+diagnosis.category+
-        ' root='+root+' HEAD='+live.head.sha.slice(0,12));
-      if(root==='RELEASE_GATE_ONLY') {
+      log(`${dryRun?'WOULD_RERUN':'RERUN'} classified ${diagnosis.category} core CI #${pr.number} run=${latest.id} HEAD ${pr.head.sha.slice(0,12)}`);
+    } else if ((dryRun||errorTaskDurable) && latest.conclusion === 'failure' && latest.run_attempt >= 1) {
+      if(root==='RELEASE_GATE_ONLY'||
+         (root==='SPECIALIST_FAILED'&&diagnosis.category==='BASE_ADVANCED')) {
+        // A signed BASE_ADVANCED proof outranks legacy specialist grouping.
+        // Modern hh-merge-check may embed a genuinely failed Specialist.
+        // Only authenticated exact-job log evidence may select that route.
+        if(diagnosis.reason_code==='VERIFIED_REQUIRED_SPECIALIST_FAILURE'){
+          await routeVerifiedSpecialist(live);
+          log('#'+pr.number+' signed embedded Specialist failure; exact-head specialist triage');
+          continue;
+        }
         summary.releaseGateOnly++;
         // This may be a production BASE_ADVANCED result or failed specialist
         // aggregation; the exact log must determine which. No source claim.
         if(summary.releaseGateQueued < MAX_RELEASE_GATE_LABELS && !budget.exhausted) {
           if(await ensureQueueLabel(github,owner,repo,live,RELEASE_GATE_LABEL,
-            'Core passed; investigate required release gate, base or specialist result',
+            diagnosis.category==='BASE_ADVANCED'?
+              'Signed production BASE_ADVANCED: protected base recovery, not product source repair':
+              'Core passed; investigate required release gate, base or specialist result',
             'fbca04',dryRun,limited,log)) summary.releaseGateQueued++;
         }
-        log('#'+pr.number+' gate-only Core failure; no speculative source repair');
+        log('#'+pr.number+' '+(diagnosis.category==='BASE_ADVANCED'? 'BASE_ADVANCED_RECOVERY_REQUIRED':'GATE_ONLY')+'; no speculative source repair');
       } else if(root==='SPECIALIST_FAILED') {
         await routeVerifiedSpecialist(live);
         log('#'+pr.number+' specialist aggregate failed; independently verified cause decides its queue');
@@ -1303,7 +1495,7 @@ async function run({github, repairGithub=null, core, context, dryRun=false, hasM
   summary.apiRateLimited=budget.exhausted;
   summary.apiRemaining=budget.remaining;
   summary.apiBudgetReason=budget.reason;
-  if(!eventFastPath&&!budget.exhausted&&summary.inventoryComplete&&directHandoffLocal){
+  if(!eventFastPath&&canShareCompleteWatchdogInventory(summary)&&directHandoffLocal){
     // Same-run memory only: no artifact, token, PR body or snapshot in logs.
     // The dispatcher still rechecks live HEAD/owner proof before mutations.
     const shared=all.map(pr=>{
@@ -1334,4 +1526,4 @@ async function run({github, repairGithub=null, core, context, dryRun=false, hasM
   return summary;
 }
 
-module.exports = {eventOnlyPR,classifyIndependentSpecialistChecks,run,selectCandidates,latestByName,gateIsGreen,verifiedRedSpecialist,needsFailedCoreCronBackstop,transientFailure,canRetryCi,canDispatchRepair,classifyMergeState,coreRunForCurrentPR,verifyCoreRunOnExactHead,bootstrapLegacyCore,hasActiveLease,buildLiveBatchQuery,normalizeLiveBatchPR,boundedRestFallback,classifyCoreFailureJobs,latestCompletedFailedGate,recordRepairHandoff,assessCronHealth,canRetireCiHint};
+module.exports = {eventOnlyPR,isTrustedQualityFailureEvent,qualityEventMatchesPR,classifyIndependentSpecialistChecks,run,selectCandidates,latestByName,gateIsGreen,verifiedRedSpecialist,needsFailedCoreCronBackstop,transientFailure,shouldRetryTransientCoreFailure,canRetryCi,canDispatchRepair,classifyMergeState,coreRunForCurrentPR,verifyCoreRunOnExactHead,bootstrapLegacyCore,hasActiveLease,buildLiveBatchQuery,normalizeLiveBatchPR,boundedRestFallback,classifyCoreFailureJobs,latestCompletedFailedGate,recordRepairHandoff,assessCronHealth,canRetireCiHint,canShareCompleteWatchdogInventory};

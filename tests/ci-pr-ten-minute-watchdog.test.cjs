@@ -1,7 +1,8 @@
 'use strict';
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {selectCandidates, gateIsGreen, transientFailure, canRetryCi, canDispatchRepair, classifyMergeState, run, bootstrapLegacyCore, hasActiveLease} = require('../scripts/ci-pr-ten-minute-watchdog.cjs');
+const {selectCandidates, boundedRestFallback, gateIsGreen, transientFailure, shouldRetryTransientCoreFailure, canRetryCi, canDispatchRepair, classifyMergeState, run, bootstrapLegacyCore, hasActiveLease, classifyCoreFailureJobs} = require('../scripts/ci-pr-ten-minute-watchdog.cjs');
+const {classifyRedCiError}=require('../scripts/ci-pr-red-ci-classifier.cjs');
 const SHA = 'b'.repeat(40);
 const NOW = 1800000000000;
 const pr = number => ({
@@ -39,6 +40,38 @@ test('exact Core completion wake does not evict the top P1 direction while prese
   assert.equal(picked[0].number,159);
   assert.equal(picked[1].number,70);
   assert.ok(picked.length<=16);
+});
+test('repair-needed source queue receives a rotating fast inspection slot without bypassing holds',()=>{
+  const prs=Array.from({length:179},(_,i)=>({...pr(i+1),state:'open',
+    labels:[],title:i<20?'fix(video): urgent regression':'docs(other): ordinary work'}));
+  for(const n of [120,121,122,123])
+    prs[n-1].labels=[{name:'hh:repair-needed'}];
+  prs[120].labels.push({name:'hh:repair-manual'});
+  prs[121].labels.push({name:'hh:hold'});
+  const seen=new Set();
+  for(let tick=0;tick<6;tick++){
+    const selected=selectCandidates(prs,NOW+tick*600000);
+    const fast=selected.slice(0,4).map(x=>x.number);
+    assert.ok(fast.some(n=>n===120||n===123),'source hint must enter the 4 fast slots');
+    assert.ok(!fast.includes(121)&&!fast.includes(122),
+      'held/manual source hints must not take fast source slots');
+    fast.filter(n=>n===120||n===123).forEach(n=>seen.add(n));
+    assert.ok(selected.length<=16,'no additional GitHub PR inspection/API budget');
+  }
+  assert.deepEqual([...seen].sort(),[120,123],
+    'safe source queue must rotate instead of repeatedly inspecting one PR');
+});
+test('REST GraphQL fallback preserves a queued source repair and the 6-read budget',()=>{
+  const prs=Array.from({length:16},(_,i)=>({...pr(i+1),state:'open',labels:[]}));
+  const ordinary=boundedRestFallback(prs).map(x=>x.number);
+  assert.deepEqual(ordinary,[1,2,5,6,7,8]);
+  prs[2].labels=[{name:'hh:repair-needed'}];
+  const selected=boundedRestFallback(prs).map(x=>x.number);
+  assert.deepEqual(selected,[1,2,3,5,6,7]);
+  assert.equal(new Set(selected).size,6);
+  prs[2].labels.push({name:'hh:repair-manual'});
+  assert.deepEqual(boundedRestFallback(prs).map(x=>x.number),ordinary,
+    'manual hold never gains a priority repair slot');
 });
 test('only trusted green exact-SHA gate can schedule guarded merging',()=>{
   const gate={total_count:1,check_runs:[{id:1,name:'hh-core-verified',status:'completed',conclusion:'success',app:{id:15368}}]};
@@ -124,6 +157,8 @@ test('green unarmed PR dispatches existing protected coordinator, not a direct m
   assert.equal(targeted,true);
 });
 test('CI overload blocks retries, but code failures are handed to Repair once',async()=>{
+ const stored=[];
+ const signed=body=>({body,user:{id:41898282,login:'github-actions[bot]',type:'Bot'},performed_via_github_app:{id:15368,slug:'github-actions'}});
   let reruns=0,comments=0,labels=0;
   const github={rest:{
     pulls:{list:async()=>({data:[pr(98)]}),get:async()=>({data:{...pr(98),state:'open',mergeable:true,mergeable_state:'clean'}})},
@@ -134,11 +169,11 @@ test('CI overload blocks retries, but code failures are handed to Repair once',a
     },
     checks:{listForRef:async()=>({data:{total_count:1,check_runs:[{id:1,name:'hh-core-verified',conclusion:'failure'}]}})},
     repos:{getCommit:async()=>({data:{parents:[{sha:'a'.repeat(40)},{sha:SHA}]}})},
-    issues:{listComments:async()=>({data:[]}),createComment:async()=>{comments++;},addLabels:async()=>{labels++;}}
+    issues:{listComments:async()=>({data:stored}),createComment:async({body})=>{comments++;stored.push(signed(body));},addLabels:async()=>{labels++;}}
   },paginate:async()=>[],request:async(route,args)=>{
     if(route.includes('rerun-failed-jobs'))reruns++;
     if(args?.workflow_id==='hh-pr-core-release.yml')return {data:{total_count:1,workflow_runs:[{
-      id:44,name:'HH PR core release gate',event:'pull_request',head_sha:'c'.repeat(40),head_branch:'test-98',
+      id:44,name:'HH PR core release gate',path:'.github/workflows/hh-pr-core-release.yml@refs/heads/codex/bootstrap-books',repository:{full_name:'andylitvinov-design/books'},head_repository:{full_name:'andylitvinov-design/books'},event:'pull_request',head_sha:'c'.repeat(40),head_branch:'test-98',
       pull_requests:[{number:98,head:{sha:SHA,ref:'test-98'}}],
       status:'completed',conclusion:'failure',run_attempt:1,
       created_at:new Date(NOW-60*60000).toISOString(),updated_at:new Date(NOW-40*60000).toISOString()}]}};
@@ -148,7 +183,7 @@ test('CI overload blocks retries, but code failures are handed to Repair once',a
   assert.equal(result.blockedByCapacity,true);
   assert.equal(result.transientCiReruns,0);
   assert.equal(reruns,0);
-  assert.equal(comments,1);
+  assert.equal(comments,2);
   assert.equal(labels,1);
   assert.equal(result.activeActions,18);
   assert.equal(result.queuedActions,32);
@@ -614,43 +649,14 @@ test('GraphQL outage falls back to no more than six rotating REST snapshots',asy
   assert.equal(result.inspected,6);
 });
 
-test('one-time admin migration proves merged single gate and preserves BOTH protected controls',()=>{
-  const {readFileSync}=require('node:fs');
-  const source=readFileSync('.github/workflows/hh-migrate-legacy-core-check.yml','utf8');
-  assert.ok(source.includes('  workflow_dispatch:'));
-  assert.ok(!source.includes('  push:'));
-  assert.ok(!source.includes('  schedule:'));
-  assert.ok(source.includes('GH_TOKEN: ' + '$' + '{{ secrets.HH_BRANCH_ADMIN_TOKEN }}'));
-  assert.ok(!source.includes('secrets.HH_AUTOMERGE_TOKEN'));
-  assert.ok(source.includes('set -euo pipefail'));
-  assert.ok(source.includes('HH_BRANCH_ADMIN_TOKEN missing. No branch rule changed.'));
-  assert.ok(source.includes("EVIDENCE_PR: " + '$' + "{{ inputs.evidence_pr_number }}"));
-  assert.ok(source.includes('repos/$GH_REPO/pulls/$EVIDENCE_PR'));
-  assert.ok(source.includes('.merged == true'));
-  assert.ok(source.includes('head_sha=$head'));
-  assert.ok(source.includes('total_count == (.jobs | length)'));
-  for(const gate of ['hh-core-verified','hh-specialist','release-ready','hh-merge-check'])
-    assert.ok(source.includes('"'+gate+'"'),gate);
-  assert.ok(source.includes('Exact run lacks Core, Specialist, legacy or new verified PASS jobs.'));
-  const beforeRules=source.indexOf('gh api "repos/$GH_REPO/rulesets/26269892" > "$temp/rules.json"');
-  const putRules=source.indexOf('gh api --method PUT "repos/$GH_REPO/rulesets/26269892"');
-  const afterRules=source.indexOf('gh api "repos/$GH_REPO/rulesets/26269892" > "$temp/rules-after.json"');
-  const beforeClassic=source.indexOf('gh api "repos/$GH_REPO/branches/codex%2Fpublic-book-library/protection/required_status_checks" > "$temp/classic.json"');
-  const patchClassic=source.indexOf('gh api --method PATCH ');
-  const afterClassic=source.indexOf('gh api "repos/$GH_REPO/branches/codex%2Fpublic-book-library/protection/required_status_checks" > "$temp/classic-after.json"');
-  assert.ok(beforeRules>=0&&beforeRules<putRules&&putRules<afterRules);
-  assert.ok(beforeClassic>=0&&beforeClassic<patchClassic&&patchClassic<afterClassic);
-  assert.equal((source.match(/^          gh api --method PUT /gm)||[]).length,1);
-  assert.equal((source.match(/^          gh api --method PATCH /gm)||[]).length,1);
-  assert.ok(source.includes('.enforcement == "active"'));
-  assert.ok(source.includes('required_review_thread_resolution == true'));
-  assert.ok(source.includes('non_fast_forward'));
-  assert.ok(source.includes('deletion'));
-  assert.ok(source.includes('Already migrated, both protections verified.'));
-  assert.ok(source.includes('["hh-merge-check"]'));
-  assert.ok(source.includes('MIGRATED: only hh-merge-check required'));
-  assert.ok(!source.includes('base64 --decode | grep -q '));
-  assert.ok(!source.includes('gh api --method DELETE '));
+test('retired admin status migration cannot mutate live branch protections',()=>{
+  const {existsSync,readFileSync}=require('node:fs');
+  assert.equal(existsSync('.github/workflows/hh-migrate-legacy-core-check.yml'),false,
+    'obsolete admin migration must not be runnable');
+  const native=readFileSync('.github/workflows/hh-native-auto-merge.yml','utf8');
+  assert.ok(native.includes('hh-merge-check'));
+  assert.ok(native.includes('required.length !== new Set(required).size || !need'),
+    'protected release must still reject unknown or empty check requirements');
 });
 
 test('event-driven merge supports legacy, bridge and only approved single required check',()=>{
@@ -789,7 +795,7 @@ test('native AutoMerge paginates trusted Core history and preserves exact-head e
     head:{sha:head,ref:'feature/forty-two',repo:{full_name:full}}};
   const makeRun=(id,conclusion='success',associatedHead=head,associatedBase=base)=>({
     id,name:'HH PR core release gate',workflow_id:1,event:'pull_request',head_branch:pr.head.ref,
-    head_sha:'f'.repeat(40),path:'.github/workflows/hh-pr-core-release.yml@refs/pull/42/merge',
+    head_sha:'f'.repeat(40),run_attempt:1,path:'.github/workflows/hh-pr-core-release.yml@refs/pull/42/merge',
     status:'completed',conclusion,created_at:new Date(1800000000000-id*1000).toISOString(),
     pull_requests:[{number:42,head:{ref:pr.head.ref,sha:associatedHead},
       base:{ref:pr.base.ref,sha:associatedBase}}]
@@ -798,6 +804,8 @@ test('native AutoMerge paginates trusted Core history and preserves exact-head e
   const current=[coreRun,...Array.from({length:99},(_,i)=>makeRun(i+2))];
   const prior=makeRun(200,'success','c'.repeat(40));
   async function decide(pages,totals,{required=['release-ready'],jobs=[
+    {id:10,run_id:1,name:'core-lint-types-build',status:'completed',conclusion:'success'},
+    {id:11,run_id:1,name:'hh-merge-check',status:'completed',conclusion:'success'},
     {name:'hh-core-verified',status:'completed',conclusion:'success'},
     {name:'hh-specialist',status:'completed',conclusion:'success'},
     {name:'release-ready',status:'completed',conclusion:'success'},
@@ -819,11 +827,12 @@ test('native AutoMerge paginates trusted Core history and preserves exact-head e
     }};
     const payload=eventRunId===null?{pull_request:pr}:{workflow_run:{
       id:eventRunId,name:'HH PR core release gate',event:'pull_request',conclusion:'success',
+      path:'.github/workflows/hh-pr-core-release.yml@refs/pull/42/merge',
       repository:{full_name:full},head_repository:{full_name:full},
       head_branch:pr.head.ref,pull_requests:[{number:42,base:{ref:pr.base.ref}}]
     }};
     const context={repo:{owner:'andylitvinov-design',repo:'books'},
-      eventName:eventRunId===null?'pull_request_target':'workflow_run',payload};
+      eventName:eventRunId===null?'pull_request_review':'workflow_run',payload};
     await preflight(gh,{info:message=>notes.push(message),
       setOutput:(key,value)=>outputs[key]=value},context);
     return {ok:outputs.eligible==='true',calls,notes};
@@ -848,10 +857,23 @@ test('native AutoMerge paginates trusted Core history and preserves exact-head e
     required:['hh-merge-check'],
     jobs:[{name:'hh-merge-check',status:'completed',conclusion:'success'}],
   });
-  assert.equal(single.ok,true,'single branch-required status still needs real job PASS');
+  assert.equal(single.ok,false,
+    'one green required status without exact-run Core proof must never arm native merge');
+  const singleWithCore=await decide([current,[prior]],[101,101],{
+    required:['hh-merge-check'],
+    jobs:[
+      {id:10,run_id:1,name:'core-lint-types-build',status:'completed',conclusion:'success'},
+      {id:11,run_id:1,name:'hh-merge-check',status:'completed',conclusion:'success'},
+    ],
+  });
+  assert.equal(singleWithCore.ok,true,
+    'single protected required status may arm only after both real same-run jobs passed');
   const redSingle=await decide([current,[prior]],[101,101],{
     required:['hh-merge-check'],
-    jobs:[{name:'hh-merge-check',status:'completed',conclusion:'failure'}],
+    jobs:[
+      {id:10,run_id:1,name:'core-lint-types-build',status:'completed',conclusion:'success'},
+      {id:11,run_id:1,name:'hh-merge-check',status:'completed',conclusion:'failure'},
+    ],
   });
   assert.equal(redSingle.ok,false,'red unified status never arms native merge');
   const newerRed=await decide([[makeRun(0,'failure'),...current.slice(0,99)],[prior]],[101,101]);
@@ -1002,6 +1024,8 @@ test('PR #3245 CI source-contract failure routes to policy, not product Source R
 });
 
 test('CI contract-only failed Core labels release gate and does not hand off source',async()=>{
+ const stored=[];
+ const signed=body=>({body,user:{id:41898282,login:'github-actions[bot]',type:'Bot'},performed_via_github_app:{id:15368,slug:'github-actions'}});
   const current={...pr(3245),state:'open',mergeable:true,mergeable_state:'clean',labels:[]};
   let repairComments=0;const labels=[];
   const contractStep={name:'Verify specialist ownership and Messenger isolation on CI-policy changes',
@@ -1018,12 +1042,12 @@ test('CI contract-only failed Core labels release gate and does not hand off sou
     },
     checks:{listForRef:async()=>({data:{total_count:0,check_runs:[]}})},
     repos:{getCommit:async()=>({data:{parents:[{sha:'a'.repeat(40)},{sha:SHA}]}})},
-    issues:{addLabels:async({labels:added})=>{labels.push(...added);},
-      createComment:async()=>{repairComments++;}},
+    issues:{listComments:async()=>({data:stored}),addLabels:async({labels:added})=>{labels.push(...added);},
+      createComment:async({body})=>{repairComments++;stored.push(signed(body));}},
   },request:async(route,args)=>{
     if(args?.workflow_id==='hh-pr-core-release.yml')return {data:{
       total_count:1,workflow_runs:[{
-        id:41581262858,name:'HH PR core release gate',event:'pull_request',
+        id:41581262858,name:'HH PR core release gate',path:'.github/workflows/hh-pr-core-release.yml@refs/heads/codex/bootstrap-books',repository:{full_name:'andylitvinov-design/books'},head_repository:{full_name:'andylitvinov-design/books'},event:'pull_request',
         head_sha:'c'.repeat(40),head_branch:current.head.ref,
         pull_requests:[{number:current.number,head:{sha:SHA,ref:current.head.ref}}],
         status:'completed',conclusion:'failure',run_attempt:1,
@@ -1037,7 +1061,7 @@ test('CI contract-only failed Core labels release gate and does not hand off sou
   assert.equal(report.ciContractFailures,1);
   assert.equal(report.sourceRepairQueued,0);
   assert.equal(report.verifiedSourceFailures,0);
-  assert.equal(repairComments,0);
+  assert.equal(repairComments,1);
   assert.deepEqual(labels,['hh:release-gate-review']);
 });
 
@@ -1060,10 +1084,11 @@ test('root classifier does not mislabel BASE_ADVANCED-like release failures as s
   // Specialist (PRODUCTION_BASE_CHANGED) and dependent merge gate.
   assert.equal(classifyCoreFailureJobs([success('core-lint-types-build'),
     fail('hh-specialist'),fail('hh-merge-check')]),'SPECIALIST_FAILED');
-  // Without an executed Specialist job the root cause is unknown.
-  // Keep this fail-closed instead of inventing a policy/base failure.
+  // The current embedded hh-merge-check is itself an executed gate: its
+  // underlying cause remains unknown until a verified log is read, but the
+  // green source job proves the failure is gate-only, not source code.
   assert.equal(classifyCoreFailureJobs([success('core-lint-types-build'),
-    fail('hh-merge-check')]),'UNVERIFIED');
+    fail('hh-merge-check')]),'RELEASE_GATE_ONLY');
   assert.equal(classifyCoreFailureJobs([...unified,fail('hh-merge-check')]),
     'RELEASE_GATE_ONLY','policy-only failure is not a source defect');
   assert.equal(classifyCoreFailureJobs([...unified,fail('core-lint-types-build','TypeScript check'),
@@ -1396,7 +1421,12 @@ test('existing failed-Core handler retries an isolated infra job without extra r
  assert.ok(handler.includes('id: infra_recovery'));
  assert.ok(handler.includes('selectInterruptedMandatoryJob'));
  assert.ok(handler.includes('github.rest.actions.reRunJobForWorkflowRun'));
- assert.ok(handler.includes("steps.base_recovery.outputs.updated != 'true' && steps.infra_recovery.outputs.infra_hold != 'true'"));
+ const router=readFileSync('scripts/ci-pr-commander-strategy-router.cjs','utf8');
+ assert.ok(router.includes('if(baseUpdated||infraRerun)'));
+ assert.ok(router.includes('if(infraHold)'));
+ assert.ok(handler.includes("infraHold:process.env.HH_INFRA_HOLD==='true'"));
+ assert.ok(handler.indexOf('id: send')<handler.indexOf('id: base_recovery'),
+  'persist failure task before protected base update can move the PR HEAD');
  assert.ok(!handler.includes('github.rest.actions.reRunWorkflow('));
 });
 
@@ -1437,6 +1467,8 @@ test('fresh environment failures are not source-repair diagnoses',()=>{
 });
 
 test('fresh checkout failure never queues source repair or an early rerun',async()=>{
+ const stored=[];
+ const signed=body=>({body,user:{id:41898282,login:'github-actions[bot]',type:'Bot'},performed_via_github_app:{id:15368,slug:'github-actions'}});
  let reruns=0,comments=0,labels=0;
  const github={rest:{
   pulls:{list:async()=>({data:[pr(98)]}),get:async()=>({data:{...pr(98),state:'open',mergeable:true,mergeable_state:'clean'}})},
@@ -1444,18 +1476,18 @@ test('fresh checkout failure never queues source repair or an early rerun',async
    listJobsForWorkflowRun:async()=>({data:{total_count:1,jobs:[{name:'core-lint-types-build',conclusion:'failure',steps:[{name:'Run actions/checkout@v4',conclusion:'failure'}]}]}})},
   checks:{listForRef:async()=>({data:{total_count:1,check_runs:[{id:1,name:'hh-core-verified',conclusion:'failure'}]}})},
   repos:{getCommit:async()=>({data:{parents:[{sha:'a'.repeat(40)},{sha:SHA}]}})},
-  issues:{listComments:async()=>({data:[]}),createComment:async()=>{comments++},addLabels:async()=>{labels++}}
+  issues:{listComments:async()=>({data:stored}),createComment:async({body})=>{comments++;stored.push(signed(body));},addLabels:async()=>{labels++}}
  },paginate:async()=>[],request:async(route,args)=>{
   if(route.includes('rerun-failed-jobs'))reruns++;
   if(args?.workflow_id==='hh-pr-core-release.yml')return {data:{total_count:1,workflow_runs:[{
-   id:44,name:'HH PR core release gate',event:'pull_request',head_sha:'c'.repeat(40),head_branch:'test-98',
+   id:44,name:'HH PR core release gate',path:'.github/workflows/hh-pr-core-release.yml@refs/heads/codex/bootstrap-books',repository:{full_name:'andylitvinov-design/books'},head_repository:{full_name:'andylitvinov-design/books'},event:'pull_request',head_sha:'c'.repeat(40),head_branch:'test-98',
    pull_requests:[{number:98,head:{sha:SHA,ref:'test-98'}}],status:'completed',conclusion:'failure',run_attempt:1,
    created_at:new Date(NOW-60000).toISOString(),updated_at:new Date(NOW-60000).toISOString()}]}};
   return {data:{workflow_runs:[]}};
  }};
  const result=await run({github,core:core(),context,now:NOW,hasMergeToken:false});
  assert.equal(result.infraOrEnvironment,1);assert.equal(result.sourceRepairQueued,0);
- assert.equal(reruns,0);assert.equal(comments,0);assert.equal(labels,0);
+ assert.equal(reruns,0);assert.equal(comments,1);assert.equal(labels,0);
 });
 
 test('watchdog does not accept an outsider marker as a durable source handoff',async()=>{
@@ -1871,4 +1903,814 @@ test('missing verified job ID keeps original signed handoff but never constructs
   assert.ok(body.includes('Confirmed failed Core source step'));
   assert.ok(!body.includes('/job/'));
   assert.equal(labels,1);
+});
+
+
+test('every transient Core retry requires the shared classifier to authorize infrastructure retry first',()=>{
+ const run={status:'completed',run_attempt:1,conclusion:'timed_out',
+  created_at:new Date(NOW-20*60_000).toISOString(),
+  updated_at:new Date(NOW-9*60_000).toISOString()};
+ const jobs=[{name:'core-lint-types-build',conclusion:'timed_out',steps:[
+  {name:'Run actions/checkout@v4',conclusion:'failure'}
+ ]}];
+ const pr={number:11,head:{sha:SHA}};
+ const root=classifyCoreFailureJobs(jobs);
+ const diagnosis=classifyRedCiError({pr,jobs,coreRoot:root});
+ assert.equal(diagnosis.category,'INFRASTRUCTURE');
+ assert.equal(diagnosis.retry.allowed,true);
+ assert.equal(shouldRetryTransientCoreFailure({diagnosis,run,jobs,now:NOW,ciRoom:true,reruns:0}),true);
+ assert.equal(shouldRetryTransientCoreFailure({diagnosis,run,jobs,now:NOW,ciRoom:false,reruns:0}),false);
+ assert.equal(shouldRetryTransientCoreFailure({diagnosis,run,jobs,now:NOW,ciRoom:true,reruns:2}),false);
+ assert.equal(shouldRetryTransientCoreFailure({diagnosis:{...diagnosis,retry:{allowed:false,max_attempts:0}},run,jobs,now:NOW,ciRoom:true,reruns:0}),false);
+ assert.equal(shouldRetryTransientCoreFailure({diagnosis:{...diagnosis,category:'SOURCE_CODE'},run,jobs,now:NOW,ciRoom:true,reruns:0}),false);
+ assert.equal(shouldRetryTransientCoreFailure({diagnosis,run:{...run,run_attempt:2},jobs,now:NOW,ciRoom:true,reruns:0}),false);
+ assert.equal(shouldRetryTransientCoreFailure({diagnosis,run,jobs,now:NOW-5*60_000,ciRoom:true,reruns:0}),false,
+  'a recent timeout must not retry before the existing backoff window');
+});
+
+test('Watchdog classifies red Core jobs and records blocker diagnostics before bounded retry evaluation',()=>{
+ const fs=require('node:fs');
+ const source=fs.readFileSync('scripts/ci-pr-ten-minute-watchdog.cjs','utf8');
+ const classify=source.indexOf('const diagnosis=classifyRedCiError({pr:live,jobs,coreRoot:root,');
+ const retry=source.indexOf('shouldRetryTransientCoreFailure({diagnosis,run:latest,jobs,now,ciRoom,');
+ const sourceRepair=source.indexOf('summary.verifiedSourceFailures++');
+ assert.ok(classify>=0&&retry>classify&&sourceRepair>retry);
+ assert.match(source,/blocker\.ci_error_category=diagnosis\.category/);
+ assert.match(source,/blocker\.ci_error_retry_policy=diagnosis\.retry/);
+});
+
+
+const mergedCleanup=require('../scripts/ci-pr-merged-queue-cleanup.cjs');
+
+test('soft queued-Action pressure cutoff activates safe cleanup before 60-run cap',async()=>{
+ const f=cleanupFixture(),at=Date.parse('2026-11-12T18:00:00Z');
+ const idle=await mergedCleanup.runCleanup({github:f.github,context:f.context,
+    observedQueued:40,observedRemaining:4700,now:at});
+ assert.equal(idle.status,'NO_CONFIRMED_BUDGET_OR_PRESSURE');
+ assert.deepEqual(f.calls.cancel,[]);
+ const real=await mergedCleanup.runCleanup({github:f.github,context:f.context,
+    observedQueued:95,observedRemaining:4700,now:at});
+ assert.equal(real.status,'CANCELLATION_ACCEPTED_NOT_TERMINAL');
+ assert.deepEqual(f.calls.cancel,[1001]);
+});
+
+test('closed without merge and with zero-job exact source may release stale queued CI',async()=>{
+ const f=cleanupFixture(),at=Date.parse('2026-11-12T18:00:00Z');
+ const closed={...f.pr,merged:false,merged_at:null,closed_at:'2026-11-11T20:10:00Z'};
+ f.github.rest.pulls.list=async()=>({data:[{...closed,merged:undefined}]});
+ f.github.rest.pulls.get=async()=>({data:closed});
+ assert.equal(mergedCleanup.closedUnmergedProduction(closed,f.run,at),true);
+ const x=await mergedCleanup.runCleanup({github:f.github,context:f.context,
+    observedQueued:95,observedRemaining:4700,now:at});
+ assert.equal(x.status,'CANCELLATION_ACCEPTED_NOT_TERMINAL');
+ assert.equal(x.eligible,1);
+ assert.deepEqual(f.calls.cancel,[1001]);
+ assert.equal(x.force_cancel_attempts,0);
+ assert.equal(x.delete_attempts,0);
+});
+
+test('closed-unmerged source releases nothing on missing closure, wrong HEAD or real job',async()=>{
+ const at=Date.parse('2026-11-12T18:00:00Z');
+ const mutations=[
+  p=>({...p,merged:undefined}),p=>({...p,merged:true}),
+  p=>({...p,closed_at:null}),
+  p=>({...p,closed_at:'2026-11-11T18:40:00Z'}),
+  p=>({...p,closed_at:'2026-11-12T17:50:00Z'}),
+  p=>({...p,head:{...p.head,sha:'c'.repeat(40)}}),
+  p=>({...p,state:'open'}),
+  p=>({...p,merged_at:'2026-11-11T20:10:00Z'}),
+  p=>({...p,base:{...p.base,ref:'codex/bootstrap-books'}})
+ ];
+ for(const mutate of mutations){
+  const f=cleanupFixture();
+  const c={...f.pr,merged:false,merged_at:null,closed_at:'2026-11-11T20:10:00Z'};
+  f.github.rest.pulls.list=async()=>({data:[{...c,merged:undefined}]});
+  f.github.rest.pulls.get=async()=>({data:mutate(c)});
+  const r=await mergedCleanup.runCleanup({github:f.github,context:f.context,
+    observedQueued:95,observedRemaining:4700,now:at});
+  assert.deepEqual(f.calls.cancel,[],'invalid closed PR must never be cancelled');
+  assert.equal(r.eligible,0);
+ }
+ const f=cleanupFixture(),c={...f.pr,merged:false,merged_at:null,
+   closed_at:'2026-11-11T20:10:00Z'};
+ f.github.rest.pulls.list=async()=>({data:[{...c,merged:undefined}]});
+ f.github.rest.pulls.get=async()=>({data:c});
+ f.github.rest.actions.listJobsForWorkflowRun=async()=>({data:{
+   total_count:1,jobs:[{id:71,status:'queued'}]}});
+ const r=await mergedCleanup.runCleanup({github:f.github,context:f.context,
+   observedQueued:95,observedRemaining:4700,now:at});
+ assert.equal(r.eligible,0);assert.deepEqual(f.calls.cancel,[]);
+});
+
+test('closed-unmerged 409 remains GitHub support issue; no force cancellation',async()=>{
+ const f=cleanupFixture(),at=Date.parse('2026-11-12T18:00:00Z');
+ const c={...f.pr,merged:false,merged_at:null,closed_at:'2026-11-11T20:10:00Z'};
+ f.github.rest.pulls.list=async()=>({data:[{...c,merged:undefined}]});
+ f.github.rest.pulls.get=async()=>({data:c});
+ f.github.rest.actions.cancelWorkflowRun=async()=>{throw Object.assign(Error('409'),{status:409});};
+ let force=0;
+ f.github.rest.actions.forceCancelWorkflowRun=async()=>{force++;return {status:202};};
+ const r=await mergedCleanup.runCleanup({github:f.github,context:f.context,
+   observedQueued:95,observedRemaining:4700,now:at});
+ assert.equal(force,0);
+ assert.equal(r.non_cancelable[0].code,'QUEUED_WITH_ZERO_JOBS_CANCEL_409');
+});
+
+function cleanupFixture({state='closed',sha='b'.repeat(40),created='2026-11-11T18:00:00Z',
+ merged='2026-11-11T20:00:00Z',runStatus='queued',attempt=1,compareStatus='ahead',
+ compareBase='a'.repeat(40),unique=true,runAssoc=[],newPR=null}={}){
+ const pr={number:4370,state,merged:state==='closed',
+   created_at:created,merged_at:state==='closed'?merged:null,
+   base:{ref:'codex/public-book-library',repo:{full_name:'andylitvinov-design/books'}},
+   head:{ref:'feat/live-speech',sha,repo:{full_name:'andylitvinov-design/books'}}};
+ const run={id:1001,name:'HH Personal Coaching Session',event:'pull_request',
+  status:runStatus,run_attempt:attempt,created_at:'2026-11-11T19:00:00Z',
+  head_sha:'a'.repeat(40),head_branch:'feat/live-speech',
+  repository:{full_name:'andylitvinov-design/books'},
+  head_repository:{full_name:'andylitvinov-design/books'},
+  pull_requests:runAssoc};
+ const calls={cancel:[],branches:0,compares:0,runs:0,prs:0};
+ const github={rest:{
+  actions:{
+   listWorkflowRunsForRepo:async()=>({data:{total_count:139,workflow_runs:[run]}}),
+   getWorkflowRun:async()=>{calls.runs++;return {data:run};},
+   listJobsForWorkflowRun:async()=>({data:{total_count:0,jobs:[]}}),
+   cancelWorkflowRun:async({run_id})=>{calls.cancel.push(run_id);return {status:202};}},
+  pulls:{
+   list:async()=>{calls.branches++;return {data:unique?[{...pr,merged:undefined}]:[{...pr,merged:undefined},{...pr,number:4371}]};},
+   get:async()=>{calls.prs++;return {data:newPR||pr};}},
+  repos:{compareCommits:async()=>{calls.compares++;return {data:{
+   status:compareStatus,base_commit:{sha:'a'.repeat(40)},
+   merge_base_commit:{sha:compareBase}}};}}
+ }};
+ const context={eventName:'schedule',ref:'refs/heads/codex/bootstrap-books',
+  repo:{owner:'andylitvinov-design',repo:'books'}};
+ return {github,context,calls,pr,run};
+}
+test('stale QUEUED PR checks of a uniquely owned already MERGED source are cancelled with ancestry and re-read proof',async()=>{
+ const f=cleanupFixture();
+ const result=await mergedCleanup.runCleanup({github:f.github,context:f.context,
+  observedQueued:139,observedRemaining:4700,now:Date.parse('2026-11-12T18:00:00Z')});
+ assert.equal(result.status,'CANCELLATION_ACCEPTED_NOT_TERMINAL');
+ assert.deepEqual(f.calls.cancel,[1001]);assert.equal(result.eligible,1);
+ assert.equal(result.cancel_accepted[0].pr,4370);
+ assert.equal(result.partial,true,'only one of 139 queued runs was observed; never claim complete');
+});
+test('stale queue cleanup never touches active PRs, ambiguous branches, bad ancestry, or manual reruns',async()=>{
+ for(const options of [{state:'open'},{unique:false},{compareStatus:'diverged'},
+   {compareBase:'f'.repeat(40)},{attempt:2},{runStatus:'in_progress'},
+   {runAssoc:[{number:999,base:{ref:'codex/public-book-library'}}]}]){
+  const f=cleanupFixture(options);
+  const res=await mergedCleanup.runCleanup({github:f.github,context:f.context,
+   observedQueued:139,observedRemaining:4700,now:Date.parse('2026-11-12T18:00:00Z')});
+  assert.equal(f.calls.cancel.length,0,JSON.stringify(options));
+  assert.equal(res.eligible,0);
+ }
+});
+test('queue cleanup fails closed on merged PR changes, invalid actor, no budget, or new attempts',async()=>{
+ const f=cleanupFixture();
+ assert.equal((await mergedCleanup.runCleanup({github:f.github,context:{...f.context,eventName:'push'},
+  observedQueued:139,observedRemaining:4700})).status,'UNTRUSTED_CONTEXT');
+ assert.equal((await mergedCleanup.runCleanup({github:f.github,context:f.context,
+  observedQueued:139,observedRemaining:120})).status,'NO_CONFIRMED_BUDGET_OR_PRESSURE');
+ assert.equal((await mergedCleanup.runCleanup({github:f.github,context:f.context,
+  observedQueued:40,observedRemaining:4700})).status,'NO_CONFIRMED_BUDGET_OR_PRESSURE');
+ const noMergeFlag=cleanupFixture({newPR:{...f.pr,merged:undefined}});
+ const stillUnverified=await mergedCleanup.runCleanup({github:noMergeFlag.github,context:noMergeFlag.context,
+  observedQueued:139,observedRemaining:4700,now:Date.parse('2026-11-12T18:00:00Z')});
+ assert.equal(stillUnverified.eligible,0);assert.deepEqual(noMergeFlag.calls.cancel,[]);
+ const moved=cleanupFixture({newPR:{...f.pr,head:{...f.pr.head,sha:'c'.repeat(40)}}});
+ const result=await mergedCleanup.runCleanup({github:moved.github,context:moved.context,
+  observedQueued:139,observedRemaining:4700,now:Date.parse('2026-11-12T18:00:00Z')});
+ assert.equal(result.eligible,0);assert.deepEqual(moved.calls.cancel,[]);
+});
+test('same existing scheduled or verified reconcile Watchdog runner owns bounded cleanup; no new CI or workflow',()=>{
+ const fs=require('node:fs');
+ const workflow=fs.readFileSync('.github/workflows/hh-pr-ten-minute-watchdog.yml','utf8');
+ const source=fs.readFileSync('scripts/ci-pr-merged-queue-cleanup.cjs','utf8');
+ assert.match(workflow,/trustedContext\(context\)/);
+ assert.match(workflow,/Number\(report\.queuedActions\)>40/);
+ assert.match(workflow,/report\.queuedActions\)>40/);
+ assert.doesNotMatch(source,/createWorkflowDispatch|reRunWorkflow|createPullRequest|setInterval\s*\(/);
+ assert.match(source,/context\.eventName!=='workflow_dispatch'/);
+ assert.equal(mergedCleanup.MAX_CANCELS,12);
+ assert.equal(mergedCleanup.THRESHOLD,40);
+});
+
+
+test('bounded cleanup accepts proven owner reconcile fallback when GitHub schedule is delayed',async()=>{
+ const f=cleanupFixture();
+ const manual={...f.context,eventName:'workflow_dispatch',
+  payload:{inputs:{dry_run:'false',completion_wake:'false',
+    direct_dispatch:'false',pm_pr_number:'',pm_request_id:''}}};
+ assert.equal(mergedCleanup.trustedContext(manual),true);
+ const result=await mergedCleanup.runCleanup({github:f.github,context:manual,
+  observedQueued:139,observedRemaining:4700,now:Date.parse('2026-11-12T18:00:00Z')});
+ assert.equal(result.status,'CANCELLATION_ACCEPTED_NOT_TERMINAL');
+ assert.deepEqual(f.calls.cancel,[1001]);
+});
+test('direct/manual PM, dry-run, completion, unrelated triggers and foreign refs cannot clean',async()=>{
+ const f=cleanupFixture(),base={...f.context,eventName:'workflow_dispatch',
+  payload:{inputs:{}}};
+ const blocked=[{dry_run:'true'},{completion_wake:'true'},
+  {direct_dispatch:'true'},{pm_pr_number:'4370'},
+  {pm_request_id:'owner-target'}, {dry_run:true}];
+ for(const inputs of blocked){
+  const ctx={...base,payload:{inputs}};
+  assert.equal(mergedCleanup.trustedContext(ctx),false,JSON.stringify(inputs));
+  const receipt=await mergedCleanup.runCleanup({github:f.github,context:ctx,
+   observedQueued:139,observedRemaining:4700,now:Date.parse('2026-11-12T18:00:00Z')});
+  assert.equal(receipt.status,'UNTRUSTED_CONTEXT');
+ }
+ for(const ctx of [
+  {...base,eventName:'issue_comment'},
+  {...base,eventName:'push'},
+  {...base,ref:'refs/heads/codex/public-book-library'},
+  {...base,repo:{owner:'someone-else',repo:'books'}}]){
+  assert.equal(mergedCleanup.trustedContext(ctx),false);
+ }
+ assert.deepEqual(f.calls.cancel,[]);
+});
+
+
+test('GitHub 409 queued jobless zombies cap failed cancellations at two per sweep',async()=>{
+ const f=cleanupFixture();
+ const first=f.run;
+ let sent=0;
+ f.github.rest.actions.listWorkflowRunsForRepo=async()=>({
+  data:{total_count:139,workflow_runs:Array.from({length:30},(_,i)=>({...first,id:1001+i}))}
+ });
+ f.github.rest.actions.getWorkflowRun=async({run_id})=>({data:{...first,id:run_id}});
+ f.github.rest.actions.listJobsForWorkflowRun=async()=>({data:{total_count:0,jobs:[]}});
+ f.github.rest.actions.cancelWorkflowRun=async()=>{sent++;
+  const err=Error('GitHub cancellation conflict');err.status=409;throw err;};
+ const report=await mergedCleanup.runCleanup({github:f.github,context:f.context,
+  observedQueued:139,observedRemaining:4700,now:Date.parse('2026-11-12T18:00:00Z')});
+ assert.equal(sent,2,'two failed 409 attempts per sweep; do not monopolize the shared writer');
+ assert.equal(report.cancel_attempts,2);
+ assert.equal(report.eligible,2);
+ assert.equal(report.status,'GITHUB_409_SUPPORT_TRIAGE');
+ assert.deepEqual(report.cancel_accepted,[]);
+ assert.equal(report.non_cancelable.length,2);
+ assert.equal(mergedCleanup.MAX_JOBLESS_409,2);
+ assert.ok(report.non_cancelable.every(x=>x.code==='QUEUED_WITH_ZERO_JOBS_CANCEL_409'));
+ assert.ok(report.non_cancelable.every(x=>x.url.startsWith('https://github.com/andylitvinov-design/books/actions/runs/')));
+});
+test('queued non-cancellable 409 never calls force-cancel and only labels a jobless zombie with proof',async()=>{
+ const f=cleanupFixture();let force=0;
+ f.github.rest.actions.cancelWorkflowRun=async()=>{const err=Error('409');err.status=409;throw err;};
+ f.github.rest.actions.forceCancelWorkflowRun=async()=>{force++;throw Error('should not force');};
+ f.github.rest.actions.listJobsForWorkflowRun=async()=>({data:{total_count:1,jobs:[{id:9,status:'queued'}]}});
+ const r=await mergedCleanup.runCleanup({github:f.github,context:f.context,
+  observedQueued:139,observedRemaining:4700,now:Date.parse('2026-11-12T18:00:00Z')});
+ assert.equal(force,0);
+ assert.equal(r.non_cancelable[0].code,'CANCEL_409_UNVERIFIED');
+ assert.equal(r.cancel_attempts,1);
+});
+
+
+test('Watchdog local-only request budget may reuse a complete snapshot, never bypass GitHub rate reserve',()=>{
+ const {canShareCompleteWatchdogInventory:allowed}=require('../scripts/ci-pr-ten-minute-watchdog.cjs');
+ const complete={inventoryComplete:true,inventoryScope:'ALL_OPEN_PRS',
+  open:115,production:110,apiRateLimited:true,
+  apiBudgetReason:'LOCAL_REQUEST_BUDGET',apiRequests:65,apiRemaining:4738};
+ assert.equal(allowed(complete),true,'the downstream Dispatcher has a separate protected quota');
+ assert.equal(allowed({...complete,apiRateLimited:false,apiBudgetReason:null}),true);
+ for(const bad of [
+   {...complete,apiBudgetReason:'GITHUB_RATE_RESERVE'},
+   {...complete,apiBudgetReason:'GRAPHQL_RATE_RESERVE'},
+   {...complete,apiBudgetReason:'SECONDARY_RATE_LIMIT'},
+   {...complete,inventoryComplete:false},
+   {...complete,inventoryScope:'VERIFIED_SINGLE_QUALITY_EVENT_PR'},
+   {...complete,open:null},
+   {...complete,production:116},
+   {...complete,apiRemaining:1500},
+   {...complete,apiRemaining:null},
+   {...complete,apiRequests:66},
+   {...complete,apiRateLimited:null}
+ ]) assert.equal(allowed(bad),false,JSON.stringify(bad));
+});
+
+test('bounded Watchdog cleanup cancels proven old-HEAD jobless run of an open Ready PR only',async()=>{
+ const old='a'.repeat(40),head='b'.repeat(40),full='andylitvinov-design/books';
+ const assoc=[{number:4370,base:{ref:'codex/public-book-library'},
+  head:{ref:'feat/live-speech',repo:{full_name:full}}}];
+ const f=cleanupFixture({state:'open',runAssoc:assoc});
+ f.github.rest.repos.compareCommits=async()=>({data:{
+  status:'ahead',base_commit:{sha:old},merge_base_commit:{sha:old},
+  ahead_by:2,behind_by:0,total_commits:2
+ }});
+ const r=await mergedCleanup.runCleanup({github:f.github,context:f.context,
+  observedQueued:139,observedRemaining:4700,now:Date.parse('2026-11-12T18:00:00Z')});
+ assert.equal(r.status,'CANCELLATION_ACCEPTED_NOT_TERMINAL');
+ assert.deepEqual(f.calls.cancel,[1001]);assert.equal(r.eligible,1);
+ assert.equal(r.delete_attempts,0,'open PR can never take merged-run deletion path');
+ assert.equal(f.calls.prs,2,'open proof re-reads active PR after zero-job evidence');
+});
+test('open-PR cleanup rejects changed HEAD, holds, draft, ambiguity, jobs and incomplete ancestry',async()=>{
+ const old='a'.repeat(40),head='b'.repeat(40),full='andylitvinov-design/books';
+ const assoc=[{number:4370,base:{ref:'codex/public-book-library'},
+  head:{ref:'feat/live-speech',repo:{full_name:full}}}];
+ const create=(options={})=>{
+  const f=cleanupFixture({state:'open',runAssoc:assoc,...options});
+  f.github.rest.repos.compareCommits=async()=>({data:{
+   status:options.compareStatus||'ahead',base_commit:{sha:old},
+   merge_base_commit:{sha:options.compareBase||old},
+   ahead_by:options.aheadBy??2,behind_by:options.behindBy??0,
+   total_commits:options.totalCommits??2
+  }});
+  return f;
+ };
+ const options=[
+  {compareStatus:'diverged'},{compareBase:'f'.repeat(40)},
+  {aheadBy:0},{behindBy:1},{totalCommits:0},
+  {runAssoc:[]},{unique:false},{runStatus:'in_progress'},{attempt:2},
+  {sha:old}
+ ];
+ for(const option of options){
+  const f=create(option);
+  const r=await mergedCleanup.runCleanup({github:f.github,context:f.context,
+   observedQueued:139,observedRemaining:4700,now:Date.parse('2026-11-12T18:00:00Z')});
+  assert.deepEqual(f.calls.cancel,[],JSON.stringify(option));assert.equal(r.eligible,0);
+ }
+ for(const change of [
+  p=>({...p,draft:true}),
+  p=>({...p,labels:[{name:'hh:hold'}]}),
+  p=>({...p,head:{...p.head,sha:old}})
+ ]){
+  const f=create();
+  const candidate=change(f.pr);
+  f.github.rest.pulls.list=async()=>({data:[candidate]});
+  f.github.rest.pulls.get=async()=>({data:candidate});
+  const r=await mergedCleanup.runCleanup({github:f.github,context:f.context,
+   observedQueued:139,observedRemaining:4700,now:Date.parse('2026-11-12T18:00:00Z')});
+  assert.deepEqual(f.calls.cancel,[]);assert.equal(r.eligible,0);
+ }
+ const job=create();
+ job.github.rest.actions.listJobsForWorkflowRun=async()=>({data:{
+  total_count:1,jobs:[{id:33,status:'queued'}]
+ }});
+ const r=await mergedCleanup.runCleanup({github:job.github,context:job.context,
+  observedQueued:139,observedRemaining:4700,now:Date.parse('2026-11-12T18:00:00Z')});
+ assert.equal(r.eligible,0);assert.deepEqual(job.calls.cancel,[]);
+ const moved=create();let reads=0;
+ moved.github.rest.pulls.get=async()=>({data:
+  (++reads===1)?moved.pr:{...moved.pr,head:{...moved.pr.head,sha:'c'.repeat(40)}}
+ });
+ const changed=await mergedCleanup.runCleanup({github:moved.github,context:moved.context,
+  observedQueued:139,observedRemaining:4700,now:Date.parse('2026-11-12T18:00:00Z')});
+ assert.equal(changed.eligible,0);assert.deepEqual(moved.calls.cancel,[]);
+});
+test('open-PR verified 409 stays visible but never force-cancels even with exact-head jobless proof',async()=>{
+ const old='a'.repeat(40),full='andylitvinov-design/books';
+ const assoc=[{number:4370,base:{ref:'codex/public-book-library'},
+  head:{ref:'feat/live-speech',repo:{full_name:full}}}];
+ const f=cleanupFixture({state:'open',runAssoc:assoc});
+ f.github.rest.repos.compareCommits=async()=>({data:{
+  status:'ahead',base_commit:{sha:old},merge_base_commit:{sha:old},
+  ahead_by:2,behind_by:0,total_commits:2
+ }});
+ let forced=0;
+ f.github.rest.actions.cancelWorkflowRun=async()=>{throw Object.assign(Error('409'),{status:409});};
+ f.github.rest.actions.forceCancelWorkflowRun=async()=>{forced++;return {status:202};};
+ const r=await mergedCleanup.runCleanup({github:f.github,context:f.context,
+  observedQueued:139,observedRemaining:4700,now:Date.parse('2026-11-12T18:00:00Z')});
+ assert.equal(forced,0,'never force-cancel an open PR even after a normal 409');
+ assert.equal(r.force_cancel_accepted.length,0);
+ assert.equal(r.status,'GITHUB_409_SUPPORT_TRIAGE');
+ assert.equal(r.non_cancelable[0].code,'QUEUED_WITH_ZERO_JOBS_CANCEL_409');
+ const changed=cleanupFixture({state:'open',runAssoc:assoc});
+ changed.github.rest.repos.compareCommits=f.github.rest.repos.compareCommits;
+ changed.github.rest.actions.cancelWorkflowRun=f.github.rest.actions.cancelWorkflowRun;
+ changed.github.rest.actions.forceCancelWorkflowRun=async()=>{throw Error('unsafe force');};
+ let reads=0;
+ changed.github.rest.pulls.get=async()=>{reads++;return {data:reads<=2?changed.pr:{
+  ...changed.pr,head:{...changed.pr.head,sha:'c'.repeat(40)}
+ }};};
+ const blocked=await mergedCleanup.runCleanup({github:changed.github,context:changed.context,
+  observedQueued:139,observedRemaining:4700,now:Date.parse('2026-11-12T18:00:00Z')});
+ assert.equal(blocked.force_cancel_accepted.length,0);
+ assert.equal(blocked.non_cancelable[0].code,'CANCEL_409_UNVERIFIED');
+});
+
+
+test('Vercel cleanup paginates rollback evidence with bounded cursors and no destructive side effects', async()=>{
+ const {RETAIN_READY,appendRollbackEvidencePage,protectedDeploymentIds,eligibleForDelete}=
+   await import('../scripts/ci-vercel-deployment-prune.mjs');
+ const now=1794700000000;
+ const project='prj_4jAwcx6lrKyUKZ3R9vgC5xwwyC0b';
+ const make=(n,status='READY')=>({
+   id:'dpl_'+String(n).padStart(16,'0'),projectId:project,
+   target:'production',readyState:status,created:now-(n+12)*86400000,
+   meta:{githubOrg:'andylitvinov-design',githubRepo:'books',
+     githubCommitRef:'codex/public-book-library',githubCommitSha:'a'.repeat(40)},
+ });
+ const collected={recentDeployments:[],recentSeen:new Set(),readyCount:0};
+ // Owner-approved Vercel cost policy retains LIVE plus five READY rollback builds.
+ // First page contains RETAIN_READY minus one distinct READY rows, plus one duplicate:
+ // pagination must continue, without counting the duplicate as a version.
+ const before=appendRollbackEvidencePage({
+   deployments:[...Array.from({length:RETAIN_READY-1},(_,i)=>make(i)),make(0)],
+   pagination:{next:now-1000}},collected,now);
+ assert.deepEqual(before,{done:false,readyCount:RETAIN_READY-1,nextUntil:now-1000},
+   'duplicate rows do not inflate rollback versions');
+ const after=appendRollbackEvidencePage({
+   deployments:Array.from({length:9},(_,i)=>make(i+RETAIN_READY-1)),
+   pagination:{next:now-2000}},{
+     ...collected,readyCount:before.readyCount,
+   },before.nextUntil);
+ assert.deepEqual(after,{done:true,readyCount:RETAIN_READY+8,nextUntil:null});
+ assert.equal(collected.recentDeployments.length,RETAIN_READY+8);
+ const guarded=protectedDeploymentIds(collected.recentDeployments);
+ assert.equal(guarded.size,RETAIN_READY);
+ for(let i=0;i<RETAIN_READY;i++)assert.ok(guarded.has(make(i).id));
+ assert.equal(eligibleForDelete(make(RETAIN_READY-1),{
+   now,liveId:make(0).id,protectedIds:guarded,assignedAliases:[],
+ }),false,'saved rollback READY is never a delete candidate');
+ assert.throws(()=>appendRollbackEvidencePage({
+   deployments:[make(50)],pagination:{next:now}},{
+   recentDeployments:[],recentSeen:new Set(),readyCount:0},now),
+   /ROLLBACK_HISTORY_PAGINATION_UNVERIFIED/);
+ assert.throws(()=>appendRollbackEvidencePage({
+   deployments:[make(50)]}, {
+   recentDeployments:[],recentSeen:new Set(),readyCount:0},now),
+   /DEPLOYMENT_HISTORY_UNAVAILABLE/);
+});
+
+test('stale ghost queue rotates exactly three read-only candidate hints on existing Watchdog cadence',()=>{
+ const {staleMergedQueueSamples}=require('../scripts/ci-pr-capacity.cjs');
+ const period=20*60*1000,bucket=Math.floor(NOW/period)*period;
+ const mk=(i,changes={})=>({
+  id:610000+i,status:'queued',event:'pull_request',run_attempt:1,
+  repository:{full_name:'andylitvinov-design/books'},
+  head_repository:{full_name:'andylitvinov-design/books'},
+  head_branch:'ghost-'+i,head_sha:'a'.repeat(40),pull_requests:[],
+  created_at:new Date(bucket-3*60*60*1000).toISOString(),...changes
+ });
+ const pool=Array.from({length:12},(_,i)=>mk(i)),seen=new Set();
+ for(let i=0;i<4;i++){
+  const hints=staleMergedQueueSamples(pool,bucket+i*period+60*1000);
+  assert.equal(hints.length,3,'unchanged three-lookups API limit');
+  hints.forEach(h=>seen.add(h.run_id));
+ }
+ assert.deepEqual([...seen].sort((a,b)=>a-b),pool.map(p=>p.id));
+ const bad=[
+  mk(20,{status:'in_progress'}),mk(21,{event:'issue_comment'}),
+  mk(22,{repository:{full_name:'foreign/branch'}}),mk(23,{run_attempt:2}),
+  mk(24,{head_sha:'invalid'}),mk(25,{pull_requests:[{},{}]}),
+  mk(26,{head_branch:'codex/bootstrap-books'}),
+  mk(27,{created_at:new Date(bucket+60*1000).toISOString()})
+ ];
+ assert.deepEqual(staleMergedQueueSamples(bad,bucket+60000),[]);
+ assert.equal(staleMergedQueueSamples([mk(1),mk(1,{id:777})],bucket+60000).length,1);
+ assert.deepEqual(staleMergedQueueSamples(pool,Infinity),[]);
+});
+
+test('trusted dispatcher runs rotate ghost queue hints without extra API reads',()=>{
+ const {staleMergedQueueSamples}=require('../scripts/ci-pr-capacity.cjs');
+ const {readFileSync}=require('node:fs');
+ const now=Date.parse('2026-11-16T18:00:00Z');
+ const queued=Array.from({length:12},(_,i)=>({
+   id:700000+i,run_attempt:1,event:'pull_request',status:'queued',
+   repository:{full_name:'andylitvinov-design/books'},
+   head_repository:{full_name:'andylitvinov-design/books'},
+   head_branch:'ghost-event-'+i,head_sha:'a'.repeat(40),
+   pull_requests:[],created_at:new Date(now-3*60*60*1000).toISOString()
+ }));
+ const ids=new Set();
+ for(const runId of [100,101,102,103]){
+   const hints=staleMergedQueueSamples(queued,now,runId);
+   assert.equal(hints.length,3,'never exceed the original three proof reads');
+   assert.deepEqual(hints,staleMergedQueueSamples(queued,now,runId),
+     'the same event must be idempotent');
+   hints.forEach(h=>ids.add(h.run_id));
+ }
+ assert.deepEqual([...ids].sort((a,b)=>a-b),queued.map(x=>x.id),
+   'four back-to-back events must reach all twelve stale unique branches');
+ assert.deepEqual(staleMergedQueueSamples(queued,now,-1),
+   staleMergedQueueSamples(queued,now),
+   'missing or forged event identities use the original clock rotation');
+ assert.deepEqual(staleMergedQueueSamples(queued,now,Number.MAX_SAFE_INTEGER+1),
+   staleMergedQueueSamples(queued,now));
+ const source=readFileSync('scripts/ci-pr-queue-dispatcher.cjs','utf8');
+ assert.ok(source.includes('context?.runId'));
+ assert.equal(source.split('capacityFn(github,owner,repo,now,eventRotation)').length-1,2,
+   'normal and retry capacity paths must use the same trusted seed');
+});
+
+
+test('current three-job Core roots separate a red embedded gate from application source errors',()=>{
+ const green=name=>({name,status:'completed',conclusion:'success'});
+ const failed=name=>({name,status:'completed',conclusion:'failure'});
+ assert.equal(classifyCoreFailureJobs([
+  green('core-lint-types-build'),failed('hh-merge-check'),{...failed('hh-eslint-repair'),conclusion:'skipped'}
+ ]),'RELEASE_GATE_ONLY','current 3-job Core gate is not an UNKNOWN source failure');
+ assert.equal(classifyCoreFailureJobs([
+  {...failed('core-lint-types-build'),steps:[
+   {name:'Exact proposed release production build and TypeScript check',conclusion:'failure'}
+  ]},failed('hh-merge-check')
+ ]),'SOURCE_OR_PREFLIGHT');
+ assert.equal(classifyCoreFailureJobs([
+  failed('hh-merge-check'),{...failed('core-lint-types-build'),conclusion:'skipped'}
+ ]),'UNVERIFIED','missing real source result fails closed');
+});
+
+
+test('signed UNKNOWN task may be reclassified in Watchdog without creating new Worker jobs',()=>{
+ const source=require('node:fs').readFileSync('scripts/ci-pr-ten-minute-watchdog.cjs','utf8');
+ assert.match(source,/reclassificationStatus\(comments,task\)/);
+ assert.match(source,/RECLASSIFICATION_READBACK_UNVERIFIED/);
+ assert.match(source,/errorTasksReclassified/);
+});
+
+test('signed BASE_ADVANCED from the embedded gate outranks historical Specialist root',()=>{
+ const source=require('node:fs').readFileSync('scripts/ci-pr-ten-minute-watchdog.cjs','utf8');
+ assert.match(source,/root==='SPECIALIST_FAILED'&&diagnosis\.category==='BASE_ADVANCED'/);
+ assert.match(source,/BASE_ADVANCED_RECOVERY_REQUIRED/);
+ assert.match(source,/Signed production BASE_ADVANCED: protected base recovery/);
+ assert.match(source,/else if\(root==='SPECIALIST_FAILED'\)/,
+  'real signed product Specialist remains independently routed');
+});
+
+// One canonical Actions GET per sweep; alternate pages on the existing
+// twenty-minute Watchdog cadence instead of repeatedly probing page one.
+test('old queued Actions page two receives a bounded independent sweep',async()=>{
+ const checked=[],cancelled=[];
+ const now=Date.parse('2026-11-17T12:00:00Z');
+ const github={rest:{
+  actions:{
+   listWorkflowRunsForRepo:async({page,status,per_page})=>{
+    assert.equal(status,'queued');
+    assert.equal(per_page,100);
+    checked.push(page);
+    return {data:{total_count:142,workflow_runs:[]}};
+   },
+   getWorkflowRun:async()=>{throw Error('no eligible run to recheck');},
+   listJobsForWorkflowRun:async()=>{throw Error('no eligible job to inspect');},
+   cancelWorkflowRun:async x=>{cancelled.push(x.run_id);throw Error('unexpected cancellation');}
+  },
+  pulls:{list:async()=>{throw Error('unexpected PR search');},
+   get:async()=>{throw Error('unexpected PR read');}},
+  repos:{compareCommits:async()=>{throw Error('unexpected ancestry check');}}
+ }};
+ const context={repo:{owner:'andylitvinov-design',repo:'books'},
+  ref:'refs/heads/codex/bootstrap-books',eventName:'schedule'};
+ const opts={github,context,observedQueued:142,observedRemaining:1000};
+ const first=await mergedCleanup.runCleanup({...opts,now});
+ const second=await mergedCleanup.runCleanup({...opts,now:now+20*60*1000});
+ assert.deepEqual([...checked].sort(),[1,2],
+  'two existing watchdog cycles must cover the first and second page');
+ assert.equal(checked.length,2,'no extra Actions inventory GET');
+ assert.deepEqual([first.queue_page,second.queue_page],checked);
+ assert.equal(first.queue_pages_planned,2);
+ assert.equal(second.queue_pages_planned,2);
+ assert.deepEqual(cancelled,[],'no cancellation without complete identity/ancestry proof');
+ assert.equal(first.status,'NO_PROVEN_STALE_RUN');
+ assert.equal(second.status,'NO_PROVEN_STALE_RUN');
+});
+
+test('72-100 GitHub queued runs surface bounded ghost proof without admitting workers',async()=>{
+ const {snapshot,staleMergedQueueSamples,admission,LIMIT}=
+   require('../scripts/ci-pr-capacity.cjs');
+ const now=Date.parse('2026-11-19T17:00:00Z');
+ const queued=Array.from({length:95},(_,i)=>({
+  id:720000+i,event:'pull_request',status:'queued',run_attempt:1,
+  head_branch:'old-merged-'+i,head_sha:'a'.repeat(40),
+  repository:{full_name:'andylitvinov-design/books'},
+  head_repository:{full_name:'andylitvinov-design/books'},
+  pull_requests:[],created_at:new Date(now-8*86400000).toISOString()
+ }));
+ let jobReads=0,listingReads=0;
+ const gh={rest:{actions:{
+  listWorkflowRunsForRepo:async({status,per_page})=>{
+   assert.equal(per_page,100);
+   listingReads++;
+   return {data:{total_count:status==='queued'?95:0,
+     workflow_runs:status==='queued'?queued:[]}};
+  },
+  listJobsForWorkflowRun:async()=>{jobReads++;throw Error('no live job should be requested');}
+ }}};
+ const capacity=await snapshot(gh,'andylitvinov-design','books',now,42);
+ assert.equal(capacity.reason,'RUN_CAPACITY_SATURATED');
+ assert.equal(capacity.known,false);
+ assert.equal(capacity.queuedRuns,95);
+ assert.equal(capacity.saturatedBy,'QUEUED');
+ assert.equal(capacity.ghostQueueCandidates.length,3);
+ assert.deepEqual(capacity.ghostQueueCandidates,
+   staleMergedQueueSamples(queued,now,42));
+ assert.equal(listingReads,2,'reuse the two already fetched inventory pages');
+ assert.equal(jobReads,0,'no extra runner checks just to find ghost hints');
+ assert.notEqual(admission('repair',capacity),'ADMIT');
+ assert.notEqual(admission('ci',capacity),'ADMIT');
+ assert.equal(LIMIT.maxRepairQueuedRuns,72);
+ const unknown=await snapshot({rest:{actions:{
+  listWorkflowRunsForRepo:async({status})=>({data:{
+    total_count:status==='queued'?95:0,
+    workflow_runs:status==='queued'?queued.slice(0,90):[]}})
+ }}},'andylitvinov-design','books',now);
+ assert.equal(unknown.known,false);
+ assert.deepEqual(unknown.ghostQueueCandidates,[],
+   'an incomplete queued page cannot authorize even a candidate hint');
+});
+
+test('verified jobless merged ghost at 95 queued allows one Repair, never CI or unsafe state',async()=>{
+ const {verifiedGhostRepairCapacity,admission,LIMIT,STALE_MERGED_REPAIR_MODE}=
+   require('../scripts/ci-pr-capacity.cjs');
+ const now=Date.parse('2026-11-19T17:00:00Z');
+ const full='andylitvinov-design/books',sha='a'.repeat(40),head='b'.repeat(40);
+ const created=new Date(now-8*86400000).toISOString();
+ const merged=new Date(now-7*86400000).toISOString();
+ const run={id:720555,status:'queued',event:'pull_request',run_attempt:1,
+   repository:{full_name:full},head_repository:{full_name:full},
+   head_branch:'closed-feature',head_sha:sha,created_at:created,
+   pull_requests:[]};
+ const pr={number:4370,state:'closed',merged:true,merged_at:merged,
+   base:{ref:'codex/public-book-library',repo:{full_name:full}},
+   head:{ref:'closed-feature',sha:head,repo:{full_name:full}}};
+ let q=95,worker=0,goodJobs=true;
+ const gh={rest:{
+  actions:{
+   getWorkflowRun:async()=>({data:run}),
+   listJobsForWorkflowRun:async()=>({data:{total_count:goodJobs?0:1,
+     jobs:goodJobs?[]:[{id:1,status:'queued'}]}}),
+   listWorkflowRunsForRepo:async({status})=>({data:{
+     total_count:status==='queued'?q:0,
+     workflow_runs:status==='queued'?[run]:[]}}),
+   listWorkflowRuns:async()=>({data:{total_count:worker,
+     workflow_runs:worker?[{...run,status:'in_progress'}]:[]}})
+  },
+  pulls:{get:async()=>({data:pr})},
+  repos:{compareCommits:async()=>({data:{
+    status:'ahead',base_commit:{sha},merge_base_commit:{sha}
+  }})}
+ }};
+ const proof={run_id:run.id,pr:pr.number,head_sha:sha,
+   head_branch:run.head_branch,created_at:created,
+   code:'MERGED_JOBLESS_QUEUE_READONLY'};
+ const verified=await verifiedGhostRepairCapacity(gh,'andylitvinov-design',
+   'books',proof,now);
+ assert.equal(verified.known,true);
+ assert.equal(verified.inventoryConfidence,'GHOST_STALE_MERGED_ONE_REPAIR');
+ assert.equal(verified.ghostProofRunId,run.id);
+ assert.equal(admission('repair',verified),'ADMIT');
+ assert.notEqual(admission('ci',verified),'ADMIT',
+   'a ghost hint never grants unverified bootstrap or a release bypass');
+ assert.notEqual(admission('conflict',verified),'ADMIT');
+ worker=1;
+ assert.equal((await verifiedGhostRepairCapacity(gh,'andylitvinov-design',
+   'books',proof,now)).known,false,'live Repair Worker blocks another');
+ worker=0;q=LIMIT.maxRepairQueuedRuns-1;
+ assert.equal((await verifiedGhostRepairCapacity(gh,'andylitvinov-design',
+   'books',proof,now)).known,false,'normal queue must not enter ghost lane');
+ q=95;goodJobs=false;
+ assert.equal((await verifiedGhostRepairCapacity(gh,'andylitvinov-design',
+   'books',proof,now)).known,false,'real queued job cannot be ignored');
+});
+
+test('ghost cleanup rotates distant queued clusters rather than repeated neighbors',()=>{
+ const {cleanupRotationStart}=require('../scripts/ci-pr-merged-queue-cleanup.cjs');
+ const size=100,bucket=Math.floor(NOW/600_000)*600_000;
+ const starts=Array.from({length:4},(_,i)=>cleanupRotationStart(size,bucket+i*600_000));
+ const unique=new Set(starts);
+ assert.equal(unique.size,4);
+ for(const a of starts.slice(1))assert.ok(Math.min(a,size-a)>=15,
+   'each tick probes a distant queue region');
+ const covered=new Set(Array.from({length:size},(_,i)=>
+   cleanupRotationStart(size,bucket+i*600_000)));
+ assert.equal(covered.size,size,'coprime stride must never starve an offset');
+ for(const n of [37,93,95]){
+  const observed=new Set(Array.from({length:n},(_,i)=>
+    cleanupRotationStart(n,bucket+i*600_000)));
+  assert.equal(observed.size,n,'complete bounded rotation for '+n);
+ }
+ assert.equal(cleanupRotationStart(0,NOW),0);
+ assert.equal(cleanupRotationStart(101,NOW),0);
+ assert.equal(cleanupRotationStart(95,-1),0);
+ assert.equal(cleanupRotationStart(95,Infinity),0);
+});
+
+
+test('terminal 14-day merged PR wrapper validator never mistakes live CI for a ghost',()=>{
+ const {expiredTerminalShell,linkedMergedPR,jobsFullyTerminated,DELETE_AFTER}=
+  require('../scripts/ci-pr-terminal-ghost-prune.cjs');
+ const now=Date.parse('2026-11-19T18:00:00Z'),full='andylitvinov-design/books';
+ const old=new Date(now-DELETE_AFTER-1000).toISOString();
+ const run={id:42067547905,name:'HH PR core release gate',
+  path:'.github/workflows/hh-pr-core-release.yml',event:'pull_request',
+  status:'in_progress',conclusion:null,run_attempt:1,
+  repository:{full_name:full},head_repository:{full_name:full},
+  head_branch:'feat/old-merged',head_sha:'a'.repeat(40),pull_requests:[],
+  created_at:old,updated_at:old};
+ const pr={number:3445,state:'closed',merged:true,
+  base:{ref:'codex/public-book-library',repo:{full_name:full}},
+  head:{ref:run.head_branch,sha:'b'.repeat(40),repo:{full_name:full}},
+  created_at:new Date(now-20*86400000).toISOString(),
+  merged_at:new Date(now-10*86400000).toISOString()};
+ assert.equal(expiredTerminalShell(run,now),true);
+ assert.equal(linkedMergedPR(run,pr,now),true);
+ for(const x of [
+  {...run,status:'queued'}, {...run,run_attempt:2},
+  {...run,conclusion:'success'}, {...run,event:'push'},
+  {...run,name:'HH native auto-merge'},
+  {...run,head_branch:'codex/public-book-library'},
+  {...run,updated_at:new Date(now-360000).toISOString()},
+  {...run,created_at:new Date(now-DELETE_AFTER+1000).toISOString()},
+  {...run,head_repository:{full_name:'someone/books'}}])
+  assert.equal(expiredTerminalShell(x,now),false);
+ for(const p of [{...pr,state:'open'}, {...pr,merged:false},
+   {...pr,head:{...pr.head,ref:'other-branch'}},
+   {...pr,base:{...pr.base,ref:'codex/bootstrap-books'}}])
+  assert.equal(linkedMergedPR(run,p,now),false);
+ const page={total_count:1,jobs:[{id:7,status:'completed',
+   conclusion:'skipped',completed_at:old}]};
+ assert.equal(jobsFullyTerminated(page,now),true);
+ assert.equal(jobsFullyTerminated({...page,jobs:[{...page.jobs[0],status:'in_progress'}]},now),false);
+ assert.equal(jobsFullyTerminated({...page,jobs:[{...page.jobs[0],completed_at:new Date(now-1000).toISOString()}]},now),false);
+ assert.equal(jobsFullyTerminated({...page,total_count:2},now),false);
+});
+test('old merged PR ghost deletion requires fresh exact identity and all terminal jobs',async()=>{
+ const {run:prune,DELETE_AFTER}=require('../scripts/ci-pr-terminal-ghost-prune.cjs');
+ const now=Date.parse('2026-11-19T18:00:00Z'),full='andylitvinov-design/books';
+ const old=new Date(now-DELETE_AFTER-1000).toISOString();
+ const shell={id:42067547905,name:'HH PR core release gate',
+  path:'.github/workflows/hh-pr-core-release.yml',event:'pull_request',
+  status:'in_progress',conclusion:null,run_attempt:1,
+  repository:{full_name:full},head_repository:{full_name:full},
+  head_branch:'feat/old-merged',head_sha:'a'.repeat(40),pull_requests:[],
+  created_at:old,updated_at:old};
+ const pr={number:3445,state:'closed',draft:false,merged:true,
+  base:{ref:'codex/public-book-library',repo:{full_name:full}},
+  head:{ref:shell.head_branch,sha:'b'.repeat(40),repo:{full_name:full}},
+  created_at:new Date(now-20*86400000).toISOString(),
+  merged_at:new Date(now-10*86400000).toISOString()};
+ const context={repo:{owner:'andylitvinov-design',repo:'books'},
+   ref:'refs/heads/codex/bootstrap-books',eventName:'schedule'};
+ let deleted=false,deletes=0;
+ const github={rest:{
+   actions:{
+    listWorkflowRunsForRepo:async()=>({data:{total_count:1,workflow_runs:[shell]}}),
+    getWorkflowRun:async()=>{if(deleted)throw Object.assign(Error('gone'),{status:404});return {data:shell};},
+    listJobsForWorkflowRun:async()=>({data:{total_count:1,
+      jobs:[{id:7,status:'completed',conclusion:'skipped',completed_at:old}]}}),
+    deleteWorkflowRun:async()=>{deletes++;deleted=true;return {status:204};}
+   },
+   pulls:{list:async()=>({data:[pr]}),get:async()=>({data:pr})}
+ }};
+ const output=await prune({github,context,now,observedQueued:93,observedRemaining:4500});
+ assert.equal(output.status,'DELETED_READBACK_404');
+ assert.deepEqual(output.deleted,[{run_id:shell.id,pr:pr.number}]);
+ assert.equal(deletes,1);
+ for(const change of [
+   {context:{...context,eventName:'push'}},
+   {observedQueued:20},
+   {observedRemaining:200}])
+  {deleted=false;deletes=0;
+   const bad=await prune({github,context,now,observedQueued:93,observedRemaining:4500,...change});
+   assert.equal(deletes,0,JSON.stringify(bad));}
+});
+test('terminal ghost refuses unmerged PR, live job, stale run identity and incomplete inventory',async()=>{
+ const {run:prune,DELETE_AFTER}=require('../scripts/ci-pr-terminal-ghost-prune.cjs');
+ const now=Date.parse('2026-11-19T18:00:00Z'),old=new Date(now-DELETE_AFTER-2000).toISOString();
+ const full='andylitvinov-design/books',sha='a'.repeat(40);
+ const shell={id:2345,name:'HH PR core release gate',
+  path:'.github/workflows/hh-pr-core-release.yml',event:'pull_request',
+  status:'in_progress',conclusion:null,run_attempt:1,
+  repository:{full_name:full},head_repository:{full_name:full},
+  head_branch:'feat/old',head_sha:sha,pull_requests:[],created_at:old,updated_at:old};
+ const pr={number:44,state:'closed',merged:true,draft:false,
+  base:{ref:'codex/public-book-library',repo:{full_name:full}},
+  head:{ref:shell.head_branch,sha,repo:{full_name:full}},
+  created_at:new Date(now-20*86400000).toISOString(),
+  merged_at:new Date(now-10*86400000).toISOString()};
+ const ctx={repo:{owner:'andylitvinov-design',repo:'books'},ref:'refs/heads/codex/bootstrap-books',eventName:'schedule'};
+ for(const mode of ['unmerged','live-job','changed-shell','incomplete','foreign-pr']){
+   let deletes=0;
+   const gh={rest:{
+     actions:{
+      listWorkflowRunsForRepo:async()=>({data:{
+       total_count:mode==='incomplete'?2:1,workflow_runs:[shell]}}),
+      getWorkflowRun:async()=>({data:mode==='changed-shell'?{...shell,head_sha:'c'.repeat(40)}:shell}),
+      listJobsForWorkflowRun:async()=>({data:{total_count:1,jobs:[{
+        id:77,status:mode==='live-job'?'in_progress':'completed',
+        conclusion:mode==='live-job'?null:'success',completed_at:old}]}}),
+      deleteWorkflowRun:async()=>{deletes++;return {status:204};}
+     },
+     pulls:{
+      list:async()=>({data:[pr]}),
+      get:async()=>({data:mode==='unmerged'?{...pr,merged:false}:
+        mode==='foreign-pr'?{...pr,head:{...pr.head,ref:'other'}}:pr})
+     }}};
+   const verdict=await prune({github:gh,context:ctx,now,observedQueued:93,observedRemaining:4500});
+   assert.equal(deletes,0,mode+' must stay protected');
+   assert.equal(verdict.deleted.length,0);
+ }
+});
+test('terminal PR ghost cleanup stays within existing protected Watchdog, not new CI',()=>{
+ const fs=require('node:fs'),wf=fs.readFileSync('.github/workflows/hh-pr-ten-minute-watchdog.yml','utf8');
+ const src=fs.readFileSync('scripts/ci-pr-terminal-ghost-prune.cjs','utf8');
+ assert.match(wf,/HH_TERMINAL_PR_GHOST_RECONCILE/);
+ assert.match(wf,/if\(trustedContext\(context\)\)/);
+ assert.ok(wf.includes('Number(report.queuedActions)>40'));
+
+ assert.doesNotMatch(src,/createWorkflowDispatch|updateBranch|createPullRequest|reRunWorkflow|forceCancelWorkflowRun/);
 });

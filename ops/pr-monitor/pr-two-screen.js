@@ -8,13 +8,16 @@
   if (typeof document === 'undefined' || window.__hhTwoScreensV1) return;
   window.__hhTwoScreensV1 = true;
   var ROOT_ID = 'hh-pr-two-screens';
+  // Explicit opt-in on the standalone PR page: restore the detailed stages
+  // as a slide after the existing central metrics, not a second top overview.
+  var STAGE_ONLY = Boolean(document.currentScript?.hasAttribute?.("data-pr-stage-only"));
   var STAGES = [
-    ['before_unknown','До первой сохранённой CI · неатрибутировано','Включает Draft, подготовку PR и пропущенные Core runs; это НЕ измерение задержки GitHub до первой CI'],
+    ['before_unknown','Создан → первая CI* (частично)','Включает Draft, подготовку PR и пропущенные Core runs; это НЕ измерение задержки GitHub до первой CI'],
     ['workflow_wait','Workflow → jobs','Время создания jobs в сохранённых Core runs'],
     ['runner_wait','Очередь runner','От jobs queued до started_at'],
     ['checks','Работа Core CI','Подтверждённое wall-clock jobs без двойного счёта'],
     ['ci_gaps','Между волнами CI','Промежутки между Core runs, не приписываем Repair без доказательств'],
-    ['after_unknown','Последняя CI → Merge','После последнего сохранённого job; Gate/ожидание не разделены'],
+    ['after_unknown','Последняя CI → Merge*','После последнего сохранённого job; Gate/ожидание не разделены'],
     ['no_archive_unknown','Нет CI-истории PR','Общее время PR без подходящих достоверных CI-записей'],
     ['merge_to_live','Merge → LIVE','Только независимо проверенная production-квитанция']
   ];
@@ -25,6 +28,7 @@
   var queueSnapshot = null, queueFallback = null, queueError = null, archive = null, archivePending = false;
   var auditRequests = 0, auditBusy = false, auditCache = new Map();
   var diagnostics = null, archiveNote = null;
+  var journeyComparison = null, journeyComparisonPending = false, waveCompareMount = null;
   var number = new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 1});
   function make(tag, className, value) {
     var e = document.createElement(tag);
@@ -63,6 +67,10 @@
       median: quantile(0.5), p50: quantile(0.5), p90: quantile(0.9), p95: quantile(0.95),
       rows: rows.sort(function (a,b) { return b.minutes-a.minutes; }),
       from: win.from, to: win.to, complete: win.complete === true};
+  }
+  function displayMetric(value,unit) {
+    if(typeof value!=='number'||!Number.isFinite(value)||value<0)return '—';
+    return new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(value)+(unit?' '+unit:'');
   }
   function originalQueue() {
     var grid = document.querySelector('#hh-ci-queue-detail .hh-queue-grid');
@@ -127,11 +135,29 @@
         return '≥'+String(queueFallback.queued);
       return '—';
     }
+    var verified=window.__hhCiVerifiedSnapshot;
+    var age=Date.now()-Date.parse(verified?.observed_at||'');
+    if(verified?.schema==='HH_CI_VERIFIED_LOAD_V2' && verified.coverage && verified.ci &&
+       Number.isFinite(age) && age>=0 && age<=120000){
+      var complete=verified.coverage.complete===true;
+      var val=function(n){return validCount(n)?(complete?'':'≥')+n:'—';};
+      var unmeasured=verified.coverage.checked_ci_runs===0 &&
+        verified.coverage.known_ci_runs>0&&!complete;
+      cells.running.n.textContent=unmeasured?'—':val(verified.ci.running_jobs);
+      cells.queued.n.textContent=unmeasured?'—':val(verified.ci.queued_jobs);
+      cells.running.sub.textContent='Подтверждённые CI jobs · активных workflow: '+val(verified.ci.active_workflows);
+      cells.queued.sub.textContent='Ожидающие CI jobs · Stale CI: '+val(verified.ci.stale_workflows);
+      status.textContent='GitHub CI jobs, не workflow · проверено '+verified.coverage.checked_runs+
+        '/'+verified.coverage.listed_runs+' · '+(complete?'полный охват':'нижняя граница ≥')+
+        ' · Пропуски GitHub cron и другие работы ниже.';
+      return;
+    }
+    // No verified job-level census. Legacy workflow statuses are not live load.
     var running=one(2), queued=one(1);
-    cells.running.n.textContent=running;
-    cells.queued.n.textContent=queued;
-    cells.running.sub.textContent='Workflows (не PR) · jobs выполняются: '+one(4);
-    cells.queued.sub.textContent='Workflows (не PR) · jobs ожидают: '+one(3);
+    cells.running.n.textContent='—';
+    cells.queued.n.textContent='—';
+    cells.running.sub.textContent='Реальные jobs неизвестны · workflow status '+running;
+    cells.queued.sub.textContent='Реальные jobs неизвестны · workflow status '+queued;
     var sourceNote=queueFallback?
       'Основной API: '+(queueError||'нет полных данных')+
       '. Резерв: отфильтрованные CI workflows · '+(queueFallback.from_cache?'сохранённый':'новый')+
@@ -143,6 +169,7 @@
        'Источник очереди: '+queueError+'. Повторить через штатную кнопку «Обновить».':
        'Только подтверждённые числа; неизвестное не равно 0.'));
   }
+  if(typeof window.addEventListener==='function')window.addEventListener('hh:ci-verified-updated',showQueue);
   async function readQueue() {
     try {
       if (originalQueue()?.slice(1,3).every(function(v){return /^\d+$/.test(v);})) {
@@ -185,6 +212,12 @@
       stages[key].substeps[pair[0]]={value:value,note:note};
     }
     target.append(list);
+    if(key==='ci_gaps'){
+      waveCompareMount=make('section','hh2-wave-comparison');
+      waveCompareMount.append(make('h3','','Сколько волн CI запускалось и где терялось время'));
+      waveCompareMount.append(make('p','hh2-meta','Загружаю одинаковые 24-часовые окна: сейчас, неделю назад и две недели назад…'));
+      target.append(waveCompareMount);
+    }
     var sample=make('p','hh2-sample','Времена не выводятся из разности других этапов. Глубокие замеры и архив CI могут иметь иной охват PR.');
     target.append(sample);stages[key].sample=sample;
   }
@@ -244,6 +277,7 @@
           make('small','hh2-stage-coverage',item?'n='+item.n+'/'+N:'n=0/'+N));
         st.name.title=item?'Наблюдаемые Core events: '+item.n+' из '+N:'Нет проверенных меток времени';
       }
+      st.week.textContent='—';st.week.title='Нет сопоставимых подтверждённых CI events за неделю назад';
       st.history.textContent='—';
       st.history.title='Нет сопоставимых подтверждённых CI events за 2 недели назад';
       if(key==='merge_to_live')continue;
@@ -270,6 +304,7 @@
       }
     }
     // Current stage and substep contributions are from exactly ONE denominator.
+    applyJourneyComparison();
     let total=Object.values(model.stage_totals_ms).reduce((a,b)=>a+b,0)/60000/N;
     let m=model.overall_mean_minutes;
     diagnostics.textContent='Арифметика: сумма всех этапов '+duration(total)+
@@ -300,6 +335,85 @@
       note.textContent=p.covered?'Core CI подтверждена; сегменты суммируются с общим временем.':
         'Нет сопоставимого сохранённого Core CI пути: длительность PR не приписана CI или Repair.';
     });
+  }
+  function renderWaveComparison() {
+    if(!waveCompareMount)return;
+    waveCompareMount.replaceChildren();
+    waveCompareMount.append(make('h3','','Количество волн CI и паузы между ними'));
+    if(!journeyComparison||journeyComparison.schema!=='HH_CI_JOURNEY_PERIOD_COMPARISON_V1'){
+      waveCompareMount.append(make('p','hh2-meta','Сравнение не подтверждено. Нет данных — это не нулевое значение.'));
+      return;
+    }
+    var byId=Object.fromEntries((journeyComparison.periods||[]).map(p=>[p.id,p]));
+    var head=make('div','hh2-wave-row hh2-wave-head');
+    head.append(make('span','','Показатель'),make('strong','','Сейчас'),
+      make('strong','','7 дн. назад'),make('strong','','14 дн. назад'));
+    waveCompareMount.append(head);
+    var metrics=[
+      ['Всего CI runs','ci_runs','шт'],['Повторные waves','repeat_waves','шт'],
+      ['Среднее runs / PR','mean_runs_per_pr',''],['Интервалов между waves','intervals','шт'],
+      ['Переходов на новый HEAD','new_head','шт'],['Повторов на том же HEAD','same_head','шт'],
+      ['HEAD не подтверждён','unverified_head','шт'],
+      ['Пауза после failed workflow','after_workflow_failure','шт'],
+      ['После failed Core job','after_core_failure','шт'],
+      ['После failed Specialist job','after_specialist_failure','шт'],
+      ['После failed Merge Gate','after_merge_gate_failure','шт'],
+      ['После successful workflow','after_success','шт'],
+      ['Сумма пауз','gap_total_minutes','мин'],['P50 паузы','gap_p50_minutes','мин'],
+      ['P95 паузы','gap_p95_minutes','мин']
+    ];
+    metrics.forEach(function(spec){
+      var row=make('div','hh2-wave-row');
+      row.append(make('span','',spec[0]));
+      ['current','week_ago','two_weeks_ago'].forEach(function(id){
+        row.append(make('strong','',displayMetric(byId[id]?.wave_summary?.[spec[1]],spec[2])));
+      });
+      waveCompareMount.append(row);
+    });
+    waveCompareMount.append(make('p','hh2-meta','Одинаковые окна по 24 ч. Охват архивной когорты: '+
+      ['current','week_ago','two_weeks_ago'].map(function(id){
+        var p=byId[id];return (p?.label||id)+' '+(p?.wave_summary?.observed_prs??'—')+
+          '/'+(p?.coverage?.archived_prs??'—');
+      }).join(' · ')+'. Паузы обрезаны по границам окна: предшествующее время за его пределами не включается. Архив неполный. Новый HEAD не доказывает, кто и почему задержал публикацию.'));
+    // Do not overwrite stages.ci_gaps.current: it belongs to the Created→Merged
+    // cohort rendered above. This comparison has a separate archive cohort
+    // (PR selected by last observed Core completion) and is diagnostic only.
+    var s=stages.ci_gaps;
+    s.current.title='Основное значение выше рассчитано по той же Created→Merged когорте и не заменяется архивной выборкой waves.';
+    [['week_ago','week'],['two_weeks_ago','history']].forEach(function(pair){
+      var p=byId[pair[0]],v=p?.wave_summary?.gap_mean_minutes_per_pr;
+      s[pair[1]].textContent=typeof v==='number'?duration(v):'—';
+      s[pair[1]].title=p?'Архивная диагностическая когорта; окно '+(p.period?.from||'—')+
+        ' → '+(p.period?.to||'—')+'; PR n='+p.wave_summary.observed_prs+
+        '/'+(p.coverage?.archived_prs??'—')+
+        '. Паузы обрезаны до выбранного окна; значение не складывается с Created→Merged.':'Нет данных';
+    });
+  }
+  function applyJourneyComparison() {
+    if(!journeyComparison||journeyComparison.schema!=='HH_CI_JOURNEY_PERIOD_COMPARISON_V1')return;
+    renderWaveComparison();
+  }
+  async function readJourneyComparison() {
+    if(journeyComparisonPending||journeyComparison)return;
+    journeyComparisonPending=true;
+    try{
+      var response=await fetch('/api/ci-journey-summary?hours=24&compare=1',{
+        cache:'default',headers:{Accept:'application/json'}});
+      if(!response.ok)throw Error('HTTP '+response.status);
+      var data=await response.json();
+      if(data.schema!=='HH_CI_JOURNEY_PERIOD_COMPARISON_V1'||
+        !Array.isArray(data.periods)||data.periods.length!==3||
+        !data.periods.some(p=>p.id==='current')||
+        !data.periods.some(p=>p.id==='week_ago')||
+        !data.periods.some(p=>p.id==='two_weeks_ago'))throw Error('Неполный набор сравнения CI');
+      journeyComparison=data;applyJourneyComparison();
+    }catch(e){
+      if(waveCompareMount){
+        waveCompareMount.replaceChildren(make('h3','','Количество волн CI и паузы между ними'),
+          make('p','hh2-meta','Сравнение недоступно: '+String(e.message||e)+
+            '. Неполные данные не заменяются нулями.'));
+      }
+    }finally{journeyComparisonPending=false;}
   }
   async function readArchive() {
     if(archivePending||archive)return;
@@ -339,8 +453,8 @@
       box.append(n,sub); kpi.append(box);
       cells[key] = {n:n,sub:sub};
     }
-    ciCard('running','CI в работе','Workflows · данные GitHub');
-    ciCard('queued','CI в ожидании','Workflows · очередь GitHub');
+    ciCard('running','CI jobs в работе','Проверенные jobs · данные GitHub');
+    ciCard('queued','CI jobs в ожидании','Проверенные jobs · очередь GitHub');
     one.append(kpi);
     status = make('p','hh2-meta','Источники GitHub загружаются…'); one.append(status);
     var chart = make('div','hh2-chart');
@@ -362,31 +476,42 @@
     var two = make('section','hh2-screen hh2-second'); two.id = 'hh2-stages';
     two.setAttribute('aria-label','Экран 2 — этапы и сравнение с двумя неделями назад');
     var head2 = make('header','hh2-header');
-    var title2 = make('div','');title2.append(make('h2','','Путь PR → LIVE'),make('small','','Экран 2 / 2 · сравнение этапов'));
-    var back = make('a','hh2-link','↑ Обзор');back.href='#hh2-overview';
+    var title2 = make('div','');title2.append(make('h2','','Полный путь PR: создание → LIVE'),
+      make('small','',STAGE_ONLY?'24ч · сравнение 7/14 дней · данные GitHub':'Подтверждённые этапы'));
+    var back = make('a','hh2-link','↑ Сводка');back.href=STAGE_ONLY?'#hh-pr-merge-speed':'#hh2-overview';
     head2.append(title2,back);two.append(head2);
     comparison = make('div','hh2-compare');
     var compareTitle = make('div','hh2-stage-head');
-    compareTitle.append(make('strong','','Этап · n/N'),make('strong','','Среднее / PR'),make('strong','','2 недели назад'));
+    compareTitle.append(make('strong','','Этап · n/N'),make('strong','','Сейчас'),make('strong','','7 дней назад'),make('strong','','14 дней назад'));
     comparison.append(compareTitle);
     STAGES.forEach(function (spec) {
       var detail = make('details','hh2-stage-item');
       var summary = make('summary','hh2-stage-row');
-      var name = make('span','',spec[1]), current = make('strong','','—'), history = make('strong','','—');
-      summary.append(name,current,history);
+      var name = make('span','',spec[1]), current = make('strong','','—'), week = make('strong','','—'), history = make('strong','','—');
+      summary.append(name,current,week,history);
       var explanation = make('div','hh2-detail');
       detail.append(summary,explanation);
+      if(spec[0]==='merge_to_live')detail.open=true;
       comparison.append(detail);
-      stages[spec[0]] = {name:name,current:current,history:history,explanation:explanation};
+      stages[spec[0]] = {name:name,current:current,week:week,history:history,explanation:explanation};
       buildSubsteps(spec[0],explanation);
       detail.addEventListener('toggle',function(){if(detail.open&&archive)applyArchive();});
     });
     var all = make('details','hh2-stage-item hh2-total');
     var sum = make('summary','hh2-stage-row');
     sum.append(make('span','','Итого: Created → Merged'),
-      make('strong','','—'),make('strong','','—'));
-    all.append(sum,make('div','hh2-detail','Только PR, созданные и смерженные внутри одинаковых 24-часовых окон Toronto. До LIVE это не полный путь.'));
-    comparison.append(all);stages.total={current:sum.children[1],history:sum.children[2]};
+      make('strong','','—'),make('strong','','—'),make('strong','','—'));
+    all.append(sum,make('div','hh2-detail','Сравнение использует одинаковые 24-часовые окна: сейчас, 7 дней назад и 14 дней назад. До LIVE это не полный путь.'));
+    comparison.append(all);stages.total={current:sum.children[1],week:sum.children[2],history:sum.children[3]};
+    // Separate end-to-end delivery: never infer a LIVE confirmation from merge.
+    var liveTotal=make('details','hh2-stage-item hh2-live-total');
+    var liveSum=make('summary','hh2-stage-row');
+    liveSum.append(make('span','','Итого: Created → LIVE'),
+      make('strong','','н/д'),make('strong','','н/д'),make('strong','','н/д'));
+    liveTotal.append(liveSum,make('div','hh2-detail',
+      'Требуются Created → merged_at → production SHA → подтверждённый функциональный LIVE smoke. '+
+      'Нет независимых квитанций — итог не измерен, а не 0.'));
+    comparison.append(liveTotal);
     two.append(comparison);
     diagnostics=make('p','hh2-diagnostic','Проверяю охват подэтапов и сопоставимость периодов…');
     two.append(diagnostics);
@@ -407,9 +532,23 @@
     more.href='#quick-signal';two.append(more);
     secondFoot = make('p','hh2-meta','Детали раскрываются нажатием на этап или отдельный PR.');
     two.append(secondFoot);
-    root.append(one,two);
-    document.body.prepend(root);
-    document.body.classList.add('hh2-active');
+    if(STAGE_ONLY){
+      root.classList.add('hh2-stage-only');
+      root.append(two);
+      const main=document.querySelector('main.wrap')||document.querySelector('main');
+      // Preserve the owner error funnel as the first block. Stage timings
+      // belong at the very top of monitoring, before the legacy queue/chart.
+      // If the funnel loads later, it prepends itself ahead of these timings.
+      const funnel=main?.querySelector('#hh-pr-error-funnel');
+      if(funnel)funnel.insertAdjacentElement('afterend',root);
+      else if(main)main.insertBefore(root,main.querySelector('header.header')||main.firstChild);
+      else document.body.prepend(root);
+      // The original queue/KPI screen stays in place. Only the stage slide is added.
+    }else{
+      root.append(one,two);
+      document.body.prepend(root);
+      document.body.classList.add('hh2-active');
+    }
     mounted=true;
   }
   // Missing measurements must never be rendered as 0.00 minutes. The legacy
@@ -510,15 +649,17 @@
   function chartAndMetrics() {
     if (!mounted) return;
     repairLegacyUnmeasuredZeros();
-    var graph = document.getElementById('hh-pr-trends');
-    if (graph && !graphSlot.contains(graph)) {
-      graphSlot.replaceChildren(graph);
-      graph.classList.add('hh2-original-chart');
+    if(!STAGE_ONLY){
+      var graph = document.getElementById('hh-pr-trends');
+      if (graph && !graphSlot.contains(graph)) {
+        graphSlot.replaceChildren(graph);
+        graph.classList.add('hh2-original-chart');
+      }
+      if (!graph && !graphSlot.firstElementChild) graphSlot.append(graphHint);
+      showQueue();
     }
-    if (!graph && !graphSlot.firstElementChild) graphSlot.append(graphHint);
-    showQueue();
     // Both screens read exactly the same created-and-merged PR cohort.
-    if (baseline) {
+    if (baseline && !STAGE_ONLY && cells.avg) {
       cells.avg.querySelector('strong').textContent=duration(baseline.mean);
       cells.median.querySelector('strong').textContent=duration(baseline.median);
        cells.p95.querySelector('strong').textContent=duration(baseline.p95);
@@ -535,6 +676,7 @@
     if(!archive){
       for(const [key] of STAGES){
         stages[key].current.textContent='—';
+        stages[key].week.textContent='—';
         stages[key].history.textContent='—';
       }
       diagnostics.textContent=baseline?
@@ -546,8 +688,10 @@
     coverage.textContent='Единая когорта созданных и смерженных PR: '+N+
       ' за 24 ч; историческая когорта: '+(historical?.n??'—')+
       '. Для исторических этапов двухнедельной давности нет сопоставимого CI-архива; «—» означает «не измерено», а не 0.';
-    cells.live.querySelector('strong').textContent='—';
-    cells.live.querySelector('small').textContent='Полный набор независимых LIVE-квитанций отсутствует';
+    if(cells.live){
+      cells.live.querySelector('strong').textContent='—';
+      cells.live.querySelector('small').textContent='Полный набор независимых LIVE-квитанций отсутствует';
+    }
   }
   var AUDIT_STAGES=[
     ['created_to_first_ci','Создание → первый наблюдаемый Core CI'],
@@ -773,9 +917,11 @@
   }
   function start() {
     if (mounted || !document.body) return;
-    build();chartAndMetrics();void readHistorical();void readCurrentCohort();
-    void readQueue();
-    document.getElementById('refresh')?.addEventListener('click',()=>void readQueue());
+    build();chartAndMetrics();void readJourneyComparison();if(!STAGE_ONLY)void readHistorical();void readCurrentCohort();
+    if(!STAGE_ONLY){
+      void readQueue();
+      document.getElementById('refresh')?.addEventListener('click',()=>void readQueue());
+    }
     observer=new MutationObserver(function (changes) {
       if (changes.some(function (m) { return !root.contains(m.target); }))
         schedule();
@@ -793,7 +939,7 @@
           var button=second.querySelector('.hh2-button');
           void readArchive();
         }
-      },{threshold:0.18});
+      },{threshold:0,rootMargin:'200px 0px'});
       if(second)io.observe(second);
     }
   }

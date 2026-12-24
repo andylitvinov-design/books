@@ -1,9 +1,9 @@
 name: HH native auto-merge
 on:
   pull_request_target:
-    # Synchronize only wakes the separate stale-HEAD janitor job. Native
-    # auto-merge itself still waits for a successful Core CI completion.
-    types: [opened, reopened, ready_for_review, synchronize]
+    # One existing PR-target event handles conflict/Ready and stale-head cleanup.
+    # Merge remains gated exclusively by the successful exact-HEAD Core event.
+    types: [opened, reopened, synchronize, ready_for_review]
     branches: ['codex/public-book-library']
   # Reviewer changes are an event-driven wakeup, never a new poller.
   pull_request_review:
@@ -20,16 +20,20 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  actions: read
+  actions: write
   checks: read
+  issues: write
+  id-token: write
 jobs:
   enable:
     name: event-driven exact-head auto-merge reevaluation
+    # Keep the original minimal merge credentials despite delegated OIDC intake.
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+      checks: read
     if: >-
-      (github.event_name == 'pull_request_target' &&
-       github.event.action != 'synchronize' &&
-       github.event.pull_request.draft == false &&
-       github.event.pull_request.head.repo.full_name == github.repository) ||
       (github.event_name == 'pull_request_review' &&
        github.event.pull_request.draft == false &&
        github.event.pull_request.base.ref == 'codex/public-book-library' &&
@@ -37,7 +41,9 @@ jobs:
       (github.event_name == 'workflow_run' &&
        github.event.workflow_run.event == 'pull_request' &&
        github.event.workflow_run.conclusion == 'success')
-    runs-on: ubuntu-24.04
+    # GitHub API and Node-only control step; reuse 1-vCPU slim runner
+    # within its 15-minute hard cap, with existing timeout unchanged.
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     concurrency:
       group: hh-native-merge-${{ github.event.pull_request.head.ref || github.event.workflow_run.head_branch || github.run_id }}
@@ -51,6 +57,7 @@ jobs:
           ref: codex/bootstrap-books
           persist-credentials: false
       - name: Checkout protected production classifier
+        # Only real Core-success and review events reach this job.
         uses: actions/checkout@v4
         with:
           ref: codex/public-book-library
@@ -69,9 +76,12 @@ jobs:
             let number = null;
             let expectedHead = null;
             let completedRunId = null;
+            // Unassociated Core runs can be trusted only after an immutable
+            // workflow_run event resolves EXACTLY ONE live production PR
+            // from its branch. Never infer this from unrelated PR events.
+            let allowUnassociatedCore = false;
             const log = message => core.info("CI_AUTO_MERGE: " + message);
-            if (context.eventName === "pull_request_target" ||
-                context.eventName === "pull_request_review") {
+            if (context.eventName === "pull_request_review") {
               const source = context.payload.pull_request;
               if (!source || source.head?.repo?.full_name !== fullRepo ||
                   source.base?.ref !== "codex/public-book-library") return;
@@ -80,6 +90,9 @@ jobs:
             } else if (context.eventName === "workflow_run") {
               const run = context.payload.workflow_run;
               if (!run || run.event !== "pull_request" || run.conclusion !== "success" ||
+                  run.name !== "HH PR core release gate" ||
+                  String(run.path || "").split("@")[0] !== ".github/workflows/hh-pr-core-release.yml" ||
+                  !Number.isSafeInteger(run.id) || run.id < 1 ||
                   run.repository?.full_name !== fullRepo ||
                   (run.head_repository?.full_name && run.head_repository.full_name !== fullRepo)) return;
               completedRunId = run.id;
@@ -101,35 +114,13 @@ jobs:
                   return;
                 }
                 number = candidates[0].number;
+                allowUnassociatedCore = true;
               }
             } else return;
             if (!Number.isInteger(number)) return;
             let pr = (await github.rest.pulls.get({owner, repo, pull_number: number})).data;
-            // Record Ready only on an authenticated opened / ready_for_review
-            // event. Existing pull_request_target runner, no extra CI or job.
-            // Telemetry is best-effort and cannot change merge authorization.
-            if (context.eventName === "pull_request_target" &&
-                ["opened","ready_for_review"].includes(context.payload.action) &&
-                pr.state === "open" && pr.draft === false &&
-                pr.base?.ref === "codex/public-book-library" &&
-                pr.head?.repo?.full_name === fullRepo &&
-                pr.head?.sha === expectedHead && Number.isSafeInteger(context.runId)) {
-              try {
-                const {stageLine}=require(process.env.GITHUB_WORKSPACE+
-                  "/scripts/ci-pr-stage-receipts.cjs");
-                const source=context.payload.pull_request;
-                const opened=context.payload.action==="opened";
-                const at=opened?source.created_at:new Date().toISOString();
-                const receipt=stageLine({stage:"ready",pr_number:number,
-                  head_sha:pr.head.sha,run_id:context.runId,at,
-                  source:opened?"pr_opened_ready":"ready_event_observed"});
-                await github.rest.issues.createComment({owner,repo,issue_number:number,
-                  body:receipt+"\nReady event observed on verified PR HEAD; not CI-green or merge proof."});
-              } catch (error) {
-                log("READY_TIMESTAMP_RECEIPT_UNAVAILABLE #"+number+" "+
-                  String(error.message||error).slice(0,120));
-              }
-            }
+            // Ready timestamps now share the already running trusted Watchdog
+            // PR-event runner; no separate Native AutoMerge Ready runner.
             // Mergeability may be temporarily unknown immediately after Core CI.
             // Recover inside the successful event, not in the next hourly Sweep.
             for (const delayMs of [1500, 3000, 5000, 8000]) {
@@ -150,14 +141,29 @@ jobs:
             // A pull_request workflow can report a synthetic test-merge head_sha.
             // Its immutable PR association, not run.head_sha, identifies the actual
             // source HEAD and the production base against which CI ran.
-            // Core's hh-specialist job validates relevant specialist CI. The
+            // Core's unified hh-merge-check job validates all applicable specialist CI. The
             // base SHA is checked independently by the trusted freshness
             // classifier below, allowing proven non-sensitive base advancement.
             const matchesCurrentSource = run => run.event === "pull_request" &&
-              run.head_branch === pr.head.ref && (run.pull_requests || []).some(item =>
-                item.number === number &&
-                item.head?.sha === pr.head.sha && item.head?.ref === pr.head.ref &&
-                item.base?.ref === "codex/public-book-library");
+              run.head_branch === pr.head.ref &&
+              (
+                (Array.isArray(run.pull_requests) && run.pull_requests.some(item =>
+                  item.number === number &&
+                  item.head?.sha === pr.head.sha && item.head?.ref === pr.head.ref &&
+                  item.base?.ref === "codex/public-book-library"))
+                ||
+                // GitHub sometimes clears a successful Core run's PR list
+                // (real #4303 run 42922287638). Accept ONLY the exact source
+                // SHA, trusted Core workflow and same repository, after the
+                // event itself resolved one unambiguous current PR above.
+                (allowUnassociatedCore && Array.isArray(run.pull_requests) &&
+                  run.pull_requests.length === 0 &&
+                  run.head_sha === pr.head.sha &&
+                  run.name === "HH PR core release gate" &&
+                  String(run.path || "").split("@")[0] === ".github/workflows/hh-pr-core-release.yml" &&
+                  run.repository?.full_name === fullRepo &&
+                  run.head_repository?.full_name === fullRepo)
+              );
             // Search ONLY trusted Core runs, never every optional PR workflow.
             // The current HEAD's Core gate covers all mandatory Specialist jobs;
             // GitHub still enforces the production branch's required contexts.
@@ -261,6 +267,39 @@ jobs:
             // confuse them with the mandatory Core + Specialist release gate.
             // Do not modify branches or mark checks green; GitHub still enforces
             // current effective protection, unresolved discussions and merge method.
+            // Carry the immutable successful job evidence into the immediate
+            // freshness step instead of requesting the identical jobs page
+            // again. The receiver binds it to the still-completed run_attempt.
+            // Only the Core ancestry step is needed for the rare missing-PR-
+            // association recovery; no arbitrary job text enters the output.
+            const namedEvidence = ["core-lint-types-build", "hh-merge-check"].map(name => {
+              const matches = jobs.filter(j => j.name === name);
+              if (matches.length !== 1) return null;
+              const job = matches[0];
+              return {
+                id: job.id, run_id: job.run_id, name: job.name,
+                status: job.status, conclusion: job.conclusion,
+                steps: Array.isArray(job.steps)
+                  ? job.steps.filter(step => name === "core-lint-types-build"
+                    ? step.name === "Verify bounded shallow scope ancestry before PR routing"
+                    : ["Pin exact production base for shallow checkout",
+                       "Validate exact-head risk and required specialist workflows",
+                       "Confirm one-runner Core and independent specialist release evidence"].includes(step.name))
+                    .map(step => ({name:step.name,status:step.status,conclusion:step.conclusion}))
+                  : [],
+              };
+            });
+            if (!Number.isSafeInteger(coreRun.run_attempt) ||
+                coreRun.run_attempt < 1 ||
+                namedEvidence.some(j => !j || !Number.isSafeInteger(j.id) ||
+                  j.id < 1 || j.run_id !== coreRun.id ||
+                  j.status !== "completed" || j.conclusion !== "success")) {
+              log("SKIP invalid same-run required Core proof");
+              return;
+            }
+            core.setOutput("core_evidence", JSON.stringify({
+              run_id: coreRun.id, run_attempt: coreRun.run_attempt, jobs: namedEvidence
+            }));
             core.setOutput("eligible", "true");
             core.setOutput("pr", String(number));
             core.setOutput("core_run", String(coreRun.id));
@@ -273,39 +312,64 @@ jobs:
         id: freshness
         if: steps.ready.outputs.eligible == 'true'
         uses: actions/github-script@v7
+        env:
+          HH_BASE_PROOF_TOKEN: ${{ github.token }}
+          HH_CORE_EVIDENCE: ${{ steps.ready.outputs.core_evidence }}
         with:
           github-token: ${{ github.token }}
           script: |
             const {owner,repo}=context.repo,fullRepo=owner+"/"+repo;
             const number=Number('${{ steps.ready.outputs.pr }}');
             const expectedHead='${{ steps.ready.outputs.head }}';
-            const expectedBase='${{ steps.ready.outputs.base }}';
+            // The initial PR.base.sha is a snapshot; current protected BASE is
+            // independently verified by the trusted freshness classifier below.
             const runId=Number('${{ steps.ready.outputs.core_run }}');
             if(!Number.isSafeInteger(runId)||runId<1)return;
             const pr=(await github.rest.pulls.get({owner,repo,pull_number:number})).data;
             if(pr.state!=="open"||pr.draft||pr.base?.ref!=="codex/public-book-library"||
-               pr.base.sha!==expectedBase||pr.head?.sha!==expectedHead||
+               !/^[a-f0-9]{40}$/.test(pr.base?.sha||"")||
+               pr.head?.sha!==expectedHead||
                pr.head.repo?.full_name!==fullRepo||pr.mergeable===false||
                pr.mergeable_state==="dirty"){
               core.info("CI_AUTO_MERGE: PR changed before base verification");return;
             }
+            // The earlier trusted step already obtained and checked the
+            // exact run's complete jobs page. Bind its minimal receipt to a
+            // STILL SUCCESSFUL identical run attempt; retries/new HEADs cannot
+            // reuse a prior attempt's green jobs. Any missing proof HOLDs.
+            let proof;
+            try { proof=JSON.parse(process.env.HH_CORE_EVIDENCE || "null"); }
+            catch { core.info("CI_AUTO_MERGE: malformed Core evidence"); return; }
+            if(proof?.run_id!==runId||!Number.isSafeInteger(proof.run_attempt)||
+               proof.run_attempt<1||!Array.isArray(proof.jobs)||
+               proof.jobs.length!==2)return;
             const run=(await github.rest.actions.getWorkflowRun({owner,repo,run_id:runId})).data;
-            const page=(await github.rest.actions.listJobsForWorkflowRun({
-              owner,repo,run_id:runId,per_page:100,filter:"latest"
-            })).data;
-            if(!Number.isSafeInteger(page.total_count)||page.total_count>100||
-               !Array.isArray(page.jobs)||page.jobs.length!==page.total_count)return;
+            if(run?.id!==runId||run.run_attempt!==proof.run_attempt||
+               run.status!=="completed"||run.conclusion!=="success"||
+               run.name!=="HH PR core release gate"||
+               String(run.path||"").split("@")[0]!==".github/workflows/hh-pr-core-release.yml"||
+               run.event!=="pull_request"||run.head_branch!==pr.head.ref||
+               run.repository?.full_name!==fullRepo||
+               run.head_repository?.full_name!==fullRepo){
+              core.info("CI_AUTO_MERGE: Core run changed since job proof");
+              return;
+            }
+            const jobs=proof.jobs;
+            if(jobs.some(j=>j.run_id!==runId||!Number.isSafeInteger(j.id)||j.id<1))
+              return;
             const passed=name=>{
-              const match=page.jobs.filter(j=>j.name===name);
+              const match=jobs.filter(j=>j.name===name);
               return match.length===1&&match[0].status==="completed"&&match[0].conclusion==="success";
             };
-            if(!passed("hh-merge-check")||!passed("hh-specialist")){
-              core.info("CI_AUTO_MERGE: unified or Specialist evidence missing");return;
+            if(!passed("core-lint-types-build")||!passed("hh-merge-check")){
+              core.info("CI_AUTO_MERGE: Core or unified specialist evidence missing");return;
             }
             const policy=require(process.env.GITHUB_WORKSPACE+'/scripts/ci-pr-base-freshness.cjs');
+            const baseLog=require(process.env.GITHUB_WORKSPACE+'/scripts/ci-pr-core-tested-base-logs.cjs');
             const {execFileSync}=require('node:child_process');
             const checkout=require('node:path').join(process.env.GITHUB_WORKSPACE,'.hh-merge-policy-production');
             let freshness={ok:false,reason:'PRODUCTION_BASE_RETRIES_EXHAUSTED'};
+            let observedRunBase=null,observedProtectedBase=null;
             // Protected production may advance after the Core event. Refresh
             // only the trusted production checkout, never any candidate PR code.
             for(let attempt=1;attempt<=4;attempt++){
@@ -313,6 +377,7 @@ jobs:
                 owner,repo,branch:'codex/public-book-library'
               })).data;
               const base=production?.commit?.sha;
+              observedProtectedBase=base;
               if(production?.protected!==true||!/^[0-9a-f]{40}$/.test(base||'')){
                 core.warning('CI_AUTO_MERGE: cannot verify protected production SHA');return;
               }
@@ -330,13 +395,37 @@ jobs:
               freshness=classifier.classifierBase!==base
                 ? {ok:false,reason:'CLASSIFIER_BASE_STALE'}
                 : await policy.assessBaseFreshness({github,owner,repo,pr,...classifier,
-                    verifiedRunBase:()=>policy.coreRunBase(run,pr,fullRepo,run.check_suite_id)});
+                    readReadyReceipt:target=>policy.verifiedMergeReadyV3({github,owner,repo,pr,run,jobs,target}),
+                    verifiedRunBase:async rows=>{
+                      // GitHub omits run→PR associations on real successful
+                      // Core (observed #4303). Recover a trustworthy base only
+                      // from the completed ancestry step of the exact Core job.
+                      observedRunBase=policy.coreRunBase(run,pr,fullRepo,run.check_suite_id);
+                      if(!observedRunBase){
+                        observedRunBase=await baseLog.recoverTestedBase({
+                          github,owner,repo,pr,run,jobs,rows,
+                          token:process.env.HH_BASE_PROOF_TOKEN
+                        });
+                      }
+                      return observedRunBase;
+                    }});
               if(freshness.ok)break;
               if(!['CLASSIFIER_BASE_STALE','BASE_MOVED_DURING_CHECK'].includes(freshness.reason))
                 break; // Do not retry non-transient or sensitive CI failure.
               core.info('CI_AUTO_MERGE: production moved during check; retry '+attempt+'/4');
             }
             if(!freshness.ok){
+              // Only a PROVEN stale base can request a legitimate new Core.
+              // Unverified timestamps, old HEADs and unchanged bases cannot.
+              if(['SENSITIVE_BASE_STALE','SENSITIVE_CI_BASE_STALE',
+                  'SENSITIVE_COMPARE_UNSAFE'].includes(freshness.reason)&&
+                 /^[a-f0-9]{40}$/.test(observedRunBase||'')&&
+                 /^[a-f0-9]{40}$/.test(observedProtectedBase||'')&&
+                 observedRunBase!==observedProtectedBase){
+                core.setOutput('needs_revalidation','true');
+                core.setOutput('old_base',observedRunBase);
+                core.setOutput('new_base',observedProtectedBase);
+              }
               core.info('CI_AUTO_MERGE: '+freshness.reason+' for PR #'+number);return;
             }
             core.setOutput("eligible","true");
@@ -345,8 +434,41 @@ jobs:
             // public-media BASE. Pin it during ARM as well: another
             // production commit must not silently turn that proof stale.
             core.setOutput("requires_current_base",String(
+              freshness.reason==="MERGE_READY_V3_VERIFIED" ||
               freshness.reason==="SENSITIVE_BASE_VERIFIED" ||
-              freshness.reason==="ISOLATED_CI_PUBLIC_MEDIA_REVALIDATED"));
+              freshness.reason==="ISOLATED_CI_PUBLIC_MEDIA_REVALIDATED" ||
+              freshness.reason==="INDEPENDENT_PUBLIC_RASTER_REVALIDATED" ||
+              freshness.reason==="INDEPENDENT_DOCS_BASE_REVALIDATED" ||
+              freshness.reason==="INDEPENDENT_CI_MAINTENANCE_REVALIDATED" ||
+              freshness.reason==="INDEPENDENT_PUBLIC_PRESENTATION_REVALIDATED" ||
+              freshness.reason==="DISJOINT_PUBLIC_SOURCE_REVALIDATED" ||
+              freshness.reason==="TRUSTED_POLICY_BASE_REVALIDATED" ||
+              freshness.reason==="INDEPENDENT_QA_BASE_REVALIDATED" ||
+              freshness.reason==="INDEPENDENT_DOMAIN_TEST_BASE_REVALIDATED" ||
+              freshness.reason==="MIXED_INDEPENDENT_BASE_REVALIDATED"));
+      - name: Revalidate sensitive BASE with one protected sync or signed Ready
+        if: >-
+          github.event_name == 'workflow_run' &&
+          steps.ready.outputs.eligible == 'true' &&
+          steps.freshness.outputs.needs_revalidation == 'true'
+        uses: actions/github-script@v7
+        env:
+          HH_AUTOMERGE_TOKEN: ${{ secrets.HH_AUTOMERGE_TOKEN }}
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const {run}=require(process.env.GITHUB_WORKSPACE+
+              '/scripts/ci-pr-sensitive-base-ci-wake.cjs');
+            const outcome=await run({github,context,
+              token:process.env.HH_AUTOMERGE_TOKEN,
+              number:Number('${{ steps.ready.outputs.pr }}'),
+              head:'${{ steps.ready.outputs.head }}',
+              oldBase:'${{ steps.freshness.outputs.old_base }}',
+              newBase:'${{ steps.freshness.outputs.new_base }}',
+              coreRunId:Number('${{ steps.ready.outputs.core_run }}')});
+            core.info('CI_BASE_REVALIDATION '+JSON.stringify(outcome));
+            if(!['BASE_SYNC_REQUESTED','WAKE_REQUESTED'].includes(outcome.status))
+              core.warning('CI_BASE_REVALIDATION_HOLD '+outcome.reason);
       - name: Verify effective review, resolved threads and free owner lease
         id: safety
         if: steps.ready.outputs.eligible == 'true' && steps.freshness.outputs.eligible == 'true'
@@ -361,7 +483,10 @@ jobs:
               github,owner:context.repo.owner,repo:context.repo.repo,
               number:Number('${{ steps.ready.outputs.pr }}'),
               expectedHead:'${{ steps.ready.outputs.head }}',
-              expectedBase:'${{ steps.ready.outputs.base }}'
+              // An independently verified protected SHA replaces stale PR
+              // snapshot identity; the safety guard re-reads the ref twice.
+              expectedBase:'${{ steps.freshness.outputs.verified_base }}',
+              allowVerifiedBaseAdvance:true
             });
             core.info('CI_AUTO_MERGE_SAFETY: '+verdict.reason);
             if(verdict.ok)core.setOutput('eligible','true');
@@ -373,7 +498,10 @@ jobs:
         env:
           # A repo-scoped token lets resulting merges trigger push workflows.
           # Preserve native auto-merge if the optional credential is absent.
-          GH_TOKEN: ${{ secrets.HH_AUTOMERGE_TOKEN || github.token }}
+          # Reuse the GitHub Actions token for bounded read-only preflight.
+          # Reserve the scarce owner PAT for the single protected auto-merge mutation.
+          GH_TOKEN: ${{ github.token }}
+          HH_AUTOMERGE_TOKEN: ${{ secrets.HH_AUTOMERGE_TOKEN }}
           HH_HAS_AUTOMERGE_TOKEN: ${{ secrets.HH_AUTOMERGE_TOKEN != '' }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ steps.ready.outputs.pr }}
@@ -427,7 +555,7 @@ jobs:
                 exit 0
               fi
             fi
-            if gh pr merge "$PR_NUMBER" --auto "$merge_option" --match-head-commit "$PR_HEAD" 2> "$RUNNER_TEMP/auto-merge-error"; then
+            if GH_TOKEN="${HH_AUTOMERGE_TOKEN:-$GH_TOKEN}" gh pr merge "$PR_NUMBER" --auto "$merge_option" --match-head-commit "$PR_HEAD" 2> "$RUNNER_TEMP/auto-merge-error"; then
               echo "CI_AUTO_MERGE: GitHub accepted ARM for PR #$PR_NUMBER at $PR_HEAD" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
@@ -442,6 +570,115 @@ jobs:
             if ((attempt < 5)); then sleep "$((attempt * 2))"; fi
           done
           exit 1
+  failed-core-handoff:
+    name: exact-head failed-Core intake and repair routing
+    # ONE Core-completion subscriber for success/failure. The called workflow
+    # preserves the independent OIDC receipt, per-source writer lease and
+    # fail-closed task handoff; no source from a PR is ever checked out.
+    if: >-
+      github.repository == 'andylitvinov-design/books' &&
+      github.ref == 'refs/heads/codex/bootstrap-books' &&
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.name == 'HH PR core release gate' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.status == 'completed' &&
+      github.event.workflow_run.repository.full_name == github.repository &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      contains(fromJSON('["failure","timed_out","startup_failure"]'), github.event.workflow_run.conclusion)
+    permissions:
+      contents: read
+      actions: write
+      issues: write
+      pull-requests: write
+      checks: read
+      id-token: write
+    uses: ./.github/workflows/hh-pr-direct-core-failure.yml
+    # Reusable workflows never receive repository secrets automatically.
+    # This preserves the original signed PAT/OIDC failure-route context.
+    secrets: inherit
+
+  core-slot-wakeup:
+    name: core-ci-freed-slot-wakeup
+    # Successful Core frees a slot. Refill the durable queue in THIS event
+    # job; the periodic Watchdog only reconciles work that did not advance.
+    if: >-
+      github.repository == 'andylitvinov-design/books' &&
+      github.ref == 'refs/heads/codex/bootstrap-books' &&
+      github.event.workflow_run.repository.full_name == github.repository &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.status == 'completed' &&
+      github.event.workflow_run.conclusion == 'success'
+    # Lightweight checked-in Node and GitHub API control; no compilation.
+    # Same permission, owner lease and timeout; slim hard cap is 15 minutes.
+    runs-on: ubuntu-slim
+    timeout-minutes: 8
+    concurrency:
+      # Share the existing reservation writer with Watchdog/worker refill.
+      # Pending refill events may coalesce: all read the same durable queue.
+      group: hh-control-tower-single-writer
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: write
+      # A PR Conversation receipt is a PR-scoped issue comment. Real Core
+      # #42958812466 reached independently verified GREEN, but the job's
+      # issues:write + pull-requests:read token was denied HTTP 403 on
+      # POST /issues/4306/comments. Keep contents:read and grant only this
+      # trusted success/terminal-receipt job PR write scope.
+      pull-requests: write
+      issues: write
+      checks: read
+    steps:
+      - name: Checkout trusted default branch for bounded admission policy
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: |
+            scripts
+            .github
+            ops/pr-monitor
+      - name: Record independently verified repair outcome on real new HEAD
+        if: ${{ always() }}
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const {run}=require(process.env.GITHUB_WORKSPACE+
+              '/scripts/ci-pr-repair-verified-finalizer.cjs');
+            const result=await run({github,core,context});
+            await core.summary.addHeading('Repair task: exact-HEAD CI outcome')
+              .addCodeBlock(JSON.stringify(result,null,2)).write();
+      - name: Persist completed Core job timings without another runner
+        if: ${{ always() }}
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            try {
+              const {archive}=require(process.env.GITHUB_WORKSPACE+
+                '/scripts/ci-pr-core-journey-archive.cjs');
+              const result=await archive({github,context});
+              core.info('HH_CI_JOURNEY_ARCHIVE '+JSON.stringify(result));
+            } catch(error) {
+              core.warning('HH_CI_JOURNEY_ARCHIVE_UNAVAILABLE '+
+                String(error.message||error).slice(0,120));
+            }
+      # Existing dispatcher independently verifies exact HEAD, signed task
+      # reservation, actual capacity, holds and worker admission. No new
+      # Watchdog workflow dispatch and no new Core wave just to move the queue.
+      - name: Refill durable PR queue directly on successful Core completion
+        if: ${{ always() }}
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const {run}=require(process.env.GITHUB_WORKSPACE+'/scripts/ci-pr-slot-wakeup.cjs');
+            await run({github,core,context});
   recover-interrupted-core:
     name: recover-interrupted-core
     # Mirror the script's cheap trust and eligibility checks before reserving a runner.
@@ -455,7 +692,9 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.run_attempt == 1 &&
       contains(fromJSON('["timed_out","startup_failure"]'), github.event.workflow_run.conclusion)
-    runs-on: ubuntu-24.04
+    # GitHub API and Node-only control step; reuse 1-vCPU slim runner
+    # within its 15-minute hard cap, with existing timeout unchanged.
+    runs-on: ubuntu-slim
     timeout-minutes: 4
     concurrency:
       group: hh-core-interruption-${{ github.event.workflow_run.id }}
@@ -468,6 +707,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: codex/bootstrap-books
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Checkout protected production classifier for interrupted CI
+        uses: actions/checkout@v4
+        with:
+          ref: codex/public-book-library
+          path: .hh-merge-policy-production
           persist-credentials: false
           fetch-depth: 1
       - name: Retry one proven interrupted mandatory job, never failed source code
@@ -518,9 +764,8 @@ jobs:
             if (live.state !== "open" || live.draft || live.base.ref !== "codex/public-book-library" ||
                 live.head.repo?.full_name !== fullRepo || live.head.ref !== event.head_branch ||
                 live.head.sha !== reference.head.sha || live.mergeable === false ||
-                live.mergeable_state === "dirty" ||
-                (reference.base?.sha && reference.base?.sha !== live.base.sha)) {
-              log("SKIP PR moved, changed base, became draft, or has conflicts");
+                live.mergeable_state === "dirty") {
+              log("SKIP PR changed HEAD, target, draft or conflict state");
               return;
             }
             // GitHub can re-associate an OLD workflow_run with the NEW PR HEAD.
@@ -530,16 +775,47 @@ jobs:
               log("SKIP invalid immutable Core run commit");
               return;
             }
+            let testedBase=reference.base?.sha;
             if (event.head_sha !== live.head.sha) {
               const sourceMerge = (await github.rest.repos.getCommit({
                 owner,repo,ref:event.head_sha
               })).data;
               const parents = sourceMerge.parents || [];
               if (parents.length !== 2 || parents[1]?.sha !== live.head.sha ||
-                  parents[0]?.sha !== live.base.sha) {
-                log("SKIP superseded Core HEAD or production BASE; no stale rerun");
+                  !/^[a-f0-9]{40}$/.test(parents[0]?.sha||"")) {
+                log("SKIP superseded Core HEAD; no stale source rerun");
                 return;
               }
+              testedBase=parents[0].sha;
+            }
+            // A protected advance alone does not invalidate an interrupted
+            // exact-HEAD job. Reuse the same current production-owned proof.
+            // This authorizes only a real infrastructure retry, never merge.
+            const baseEvidence=require(process.env.GITHUB_WORKSPACE+"/scripts/ci-pr-base-freshness.cjs");
+            const checkout=require("node:path").join(process.env.GITHUB_WORKSPACE,".hh-merge-policy-production");
+            const {execFileSync}=require("node:child_process");
+            let provenBase=null;
+            async function retryBaseAllowed(pr){
+              const branch=(await github.rest.repos.getBranch({owner,repo,branch:"codex/public-book-library"})).data;
+              const actual=branch?.commit?.sha;
+              if(branch?.protected!==true||!/^[a-f0-9]{40}$/.test(actual||"")||
+                 !/^[a-f0-9]{40}$/.test(testedBase||""))return false;
+              if(actual===testedBase||actual===provenBase)return true;
+              const delta=(await github.rest.repos.compareCommits({owner,repo,base:testedBase,head:actual,per_page:100})).data;
+              if(delta?.status!=="ahead"||delta.behind_by!==0||delta.base_commit?.sha!==testedBase||
+                 delta.merge_base_commit?.sha!==testedBase)return false;
+              const checked=execFileSync("git",["-C",checkout,"rev-parse","HEAD"],{encoding:"utf8",timeout:10000}).trim();
+              if(checked!==actual){
+                execFileSync("git",["-C",checkout,"fetch","--no-tags","--depth=1","origin",actual],{timeout:35000});
+                execFileSync("git",["-C",checkout,"checkout","--detach",actual],{timeout:15000});
+              }
+              const classifier=await baseEvidence.loadTrustedClassifier(process.env.GITHUB_WORKSPACE);
+              const verdict=await baseEvidence.assessBaseFreshness({github,owner,repo,pr,...classifier,verifiedRunBase:testedBase});
+              if(!verdict.ok||verdict.base!==actual)return false;
+              provenBase=actual;return true;
+            }
+            if(!await retryBaseAllowed(live)){
+              log("SKIP unverified or relevant protected base change; no blind retry");return;
             }
             // Only a single trusted mandatory infrastructure interruption qualifies.
             // A red aggregate downstream of an interrupted job is not source failure.
@@ -586,8 +862,9 @@ jobs:
             if (latestPr.state !== "open" || latestPr.draft ||
                 latestPr.base.ref !== "codex/public-book-library" ||
                 latestPr.head.sha !== live.head.sha ||
-                latestPr.base.sha !== live.base.sha) {
-              log("SKIP PR changed before targeted retry"); return;
+                latestPr.mergeable === false || latestPr.mergeable_state === "dirty" ||
+                !await retryBaseAllowed(latestPr)) {
+              log("SKIP PR changed or protected base proof invalid before targeted retry"); return;
             }
             const latestJobs = (await github.rest.actions.listJobsForWorkflowRun({
               owner,repo,run_id:event.id,per_page:100,filter:"latest"
@@ -620,6 +897,99 @@ jobs:
               }
             }
 
+  conflict-event-handoff:
+    name: verified-dirty-conflict-event-handoff
+    # This event is PR-local and ONLY records a verified conflict hint.
+    # It never dispatches the global code writer or reserves Control Tower.
+    # The existing Watchdog owns all serialized conflict handoff/worker work.
+    # Never checkout or execute untrusted pull request HEAD code.
+    if: >-
+      github.repository == 'andylitvinov-design/books' &&
+      github.event_name == 'pull_request_target' &&
+      github.ref == 'refs/heads/codex/bootstrap-books' &&
+      github.event.pull_request.base.ref == 'codex/public-book-library' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.draft == false
+    concurrency:
+      # One bad/dirty PR cannot evict the pending Watchdog for another PR.
+      group: hh-conflict-event-pr-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: false
+    # Read-only GitHub API/Node orchestration: one-vCPU slim runner is
+    # sufficient and stays below its 15-minute hard cap.
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+      issues: write
+      pull-requests: read
+      checks: read
+    steps:
+      - name: Checkout trusted default control plane only
+        uses: actions/checkout@v4
+        with:
+          ref: codex/bootstrap-books
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify PR-local event and guarded cron rescue syntax
+        run: |
+          node --check scripts/ci-pr-conflict-event-handoff.cjs
+          node --check scripts/ci-pr-direction-event-label.cjs
+          node --check scripts/ci-pr-control-tower-wakeup.cjs
+      - name: Route only the current verified dirty PR to Conflict Repair
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            // Piggyback on THIS existing trusted event job; do not start
+            // a separate workflow, CI check, queue scan or scheduled task.
+            // Preserve authenticated Ready timing in this ALREADY running
+            // conflict/label PR event runner; no new workflow or Core wave.
+            try {
+              const {publishReadyStage}=require(process.env.GITHUB_WORKSPACE+
+                '/scripts/ci-pr-conflict-event-handoff.cjs');
+              const ready=await publishReadyStage({github,context});
+              core.info('HH_PR_READY_STAGE_HANDOFF '+JSON.stringify(ready));
+            } catch(error) {
+              core.warning('HH_PR_READY_STAGE_UNAVAILABLE '+
+                String(error?.message||error).slice(0,150));
+            }
+            const {run:seedDirection}=require(process.env.GITHUB_WORKSPACE+
+              '/scripts/ci-pr-direction-event-label.cjs');
+            try {
+              const seeded=await seedDirection({github,context});
+              core.info('HH_PR_DIRECTION_EVENT_SEED '+JSON.stringify(seeded));
+            }catch(error){
+              // Labels are informational: failure must NEVER block the
+              // independent exact-HEAD conflict handoff or CI pipeline.
+              core.warning('HH_PR_DIRECTION_EVENT_SEED_UNAVAILABLE '+
+                String(error?.message||error).slice(0,150));
+            }
+            const {run}=require(process.env.GITHUB_WORKSPACE+
+              '/scripts/ci-pr-conflict-event-handoff.cjs');
+            // Never enter the globally serialized dispatcher from a PR event.
+            // It will read this exact-HEAD hint on its own existing cadence.
+            const result=await run({github,core,context,dryRun:false,queueOnly:true});
+            core.info('HH_CONFLICT_EVENT_HINT '+JSON.stringify(result));
+            await core.summary.addHeading('Conflict: exact-HEAD event handoff')
+              .addCodeBlock(JSON.stringify(result,null,2)).write();
+            // No global queue work for ordinary/held/stale PR events.
+            // Preserve the existing cron-outage rescue ONLY on the first
+            // positively confirmed, newly labelled exact-HEAD DIRTY conflict.
+            // The real Watchdog still owns the shared source/merge writer.
+            if (result.outcome==='CONFLICT_QUEUE_HINT_VERIFIED' &&
+                result.labelAdded===true) {
+              try {
+                const {wakeStaleWatchdog}=require(process.env.GITHUB_WORKSPACE+
+                  '/scripts/ci-pr-control-tower-wakeup.cjs');
+                const liveness=await wakeStaleWatchdog({github,context,
+                  summary:{production:1},dryRun:false,log:msg=>core.info(msg)});
+                core.info('HH_PR_EVENT_WATCHDOG_LIVENESS '+JSON.stringify(liveness));
+              } catch(error) {
+                core.warning('HH_PR_EVENT_WATCHDOG_LIVENESS_UNAVAILABLE '+
+                  String(error?.message||error).slice(0,120));
+              }
+            }
   prune-head:
     # Reuse trusted production workflow; no extra GitHub Actions workflow.
     if: >-
@@ -631,23 +1001,27 @@ jobs:
     concurrency:
       group: hh-ci-prune-head-${{ github.event.pull_request.number || github.run_id }}
       cancel-in-progress: true
-    runs-on: ubuntu-24.04
+    # API-only janitor: slim runner avoids full Ubuntu and repeated suite
+    # installs on every source push. The unchanged PR-policy tests still run
+    # in protected production CI when this cleanup module is modified.
+    runs-on: ubuntu-slim
     timeout-minutes: 12
     permissions:
       contents: read
       pull-requests: read
       actions: write
     steps:
-      - name: Checkout trusted production only
+      - name: Checkout only trusted production janitor (no PR HEAD)
         uses: actions/checkout@v4
         with:
           ref: codex/public-book-library
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Test exact-HEAD cancellation policy before mutation
-        run: node --test tests/ci-prune-stale-runs.test.mjs
+          fetch-depth: 1
+          sparse-checkout: |
+            scripts/ci-prune-stale-runs.mjs
+          sparse-checkout-cone-mode: false
+      - name: Syntax-check protected production janitor
+        run: node --check scripts/ci-prune-stale-runs.mjs
       - name: Cancel ancestor-proven superseded queued or running PR HEADs
         env:
           GITHUB_TOKEN: ${{ github.token }}

@@ -12,6 +12,31 @@ test('Control Tower is read-only; Watchdog owns the worker dispatch lease',()=>{
  assert.ok(watchdog.includes('group: hh-control-tower-single-writer'));
  assert.ok(watchdog.includes('needs: reconcile'));
 });
+test('global issue comments no longer spawn no-op Actions; PM inbox is scheduled and manually callable',()=>{
+ const fs=require('node:fs');
+ const workflow=fs.readFileSync('.github/workflows/hh-pr-ten-minute-watchdog.yml','utf8');
+ const reconcile=workflow.split('  reconcile:')[1]?.split('  completion-wait:')[0]||'';
+ const guard=reconcile.split('    runs-on:')[0];
+ // GitHub filters issue_comment only AFTER starting a workflow run; removing
+ // this event avoids thousands of skipped executions from unrelated PR chat.
+ assert.doesNotMatch(workflow,/^  issue_comment:/m);
+ assert.ok(workflow.includes("cron: '13,33,53 * * * *'"));
+ assert.ok(workflow.includes('  workflow_dispatch:'));
+ assert.match(guard,/hh-watchdog-inspection-only/);
+ assert.match(guard,/hh-control-tower-single-writer/);
+ assert.match(guard,/github\.event_name == 'push'/);
+ assert.match(guard,/inputs\.dry_run == true/);
+ assert.match(guard,/cancel-in-progress: false/);
+ // A pending read-only source push MUST NOT replace a real queued owner
+ // command; all source-writing event handoffs still use the original lock.
+ const direct=workflow.split('  direct-handoff:')[1]?.split('  reactivate-schedules:')[0]||'';
+ assert.match(direct,/group: hh-control-tower-single-writer/);
+ assert.match(reconcile,/HH PM inbox using verified Github free secret/);
+ assert.ok(reconcile.includes("github.event_name == 'schedule'"));
+ assert.ok(reconcile.includes("github.event_name == 'workflow_dispatch' && inputs.dry_run != true"));
+ assert.ok(reconcile.includes('ci-pr-pm-agent-inbox.cjs'));
+ assert.doesNotMatch(reconcile,/github\.event_name == 'issue_comment'/);
+});
 const {taskFor,validPR,laneOf,reservation,commentBody,reservationStatus,externalOwnerLeaseStatus}=require('../scripts/ci-pr-task-state.cjs');
 const {computeCapacity,admission,snapshot}=require('../scripts/ci-pr-capacity.cjs');
 const {trustedContext,planCandidates,run,workerBusyOrCooling}=require('../scripts/ci-pr-queue-dispatcher.cjs');
@@ -29,18 +54,20 @@ const cap=(active=0,queued=0)=>computeCapacity(
  Array.from({length:queued},(_,i)=>({name:'Some queued check '+i})),
  [{status:'in_progress'}]);
 const core=()=>({info(){},summary:{addHeading(){return this},addCodeBlock(){return this},async write(){}}});
-function fixture(items,{comments={},active=0,queued=0,recent=[],live=null}={}){
- const calls={dispatched:[],reserved:[],read:[],removed:[],labels:[]};
+function fixture(items,{comments={},active=0,queued=0,recent=[],live=null,legacyHistory=[]}={}){
+ const calls={dispatched:[],reserved:[],acknowledged:[],read:[],removed:[],labels:[]};
  const github={rest:{pulls:{
   list:async({page})=>({data:page===1?items:[],headers:{'x-ratelimit-remaining':'2500'}}),
   get:async({pull_number})=>({data:live||items.find(x=>x.number===pull_number)}),
-  listFiles:async()=>({data:[{filename:'src/a.js',status:'modified'}]})
+  listFiles:async()=>({data:[{filename:'lib/repair-demo.js',status:'modified'}]})
  },issues:{
   listComments:async({issue_number})=>({data:comments[issue_number]||[]}),
   createComment:async arg=>{calls.reserved.push(arg);return {data:{id:5}};},
+  updateComment:async arg=>{calls.acknowledged.push(arg);return {data:{body:arg.body}};},
   addLabels:async arg=>{calls.labels.push(arg);return {data:{}};},
   removeLabel:async arg=>{calls.removed.push(arg);return {data:{}};}
- },actions:{createWorkflowDispatch:async arg=>{calls.dispatched.push(arg);return {status:204};}}},
+ },actions:{createWorkflowDispatch:async arg=>{calls.dispatched.push(arg);return {status:204};},
+  listWorkflowRuns:async()=>({data:{total_count:legacyHistory.length,workflow_runs:legacyHistory}})}},
  request:async()=>({data:{workflow_runs:recent}})};
  return {github,calls,capacityFn:async()=>cap(active,queued)};
 }
@@ -144,6 +171,23 @@ test('single-writer dispatcher reserves before sending an exact-head repair',asy
  assert.equal(f.calls.dispatched[0].inputs.expected_sha,SHA);
  assert.equal(f.calls.dispatched[0].inputs.task_key.length,32);
  assert.equal(f.calls.dispatched[0].inputs.reservation_run_id,'42');
+ assert.equal(result.dispatchReceiptsConfirmed,1);
+ assert.equal(result.dispatchReceiptsUnverified,0);
+ assert.equal(f.calls.acknowledged.length,1);
+ assert.match(f.calls.acknowledged[0].body,/HH_CI_ERROR_DISPATCH_V1/);
+ assert.match(f.calls.acknowledged[0].body,/github-actions:hh-pr-repair-worker.yml/);
+ assert.equal(result.workerRuns[0].acceptanceReceiptPersisted,true);
+});
+test('accepted workflow with unavailable acknowledgment remains unconfirmed, never auto-retried',async()=>{
+ const f=fixture([pr(1)],{comments:{1:[proof()]}});
+ f.github.rest.issues.updateComment=async()=>{throw Error('write response lost');};
+ const r=await run({github:f.github,core:core(),context,now:NOW,capacityFn:f.capacityFn});
+ assert.equal(r.dispatchAccepted,1,'GitHub accepted a dispatch request');
+ assert.equal(r.dispatchReceiptsConfirmed,0,'no durable readback exists');
+ assert.equal(r.dispatchReceiptsUnverified,1);
+ assert.equal(r.workerRuns[0].acceptanceReceiptPersisted,false);
+ assert.equal(r.blocked.DISPATCH_ACCEPTANCE_RECEIPT_UNVERIFIED,1);
+ assert.equal(f.calls.dispatched.length,1,'never send a second source writer');
 });
 test('two independent Repair PRs dispatch concurrently with exact HEAD receipts',async()=>{
  const items=[pr(101),pr(102),pr(103)];
@@ -210,7 +254,7 @@ test('P1 source-system conflicts hold fast slots without starving the rotating m
  }));
  const seen=new Set();
  for(let tick=0;tick<10;tick++){
-  const chosen=planCandidates([...lower,urgent],NOW+tick*600000);
+  const chosen=planCandidates([...lower,urgent],NOW+tick*1_200_000);
   assert.equal(chosen.length,6);
   assert.equal(chosen[0].pr_number,9001,'highest-ranked conflict must be inspected');
   for(const item of chosen.slice(2))seen.add(item.pr_number);
@@ -256,6 +300,99 @@ test('stale PR SHA, missing source proof and manual hold cannot cause writes',as
   const item=opts.held?pr(1,'repair',{labels:[{name:'hh:repair-needed'},{name:'hh:hold'}]}):pr(1);
   const f=fixture([item],opts);const r=await run({github:f.github,core:core(),context,now:NOW,capacityFn:f.capacityFn});
   assert.equal(r.dispatchAccepted,0);assert.equal(f.calls.dispatched.length,0);
+ }
+});
+test('manual-conflict hints get bounded rotating live probes even when list mergeability is absent',()=>{
+ const manual=Array.from({length:20},(_,i)=>pr(7000+i,'conflict',{
+  labels:[{name:'hh:repair-manual'},{name:'hh:conflict-repair-needed'}],
+  mergeable:null,mergeable_state:'unknown'
+ }));
+ const seen=new Set();
+ for(let turn=0;turn<12;turn++){
+  const tasks=planCandidates(manual,NOW+turn*1200000);
+  assert.ok(tasks.length<=6,'never exhaust bounded inspect budget');
+  for(const candidate of tasks)seen.add(candidate.pr_number);
+ }
+ assert.ok(seen.size>=18,'do not permanently ignore old conflict hints');
+ const source=pr(8001,'repair');
+ const mixed=planCandidates([...manual,source],NOW);
+ assert.equal(mixed[0].pr_number,8001,'verified source keeps first slot');
+ assert.ok(mixed.some(x=>x.lane==='legacy'&&x.pr_number>=7000));
+});
+test('live exact-head DIRTY manual conflict routes to semantic executor without source writes',async()=>{
+ const old=pr(1624,'conflict',{
+  labels:[{name:'hh:repair-manual'},{name:'hh:conflict-repair-needed'}],
+  mergeable:null,mergeable_state:'unknown'
+ });
+ const live={...old,mergeable:false,mergeable_state:'dirty'};
+ const f=fixture([old],{live});
+ const result=await run({github:f.github,core:core(),context,now:NOW,
+  capacityFn:f.capacityFn});
+ assert.equal(result.verifiedManualConflictReroutes,1);
+ assert.equal(result.manualConflictHandoffs,1);
+ assert.equal(result.conflictQueueReleased,1);
+ assert.equal(result.dispatchAccepted,0);
+ assert.equal(f.calls.dispatched.length,0,'never dispatch a source writer for conflict');
+ assert.ok(f.calls.reserved.some(x=>x.body.includes('HH_CONTROL_CONFLICT_HANDOFF_V1 '+SHA)));
+ assert.equal(f.calls.labels.some(x=>x.labels.includes('hh:repair-manual')),false,
+  'already-present manual label is not written twice');
+ assert.ok(f.calls.removed.some(x=>x.name==='hh:conflict-repair-needed'));
+});
+test('unknown list mergeability routes dual-labelled DIRTY source to owner conflict, not Worker',async()=>{
+ const listed=pr(4338,'repair',{
+  mergeable:null,mergeable_state:'unknown',
+  labels:[{name:'hh:repair-needed'},{name:'hh:conflict-repair-needed'}]
+ });
+ assert.equal(laneOf(listed),'repair','list snapshot has no DIRTY proof');
+ const live={...listed,mergeable:false,mergeable_state:'dirty'};
+ const f=fixture([listed],{live});
+ const r=await run({github:f.github,core:core(),context,now:NOW,
+  capacityFn:async()=>({known:false,reason:'RUN_CAPACITY_SATURATED'})});
+ assert.equal(r.verifiedSourceConflictReroutes,1);
+ assert.equal(r.manualConflictHandoffs,1);
+ assert.equal(r.conflictQueueReleased,1);
+ assert.equal(r.dispatchAccepted,0);
+ assert.equal(f.calls.dispatched.length,0,'never write DIRTY source');
+ assert.ok(f.calls.reserved.some(x=>x.body.includes('HH_CONTROL_CONFLICT_HANDOFF_V1 '+SHA)));
+ assert.ok(f.calls.labels.some(x=>x.labels.includes('hh:repair-manual')));
+ assert.deepEqual(new Set(f.calls.removed.map(x=>x.name)),
+  new Set(['hh:repair-needed','hh:conflict-repair-needed']));
+ assert.equal(r.blocked.STALE_SHA_OR_STATE,undefined);
+});
+test('moved HEAD cannot be promoted from source into conflict owner handoff',async()=>{
+ const listed=pr(4338,'repair',{
+  mergeable:null,mergeable_state:'unknown',
+  labels:[{name:'hh:repair-needed'},{name:'hh:conflict-repair-needed'}]
+ });
+ const live={...listed,mergeable:false,mergeable_state:'dirty',
+  head:{...listed.head,sha:'b'.repeat(40)}};
+ const f=fixture([listed],{live});
+ const r=await run({github:f.github,core:core(),context,now:NOW,
+  capacityFn:async()=>({known:false})});
+ assert.equal(r.verifiedSourceConflictReroutes,0);
+ assert.equal(r.manualConflictHandoffs,0);
+ assert.equal(r.dispatchAccepted,0);
+ assert.equal(f.calls.reserved.length,0);
+ assert.equal(f.calls.labels.length,0);
+ assert.equal(f.calls.removed.length,0);
+});
+test('manual conflict cannot be promoted on stale head or unverified mergeability',async()=>{
+ const old=pr(1624,'conflict',{
+  labels:[{name:'hh:repair-manual'},{name:'hh:conflict-repair-needed'}],
+  mergeable:null,mergeable_state:'unknown'
+ });
+ for(const fresh of [
+  {...old,mergeable:null,mergeable_state:'unknown'},
+  {...old,mergeable:true,mergeable_state:'clean'},
+  {...old,mergeable:false,mergeable_state:'dirty',
+   head:{...old.head,sha:'b'.repeat(40)}}
+ ]){
+  const f=fixture([old],{live:fresh});
+  const result=await run({github:f.github,core:core(),context,now:NOW,
+   capacityFn:f.capacityFn,dryRun:true});
+  assert.equal(result.verifiedManualConflictReroutes,0);
+  assert.equal(result.manualConflictHandoffs,0);
+  assert.equal(f.calls.dispatched.length,0);
  }
 });
 test('manual legacy PR gets only signed cloud preflight, never direct source permission',async()=>{
@@ -474,6 +611,44 @@ test('saturated run count stops before job reads',async()=>{
  assert.equal(jobs,0);
 });
 
+test('137 stale queued Actions are reported as saturation, not invalid inventory',async()=>{
+ let lookups=0,jobReads=0;
+ const github={rest:{actions:{
+  listWorkflowRunsForRepo:async({status,per_page})=>{
+   lookups++;assert.equal(per_page,100);
+   return {data:status==='queued'?
+    {total_count:137,workflow_runs:Array.from({length:100},(_,i)=>({id:i+1,status:'queued'}))}:
+    {total_count:8,workflow_runs:Array.from({length:8},(_,i)=>({id:i+200,status:'in_progress'}))}};
+  },
+  listJobsForWorkflowRun:async()=>{jobReads++;throw Error('SATURATED_QUEUE_MUST_SKIP_JOB_READS');}
+ }}};
+ const state=await snapshot(github,'andylitvinov-design','books');
+ assert.equal(state.known,false);
+ assert.equal(state.reason,'RUN_CAPACITY_SATURATED');
+ assert.equal(state.queuedRuns,137);
+ assert.equal(state.activeRuns,8);
+ assert.equal(state.saturatedBy,'QUEUED');
+ assert.equal(state.inventoryConfidence,'COUNT_ONLY_OVER_PAGE_LIMIT');
+ assert.equal(state.safeToDispatch,false);
+ assert.equal(admission('repair',state),'CAPACITY_UNKNOWN');
+ assert.equal(admission('ci',state),'CAPACITY_UNKNOWN');
+ assert.equal(lookups,2,'one bounded count-only census; no second retry');
+ assert.equal(jobReads,0);
+});
+
+test('malformed Actions count remains invalid and never enters repair lane',async()=>{
+ let jobs=0;
+ const github={rest:{actions:{
+  listWorkflowRunsForRepo:async({status})=>({data:
+   status==='queued'?{total_count:-1,workflow_runs:[]}:{total_count:2,workflow_runs:[]}}),
+  listJobsForWorkflowRun:async()=>{jobs++;return {data:{total_count:0,jobs:[]}};}
+ }}};
+ const state=await snapshot(github,'andylitvinov-design','books');
+ assert.equal(state.reason,'INVALID_RUN_INVENTORY');
+ assert.equal(state.known,false);
+ assert.equal(jobs,0);
+});
+
 test('incomplete job inventory stops without dispatch',async()=>{
  const github={rest:{actions:{
   listWorkflowRunsForRepo:async({status})=>({data:status==='in_progress'?
@@ -564,6 +739,48 @@ test('completed historical lease formats do not strand an unrelated exact HEAD',
  assert.equal(externalOwnerLeaseStatus([{
   body:'<!-- HH_PR_SWEEP_LEASE_V1 -->\nstate: released\nprevious_head_sha: '+old+'\nhead_sha: invalid'
  }],SHA,NOW),'OWNER_LEASE_UNVERIFIED');
+});
+
+test('owner signed narrative TTL lease expires, release clears, modern lease ID never silently expires',()=>{
+ const head='bdef67a80f87d2ee7e6980549bd7110bd20a37b0';
+ const owner='chatgpt-4234-exact-prod-reconcile-20261112-0050';
+ const doc=(last_action,expires_at,other={})=>({
+  schema:'HH_PR_SWEEP_LEASE_V1',owner,head_sha:head,expires_at,last_action,...other});
+ const note=(id,time,x)=>({id,created_at:time,
+  user:{id:274943885,login:'andylitvinov-design'},
+  body:'<!-- HH_PR_SWEEP_LEASE_V1 -->'+String.fromCharCode(10)+JSON.stringify(x)});
+ const claimed=note(6811214557,'2026-11-12T01:00:19Z',
+  doc('heartbeat: CI running','2026-11-12T01:20:00Z'));
+ const released=note(6811466023,'2026-11-12T01:15:48Z',
+  doc('release: finished source','2026-11-12T01:15:34Z'));
+ assert.equal(externalOwnerLeaseStatus([claimed],head,Date.parse('2026-11-12T01:05:00Z')),
+  'OWNER_LEASE_ACTIVE','no release while owner source lease is live');
+ assert.equal(externalOwnerLeaseStatus([claimed,released],head,Date.parse('2026-11-12T01:16:00Z')),
+  'FREE','same owner explicitly released the bounded legacy claim');
+ assert.equal(externalOwnerLeaseStatus([claimed],head,Date.parse('2026-11-12T01:21:00Z')),
+  'FREE','expired bounded owner legacy heartbeat cannot block later Core');
+ const live=note(6827593254,'2026-11-12T15:17:31Z',doc(
+  'Owner instruction to finish PR 4234', '2026-11-12T15:50:00Z',
+  {owner:'chatgpt-4234-disjoint-base-reconcile-20261112'}));
+ assert.equal(externalOwnerLeaseStatus([live],head,Date.parse('2026-11-12T15:30:00Z')),
+  'OWNER_LEASE_ACTIVE');
+ assert.equal(externalOwnerLeaseStatus([live],head,Date.parse('2026-11-12T15:51:00Z')),
+  'FREE');
+ const modern=note(6828000001,'2026-11-12T15:17:31Z',doc(
+  'claimed','2026-11-12T15:20:00Z',{lease_id:'permanent-owner-lock',state:'claimed'}));
+ assert.equal(externalOwnerLeaseStatus([modern],head,Date.parse('2026-11-12T15:51:00Z')),
+  'OWNER_LEASE_ACTIVE','modern ID claim requires matching release even after time limit');
+ const stranger={...live,user:{id:1,login:'attacker'}};
+ assert.equal(externalOwnerLeaseStatus([stranger],head,Date.parse('2026-11-12T15:51:00Z')),
+  'OWNER_LEASE_UNVERIFIED','untrusted actor cannot confer expiration');
+ const missing=note(6828000002,'2026-11-12T15:17:31Z',
+  doc('Owner instruction','garbage'));
+ assert.equal(externalOwnerLeaseStatus([missing],head,Date.parse('2026-11-12T16:00:00Z')),
+  'OWNER_LEASE_UNVERIFIED');
+ const overlong=note(6828000003,'2026-11-12T15:17:31Z',
+  doc('Owner instruction','2026-11-13T15:50:00Z'));
+ assert.equal(externalOwnerLeaseStatus([overlong],head,Date.parse('2026-11-13T16:00:00Z')),
+  'OWNER_LEASE_UNVERIFIED','unknown lease duration never grants an expired release');
 });
 
 test('CI capacity is rechecked once when the first inventory is partial',async()=>{
@@ -890,6 +1107,29 @@ test('source dispatch requires verified current mergeability before reservation'
  }
 });
 
+test('P1 repair retries an unresolved mergeability lookup ONCE and only with exact-HEAD proof',async()=>{
+ const initiallyUnknown=pr(4811,'repair',{title:'fix(my-coach): blocked source build',
+  mergeable:null,mergeable_state:'unknown'});
+ for(const kind of ['resolved','still-unknown','moved-head','dirty','held']){
+  const next=kind==='resolved'?{...initiallyUnknown,mergeable:true,mergeable_state:'blocked'}:
+   kind==='still-unknown'?initiallyUnknown:
+   kind==='moved-head'?{...initiallyUnknown,head:{...initiallyUnknown.head,sha:'b'.repeat(40)},
+    mergeable:true,mergeable_state:'clean'}:
+   kind==='dirty'?{...initiallyUnknown,mergeable:false,mergeable_state:'dirty'}:
+   {...initiallyUnknown,mergeable:true,mergeable_state:'clean',
+    labels:[...initiallyUnknown.labels,{name:'hh:hold'}]};
+  const f=fixture([initiallyUnknown],{comments:{4811:[proof()]}});
+  let lookups=0;
+  f.github.rest.pulls.get=async()=>({data:lookups++===0?initiallyUnknown:next});
+  const result=await run({github:f.github,core:core(),context,now:NOW,
+   capacityFn:f.capacityFn});
+  assert.equal(lookups,2,kind+' must not create unbounded GitHub polling');
+  assert.equal(result.repairDispatchAccepted,kind==='resolved'?1:0,kind);
+  assert.equal(f.calls.dispatched.length,kind==='resolved'?1:0,kind);
+  assert.equal(f.calls.reserved.filter(x=>x.body.includes('"state":"RESERVED"')).length,
+   kind==='resolved'?1:0,kind+' cannot take an unverified source lease');
+ }
+});
 test('source dispatch requires a complete nonempty worker-safe changed-file scope',async()=>{
  for(const files of [[],[{filename:'tests/only.test.js',status:'modified'}],
    Array.from({length:100},(_,i)=>({filename:'src/'+i+'.js',status:'modified'}))]){
@@ -904,6 +1144,39 @@ test('source dispatch requires a complete nonempty worker-safe changed-file scop
   assert.ok(!f.calls.reserved.some(c=>c.body.includes('"state":"RESERVED"')));
   assert.equal(f.calls.dispatched.length,0);
  }
+});
+
+test('real Meta Publisher / admin source scope is escalated BEFORE any free AI dispatch',async()=>{
+ const current=pr(4217,'repair',{title:'feat(growth): Instagram Business Stories'});
+ const f=fixture([current],{comments:{4217:[proof()]}});
+ f.github.rest.pulls.listFiles=async()=>({data:[
+  {filename:'app/admin/growth-studio/actions.js',status:'modified'},
+  {filename:'components/growth-studio.jsx',status:'modified'},
+  {filename:'lib/growth-studio/instagram-publisher.mjs',status:'modified'},
+  {filename:'lib/growth-studio/model.mjs',status:'modified'}
+ ]});
+ f.github.rest.issues.addAssignees=async()=>({data:{}});
+ const result=await run({github:f.github,core:core(),context,now:NOW,capacityFn:f.capacityFn});
+ assert.equal(result.dispatchAccepted,0);
+ assert.equal(result.manualSourceEscalations,1);
+ assert.equal(result.blocked.SOURCE_SCOPE_UNSAFE_FOR_FREE_AI,1);
+ assert.equal(f.calls.dispatched.length,0);
+ assert.ok(f.calls.reserved.some(x=>x.body.includes('HH_CONTROL_SCOPE_OWNER_V1')));
+ assert.ok(f.calls.reserved.some(x=>x.body.includes('"state":"MANUAL"')));
+ assert.ok(!f.calls.reserved.some(x=>x.body.includes('"state":"RESERVED"')));
+ assert.ok(f.calls.labels.some(x=>x.labels.includes('hh:repair-manual')));
+});
+test('pure non-sensitive library source remains eligible for guarded worker',async()=>{
+ const f=fixture([pr(4218)],{comments:{4218:[proof()]}});
+ f.github.rest.pulls.listFiles=async()=>({data:[
+   {filename:'lib/repair-demo.js',status:'modified'},
+   {filename:'components/repair-card.tsx',status:'modified'}
+ ]});
+ const result=await run({github:f.github,core:core(),context,now:NOW,capacityFn:f.capacityFn});
+ assert.equal(result.dispatchAccepted,1);
+ assert.equal(result.manualSourceEscalations,0);
+ assert.equal(f.calls.dispatched.length,1);
+ assert.equal(f.calls.dispatched[0].inputs.pr_number,'4218');
 });
 
 test('a blocked first source does not give the shared worker to conflict before another source',async()=>{
@@ -949,6 +1222,81 @@ test('dual-labelled DIRTY does not take the source Repair Worker',async()=>{
  assert.equal(r.dispatchAccepted,0);
  assert.equal(f.calls.dispatched.length,0);
 });
+test('GitHub 100+ ghost Actions cannot block trusted metadata-only source-hint reclassification',async()=>{
+ for(const scenario of ['product','base']){
+  const number=scenario==='product'?4321:4322;
+  const source=pr(number,'repair',{mergeable:true,mergeable_state:'blocked'});
+  const f=fixture([source],{comments:{[number]:[]}});
+  const latest={...source,labels:[...source.labels]},writes=[];
+  f.github.rest.pulls.get=async()=>({data:latest});
+  const checks=scenario==='product'?[
+   {id:1,name:'hh-core-verified',status:'completed',conclusion:'success',app:{id:15368}},
+   {id:2,name:'hh-specialist',status:'completed',conclusion:'failure',app:{id:15368}},
+   {id:3,name:'voice-webkit-macos',status:'completed',conclusion:'failure',app:{id:15368}}
+  ]:[
+   {id:1,name:'core-lint-types-build',status:'completed',conclusion:'success',app:{id:15368}},
+   {id:2,name:'hh-specialist',status:'completed',conclusion:'failure',app:{id:15368}},
+   {id:3,name:'hh-merge-check',status:'completed',conclusion:'failure',app:{id:15368}},
+   {id:4,name:'guard-unit',status:'completed',conclusion:'failure',app:{id:15368}}
+  ];
+  f.github.rest.checks={listForRef:async({ref})=>{
+   assert.equal(ref,SHA);return {data:{total_count:checks.length,check_runs:checks}};
+  }};
+  f.github.rest.issues.addLabels=async({labels})=>{
+   writes.push(['add',labels[0]]);latest.labels.push({name:labels[0]});
+  };
+  f.github.rest.issues.removeLabel=async({name})=>writes.push(['remove',name]);
+  const result=await run({github:f.github,core:core(),context,now:NOW,
+   capacityFn:async()=>({known:false,reason:'RUN_CAPACITY_SATURATED',
+    queuedRuns:116,activeRuns:21})});
+  const expected=scenario==='product'?'hh:specialist-repair-needed':'hh:release-gate-review';
+  assert.deepEqual(writes,[['add',expected],['remove','hh:repair-needed']],scenario);
+  assert.equal(result.dispatchAccepted,0);
+  assert.equal(result.repairDispatchAccepted,0);
+  assert.equal(f.calls.dispatched.length,0);
+  assert.ok(!f.calls.reserved.some(row=>row.body.includes('"state":"RESERVED"')));
+  assert.equal(scenario==='product'?result.specialistReclassified:result.policyReclassified,1);
+ }
+});
+test('modern embedded hh-merge-check routes source-green product and base failures without retired specialist job',async()=>{
+ for(const mode of ['product','base']){
+  const number=mode==='product'?4401:4402;
+  const source=pr(number,'repair',{mergeable:true,mergeable_state:'blocked'});
+  const f=fixture([source],{comments:{[number]:[]}});
+  const fresh={...source,labels:[...source.labels]},mutations=[];
+  f.github.rest.pulls.get=async()=>({data:fresh});
+  const names=mode==='product'?
+   ['core-lint-types-build','hh-merge-check','voice-webkit-macos']:
+   ['core-lint-types-build','hh-merge-check'];
+  const checks=names.map((name,i)=>({id:i+1,name,status:'completed',
+   conclusion:name==='core-lint-types-build'?'success':'failure',app:{id:15368}}));
+  f.github.rest.checks={listForRef:async()=>({data:{total_count:checks.length,check_runs:checks}})};
+  f.github.rest.issues.addLabels=async({labels})=>{
+   fresh.labels.push({name:labels[0]});mutations.push(['add',labels[0]]);
+  };
+  f.github.rest.issues.removeLabel=async({name})=>mutations.push(['remove',name]);
+  const r=await run({github:f.github,core:core(),context,now:NOW,
+   capacityFn:async()=>({known:false,reason:'RUN_CAPACITY_SATURATED'})});
+  const desired=mode==='product'?'hh:specialist-repair-needed':'hh:release-gate-review';
+  assert.deepEqual(mutations,[['add',desired],['remove','hh:repair-needed']],mode);
+  assert.equal(r.dispatchAccepted,0);
+  assert.equal(f.calls.dispatched.length,0);
+  assert.equal(f.calls.reserved.filter(x=>x.body.includes('"state":"RESERVED"')).length,0);
+ }
+});
+test('without current signed source or product proof, saturation never claims a source worker',async()=>{
+ const source=pr(4323,'repair',{mergeable:true,mergeable_state:'blocked'});
+ const f=fixture([source],{comments:{4323:[]}});
+ f.github.rest.checks={listForRef:async()=>({data:{total_count:1,check_runs:[
+  {id:1,name:'core-lint-types-build',status:'completed',conclusion:'success',app:{id:15368}}
+ ]}})};
+ const result=await run({github:f.github,core:core(),context,now:NOW,
+  capacityFn:async()=>({known:false,reason:'RUN_CAPACITY_SATURATED'})});
+ assert.equal(result.blocked.SOURCE_PROOF_MISSING,1);
+ assert.equal(result.dispatchAccepted,0);
+ assert.equal(f.calls.dispatched.length,0);
+ assert.equal(f.calls.reserved.length,0);
+});
 test('unknown capacity continues to reject normal source writes',async()=>{
  const f=fixture([pr(77)],{comments:{77:[proof()]}});
  const r=await run({github:f.github,core:core(),context,now:NOW,
@@ -973,7 +1321,7 @@ test('conflict-only queue rotates six exact-head inspections instead of repeatin
   title:'fix(video): actual DIRTY merge conflict '+i,mergeable:false,mergeable_state:'dirty'
  }));
  const first=planCandidates(conflicts,NOW);
- const next=planCandidates(conflicts,NOW+600000);
+ const next=planCandidates(conflicts,NOW+1_200_000);
  assert.equal(first.length,6);
  assert.equal(next.length,6);
  assert.ok(first.every(t=>t.lane==='conflict'));
@@ -1466,7 +1814,7 @@ test('16 verified inspections preserve overlapping DIRTY/Core/Specialist blocker
  assert.equal(report.actionable,16,'manual preflight candidates count as routable');
  assert.equal(report.nonmanualRouted,0,'no manual source write was permitted');
  assert.equal(report.legacyPrepEligible,16);
- assert.equal(report.candidates,1,'one bounded legacy candidate, not four read-only runners');
+ assert.equal(report.candidates,3,'one hourly legacy candidate plus two bounded read-only conflict probes');
  assert.equal(report.dispatchAccepted,0,'the mock never proves capacity or a lease');
  assert.match(report.reason,/^CAPACITY_UNVERIFIED:/);
  assert.equal(report.watchdogSampleStatus,'VERIFIED_BOUNDED_SAMPLE');
@@ -1517,7 +1865,7 @@ test('mismatched Watchdog evidence never claims verified blockers or authorizes 
 });
 
 test('previous DIRTY conflict handoff cannot starve manual cloud preflight',async()=>{
- const old=pr(204,'repair',{mergeable:false,mergeable_state:'dirty',
+ const old=pr(204,'repair',{mergeable:null,mergeable_state:'unknown',
   labels:[{name:'hh:repair-manual'},{name:'hh:conflict-repair-needed'}]});
  const marker='<!-- HH_CONTROL_CONFLICT_HANDOFF_V1 '+SHA+' -->';
  const f=fixture([old],{comments:{204:[{body:marker+'\\nEarlier owner handoff; no source write.'}]}});
@@ -1535,9 +1883,9 @@ test('previous DIRTY conflict handoff cannot starve manual cloud preflight',asyn
  assert.equal(f.calls.removed.length,0,'do not remove conflict/manual labels');
 });
 
-test('handled old PR does not cause another read-only worker until the next UTC hour',async()=>{
- const old=[204,205,206].map(number=>pr(number,'repair',{
-  mergeable:false,mergeable_state:'dirty',
+test('handled old PR uses one verified fallback, never repeats its signed source task',async()=>{
+ const old=[204,205,206,207,208].map(number=>pr(number,'repair',{
+  mergeable:null,mergeable_state:'unknown',
   labels:[{name:'hh:repair-manual'},{name:'hh:conflict-repair-needed'}]
  }));
  const first=planCandidates(old,NOW).filter(x=>x.lane==='legacy')[0];
@@ -1549,8 +1897,10 @@ test('handled old PR does not cause another read-only worker until the next UTC 
  const handled=await run({github:f.github,core:core(),context,now:NOW,
   capacityFn:f.capacityFn});
  assert.equal(handled.blocked.ALREADY_HANDLED,1);
- assert.equal(handled.legacyDispatchAccepted,0);
- assert.equal(f.calls.dispatched.length,0);
+ assert.equal(handled.legacyDispatchAccepted,1,'one independent fallback can use a free UTC-hour slot');
+ assert.equal(f.calls.dispatched.length,1);
+ assert.notEqual(Number(f.calls.dispatched[0].inputs.pr_number),first.pr_number);
+ assert.ok(handled.candidates>=2);
  const next=planCandidates(old,NOW+3600000).filter(x=>x.lane==='legacy')[0];
  assert.ok(next);
  assert.notEqual(next.pr_number,first.pr_number);
@@ -1558,15 +1908,15 @@ test('handled old PR does not cause another read-only worker until the next UTC 
   capacityFn:f.capacityFn});
  assert.equal(later.legacyDispatchAccepted,1);
  assert.equal(later.repairDispatchAccepted,0);
- assert.equal(f.calls.dispatched.length,1);
- assert.equal(f.calls.dispatched[0].inputs.pr_number,String(next.pr_number));
+ assert.equal(f.calls.dispatched.length,2);
+ assert.equal(f.calls.dispatched[1].inputs.pr_number,String(next.pr_number));
 });
 
 test('one normal source repair and one manual preflight share the existing two worker slots',async()=>{
  const source=pr(1,'repair');
  const old=pr(204,'repair',{
   labels:[{name:'hh:repair-manual'},{name:'hh:conflict-repair-needed'}],
-  mergeable:false,mergeable_state:'dirty'});
+  mergeable:null,mergeable_state:'unknown'});
  const f=fixture([source,old],{comments:{1:[proof()]}});
  const r=await run({github:f.github,core:core(),context,now:NOW,capacityFn:f.capacityFn});
  assert.equal(r.dispatchAccepted,2);
@@ -1608,4 +1958,1020 @@ test('old manual PR remains read-only; source-repair takes precedence in hourly 
  assert.equal(planned[0].lane,'repair');
  assert.ok(planned.some(x=>x.lane==='legacy'));
  assert.equal(planned.filter(x=>x.lane==='legacy').length,1);
+});
+
+test('P1 repair cannot be starved by P5 legacy preflight with one ghost worker slot',()=>{
+ const failedProof=pr(4816,'repair',{title:'fix(video): urgent story media'});
+ const verifiedSource=pr(4811,'repair',{title:'fix(my-coach): urgent TypeScript error'});
+ const legacy=pr(2306,'repair',{title:'feat(instagram): historical preview',
+  labels:[{name:'hh:repair-manual'}],mergeable:null,mergeable_state:'unknown'});
+ const planned=planCandidates([failedProof,legacy,verifiedSource],NOW);
+ assert.deepEqual(planned.slice(0,2).map(x=>x.lane),['repair','repair'],
+  'the next P1 source candidate must be examined before legacy occupies the only worker');
+ assert.equal(planned.filter(x=>x.lane==='legacy').length,1,
+  'preserve exactly one historical preflight, without granting it source-write authority');
+ assert.equal(planned[2].pr_number,2306,
+  'legacy remains inspectable after both urgent source candidates');
+});
+test('signed owner issue and private OIDC request can use same-run dispatcher, never untrusted inputs',async()=>{
+ const {validOwnerRepairTarget}=require('../scripts/ci-pr-queue-dispatcher.cjs');
+ const target={prNumber:5,expectedSha:SHA};
+ const botRun={...context,eventName:'schedule',actor:'github-actions[bot]'};
+ const issue={source:'OWNER_ISSUE_3890',commentId:6933833202,prNumber:5,expectedSha:SHA};
+ const privateQueue={source:'OIDC_SIGNED_QUEUE',
+  requestId:'123e4567-e89b-42d3-a456-426614174000',
+  leaseToken:'123e4567-e89b-42d3-a456-426614174001',
+  prNumber:5,expectedSha:SHA};
+ assert.equal(validOwnerRepairTarget(botRun,target,issue),true);
+ assert.equal(validOwnerRepairTarget(botRun,target,privateQueue),true);
+ assert.equal(validOwnerRepairTarget(botRun,target),false);
+ const wake={...botRun,eventName:'workflow_run',payload:{workflow_run:{
+  status:'completed',conclusion:'success',name:'HH PR source Repair Worker',
+  event:'workflow_dispatch',head_branch:'codex/bootstrap-books',
+  repository:{full_name:'andylitvinov-design/books'},
+  head_repository:{full_name:'andylitvinov-design/books'}
+ }}};
+ const protectedPush={...botRun,eventName:'push',sha:SHA,
+  payload:{repository:{full_name:'andylitvinov-design/books'},after:SHA,deleted:false}};
+ assert.equal(validOwnerRepairTarget(protectedPush,target,privateQueue),true);
+ assert.equal(validOwnerRepairTarget(protectedPush,target,issue),false);
+ assert.equal(validOwnerRepairTarget({...protectedPush,payload:{
+  ...protectedPush.payload,after:'b'.repeat(40)}},target,privateQueue),false);
+ assert.equal(validOwnerRepairTarget(wake,target,privateQueue),true,
+  'existing worker completion can resume OIDC-signed private owner request');
+ assert.equal(validOwnerRepairTarget(wake,target,issue),false,
+  'owner-comment proof is not valid in unrelated workflow_run');
+ assert.equal(validOwnerRepairTarget({...wake,payload:{workflow_run:{
+  ...wake.payload.workflow_run,head_branch:'untrusted'}}},target,privateQueue),false);
+
+ assert.equal(validOwnerRepairTarget({...botRun,ref:'refs/heads/feature'},target,issue),false);
+ assert.equal(validOwnerRepairTarget({...botRun,eventName:'pull_request'},target,issue),false);
+ for(const invalid of [
+  {...issue,commentId:0}, {...issue,expectedSha:'b'.repeat(40)},
+  {...issue,source:'PR_PAYLOAD'}, {...issue,extra:'untrusted'},
+  {...privateQueue,requestId:'forged'}, {...privateQueue,leaseToken:'bad'}
+ ])assert.equal(validOwnerRepairTarget(botRun,target,invalid),false);
+ const fx=fixture([pr(5,'repair')],{comments:{5:[proof()]}});
+ const result=await run({github:fx.github,core:core(),context:botRun,
+  manualTarget:target,ownerProof:issue,capacityFn:fx.capacityFn,now:NOW});
+ assert.equal(result.repairDispatchAccepted,1,
+  'authenticated owner command reaches existing Repair Worker without another Watchdog run');
+ assert.equal(fx.calls.dispatched.length,1);
+ assert.equal(fx.calls.dispatched[0].workflow_id,'hh-pr-repair-worker.yml');
+ assert.equal(fx.calls.dispatched[0].inputs.expected_sha,SHA);
+});
+test('owner PM exact-target handoff cannot skip the existing admission gates',async()=>{
+ const {validOwnerRepairTarget}=require('../scripts/ci-pr-queue-dispatcher.cjs');
+ const owner={...context,actor:'andylitvinov-design'},target={prNumber:5,expectedSha:SHA};
+ assert.equal(validOwnerRepairTarget(owner,target),true);
+ for(const bad of [{...context,actor:'other'},{...context,eventName:'push'},
+                  {...context,ref:'refs/heads/codex/public-book-library'}])
+  assert.equal(validOwnerRepairTarget(bad,target),false);
+ for(const bad of [{...target,expectedSha:'bad'},{...target,prNumber:0},
+                   {...target,additional:'no'}])
+  assert.equal(validOwnerRepairTarget(owner,bad),false);
+ const blocked=fixture([pr(5,'repair',{labels:[{name:'hh:repair-needed'},
+                                              {name:'hh:repair-manual'}]})]);
+ const denied=await run({github:blocked.github,core:core(),context:owner,
+  manualTarget:target,capacityFn:blocked.capacityFn,now:NOW});
+ assert.match(denied.reason,/INVENTORY_UNVERIFIED/);
+ assert.equal(blocked.calls.reserved.length,0);
+ assert.equal(blocked.calls.dispatched.length,0);
+ const foreign=await run({github:blocked.github,core:core(),context,
+  manualTarget:target,capacityFn:blocked.capacityFn,now:NOW});
+ assert.equal(foreign.reason,'UNTRUSTED_OWNER_TARGET');
+ assert.equal(blocked.calls.dispatched.length,0);
+});
+
+test('owner PM exact dispatch declares UUID and rejects mismatched inputs before worker access',()=>{
+ const workflow=require('node:fs').readFileSync('.github/workflows/hh-pr-ten-minute-watchdog.yml','utf8');
+ assert.match(workflow,/^      pm_request_id:/m);
+ assert.match(workflow,/const pmRequestId=String/);
+ assert.match(workflow,/HH_PM_INVALID_TARGET_INPUT/);
+ assert.match(workflow,/inputs\.pm_request_id/);
+ assert.match(workflow,/let reportResult,report;/);
+ assert.match(workflow,/!dryRun && !manualTarget/);
+});
+
+
+test('dispatcher refuses ninth unsafe source BEFORE task reservation, dispatch and model start',async()=>{
+ const current=pr(6432,'repair',{title:'fix: mixed public source and owner-only publisher'});
+ const f=fixture([current],{comments:{6432:[proof()]}});
+ f.github.rest.pulls.listFiles=async()=>({data:[
+   ...Array.from({length:8},(_,i)=>({filename:'lib/repair-'+i+'.js',status:'modified'})),
+   {filename:'lib/growth-studio/meta-instagram.mjs',status:'modified'}
+ ]});
+ f.github.rest.issues.addAssignees=async()=>({data:{}});
+ const result=await run({github:f.github,core:core(),context,now:NOW,capacityFn:f.capacityFn});
+ assert.equal(result.dispatchAccepted,0);
+ assert.equal(result.manualSourceEscalations,1);
+ assert.equal(result.blocked.SOURCE_SCOPE_UNSAFE_FOR_FREE_AI,1);
+ assert.deepEqual(f.calls.dispatched,[]);
+ assert.ok(!f.calls.reserved.some(c=>c.body.includes('"state":"RESERVED"')));
+ assert.ok(f.calls.reserved.some(c=>c.body.includes('"reason_code":"SOURCE_SCOPE_UNSAFE_FOR_FREE_AI"')));
+ assert.ok(f.calls.labels.some(c=>c.labels.includes('hh:repair-manual')));
+});
+
+
+test('stale merged queue cleanup does not let a verified jobless GitHub 409 starve independent safe cancellations',async()=>{
+ const {runCleanup}=require('../scripts/ci-pr-merged-queue-cleanup.cjs');
+ const full='andylitvinov-design/books', old='a'.repeat(40), next='b'.repeat(40);
+ const now=Date.parse('2026-11-12T20:00:00Z');
+ const item=id=>({id,event:'pull_request',status:'queued',run_attempt:1,
+  repository:{full_name:full},head_repository:{full_name:full},
+  head_branch:'feat/proven-merged',head_sha:old,
+  created_at:'2026-11-10T10:00:00Z',pull_requests:[]});
+ const closed={number:4321,state:'closed',merged:true,merged_at:'2026-11-11T10:00:00Z',
+  created_at:'2026-11-09T10:00:00Z',
+  base:{ref:'codex/public-book-library',repo:{full_name:full}},
+  head:{ref:'feat/proven-merged',sha:next,repo:{full_name:full}}};
+ const context={repo:{owner:'andylitvinov-design',repo:'books'},
+  ref:'refs/heads/codex/bootstrap-books',eventName:'workflow_dispatch',payload:{inputs:{}}};
+ const check=async(jobless,forceStatus=null,viaRequest=false)=>{
+  const items=[item(991),item(992)],cancelled=[],forced=[];
+  const github={rest:{
+   actions:{
+    listWorkflowRunsForRepo:async()=>({data:{total_count:137,workflow_runs:items}}),
+    getWorkflowRun:async({run_id})=>({data:items.find(x=>x.id===run_id)}),
+    listJobsForWorkflowRun:async()=>({data:{total_count:jobless?0:1,
+     jobs:jobless?[]:[{id:1}]}}),
+    cancelWorkflowRun:async({run_id})=>{
+     cancelled.push(run_id);
+     if(run_id===991)throw Object.assign(new Error('queued 0-job conflict'),{status:409});
+    }
+   },
+   pulls:{list:async()=>({data:[closed]}),get:async()=>({data:closed})},
+   repos:{compareCommits:async()=>({data:{status:'ahead',
+    base_commit:{sha:old},merge_base_commit:{sha:old}}})}
+  }};
+  if(forceStatus!==null){
+   const force=async({run_id})=>{
+    forced.push(run_id);
+    if(forceStatus!==202)throw Object.assign(new Error('force rejected'),{status:forceStatus});
+    return {status:202};
+   };
+   if(viaRequest)github.request=async(route,args)=>{
+    assert.equal(route,'POST /repos/{owner}/{repo}/actions/runs/{run_id}/force-cancel');
+    assert.equal(args.owner,'andylitvinov-design');
+    assert.equal(args.repo,'books');
+    return force(args);
+   };
+   else github.rest.actions.forceCancelWorkflowRun=force;
+  }
+  const result=await runCleanup({github,context,observedQueued:137,
+   observedRemaining:4500,now});
+  return {cancelled,forced,result};
+ };
+ const verified=await check(true);
+ assert.deepEqual(verified.cancelled,[991,992]);
+ assert.deepEqual(verified.result.cancel_accepted.map(x=>x.run_id),[992]);
+ assert.equal(verified.result.non_cancelable[0].code,'QUEUED_WITH_ZERO_JOBS_CANCEL_409');
+ assert.equal(verified.result.status,'GITHUB_409_SUPPORT_TRIAGE');
+ const unverified=await check(false);
+ assert.deepEqual(unverified.cancelled,[991]);
+ assert.deepEqual(unverified.result.cancel_accepted,[]);
+ assert.equal(unverified.result.non_cancelable[0].code,'CANCEL_409_UNVERIFIED');
+ const forcedAccepted=await check(true,202);
+ assert.deepEqual(forcedAccepted.forced,[991]);
+ assert.deepEqual(forcedAccepted.result.force_cancel_accepted.map(x=>x.run_id),[991]);
+ assert.deepEqual(forcedAccepted.result.cancel_accepted.map(x=>x.run_id),[991,992]);
+ assert.equal(forcedAccepted.result.status,'CANCELLATION_ACCEPTED_NOT_TERMINAL');
+ const forceRejected=await check(true,409);
+ assert.deepEqual(forceRejected.forced,[991]);
+ assert.deepEqual(forceRejected.cancelled,[991]);
+ assert.equal(forceRejected.result.deferred_same_branch_409,1);
+ assert.equal(forceRejected.result.non_cancelable[0].force_cancel_status,409);
+ assert.equal(forceRejected.result.status,'GITHUB_409_SUPPORT_TRIAGE');
+ // Production github-script does not expose the named Octokit method.
+ // The official REST path must still be called, not silently skipped.
+ const fallbackAccepted=await check(true,202,true);
+ assert.deepEqual(fallbackAccepted.forced,[991]);
+ assert.deepEqual(fallbackAccepted.result.force_cancel_accepted.map(x=>x.run_id),[991]);
+ const fallbackRejected=await check(true,409,true);
+ assert.deepEqual(fallbackRejected.forced,[991]);
+ assert.deepEqual(fallbackRejected.cancelled,[991]);
+ assert.equal(fallbackRejected.result.deferred_same_branch_409,1);
+ assert.equal(fallbackRejected.result.non_cancelable[0].force_cancel_status,409);
+ const jobExists=await check(false,202);
+ assert.deepEqual(jobExists.forced,[],'never force-cancel a live or unknown job');
+});
+
+
+
+
+test('real merged-PR 409/409 root defers sibling runs, not independent PRs',async()=>{
+ const {runCleanup}=require('../scripts/ci-pr-merged-queue-cleanup.cjs');
+ const full='andylitvinov-design/books',old='a'.repeat(40),next='b'.repeat(40);
+ const now=Date.parse('2026-11-17T15:00:00Z');
+ const item=(id,branch='feat/proven-A')=>({id,event:'pull_request',
+  status:'queued',run_attempt:1,repository:{full_name:full},
+  head_repository:{full_name:full},head_branch:branch,head_sha:old,
+  created_at:'2026-11-10T10:00:00Z',pull_requests:[]});
+ const desired=[item(901),item(902),item(903),item(904,'feat/proven-B')];
+ const {cleanupRotationStart}=require('../scripts/ci-pr-merged-queue-cleanup.cjs');
+ const items=[],rotation=cleanupRotationStart(desired.length,now);
+ desired.forEach((row,i)=>{items[(rotation+i)%desired.length]=row;});
+ const merged={number:4368,state:'closed',merged:true,merged_at:'2026-11-11T10:00:00Z',
+  created_at:'2026-11-09T10:00:00Z',base:{ref:'codex/public-book-library',
+   repo:{full_name:full}},head:{ref:'feat/proven-A',sha:next,
+   repo:{full_name:full}}};
+ const other={...merged,number:4369,head:{...merged.head,ref:'feat/proven-B'}};
+ const cancelled=[],forced=[],github={rest:{
+  actions:{
+   listWorkflowRunsForRepo:async()=>({data:{total_count:137,workflow_runs:items}}),
+   getWorkflowRun:async({run_id})=>({data:items.find(x=>x.id===run_id)}),
+   listJobsForWorkflowRun:async()=>({data:{total_count:0,jobs:[]}}),
+   cancelWorkflowRun:async({run_id})=>{
+    cancelled.push(run_id);
+    if(run_id!==904)throw Object.assign(Error('cancel 409'),{status:409});
+    return {status:202};
+   },
+   forceCancelWorkflowRun:async({run_id})=>{
+    forced.push(run_id);throw Object.assign(Error('force 409'),{status:409});
+   }
+  },
+  pulls:{list:async({head})=>({data:[head.endsWith('feat/proven-A')?merged:other]}),
+   get:async({pull_number})=>({data:pull_number===4368?merged:other})},
+  repos:{compareCommits:async()=>({data:{status:'ahead',
+   base_commit:{sha:old},merge_base_commit:{sha:old}}})}
+ }};
+ const context={repo:{owner:'andylitvinov-design',repo:'books'},
+  ref:'refs/heads/codex/bootstrap-books',eventName:'schedule'};
+ const result=await runCleanup({github,context,now,
+  observedQueued:137,observedRemaining:4500});
+ assert.deepEqual(cancelled,[901,904]);
+ assert.deepEqual(forced,[901]);
+ assert.equal(result.cancel_attempts,2);
+ assert.equal(result.deferred_same_branch_409,2);
+ assert.deepEqual(result.cancel_accepted.map(x=>x.run_id),[904]);
+ assert.equal(result.status,'GITHUB_409_SUPPORT_TRIAGE');
+});
+
+test('jobless stale OPEN PR can be guarded-cancelled but never force-cancelled',async()=>{
+ const {runCleanup}=require('../scripts/ci-pr-merged-queue-cleanup.cjs');
+ const full='andylitvinov-design/books',old='a'.repeat(40),head='b'.repeat(40);
+ const now=Date.parse('2026-11-17T15:00:00Z');
+ const item={id:991,event:'pull_request',status:'queued',run_attempt:1,
+  repository:{full_name:full},head_repository:{full_name:full},
+  head_branch:'feat/open-stale',head_sha:old,created_at:'2026-11-10T10:00:00Z',
+  pull_requests:[{number:4368,base:{ref:'codex/public-book-library'},
+   head:{ref:'feat/open-stale',repo:{full_name:full}}}]};
+ const pr={number:4368,state:'open',draft:false,merged:false,merged_at:null,
+  created_at:'2026-11-09T10:00:00Z',labels:[],
+  base:{ref:'codex/public-book-library',repo:{full_name:full}},
+  head:{ref:'feat/open-stale',sha:head,repo:{full_name:full}}};
+ let cancelled=0,forced=0;
+ const github={rest:{
+  actions:{listWorkflowRunsForRepo:async()=>({data:{total_count:137,
+   workflow_runs:[item]}}),getWorkflowRun:async()=>({data:item}),
+   listJobsForWorkflowRun:async()=>({data:{total_count:0,jobs:[]}}),
+   cancelWorkflowRun:async()=>{cancelled++;throw Object.assign(Error('409'),{status:409});},
+   forceCancelWorkflowRun:async()=>{forced++;return {status:202};}},
+  pulls:{list:async()=>({data:[pr]}),get:async()=>({data:pr})},
+  repos:{compareCommits:async()=>({data:{status:'ahead',
+   behind_by:0,ahead_by:1,total_commits:1,
+   base_commit:{sha:old},merge_base_commit:{sha:old}}})}
+ }};
+ const context={repo:{owner:'andylitvinov-design',repo:'books'},
+  ref:'refs/heads/codex/bootstrap-books',eventName:'schedule'};
+ const result=await runCleanup({github,context,now,
+  observedQueued:137,observedRemaining:4500});
+ assert.equal(cancelled,1);
+ assert.equal(forced,0);
+ assert.equal(result.non_cancelable[0].code,'QUEUED_WITH_ZERO_JOBS_CANCEL_409');
+});
+
+test('mature queued ghost deletion is exact-merged, jobless, bounded, and GitHub-verified',async()=>{
+ const {runCleanup,oldEnoughForDelete}=require('../scripts/ci-pr-merged-queue-cleanup.cjs');
+ const full='andylitvinov-design/books',old='a'.repeat(40),next='b'.repeat(40);
+ const now=Date.parse('2026-11-26T16:00:00Z');
+ const item={id:991,status:'queued',event:'pull_request',run_attempt:1,
+  repository:{full_name:full},head_repository:{full_name:full},
+  head_branch:'feat/proven-merged',head_sha:old,
+  created_at:'2026-11-11T20:20:00Z',
+  updated_at:'2026-11-11T20:20:00Z',pull_requests:[]};
+ const merged={number:4321,state:'closed',merged:true,
+  created_at:'2026-11-10T10:00:00Z',merged_at:'2026-11-12T10:00:00Z',
+  base:{ref:'codex/public-book-library',repo:{full_name:full}},
+  head:{ref:'feat/proven-merged',sha:next,repo:{full_name:full}}};
+ const context={repo:{owner:'andylitvinov-design',repo:'books'},
+  ref:'refs/heads/codex/bootstrap-books',eventName:'schedule',payload:{}};
+ const inspect=async({date=now,jobCount=0,prOpen=false,drift=false,
+  deleteStatus=204,requestOnly=false,noAPI=false,readback404=true}={})=>{
+  let removed=false;const calls={deleted:[],cancelled:[],routes:[]};
+  const pr=prOpen?{...merged,state:'open',merged:false,merged_at:null}:merged;
+  const actions={
+   listWorkflowRunsForRepo:async()=>({data:{total_count:135,workflow_runs:[item]}}),
+   getWorkflowRun:async()=>{
+    if(removed&&readback404)throw Object.assign(Error('gone'),{status:404});
+    return {data:drift?{...item,updated_at:'2026-11-25T10:00:00Z'}:item};
+   },
+   listJobsForWorkflowRun:async()=>({data:{total_count:jobCount,
+    jobs:Array.from({length:jobCount},(_,id)=>({id:id+1}))}}),
+   cancelWorkflowRun:async()=>{calls.cancelled.push(item.id);return {status:202};}
+  };
+  const erase=async({run_id})=>{
+   calls.deleted.push(run_id);
+   if(deleteStatus!==204)throw Object.assign(Error('delete denied'),{status:deleteStatus});
+   removed=true;return {status:204};
+  };
+  if(!requestOnly&&!noAPI)actions.deleteWorkflowRun=erase;
+  const github={rest:{actions,
+   pulls:{list:async()=>({data:[pr]}),get:async()=>({data:pr})},
+   repos:{compareCommits:async()=>({data:{status:'ahead',
+    base_commit:{sha:old},merge_base_commit:{sha:old}}})}
+  }};
+  if(!noAPI)github.request=async(route,args)=>{
+   calls.routes.push(route);
+   assert.equal(route,'DELETE /repos/{owner}/{repo}/actions/runs/{run_id}');
+   return erase(args);
+  };
+  const result=await runCleanup({github,context,now:date,
+   observedQueued:135,observedRemaining:4500});
+  return {calls,result};
+ };
+ assert.equal(oldEnoughForDelete(item,Date.parse('2026-11-25T21:19:59Z')),false);
+ assert.equal(oldEnoughForDelete(item,Date.parse('2026-11-25T21:20:00Z')),true);
+ const good=await inspect();
+ assert.deepEqual(good.calls.deleted,[991]);
+ assert.deepEqual(good.calls.cancelled,[]);
+ assert.equal(good.result.delete_attempts,1);
+ assert.deepEqual(good.result.delete_verified.map(x=>x.run_id),[991]);
+ assert.equal(good.result.status,'DELETE_VERIFIED');
+ const requestFallback=await inspect({requestOnly:true});
+ assert.deepEqual(requestFallback.calls.deleted,[991]);
+ assert.equal(requestFallback.result.status,'DELETE_VERIFIED');
+ const refused=await inspect({deleteStatus:403});
+ assert.deepEqual(refused.result.delete_denied,[{run_id:991,status:403}]);
+ assert.equal(refused.result.status,'GITHUB_DELETE_SUPPORT_TRIAGE');
+ for(const opts of [{jobCount:1},{prOpen:true},{drift:true}]){
+  const hold=await inspect(opts);
+  assert.deepEqual(hold.calls.deleted,[],'unsafe deletion '+JSON.stringify(opts));
+ }
+ const early=await inspect({date:Date.parse('2026-11-25T21:19:59Z')});
+ assert.deepEqual(early.calls.deleted,[]);
+ assert.equal(early.calls.cancelled.length,1,'existing safe cancel path still applies');
+ const missing=await inspect({noAPI:true});
+ assert.deepEqual(missing.calls.deleted,[]);
+ assert.ok(missing.result.errors.includes('DELETE_API_UNAVAILABLE'));
+ const unverified=await inspect({readback404:false});
+ assert.deepEqual(unverified.result.delete_verified,[]);
+ assert.equal(unverified.result.status,'DELETE_204_READBACK_UNVERIFIED');
+});
+
+/* HH_GHOST_409_ONE_REPAIR_TEST */
+const {verifiedGhostRepairCapacity:GRC,GHOST_REPAIR_MODE:GRM}=require('../scripts/ci-pr-capacity.cjs');
+function ghostFixture(o={}){
+ const old='a'.repeat(40),head='b'.repeat(40);
+ const run={id:900,status:'queued',event:'pull_request',run_attempt:1,
+  repository:{full_name:'andylitvinov-design/books'},
+  head_repository:{full_name:'andylitvinov-design/books'},
+  head_sha:old,head_branch:'feat/old',created_at:'2026-11-11T20:00:00Z',
+  pull_requests:[],...(o.run||{})};
+ const pr={number:4370,state:'closed',merged:true,merged_at:'2026-11-11T23:27:00Z',
+  base:{ref:'codex/public-book-library',repo:{full_name:'andylitvinov-design/books'}},
+  head:{ref:'feat/old',sha:head,repo:{full_name:'andylitvinov-design/books'}},...(o.pr||{})};
+ const activeCount=o.activeCount??1;
+ const a=Array.from({length:activeCount},(_,i)=>({
+  id:i+300,status:'in_progress',conclusion:null,run_attempt:1,
+  created_at:i<(o.terminalOverhang||0)?'2026-11-11T15:00:00Z':'2026-11-12T19:00:00Z',
+  updated_at:i<(o.terminalOverhang||0)?'2026-11-11T16:00:00Z':'2026-11-12T19:59:00Z'
+ }));
+ return {
+  p:{code:'QUEUED_WITH_ZERO_JOBS_CANCEL_409',run_id:900,pr:4370},
+  github:{rest:{actions:{
+   getWorkflowRun:async()=>({data:run}),
+   listJobsForWorkflowRun:async({run_id})=>({data:run_id===900?
+    {total_count:o.ghostJobs??0,jobs:o.ghostJobs?[{id:1,status:'queued'}]:[]}:
+    {total_count:o.badJobPage&&run_id===300?2:1,
+     jobs:[{id:run_id+1000,status:o.jobStatus||
+       (typeof o.liveRunningJobs==='number'&&
+        run_id-300>=(o.terminalOverhang||0)&&
+        run_id-300-(o.terminalOverhang||0)<o.liveRunningJobs?
+        'in_progress':'completed'),
+       conclusion:'success',
+       completed_at:o.invalidTerminalJob&&run_id===300?'INVALID':
+        run_id-300<(o.terminalOverhang||0)?
+         '2026-11-11T17:00:00Z':'2026-11-12T19:59:00Z'}]}}),
+   listWorkflowRunsForRepo:async({status})=>({data:status==='queued'?
+    {total_count:o.queueCount??137,workflow_runs:o.newestQueued?[o.newestQueued]:[]}:{
+     total_count:activeCount,workflow_runs:a}}),
+   listWorkflowRuns:async({status})=>({data:{
+    total_count:status==='queued'?(o.workerQueued??0):0,workflow_runs:[]}})
+  },pulls:{get:async()=>({data:pr})},
+  repos:{compareCommits:async()=>({data:{
+   status:o.comparison||'ahead',merge_base_commit:{sha:old},base_commit:{sha:old}}})}}}};
+}
+test('409 jobless merged PR allows repair or manual preflight, never unrelated CI',async()=>{
+ const f=ghostFixture();
+ const cap=await GRC(f.github,'andylitvinov-design','books',f.p,Date.parse('2026-11-12T20:00:00Z'));
+ assert.equal(cap.known,true);assert.equal(cap.inventoryConfidence,GRM);
+ assert.equal(admission('repair',cap),'ADMIT');
+ assert.equal(admission('ci',cap),'GHOST_REPAIR_ONLY');
+ assert.equal(admission('legacy',cap),'ADMIT');
+ cap.activeWorker['HH PR source Repair Worker']=1;
+ assert.equal(admission('repair',cap),'GHOST_WORKER_BUSY');
+ assert.equal(admission('legacy',cap),'GHOST_WORKER_BUSY');
+});
+
+test('bounded ghost mode proves 16-20 active workflow jobs before one Repair admission',async()=>{
+ for(const activeCount of [16,20]){
+  const f=ghostFixture({activeCount});
+  let verified=0;
+  const read=f.github.rest.actions.listJobsForWorkflowRun;
+  f.github.rest.actions.listJobsForWorkflowRun=async(args)=>{
+   if(args.run_id!==900)verified++;
+   return read(args);
+  };
+  const cap=await GRC(f.github,'andylitvinov-design','books',f.p,
+   Date.parse('2026-11-12T20:00:00Z'));
+  assert.equal(cap.known,true,'all jobs proven at '+activeCount);
+  assert.equal(verified,activeCount,'must inspect each active run');
+  assert.equal(admission('repair',cap),'ADMIT');
+  assert.equal(admission('legacy',cap),'ADMIT');
+  cap.activeWorker['HH PR source Repair Worker']=1;
+  assert.equal(admission('repair',cap),'GHOST_WORKER_BUSY');
+ }
+});
+
+test('ghost legacy admission is fail-closed without exact signed slot proof',async()=>{
+ const f=ghostFixture();
+ const safe=await GRC(f.github,'andylitvinov-design','books',f.p,
+  Date.parse('2026-11-12T20:00:00Z'));
+ assert.equal(safe.safeToDispatchOneLegacyPreflight,true);
+ assert.equal(admission('legacy',safe),'ADMIT');
+ assert.equal(admission('ci',safe),'GHOST_REPAIR_ONLY');
+ assert.equal(admission('conflict',safe),'GHOST_REPAIR_ONLY');
+ assert.equal(admission('merge',safe),'GHOST_REPAIR_ONLY');
+ assert.equal(admission('legacy',{...safe,safeToDispatchOneLegacyPreflight:false}),
+  'GHOST_LEGACY_PREFLIGHT_UNVERIFIED');
+ assert.equal(admission('legacy',{...safe,activeWorker:{
+  ...safe.activeWorker,'HH PR source Repair Worker':1}}),'GHOST_WORKER_BUSY');
+ assert.equal(admission('legacy',{...safe,ghostProofRunId:null}),'GHOST_UNVERIFIED');
+});
+test('dispatcher uses only authenticated jobless 409 with bounded manual legacy',()=>{
+ const fs=require('node:fs');
+ const dispatcher=fs.readFileSync('scripts/ci-pr-queue-dispatcher.cjs','utf8');
+ const start=dispatcher.indexOf('// Only trusted same-run jobless-409 proof');
+ const end=dispatcher.indexOf('if(quota.state.paused)',start);
+ const gate=dispatcher.slice(start,end);
+ assert.match(gate,/candidates\.some\(t=>\['repair','legacy'\]\.includes\(t\?\.lane\)\)/);
+ assert.match(gate,/watchdogEvidence\?\.jobless409\?\.code==='QUEUED_WITH_ZERO_JOBS_CANCEL_409'/);
+ assert.match(gate,/verifiedGhostRepairCapacity\(github,owner,repo,/);
+ assert.match(dispatcher,/summary\.legacyDispatchAccepted>=1/);
+ assert.match(dispatcher,/GHOST_ONLY_ONE_WORKER_PER_SWEEP/);
+});
+
+test('one transient GitHub run-count drift is rechecked read-only before ghost worker admission',async()=>{
+ const f=ghostFixture({activeCount:16});
+ const original=f.github.rest.actions.listWorkflowRunsForRepo;
+ let activeReads=0,queuedReads=0;
+ f.github.rest.actions.listWorkflowRunsForRepo=async args=>{
+  const r=await original(args);
+  if(args.status==='in_progress'&&++activeReads===1)
+   return {data:{...r.data,total_count:r.data.total_count+1}};
+  if(args.status==='queued')queuedReads++;
+  return r;
+ };
+ const result=await GRC(f.github,'andylitvinov-design','books',f.p,
+  Date.parse('2026-11-12T20:00:00Z'));
+ assert.equal(result.known,true);
+ assert.equal(result.capacityReadbacks,2);
+ assert.equal(activeReads,2);
+ assert.equal(queuedReads,2);
+ assert.equal(admission('legacy',result),'ADMIT');
+ assert.equal(admission('ci',result),'GHOST_REPAIR_ONLY');
+});
+test('persistent inconsistent counts or worker occupancy never authorise ghost preflight',async()=>{
+ const f=ghostFixture({activeCount:4});
+ const original=f.github.rest.actions.listWorkflowRunsForRepo;
+ let reads=0;
+ f.github.rest.actions.listWorkflowRunsForRepo=async args=>{
+  const r=await original(args);
+  if(args.status==='in_progress'){reads++;
+   return {data:{...r.data,total_count:r.data.total_count+1}};
+  }
+  return r;
+ };
+ const result=await GRC(f.github,'andylitvinov-design','books',f.p,
+  Date.parse('2026-11-12T20:00:00Z'));
+ assert.equal(result.known,false);
+ assert.equal(result.reason,'GHOST_INCOMPLETE_RUN_CAPACITY_AFTER_RECHECK');
+ assert.equal(reads,2,'no unbounded retry loop');
+ assert.notEqual(admission('legacy',result),'ADMIT');
+ const busy=ghostFixture();
+ busy.github.rest.actions.listWorkflowRuns=async({status})=>({data:{
+  total_count:status==='queued'?1:0,
+  workflow_runs:status==='queued'?[{id:901,status:'queued'}]:[]
+ }});
+ const blocked=await GRC(busy.github,'andylitvinov-design','books',busy.p,
+  Date.parse('2026-11-12T20:00:00Z'));
+ assert.equal(blocked.known,false,'missing free worker proof is a hard stop');
+ assert.notEqual(admission('legacy',blocked),'ADMIT');
+});
+test('409 fallback never admits unverified or congested runners',async()=>{
+ const variants=[{ghostJobs:1},{run:{status:'completed'}},{run:{pull_requests:[{number:55}]}},
+  {pr:{merged:false,merged_at:null}},{comparison:'diverged'},
+  {workerQueued:1},{queueCount:71},{queueCount:251},
+  {activeCount:21},{activeCount:9,jobStatus:'in_progress'},
+  {activeCount:20,jobStatus:'in_progress'}];
+ for(const opts of variants){
+  const f=ghostFixture(opts);
+  const result=await GRC(f.github,'andylitvinov-design','books',f.p,Date.parse('2026-11-12T20:00:00Z'));
+  assert.equal(result.known,false,'unsafe '+JSON.stringify(opts));
+ }
+});
+
+
+test('ghost-409 capacity counts only independently verified old terminal wrapper overhangs',async()=>{
+ const now=Date.parse('2026-11-12T20:00:00Z');
+ for(const [all,old,expected] of [[24,5,19],[24,4,20],[21,1,20],[25,5,20],[30,10,20]]){
+  const f=ghostFixture({activeCount:all,terminalOverhang:old});
+  let reads=0;
+  const getJobs=f.github.rest.actions.listJobsForWorkflowRun;
+  f.github.rest.actions.listJobsForWorkflowRun=async args=>{
+    if(args.run_id!==900)reads++;
+    return getJobs(args);
+  };
+  const result=await GRC(f.github,'andylitvinov-design','books',f.p,now);
+  assert.equal(result.known,true,'complete 1-hour proof '+all+'/'+old);
+  assert.equal(reads,all,'every in_progress wrapper was checked');
+  assert.equal(result.originalActiveRuns,all);
+  assert.equal(result.verifiedTerminalOverhangRuns,old);
+  assert.equal(result.activeRuns,expected);
+  assert.equal(admission('repair',result),'ADMIT');
+  assert.equal(admission('ci',result),'GHOST_REPAIR_ONLY');
+  assert.equal(admission('legacy',result),'ADMIT');
+ }
+});
+test('overhang rescue fails closed for uncertain, fresh or excessive wrappers/jobs',async()=>{
+ const now=Date.parse('2026-11-12T20:00:00Z');
+ for(const [variation,reason] of [
+  [{activeCount:24,terminalOverhang:3},'21 active wrappers remain'],
+  [{activeCount:24,terminalOverhang:4,invalidTerminalJob:true},'stale time missing'],
+  [{activeCount:24,terminalOverhang:5,badJobPage:true},'incomplete jobs page'],
+  [{activeCount:33,terminalOverhang:33},'over proof budget'],
+  [{activeCount:24,terminalOverhang:5,jobStatus:'in_progress'},'real job pressure']
+ ]){
+  const f=ghostFixture(variation);
+  const result=await GRC(f.github,'andylitvinov-design','books',f.p,now);
+  assert.equal(result.known,false,reason);
+  assert.notEqual(admission('repair',result),'ADMIT',reason);
+ }
+});
+
+
+test('Watchdog passes only fully authenticated complete inventory to existing limited Dispatcher',()=>{
+ const fs=require('node:fs');
+ const workflow=fs.readFileSync('.github/workflows/hh-pr-ten-minute-watchdog.yml','utf8');
+ const source=fs.readFileSync('scripts/ci-pr-ten-minute-watchdog.cjs','utf8');
+ assert.match(workflow,/\.canShareCompleteWatchdogInventory\(report\)/);
+ assert.match(workflow,/report\.prInventorySnapshot\.length===report\.open/);
+ assert.match(source,/canShareCompleteWatchdogInventory\(summary\)/);
+ assert.match(workflow,/inventorySnapshot:report\.prInventorySnapshot,watchdogEvidence:report/);
+ assert.match(workflow,/HH_SNAPSHOT_HANDOFF_SKIPPED/);
+ assert.doesNotMatch(workflow,/if\(!dryRun&&report\?\.inventoryComplete===true&&!report\?\.apiRateLimited&&/);
+});
+
+
+test('ghost-409 job read expansion never raises actual running-job capacity',async()=>{
+ const now=Date.parse('2026-11-12T20:00:00Z');
+ for(const [activeCount,old,status] of [[30,10,'in_progress'],[30,8,'completed'],[33,13,'completed']]){
+  const f=ghostFixture({activeCount,terminalOverhang:old,jobStatus:status});
+  const result=await GRC(f.github,'andylitvinov-design','books',f.p,now);
+  assert.equal(result.known,false,'no admission for real pressure or >32 '+activeCount);
+  assert.notEqual(admission('repair',result),'ADMIT');
+  assert.notEqual(admission('legacy',result),'ADMIT');
+ }
+});
+test('dispatched worker telemetry includes recency guard instead of all-time runner starts',()=>{
+ const fs=require('node:fs');
+ const src=fs.readFileSync('scripts/ci-pr-queue-dispatcher.cjs','utf8');
+ assert.match(src,/realRunner&&recentlyStartedRunner\(realRunner,now\)/);
+ assert.doesNotMatch(src,/if\(realRunner\)\s*\{\s*summary\.runnerStartedConfirmed\+\+/);
+});
+
+
+test('historical/active workers consume the global legacy hourly slot, never duplicate dispatch',async()=>{
+ const old=[204,205,206,207,208].map(number=>pr(number,'repair',{
+  mergeable:null,mergeable_state:'unknown',
+  labels:[{name:'hh:repair-manual'},{name:'hh:conflict-repair-needed'}]
+ }));
+ const first=planCandidates(old,NOW).filter(x=>x.lane==='legacy')[0];
+ const bot={user:{id:41898282,login:'github-actions[bot]',type:'Bot'},
+  performed_via_github_app:{id:15368,slug:'github-actions'},
+  body:commentBody({...first,state:'PREPARED'})};
+ const recent={id:8888888,name:'HH PR source Repair Worker',
+  event:'workflow_dispatch',head_branch:'codex/bootstrap-books',
+  repository:{full_name:'andylitvinov-design/books'},
+  created_at:new Date(NOW).toISOString()};
+ const f=fixture(old,{comments:{[first.pr_number]:[bot]},legacyHistory:[recent]});
+ const result=await run({github:f.github,core:core(),context,now:NOW,
+  capacityFn:f.capacityFn});
+ assert.equal(result.legacyDispatchAccepted,0);
+ assert.equal(f.calls.dispatched.length,0);
+ assert.equal(result.blocked.LEGACY_HOURLY_WORKER_ALREADY_DISPATCHED,1);
+ assert.equal(f.calls.reserved.length,0,'global hourly gate precedes reservation');
+});
+test('legacy hourly history fails closed on missing or unsorted worker evidence',()=>{
+ const {legacyHourlyWorkerSlot}=require('../scripts/ci-pr-queue-dispatcher.cjs');
+ const now=Date.parse('2026-11-13T03:35:00Z');
+ const run=at=>({id:99,name:'HH PR source Repair Worker',
+  event:'workflow_dispatch',head_branch:'codex/bootstrap-books',
+  repository:{full_name:'andylitvinov-design/books'},created_at:at});
+ assert.equal(legacyHourlyWorkerSlot({total_count:0,workflow_runs:[]},now),'FREE');
+ assert.equal(legacyHourlyWorkerSlot({total_count:1,workflow_runs:[
+  run('2026-11-13T03:02:00Z')]},now),'HOURLY_SLOT_USED');
+ assert.equal(legacyHourlyWorkerSlot({total_count:1,workflow_runs:[
+  run('2026-11-13T02:59:59Z')]},now),'FREE');
+ assert.equal(legacyHourlyWorkerSlot({total_count:1,workflow_runs:[]},now),'HISTORY_UNVERIFIED');
+ assert.equal(legacyHourlyWorkerSlot({total_count:1,workflow_runs:[
+  {...run('2026-11-13T02:59:59Z'),repository:{full_name:'evil/repo'}}]},now),'HISTORY_UNVERIFIED');
+ assert.equal(legacyHourlyWorkerSlot({total_count:2,workflow_runs:[
+  run('2026-11-13T02:50:00Z'),run('2026-11-13T02:55:00Z')]},now),'HISTORY_UNVERIFIED');
+ assert.equal(legacyHourlyWorkerSlot(null,now),'HISTORY_UNVERIFIED');
+});
+test('full candidate fallback is scoped to terminal legacy and still refuses manual source writes',()=>{
+ const fs=require('node:fs');
+ const s=fs.readFileSync('scripts/ci-pr-queue-dispatcher.cjs','utf8');
+ assert.match(s,/if\(wasLegacy&&!task\.manual_conflict_probe&&status==='ALREADY_HANDLED'\)/);
+ assert.match(s,/if\(wasLegacy&&!task\.manual_conflict_probe\)queueLegacyFallback\(\)/);
+ assert.match(s,/fallbacksAdded>=MAX_LEGACY_BACKUPS/);
+ assert.match(s,/legacyDispatchAttempted=true/);
+ assert.match(s,/legacyHourlyWorkerSlot\(response\?\.data,now\)/);
+});
+
+/* HH_STALE_MERGED_JOBLESS_RECOVERY_TEST */
+const {verifiedStaleMergedRepairCapacity:SMRC,
+ staleMergedQueueSamples,STALE_MERGED_REPAIR_MODE:SMRM}
+ =require('../scripts/ci-pr-capacity.cjs');
+test('bounded stale-queue samples contain only trusted old PR jobs and unique branches',()=>{
+ const now=Date.parse('2026-11-12T20:00:00Z');
+ const run={id:900,status:'queued',event:'pull_request',run_attempt:1,
+  repository:{full_name:'andylitvinov-design/books'},
+  head_repository:{full_name:'andylitvinov-design/books'},
+  head_sha:'a'.repeat(40),head_branch:'feat/old',
+  created_at:'2026-11-11T20:00:00Z',pull_requests:[]};
+ const samples=staleMergedQueueSamples([run,run,
+  {...run,id:901,status:'in_progress'},
+  {...run,id:902,created_at:'2026-11-12T19:30:00Z'},
+  {...run,id:903,head_branch:'codex/bootstrap-books'}],now);
+ assert.deepEqual(samples,[{run_id:900,head_sha:run.head_sha,
+  head_branch:run.head_branch,created_at:run.created_at}]);
+});
+test('read-only merged jobless proof admits ONE existing Repair/legacy, never CI',async()=>{
+ const now=Date.parse('2026-11-12T20:00:00Z');
+ const f=ghostFixture();
+ const pr=(await f.github.rest.pulls.get()).data;
+ f.github.rest.pulls.list=async()=>({data:[pr]});
+ const samples=[{run_id:900,head_sha:'a'.repeat(40),
+  head_branch:'feat/old',created_at:'2026-11-11T20:00:00Z'}];
+ const result=await SMRC(f.github,'andylitvinov-design','books',samples,now);
+ assert.equal(result.known,true);
+ assert.equal(result.inventoryConfidence,SMRM);
+ assert.equal(result.ghostProofKind,'MERGED_JOBLESS_QUEUE_READONLY');
+ assert.equal(admission('legacy',result),'ADMIT');
+ assert.equal(admission('repair',result),'ADMIT');
+ assert.equal(admission('ci',result),'GHOST_REPAIR_ONLY');
+ result.activeWorker['HH PR source Repair Worker']=1;
+ assert.equal(admission('legacy',result),'GHOST_WORKER_BUSY');
+});
+test('read-only fallback fails closed for open or duplicate PR, changed run and active worker',async()=>{
+ const now=Date.parse('2026-11-12T20:00:00Z');
+ const sample={run_id:900,head_sha:'a'.repeat(40),head_branch:'feat/old',
+  created_at:'2026-11-11T20:00:00Z'};
+ for(const variant of ['open','duplicate','moved','jobs','worker','queue']){
+  const f=ghostFixture(variant==='jobs'?{ghostJobs:1}:
+   variant==='worker'?{workerQueued:1}:
+   variant==='queue'?{queueCount:71}:{});
+  const pr=(await f.github.rest.pulls.get()).data;
+  f.github.rest.pulls.list=async()=>({data:variant==='duplicate'?[pr,pr]:
+    [variant==='open'?{...pr,state:'open',merged_at:null}:pr]});
+  if(variant==='moved'){
+   const previous=f.github.rest.actions.getWorkflowRun;
+   f.github.rest.actions.getWorkflowRun=async args=>{
+    const result=await previous(args);
+    return {data:{...result.data,head_sha:'c'.repeat(40)}};
+   };
+  }
+  const result=await SMRC(f.github,'andylitvinov-design','books',[sample],now);
+  assert.equal(result.known,false,'unsafe '+variant);
+  assert.notEqual(admission('legacy',result),'ADMIT');
+ }
+});
+test('saturated direct handoff still requires owner/HEAD proof and has no CI wake',()=>{
+ const source=require('node:fs').readFileSync('scripts/ci-pr-queue-dispatcher.cjs','utf8');
+ assert.ok(source.includes('verifiedStaleMergedRepairCapacity(github,owner,repo,'));
+ assert.ok(source.includes('GHOST_ONLY_ONE_WORKER_PER_SWEEP'));
+ assert.ok(source.includes('reservationStatus(task,comments,now)'));
+ assert.ok(source.includes('LEGACY_HOURLY_WORKER_ALREADY_DISPATCHED'));
+ assert.ok(source.includes('hasVerifiedSourceHandoff(comments,task.head_sha)'));
+ assert.ok(source.includes('GHOST_STALE_MERGED_HOLD'));
+});
+
+/* HH_LEGACY_FALLBACK_FAIRNESS_V2_TEST */
+test('terminal fallback windows cover stable backlogs at the actual 20-minute Watchdog cadence',()=>{
+ const {legacyFallbackStart}=require('../scripts/ci-pr-queue-dispatcher.cjs');
+ const epoch=Date.parse('2026-11-28T05:13:00Z');
+ for(const size of [1,4,8,16,20,55,56,64,73,104]){
+  const observed=new Set();
+  for(let k=0;k<Math.ceil(size/4);k++){
+   const tick=epoch+k*1_200_000;
+   const start=legacyFallbackStart(size,tick);
+   assert.ok(start>=0&&start<size);
+   assert.equal(legacyFallbackStart(size,tick+2*60_000),start,
+    'an extra event within the same window must not shift the fallback sample');
+   for(let i=0;i<Math.min(4,size);i++)observed.add((start+i)%size);
+  }
+  assert.equal(observed.size,size,'all positions reachable at real cadence: '+size);
+ }
+ assert.equal(legacyFallbackStart(0,NOW),0);
+ assert.equal(legacyFallbackStart(73,-1),0);
+ assert.equal(legacyFallbackStart(73,NaN),0);
+});
+test('manual conflict probes cover a stable even-size population at :13/:33/:53',()=>{
+ const manual=Array.from({length:56},(_,i)=>pr(7100+i,'conflict',{
+  labels:[{name:'hh:repair-manual'},{name:'hh:conflict-repair-needed'}],
+  mergeable:null,mergeable_state:'unknown'
+ }));
+ const start=Date.parse('2026-11-28T05:13:00Z'),seen=new Set();
+ for(let k=0;k<28;k++){
+  const tasks=planCandidates(manual,start+k*1_200_000);
+  assert.ok(tasks.length<=3,'one legacy candidate plus at most two read-only probes');
+  assert.equal(tasks.filter(x=>x.manual_conflict_probe).length,2);
+  for(const task of tasks)seen.add(task.pr_number);
+ }
+ assert.equal(seen.size,56,'no stable manual hint positions are skipped');
+});
+test('actual 20-minute cadence covers all conflict and source positions without increasing inspection caps',()=>{
+ const epoch=Date.parse('2026-11-28T05:13:00Z');
+ for(const [lane,count,cap,turns] of [['conflict',34,6,8],['repair',29,16,4]]){
+  const items=Array.from({length:count},(_,i)=>pr(8200+i,lane,{
+   title:lane==='conflict'?'fix(video): actual DIRTY conflict':'fix: source repair',
+   mergeable:lane!=='conflict',mergeable_state:lane==='conflict'?'dirty':'clean'
+  }));
+  const seen=new Set();
+  for(let tick=0;tick<turns;tick++){
+   const tasks=planCandidates(items,epoch+tick*1_200_000);
+   assert.ok(tasks.length<=cap,'existing inspection limit remains');
+   assert.equal(new Set(tasks.map(x=>x.pr_number)).size,tasks.length);
+   assert.ok(tasks.every(x=>x.lane===lane));
+   for(const task of tasks)seen.add(task.pr_number);
+  }
+  assert.equal(seen.size,count,'every stable candidate is reachable: '+lane);
+ }
+});
+test('processed legacy receipts rotate to a free exact-HEAD task without duplicate claims',async()=>{
+ const count=19,freeNumber=6018;
+ const items=Array.from({length:count},(_,i)=>pr(6000+i,'repair',{
+  title:'feat(video): bounded legacy candidate '+i,
+  mergeable:null,mergeable_state:'unknown',
+  labels:[{name:'hh:repair-manual'}]
+ }));
+ const comments={};
+ for(const item of items){
+  if(item.number===freeNumber)continue;
+  const t=taskFor(item,{tier:'P1',direction:'video'});
+  comments[item.number]=[{
+   user:{id:41898282,login:'github-actions[bot]',type:'Bot'},
+   performed_via_github_app:{id:15368,slug:'github-actions'},
+   body:commentBody({...t,state:'PREPARED',source_published:false})
+  }];
+ }
+ const start=Math.floor(NOW/1_200_000)*1_200_000;
+ let successes=0;
+ for(let i=0;i<Math.ceil(count/4)+1;i++){
+  const f=fixture(items,{comments});
+  const report=await run({github:f.github,core:core(),context,
+   now:start+i*1_200_000,capacityFn:f.capacityFn});
+  assert.ok(report.inspected<=5,'one hourly legacy + at most four fallbacks');
+  assert.ok(report.legacyDispatchAccepted<=1,'never create an extra legacy worker');
+  assert.equal(report.repairDispatchAccepted,0,'manual cannot become source-writing lane');
+  assert.equal(f.calls.dispatched.length,report.legacyDispatchAccepted);
+  assert.equal(f.calls.reserved.length,report.legacyDispatchAccepted);
+  assert.equal(f.calls.removed.length,0,'do not clear manual/conflict holds');
+  if(report.legacyDispatchAccepted){
+   assert.equal(f.calls.dispatched[0].inputs.pr_number,String(freeNumber));
+   assert.equal(f.calls.dispatched[0].inputs.expected_sha,SHA);
+   successes++;
+   break;
+  }
+ }
+ assert.equal(successes,1,'unprocessed item reachable without changing Worker quota');
+});
+
+test('verified old ghost queue admits one existing source or read-only legacy worker under moderate job pressure',async()=>{
+ const now=Date.parse('2026-11-12T20:00:00Z');
+ const oldQueue={id:9919,status:'queued',created_at:'2026-11-11T19:00:00Z'};
+ const opts={activeCount:19,terminalOverhang:5,liveRunningJobs:13,newestQueued:oldQueue};
+ const f=ghostFixture(opts);
+ const result=await GRC(f.github,'andylitvinov-design','books',f.p,now);
+ assert.equal(result.known,true,'complete merged ancestry and active job evidence');
+ assert.equal(result.verifiedTerminalOverhangRuns,5);
+ assert.equal(result.runningJobs,13);
+ assert.equal(result.elevatedRepairProof,true);
+ assert.equal(result.safeToDispatchOneLegacyPreflight,true);
+ assert.equal(admission('repair',result),'ADMIT');
+ assert.equal(admission('legacy',result),'ADMIT');
+ assert.equal(admission('ci',result),'GHOST_REPAIR_ONLY');
+ assert.equal(admission('conflict',result),'GHOST_REPAIR_ONLY');
+ assert.equal(admission('repair',{...result,runningJobs:15}),'GHOST_WORKER_BUSY');
+ assert.equal(admission('legacy',{...result,runningJobs:15}),'GHOST_WORKER_BUSY');
+ assert.equal(admission('repair',{...result,activeWorker:{
+  ...result.activeWorker,'HH PR source Repair Worker':1}}),'GHOST_WORKER_BUSY');
+ assert.equal(admission('legacy',{...result,activeWorker:{
+  ...result.activeWorker,'HH PR source Repair Worker':1}}),'GHOST_WORKER_BUSY');
+ for(const changes of [
+  {newestQueued:{...oldQueue,created_at:'2026-11-12T19:50:00Z'}},
+  {newestQueued:{...oldQueue,status:'in_progress'}},
+  {newestQueued:null},
+  {activeCount:19,terminalOverhang:2,liveRunningJobs:13},
+  {activeCount:21,terminalOverhang:3,liveRunningJobs:13},
+  {activeCount:21,terminalOverhang:5,liveRunningJobs:15}
+ ]){
+  const item=ghostFixture({...opts,...changes});
+  const verdict=await GRC(item.github,'andylitvinov-design','books',item.p,now);
+  assert.equal(verdict.known,false,'fresh/unknown/overloaded jobs stay held '+JSON.stringify(changes));
+ }
+});
+
+
+test('stale bot manual can be released only after authenticated current Core green and BASE_ADVANCED-only gate',async()=>{
+ const {verifyStaleMachineManual,recoverStaleMachineManual,currentExactCore,
+  verifyCurrentBaseAdvancedCore,baseEligibility}
+ =require('../scripts/ci-pr-manual-hold-recovery.cjs');
+ const oldHead='b'.repeat(40),now=NOW;
+ const current=pr(4854,'conflict',{
+   head:{ref:'branch-4854',sha:SHA,repo:{full_name:'andylitvinov-design/books'}},
+   base:{ref:'codex/public-book-library',sha:'c'.repeat(40)},
+   labels:[{name:'hh:repair-manual'},{name:'hh:conflict-repair-needed'},
+    {name:'hh:release-gate-review'}]
+ });
+ const bot={user:{id:41898282,login:'github-actions[bot]',type:'Bot'},
+   performed_via_github_app:{id:15368,slug:'github-actions'}};
+ const ticks=String.fromCharCode(96).repeat(3);
+ const oldRecord={schema:'HH_PR_TASK_V1',task_key:'f'.repeat(32),pr_number:4854,
+   head_sha:oldHead,state:'MANUAL',reason_code:'SOURCE_SCOPE_UNSAFE_FOR_FREE_AI'};
+ const scope={...bot,created_at:new Date(now-20000).toISOString(),
+   body:'<!-- HH_CONTROL_SCOPE_OWNER_V1 '+oldHead+' -->\n'+commentBody(oldRecord)};
+ const taskId='d'.repeat(32),runId=123456;
+ const baseTask={schema:'HH_CI_ERROR_TASK_V1',task_id:taskId,
+  event_kind:'CORE_CI_FAILED',pr_number:4854,head_sha:SHA,
+  run_id:runId,run_attempt:1,category:'BASE_ADVANCED',
+  reason_code:'EXPLICIT_BASE_FAILURE',root_code:'RELEASE_GATE_ONLY'};
+ const baseReceipt={...bot,created_at:new Date(now-1000).toISOString(),
+   body:'<!-- HH_CI_ERROR_TASK_V1 '+taskId+' -->\n'+ticks+'json\n'+
+    JSON.stringify(baseTask)+'\n'+ticks};
+ const comments=[scope,baseReceipt];
+ const events=[{event:'labeled',created_at:new Date(now-10000).toISOString(),
+  label:{name:'hh:repair-manual'},actor:{login:'github-actions[bot]',id:41898282}}];
+ const comparison={status:'diverged',behind_by:1,ahead_by:2,
+  base_commit:{sha:oldHead},merge_base_commit:{sha:'d'.repeat(40)}};
+ const runRecord={id:runId,name:'HH PR core release gate',
+  path:'.github/workflows/hh-pr-core-release.yml',event:'pull_request',
+  status:'completed',conclusion:'failure',run_attempt:1,
+  head_branch:current.head.ref,head_sha:current.head.sha,
+  repository:{full_name:'andylitvinov-design/books'},
+  head_repository:{full_name:'andylitvinov-design/books'},
+  pull_requests:[{number:4854,head:{ref:current.head.ref,sha:SHA},
+   base:{ref:'codex/public-book-library',sha:current.base.sha}}]};
+ const runs=[runRecord],jobs=[{id:301,name:'core-lint-types-build',
+  status:'completed',conclusion:'success',
+  started_at:new Date(now-60000).toISOString(),
+  completed_at:new Date(now-30000).toISOString()},
+ {id:302,name:'hh-merge-check',status:'completed',conclusion:'failure',
+  started_at:new Date(now-30000).toISOString(),
+  completed_at:new Date(now-20000).toISOString()}];
+ assert.equal(baseEligibility(current),true);
+ assert.equal(currentExactCore(current,runs)?.id,runId);
+ const verified=verifyCurrentBaseAdvancedCore(current,comments,runs,jobs);
+ assert.equal(verified.verified,true);
+ assert.equal(verifyStaleMachineManual({pr:current,comments,events,
+  comparison,gateProof:verified,now}).eligible,true);
+ assert.equal(verifyStaleMachineManual({pr:current,comments,events,
+  comparison,now}).eligible,false,'ancestry alone cannot release a manual');
+ assert.equal(verifyCurrentBaseAdvancedCore(current,comments,runs,
+  jobs.map(j=>({...j,conclusion:'failure'}))).verified,false);
+ assert.equal(verifyCurrentBaseAdvancedCore(current,comments,
+  [{...runRecord,head_sha:oldHead}],jobs).verified,false);
+ assert.equal(verifyCurrentBaseAdvancedCore(current,comments,runs,
+  [{...jobs[0],status:'queued'},jobs[1]]).verified,false);
+ assert.equal(verifyStaleMachineManual({pr:current,comments,
+  events:[{...events[0],actor:{login:'andylitvinov-design',id:274943885}}],
+  comparison,gateProof:verified,now}).eligible,false,
+  'owner manually labeled PR must not be auto released');
+ assert.equal(verifyStaleMachineManual({pr:current,comments,
+  events:Array(100).fill(events[0]),comparison,gateProof:verified,now}).eligible,false);
+ assert.equal(verifyStaleMachineManual({pr:current,comments,events,
+  comparison:{...comparison,ahead_by:0},gateProof:verified,now}).eligible,false);
+ assert.equal(baseEligibility({...current,labels:[
+  ...current.labels,{name:'hh:hold'}]}),false);
+ assert.equal(baseEligibility({...current,labels:[
+  ...current.labels,{name:'hh:repair-needed'}]}),false);
+ const removed=[];
+ const github={rest:{
+  issues:{
+   listEvents:async()=>({data:events}),
+   listComments:async()=>({data:comments}),
+   removeLabel:async arg=>{removed.push(arg.name);return {data:{}};}
+  },
+  repos:{compareCommits:async()=>({data:comparison})},
+  actions:{
+   listWorkflowRuns:async()=>({data:{total_count:1,workflow_runs:runs}}),
+   listJobsForWorkflowRun:async()=>({data:{total_count:2,jobs}})
+  },
+  pulls:{get:async()=>({data:current})}
+ }};
+ const done=await recoverStaleMachineManual({
+  github,owner:'andylitvinov-design',repo:'books',pr:current,comments,now
+ });
+ assert.equal(done.status,'RELEASED');
+ assert.equal(done.current_head,SHA);
+ assert.deepEqual(removed,['hh:repair-manual','hh:conflict-repair-needed']);
+ assert.equal(removed.includes('hh:release-gate-review'),false);
+ assert.equal(done.sourceWrite,false);assert.equal(done.ciDispatched,false);
+ const before=removed.length;
+ const dry=await recoverStaleMachineManual({
+  github,owner:'andylitvinov-design',repo:'books',pr:current,comments,
+  now,dryRun:true
+ });
+ assert.equal(dry.status,'WOULD_RELEASE');
+ assert.equal(removed.length,before);
+ const changed=await recoverStaleMachineManual({
+  github:{rest:{...github.rest,pulls:{get:async()=>({data:{
+    ...current,head:{...current.head,sha:'e'.repeat(40)}
+  }})}}},
+  owner:'andylitvinov-design',repo:'books',pr:current,comments,now
+ });
+ assert.equal(changed.status,'HOLD');
+ assert.equal(changed.reason,'MANUAL_SCOPE_HEAD_OR_POLICY_CHANGED');
+ assert.equal(removed.length,before);
+});
+
+test('only real PR work or a core-control change launches extra orchestrator Actions',()=>{
+ const fs=require('node:fs');
+ const observer=fs.readFileSync('.github/workflows/hh-pr-queue-dispatcher.yml','utf8');
+ const watchdog=fs.readFileSync('.github/workflows/hh-pr-ten-minute-watchdog.yml','utf8');
+ const on=yaml=>yaml.split('\non:\n')[1]?.split('\npermissions:\n')[0]||'';
+ const observe=on(observer),watch=on(watchdog);
+ assert.doesNotMatch(observe,/^  push:/m,'read-only observer must not consume a runner on every control merge');
+ assert.match(observe,/^  pull_request:/m,'queue owner contracts still checked on PR');
+ assert.match(observe,/^  workflow_dispatch:/m,'manual queue audit retained');
+ assert.match(watch,/^  schedule:/m,'periodic owner reinspection retained');
+ assert.match(watch,/cron: '13,33,53 \* \* \* \*'/,'20-minute recovery cadence retained');
+ assert.match(watch,/^  workflow_run:/m,'worker completion continues to wake orchestrator');
+ assert.match(watch,/^  workflow_dispatch:/m,'direct signed repair handoff retained');
+ const push=watch.split('  push:\n')[1]?.split('  workflow_dispatch:\n')[0]||'';
+ assert.ok(push,'source-change fallback for registering schedules retained');
+ assert.match(push,/hh-pr-ten-minute-watchdog\.yml/);
+ assert.match(push,/ci-pr-ten-minute-watchdog\.cjs/);
+ assert.match(push,/hh-pr-repair-worker\.yml/);
+ assert.doesNotMatch(push,/tests\//,'editing an old test cannot flood PR reconciliation');
+ assert.doesNotMatch(push,/ci-pr-monitor-feed\.cjs/,'read-only monitor edits must not wake PR coordinator');
+ // Eleven exact core-control paths include the Commander owner PR gateway.
+ // Keep bounded push routing; never subscribe to tests, telemetry or PR source.
+ assert.ok((push.match(/^      - /gm)||[]).length<=11,'push owner trigger is tightly scoped');
+ assert.match(push,/ci-pr-commander-pr-completion\.cjs/);
+ assert.match(watchdog,/^  reactivate-schedules:/m,
+  'trusted schedule repair remains reachable from source push');
+});
+
+test('public monitor preserves verified capacity and distinguishes count-only saturation from jobs',()=>{
+ const {buildMonitorSnapshot,parseExisting,renderSnapshot}=require('../scripts/ci-pr-monitor-feed.cjs');
+ const base={schema:'HH_CONTROL_DISPATCH_V1',dryRun:false,checkedAt:new Date(NOW).toISOString(),
+  discovered:117,production:109,actionable:55,candidates:7,inspected:7,
+  dispatchAccepted:0,runnerStartedConfirmed:0,blocked:{ALREADY_HANDLED:6},
+  reason:'CAPACITY_UNVERIFIED: RUN_CAPACITY_SATURATED'};
+ const ctx={repo:{owner:'andylitvinov-design',repo:'books'},
+  ref:'refs/heads/codex/bootstrap-books',runId:12345,sha:SHA,eventName:'workflow_dispatch'};
+ const saturated=buildMonitorSnapshot({...base,capacityReason:base.reason,capacity:{
+  known:false,activeRuns:23,queuedRuns:111,inventoryConfidence:'COUNT_ONLY_OVER_PAGE_LIMIT',
+  saturatedBy:'QUEUED',safeToDispatch:false,runningJobs:0}},ctx);
+ const c=saturated.capacity_observation;
+ assert.equal(c.status,'SATURATED');assert.equal(c.active_runs,23);
+ assert.equal(c.queued_runs,111);assert.equal(c.running_jobs,null);
+ assert.equal(c.core_queued_runs,null);assert.equal(c.saturated_by,'QUEUED');
+ assert.equal(c.reason_code,'RUN_CAPACITY_SATURATED');
+ assert.deepEqual(parseExisting(renderSnapshot(saturated)).capacity_observation,c);
+ const observed=buildMonitorSnapshot({...base,capacity:{
+  known:true,activeRuns:9,queuedRuns:0,runningJobs:7,queuedJobs:0,
+  coreQueuedRuns:0,coreQueuedJobs:0,verifiedTerminalOverhangRuns:2,
+  inventoryConfidence:'VERIFIED',unknownActiveRuns:0,unknownQueuedRuns:0,
+  conservativeJobPressure:7}},ctx).capacity_observation;
+ assert.equal(observed.status,'OBSERVED');assert.equal(observed.queued_runs,0);
+ assert.equal(observed.running_jobs,7);assert.equal(observed.verified_terminal_overhang_runs,2);
+ assert.equal(observed.core_queued_runs,0);assert.equal(observed.unknown_queued_runs,0);
+ const partial=buildMonitorSnapshot({...base,capacity:{known:true,activeRuns:9,queuedRuns:0,
+  inventoryConfidence:'BOUNDED_PARTIAL'}},ctx).capacity_observation;
+ assert.equal(partial.inventory_confidence,'BOUNDED_PARTIAL');assert.equal(partial.running_jobs,null);
+ const absent=buildMonitorSnapshot(base,ctx).capacity_observation;
+ assert.equal(absent.status,'UNVERIFIED');assert.equal(absent.active_runs,null);
+ const malformed=buildMonitorSnapshot({...base,capacity:{known:true,activeRuns:-1,
+  queuedRuns:0,inventoryConfidence:'VERIFIED'}},ctx).capacity_observation;
+ assert.equal(malformed.status,'UNVERIFIED');assert.equal(malformed.queued_runs,null);
+ const untrusted=buildMonitorSnapshot({...base,capacityReason:'CAPACITY_UNVERIFIED: arbitrary error detail',
+  capacity:{known:true,activeRuns:1,queuedRuns:2,inventoryConfidence:'unknown'}},ctx).capacity_observation;
+ assert.equal(untrusted.status,'UNVERIFIED');assert.equal(untrusted.reason_code,null);
+ assert.equal(untrusted.inventory_confidence,null);
+ assert.ok(!Object.hasOwn(observed,'safe_to_dispatch'),'diagnostics grant no admission authority');
 });

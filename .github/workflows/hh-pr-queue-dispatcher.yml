@@ -1,22 +1,7 @@
 name: HH PR Control Tower queue dispatcher
 on:
   # The ten-minute Watchdog is the only scheduled PR inventory collector.
-  # Preserve read-only manual/push contract observation, not duplicate hourly polling.
-  push:
-    branches: ['codex/bootstrap-books']
-    paths:
-      - '.github/workflows/hh-pr-queue-dispatcher.yml'
-      - 'scripts/ci-pr-queue-dispatcher.cjs'
-      - 'scripts/ci-pr-ci-wake-reconcile.cjs'
-      - 'tests/ci-pr-ci-wake-reconcile.test.cjs'
-      - 'scripts/ci-pr-ci-legacy-recovery.cjs'
-      - 'scripts/ci-pr-task-state.cjs'
-      - 'scripts/ci-pr-capacity.cjs'
-      - 'scripts/ci-pr-api-quota.cjs'
-      - 'tests/ci-pr-control-tower.test.cjs'
-      - 'tests/ci-pr-inprocess-snapshot.test.cjs'
-      - 'tests/ci-pr-ci-legacy-recovery.test.cjs'
-      - 'tests/ci-pr-core-priority.test.cjs'
+  # Preserve read-only manual/PR contract observation, not duplicate hourly polling.
   pull_request:
     branches: ['codex/bootstrap-books']
     paths:
@@ -90,7 +75,9 @@ jobs:
       github.repository == 'andylitvinov-design/books' &&
       github.ref == 'refs/heads/codex/bootstrap-books' &&
       github.event_name != 'pull_request'
-    runs-on: ubuntu-24.04
+    # GitHub API and Node-only control step; reuse 1-vCPU slim runner
+    # within its 15-minute hard cap, with existing timeout unchanged.
+    runs-on: ubuntu-slim
     timeout-minutes: 8
     concurrency:
       group: hh-control-tower-observer

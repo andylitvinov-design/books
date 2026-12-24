@@ -1,7 +1,7 @@
 name: HH full open-PR production coordinator
 on:
   schedule:
-    - cron: '25 * * * *'
+    - cron: '17 * * * *' # stagger from Watchdog :07/:27/:47 and Director :01/:21/:41
   workflow_dispatch:
   # Vercel's existing integration emits deployment completion on default.
   # Only LIVE verifier can respond; the merge coordinator remains quiet.
@@ -30,7 +30,9 @@ jobs:
   reconcile:
     # Vercel callbacks verify LIVE only, never scan/merge PRs.
     if: github.event_name != 'repository_dispatch'
-    runs-on: ubuntu-24.04
+    # Existing bounded GitHub API and Node verification: use slim 1-vCPU
+    # runner, preserving all checks and the original 10-minute timeout.
+    runs-on: ubuntu-slim
     timeout-minutes: 10
     steps:
       - name: Checkout trusted default-branch merge policy
@@ -49,6 +51,7 @@ jobs:
         env:
           HH_HAS_AUTOMERGE_TOKEN: ${{ secrets.HH_AUTOMERGE_TOKEN != '' }}
           GH_TOKEN: ${{ secrets.HH_AUTOMERGE_TOKEN || github.token }}
+          HH_CORE_BASE_TOKEN: ${{ github.token }}
         with:
           github-token: ${{ github.token }}
           script: |
@@ -56,7 +59,34 @@ jobs:
             const PROD="codex/public-book-library", CONTROL="codex/bootstrap-books", fullRepo=owner+"/"+repo;
             const baseEvidence=require(process.env.GITHUB_WORKSPACE+"/scripts/ci-pr-base-freshness.cjs");
             const mergeSafety=require(process.env.GITHUB_WORKSPACE+"/scripts/ci-pr-native-merge-policy.cjs");
-            const classifier=await baseEvidence.loadTrustedClassifier(process.env.GITHUB_WORKSPACE);
+            const hourlyProof=require(process.env.GITHUB_WORKSPACE+"/scripts/ci-pr-hourly-ready-proof.cjs");
+            const hourlyReadyCache=new Map();
+            let classifier=await baseEvidence.loadTrustedClassifier(process.env.GITHUB_WORKSPACE);
+            // A different PR can merge while the inventory is being read.
+            // Refresh only the protected policy checkout, never the PR HEAD.
+            async function assessCurrentBase(pr,checks){
+              for(let attempt=0;attempt<3;attempt++){
+                const result=await baseEvidence.assessBaseFreshness({github,owner,repo,pr,...classifier,
+                  readReadyReceipt:target=>unifiedRequired?hourlyProof.readHourlyReadyReceipt({github,owner,repo,pr,checks,target,
+                    verify:baseEvidence.verifiedMergeReadyV3,cache:hourlyReadyCache}):null,
+                  verifiedRunBase:rows=>baseEvidence.coreRunBaseForCheck({github,owner,repo,pr,
+                    check:checks.get(unifiedRequired?"hh-merge-check":"hh-core-verified"),
+                    rows,token:process.env.HH_CORE_BASE_TOKEN})});
+                if(result.ok||!["CLASSIFIER_BASE_STALE","BASE_MOVED_DURING_CHECK"].includes(result.reason))return result;
+                const branch=(await github.rest.repos.getBranch({owner,repo,branch:PROD})).data;
+                const sha=branch?.commit?.sha;
+                if(branch?.protected!==true||!/^[a-f0-9]{40}$/.test(sha||""))
+                  return {ok:false,reason:"PROTECTED_BASE_UNVERIFIED"};
+                const checkout=require("node:path").join(process.env.GITHUB_WORKSPACE,".hh-merge-policy-production");
+                const {execFileSync}=require("node:child_process");
+                if(classifier.classifierBase!==sha){
+                  execFileSync("git",["-C",checkout,"fetch","--no-tags","--depth=1","origin",sha],{timeout:35000});
+                  execFileSync("git",["-C",checkout,"checkout","--detach",sha],{timeout:15000});
+                  classifier=await baseEvidence.loadTrustedClassifier(process.env.GITHUB_WORKSPACE);
+                }
+              }
+              return {ok:false,reason:"PRODUCTION_BASE_RETRIES_EXHAUSTED"};
+            }
             const {selectDeepScan,isRateLimitError}=require(process.env.GITHUB_WORKSPACE+"/scripts/ci-pr-api-budget.cjs");
             const log=s=>core.info("HH_FULL_OPEN_PR: "+s), skipped=new Map();
             const skip=k=>skipped.set(k,(skipped.get(k)||0)+1);
@@ -105,14 +135,7 @@ jobs:
             const red=new Set(["failure","timed_out","cancelled","action_required","startup_failure","stale"]);
             const eligible=[]; let detailErrors=0,checksRead=0,apiPaused=false;
             async function latestChecks(sha){
-              const runs=(await github.rest.checks.listForRef({owner,repo,ref:sha,per_page:100})).data;
-              if(!Array.isArray(runs.check_runs)||!Number.isSafeInteger(runs.total_count)||
-                 runs.total_count>100||runs.total_count!==runs.check_runs.length)return null;
-              const names=new Map();
-              for(const check of [...runs.check_runs].sort((a,b)=>b.id-a.id)){
-                if(!names.has(check.name))names.set(check.name,check);
-              }
-              return names;
+              return hourlyProof.completeLatestChecks({github,owner,repo,sha});
             }
             // Release-ready may temporarily be optional; replace it only with proven exact-HEAD QA.
             const quality=/core-lint-types-build|actionlint-changed|unit|browser|database|guard-unit|contract|public-services|focused-verification|crm|verify/i;
@@ -139,10 +162,13 @@ jobs:
                 if(!gate||gate.status!=="completed"||gate.conclusion!=="success"||
                    gate.app?.slug!=="github-actions"||gate.app?.id!==15368)
                   return {ok:false,reason:"UNIFIED_REQUIRED_NOT_GREEN"};
-                if(rows.some(([name,c])=>quality.test(name)&&!obsolete.has(name)&&
-                   c.status!=="completed"))
+                const pending=rows.filter(([name,c])=>quality.test(name)&&!obsolete.has(name)&&
+                   c.status!=="completed").map(([,c])=>c);
+                if(pending.some(c=>!["queued","requested","waiting","pending"].includes(c.status)))
                   return {ok:false,reason:"FOCUSED_QA_RUNNING"};
-                return {ok:true,via:"UNIFIED_REQUIRED"};
+                // Queued duplicates need the same proven receipt as native
+                // ARM; do not block solely because the HEAD SHA changed.
+                return {ok:true,via:"UNIFIED_REQUIRED",pending};
               }
               if(rows.some(([name,c])=>quality.test(name)&&c.status!=="completed"))
                 return {ok:false,reason:"FOCUSED_QA_RUNNING"};
@@ -201,14 +227,16 @@ jobs:
                   const namedSafety=[...checks.entries()].some(([name,c])=>/auth|security|privacy|consent|billing|payment|rls|database|guard/i.test(name)&&c.conclusion==="success");
                   if(sensitive&&!namedSafety){skip("SENSITIVE_SPECIALIST_QA_MISSING");continue;}
                 }
-                const freshness=await baseEvidence.assessBaseFreshness({github,owner,repo,pr:live,...classifier,
-                  verifiedRunBase:()=>baseEvidence.coreRunBaseForCheck({github,owner,repo,pr:live,
-                    check:checks.get(unifiedRequired?"hh-merge-check":"hh-core-verified")})});
+                const freshness=await assessCurrentBase(live,checks);
                 if(!freshness.ok){skip(freshness.reason);continue;}
+                if(qa.pending?.length&&!await mergeSafety.verifyQueuedQualityDuplicates({
+                  github,owner,repo,pr:live,expectedHead:live.head.sha,expectedBase:freshness.base,
+                  checks:[...checks.values()],pending:qa.pending
+                })){skip("FOCUSED_QA_UNVERIFIED");continue;}
                 const children=all.filter(other=>other.number!==pr.number&&other.base?.ref===live.head.ref);
                 const method=children.length?"merge":"squash";
                 if(!methods.has(method)){skip("DISALLOWED_MERGE_METHOD");continue;}
-                eligible.push({number:pr.number,head:pr.head.sha,base:live.base.sha,method,via:qa.via});
+                eligible.push({number:pr.number,head:pr.head.sha,base:freshness.base,method,via:qa.via});
               }catch(e){
                 if(isRateLimitError(e)){
                   apiPaused=true;skip("API_RATE_LIMIT_PAUSE");
@@ -226,13 +254,14 @@ jobs:
               try{
                const live=(await github.rest.pulls.get({owner,repo,pull_number:c.number})).data;
                if(live.state!=="open"||live.draft||live.auto_merge||
-                  live.head.sha!==c.head||live.base.sha!==c.base||
+                  live.head.sha!==c.head||
                   live.base.ref!==PROD||live.mergeable!==true||!["clean","behind","unstable","blocked"].includes(live.mergeable_state)){
                  skip("CHANGED_BEFORE_ARM");continue;
                }
                // Never rely on a stale success while the full inventory was being scanned.
                const freshChecks=await latestChecks(c.head);
-               if(!assess(freshChecks).ok){skip("CHECKS_CHANGED_BEFORE_ARM");continue;}
+               const freshQa=assess(freshChecks);
+               if(!freshQa.ok){skip("CHECKS_CHANGED_BEFORE_ARM");continue;}
                const comments=await github.paginate(github.rest.issues.listComments,{
                  owner,repo,issue_number:c.number,per_page:100
                });
@@ -299,15 +328,18 @@ jobs:
                    Date.parse(l.expires_at||"")>Date.now()))){
                  skip("ACTIVE_OR_AMBIGUOUS_LEASE");continue;
                }
-               const freshness=await baseEvidence.assessBaseFreshness({github,owner,repo,pr:live,...classifier,
-                 verifiedRunBase:()=>baseEvidence.coreRunBaseForCheck({github,owner,repo,pr:live,
-                   check:freshChecks.get(unifiedRequired?"hh-merge-check":"hh-core-verified")})});
+               const freshness=await assessCurrentBase(live,freshChecks);
                if(!freshness.ok){skip(freshness.reason);continue;}
+               if(freshQa.pending?.length&&!await mergeSafety.verifyQueuedQualityDuplicates({
+                 github,owner,repo,pr:live,expectedHead:c.head,expectedBase:freshness.base,
+                 checks:[...freshChecks.values()],pending:freshQa.pending
+               })){skip("FOCUSED_QA_UNVERIFIED");continue;}
                // Shared review/thread and exact-HEAD owner-lease safety is
                // mandatory for the hourly fallback, too. The read-only guard
                // rechecks current ownership after the prior inventory pass.
                const safe=await mergeSafety.auditNativeMerge({
-                 github,owner,repo,number:c.number,expectedHead:c.head,expectedBase:c.base
+                 github,owner,repo,number:c.number,expectedHead:c.head,expectedBase:freshness.base,
+                 allowVerifiedBaseAdvance:true
                });
                if(!safe.ok){skip("MERGE_SAFETY_"+safe.reason);continue;}
                attempts++;
@@ -363,7 +395,9 @@ jobs:
        github.event_name == 'push' ||
        (github.event_name == 'repository_dispatch' &&
         github.event.client_payload.environment == 'production'))
-    runs-on: ubuntu-24.04
+    # Existing bounded GitHub API and Node verification: use slim 1-vCPU
+    # runner, preserving all checks and the original 8-minute timeout.
+    runs-on: ubuntu-slim
     timeout-minutes: 8
     # Serialize receipts across scheduled and Vercel-completion events.
     concurrency:

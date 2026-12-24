@@ -2,7 +2,7 @@
 // Trusted non-privileged source-patch capture and independent verification.
 // Never execute this verifier in the Codex job as proof of publication: only
 // a fresh, read-only checkout can validate an untrusted artifact.
-const fs=require('node:fs'),cp=require('node:child_process'),path=require('node:path');
+const fs=require('node:fs'),cp=require('node:child_process'),path=require('node:path'),os=require('node:os');
 const {safeSourcePath}=require('./ci-pr-repair-free-agent.cjs');
 const SHA=/^[a-f0-9]{40}$/i;
 const SRC=/^(?!\/)(?!.*(?:^|\/)\.)(?!.*\.\.)(?:[A-Za-z0-9_()\[\].-]+\/)*[A-Za-z0-9_.-]+\.(?:js|jsx|ts|tsx|mjs|cjs)$/;
@@ -52,7 +52,7 @@ function buildRawCandidate(root,scope){
 }
 function validateCandidate(candidate,scope){
  if(!candidate||candidate.head_sha!==scope.sha||
-   candidate.repair_kind!=='free_ai'||!Array.isArray(candidate.files)||
+   !['free_ai','budgeted_ai'].includes(candidate.repair_kind)||!Array.isArray(candidate.files)||
    candidate.files.length<1||candidate.files.length>MAX)
   throw Error('FREE_AI_INVALID_CANDIDATE_METADATA');
  const seen=new Set();
@@ -69,7 +69,7 @@ function validateCandidate(candidate,scope){
 function makePrompt(scope){
  const paths=scope.files.map(x=>'- '+x).join('\n');
  return [
-  'TASK: Propose a free GLM patch for the actual source-code error in PR HEAD '+scope.sha+'.',
+  'TASK: Propose one verified zero-price model patch for the actual source-code error in PR HEAD '+scope.sha+'.',
   'A verified Core/TypeScript source failure can reach you directly without ESLint autofix.',
   'The deterministic repair did not produce a verified source patch.',
   'You are an unprivileged coding worker in an isolated read-only GitHub token job.',
@@ -99,14 +99,20 @@ function capture(){
  // the monitor and owner; an empty proposal must never be a silent success.
  if(!result.files.length && fs.existsSync('.hh-free-agent-status')){
    const reason=fs.readFileSync('.hh-free-agent-status','utf8').trim();
-   if(/^FREE_AI_[A-Z0-9_]{5,90}$/.test(reason))result.detail_code=reason;
+   if(/^FREE_AI_[A-Z0-9_:-]{5,120}$/.test(reason))result.detail_code=reason;
  }
+ let modelAudit=null;
+ try{const raw=JSON.parse(fs.readFileSync(path.join(os.tmpdir(),'hh-free-ai-model-audit.json'),'utf8'));
+  if(raw?.schema==='HH_FREE_AI_MODEL_RUN_V1'&&raw.source_head===scope.sha&&raw.executor_type==='free_ci_patch_proposer'&&
+   ['openrouter','opencode'].includes(raw.provider))modelAudit=raw;}catch{}
+ if(modelAudit)result.model_audit=modelAudit;
  fs.writeFileSync('candidate-raw.json',JSON.stringify(result));
  const status=result.files.length?'proposed':'no_change';
  if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,
-   'candidate_status='+status+'\n'+'candidate_detail='+result.detail_code+'\n');
- console.log('HH_FREE_AI_PATCH_CAPTURE '+JSON.stringify({status,
-   detail_code:result.detail_code,paths:result.files.map(f=>f.path)}));
+  'candidate_status='+status+'\n'+'candidate_detail='+result.detail_code+'\n'+'model_audit='+JSON.stringify(modelAudit||{})+'\n');
+ console.log('HH_FREE_AI_PATCH_CAPTURE '+JSON.stringify({status,detail_code:result.detail_code,
+  paths:result.files.map(f=>f.path),model_provider:modelAudit?.provider||null,model:modelAudit?.model||null,
+  model_attempts:modelAudit?.attempt_count??0}));
 }
 function verify(){
  const scope=sourceScope(),root=process.cwd();
@@ -114,8 +120,13 @@ function verify(){
    detail_code:'FREE_AI_PATCH_NOT_VERIFIED'};
  try{
   if(git('rev-parse','HEAD').trim()!==scope.sha)throw Error('FREE_AI_CHECKOUT_STALE');
-  const raw=JSON.parse(fs.readFileSync('hh-code-candidate/candidate-raw.json','utf8'));
-  const entries=validateCandidate(raw,scope);
+  const deterministic=process.env.REPAIR_FROM_DETERMINISTIC==='true';
+  const filename=deterministic?'candidate.json':'candidate-raw.json';
+  const raw=JSON.parse(fs.readFileSync('hh-code-candidate/'+filename,'utf8'));
+  if(deterministic&&raw.detail_code!=='VERIFIED_SOURCE_PATCH')
+    throw Error('FREE_AI_DETERMINISTIC_NOT_PREVERIFIED');
+  const entries=validateCandidate(deterministic?{...raw,repair_kind:'free_ai'}:raw,scope);
+  output.repair_kind=deterministic?'lint':raw.repair_kind;
   for(const f of entries){
    const abs=sourceFile(root,f.path);
    if(git('rev-parse','HEAD:'+f.path).trim()!==f.original_sha)
@@ -151,7 +162,8 @@ function verify(){
     throw Error('FREE_AI_CHECKS_CHANGED_CANDIDATE');
   }
   output.files=entries;
-  output.detail_code='VERIFIED_CODE_SOURCE_PATCH';
+  output.detail_code=deterministic?'VERIFIED_DETERMINISTIC_SOURCE_PATCH':
+   raw.repair_kind==='budgeted_ai'?'VERIFIED_BUDGETED_SOURCE_PATCH':'VERIFIED_CODE_SOURCE_PATCH';
  }catch(error){
   output.detail_code=String(error.message||'FREE_AI_VERIFY_FAILED').split('\n')[0].slice(0,120)
     .replace(/[^a-zA-Z0-9_:.-]/g,'_');

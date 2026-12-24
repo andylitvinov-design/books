@@ -27,11 +27,11 @@ function comment(runs,user=bot){
   body:'<!-- HH_CORE_CI_JOURNEY_SHARD_V1:'+bucket+' -->\n'+
   JSON.stringify({schema:'HH_CORE_CI_JOURNEY_SHARD_V1',bucket,runs})};
 }
-test('two weeks ago means identical Toronto hour across DST transition',()=>{
- const a=k.window(now,0),b=k.window(now,14);
+test('seven days ago means identical Toronto hour across DST transition',()=>{
+ const a=k.window(now,0),b=k.window(now,7);
  assert.equal(a.to,'2026-11-04T19:01:00.000Z');
- assert.equal(b.to,'2026-10-21T18:01:00.000Z');
- assert.equal(b.from,'2026-10-20T18:01:00.000Z');
+ assert.equal(b.to,'2026-10-28T18:01:00.000Z');
+ assert.equal(b.from,'2026-10-27T18:01:00.000Z');
 });
 test('do not accept untrusted or malformed shards',()=>{
  const a=record(2);
@@ -84,6 +84,34 @@ test('post-Core verified merge restores Green → Merge without inventing merge 
  const data=k.report([run],now,{mergeProofs:[proof]});
  assert.equal(data.windows.last_24h.green_to_merge.n,1);
 });
+
+test('long-tail diagnosis survives 30-row truncation without inventing a root cause',()=>{
+ const runs=Array.from({length:34},(_,i)=>{
+  const r=record(250+i);
+  if(i<4){
+   const old=new Date(now-(9+i)*3600000).toISOString();
+   const queued=new Date(Date.parse(old)-150000).toISOString();
+   r.queued_at=queued;r.completed_at=old;
+   r.jobs=r.jobs.map(j=>({...j,queued_at:queued,
+     started_at:new Date(Date.parse(old)-60000).toISOString(),completed_at:old}));
+  }
+  return r;
+ });
+ const result=k.gateToMerge(runs,k.window(now,0),now);
+ assert.equal(result.n,34);
+ assert.equal(result.rows.length,30,'display rows are bounded');
+ assert.equal(result.long_tail.schema,'HH_GREEN_MERGE_LONG_TAIL_V1');
+ assert.equal(result.long_tail.sample_n,34);
+ assert.equal(result.long_tail.outlier_n,4);
+ assert.equal(result.long_tail.top.length,4);
+ assert.equal(result.long_tail.top[0].pr,253);
+ assert.ok(result.long_tail.wait_share_percent>50);
+ assert.equal(result.long_tail.mean_without_outliers_min,25);
+ assert.equal(result.long_tail.cause_verified,false);
+ assert.equal(result.history_complete,false);
+ assert.equal(result.rows[0].pr,253,'slowest verified PR is not truncated away');
+});
+
 test('post-Core merge proof rejects wrong HEAD, base, SHA, creation time and duplicates',()=>{
  const created=new Date(now-7200000).toISOString();
  const run=record(19,'success',{merged_at:new Date(now-300000).toISOString(),
@@ -129,9 +157,24 @@ test('Error→Repair requires authenticated same PR same HEAD start timestamp af
  const empty=k.repairSample(candidates,{},k.window(now,0),0);
  assert.equal(empty.n,0);assert.equal(empty.mean_min,null);
 });
-test('missing 2026-10-21 historical Core data is not reported as 0% or 0 minutes',()=>{
+test('Error→Repair candidates include only failed required Core CI jobs',()=>{
+ const specialistOnly=record(13,'failure',{jobs:[
+  job(131,'core-lint-types-build','success',today),job(132,'hh-specialist','failure',later),
+  job(133,'hh-merge-check','failure',later)]});
+ const mergeGateOnly=record(14,'failure',{jobs:[
+  job(141,'core-lint-types-build','success',today),job(142,'hh-specialist','success',today),
+  job(143,'hh-merge-check','failure',later)]});
+ const coreAndSpecialist=record(15,'failure',{jobs:[
+  job(151,'core-lint-types-build','failure',today),job(152,'hh-specialist','failure',later),
+  job(153,'hh-merge-check','failure',later)]});
+ const candidates=k.errors([specialistOnly,mergeGateOnly,coreAndSpecialist],k.window(now,0),now);
+ assert.equal(candidates.length,1);assert.equal(candidates[0].pr,15);
+ assert.match(candidates[0].failure_job_url,/job\/151$/);
+ assert.equal(candidates[0].failed_at,today);
+});
+test('missing week-old historical Core data is not reported as 0% or 0 minutes',()=>{
  const data=k.report([record(1)],now);
- const hist=data.windows.two_weeks_ago;
+ const hist=data.windows.week_ago;
  assert.equal(hist.ci_first_pass.percent_observed,null);
  assert.equal(hist.green_to_merge.mean_min,null);
  assert.equal(hist.error_to_repair.mean_min,null);

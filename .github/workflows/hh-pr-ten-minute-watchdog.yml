@@ -6,47 +6,43 @@ run-name: >-
   ${{ github.event_name == 'workflow_dispatch' &&
       (inputs.dry_run && 'HH watchdog / dry run' ||
        inputs.completion_wake && 'HH watchdog / completion wake' ||
+       inputs.pm_pr_number != '' && format('HH watchdog / PM #{0} / {1}', inputs.pm_pr_number, inputs.pm_request_id) ||
        inputs.direct_dispatch && 'HH watchdog / direct handoff' ||
        'HH watchdog / reconcile') ||
       'HH PR 10-minute watchdog' }}
 on:
   schedule:
-    - cron: '6,16,26,36,46,56 * * * *'
-  pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review]
-    branches: ['codex/public-book-library']
+    - cron: '13,33,53 * * * *'
   workflow_run:
+    # Worker completion remains an immediate refill trigger. Required quality
+    # checks already report through exact-HEAD Core hh-specialist; failed Core
+    # reaches the separate durable direct-Core repair handoff. Subscribing to
+    # every specialist completion produced extra skipped and duplicate Actions
+    # for each PR without authorizing any additional release.
     workflows:
       - 'HH PR source Repair Worker'
       - 'HH zero-cost PR CI worker'
     types: [completed]
   push:
+    # Keep only schedule-registration and production-routing source changes.
+    # Test edits and auxiliary telemetry must not create idle PR reconciles.
     branches: ['codex/bootstrap-books']
     paths:
       - '.github/workflows/hh-pr-ten-minute-watchdog.yml'
+      - '.github/workflows/hh-pr-ci-worker.yml'
+      - '.github/workflows/hh-pr-repair-worker.yml'
+      - '.github/workflows/hh-pr-full-inventory.yml'
       - 'scripts/ci-pr-ten-minute-watchdog.cjs'
       - 'scripts/ci-pr-event-handoff.cjs'
-      - 'tests/ci-pr-event-handoff.test.cjs'
+      # Immediate source-quality repair routing must remain auditable.
+      - 'scripts/ci-pr-quality-event.cjs'
       - 'scripts/ci-pr-control-tower-wakeup.cjs'
-      - 'tests/ci-pr-control-tower-wakeup.test.cjs'
-      - 'scripts/ci-pr-slot-wakeup.cjs'
-      - 'tests/ci-pr-slot-wakeup.test.cjs'
-      - 'scripts/ci-pr-priority.cjs'
+      - 'scripts/ci-pr-pm-agent-inbox.cjs'
+      - 'scripts/ci-pr-commander-pr-completion.cjs'
       - '.github/hh-pr-directions.json'
-      - 'scripts/ci-pr-direction-watcher.cjs'
-      - '.github/workflows/hh-pr-direction-watcher.yml'
-      - 'tests/ci-pr-priority.test.cjs'
-      - 'tests/ci-pr-ten-minute-watchdog.test.cjs'
-      - 'scripts/ci-pr-queue-dispatcher.cjs'
-      - 'scripts/ci-pr-capacity.cjs'
-      - 'scripts/ci-pr-monitor-feed.cjs'
-      - 'scripts/ci-pr-ci-daytime-signals.cjs'
-      - 'tests/ci-pr-monitor-feed.test.cjs'
-      - 'tests/ci-pr-ci-daytime-signals.test.cjs'
-      - 'scripts/ci-pr-ci-wake-reconcile.cjs'
-      - 'tests/ci-pr-ci-wake-reconcile.test.cjs'
-      - 'tests/ci-pr-control-tower.test.cjs'
-      - 'tests/ci-pr-direct-handoff.test.cjs'
+  # Owner PM Issue #3890 remains served by scheduled Watchdog and
+  # authenticated workflow_dispatch. Do not subscribe globally to
+  # issue_comment: ordinary PR discussion generated thousands of no-op runs.
   workflow_dispatch:
     inputs:
       dry_run:
@@ -69,6 +65,21 @@ on:
         required: false
         type: boolean
         default: false
+      pm_pr_number:
+        description: 'Approved owner PM target PR; revalidated by trusted dispatcher'
+        required: false
+        type: string
+        default: ''
+      pm_expected_sha:
+        description: 'Exact PR source HEAD, not authority for a source write'
+        required: false
+        type: string
+        default: ''
+      pm_request_id:
+        description: 'Owner request UUID for workflow run correlation only'
+        required: false
+        type: string
+        default: ''
 permissions:
   contents: read
   actions: write
@@ -77,27 +88,134 @@ permissions:
   pull-requests: write
 jobs:
   reconcile:
-    # Watchdog and its dispatcher are one authenticated writer, serialized
-    # with exact-PR Core, conflict and worker-completion event handoffs.
+    # Protect real owner/scheduled PR work from high-volume diagnostic pushes.
+    # GitHub retains only one PENDING job per concurrency group and REPLACES
+    # the older pending job even when cancel-in-progress is false. A dry-run
+    # push used to evict a queued live watchdog before it could claim PRs.
+    # Keep all real source-writing reconciles and direct handoffs serialized
+    # by their original shared single-writer lock.
     concurrency:
-      group: hh-control-tower-single-writer
+      group: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == true)) && 'hh-watchdog-inspection-only' || 'hh-control-tower-single-writer' }}
       cancel-in-progress: false
     if: >-
       github.repository == 'andylitvinov-design/books' &&
       github.ref == 'refs/heads/codex/bootstrap-books' &&
-      github.event_name != 'workflow_run' &&
+      (
+        github.event_name != 'workflow_run' ||
+        (
+          github.event.workflow_run.event == 'pull_request' &&
+          github.event.workflow_run.status == 'completed' &&
+          (
+            github.event.workflow_run.conclusion == 'failure' ||
+            github.event.workflow_run.conclusion == 'timed_out' ||
+            github.event.workflow_run.conclusion == 'startup_failure'
+          ) &&
+          !contains(fromJSON('["HH PR source Repair Worker","HH zero-cost PR CI worker"]'), github.event.workflow_run.name)
+        )
+      ) &&
       github.event_name != 'pull_request_target' &&
       !(github.event_name == 'workflow_dispatch' &&
         (github.event.inputs.completion_wake == 'true' ||
-         github.event.inputs.direct_dispatch == 'true'))
-    runs-on: ubuntu-24.04
+         github.event.inputs.direct_dispatch == 'true' ||
+         github.event.inputs.pm_pr_number != ''))
+    # Read-only GitHub API/Node orchestration: one-vCPU slim runner is
+    # sufficient and stays below its 15-minute hard cap.
+    runs-on: ubuntu-slim
     timeout-minutes: 8
+    # Only the trusted reconciliation job may request short-lived GitHub OIDC.
+    # Keep all its prior narrowly scoped GitHub API permissions.
+    permissions:
+      contents: read
+      actions: write
+      checks: read
+      issues: write
+      pull-requests: write
+      id-token: write
     steps:
       - name: Read trusted watchdog from default branch
         uses: actions/checkout@v4
         with:
           persist-credentials: false
           fetch-depth: 1
+          # Full Next.js checkout stalled for the entire 8-min Watchdog budget,
+          # leaving verified owner PR intents unclaimed. Only trusted control
+          # code and monitor helpers are needed in THIS reconciliation job.
+          filter: blob:none
+          sparse-checkout: |
+            scripts
+            .github
+            ops/pr-monitor
+      # Owner command takes priority over repository-wide inventory sweeps.
+      # Reuse this same runner; a failed or rate-limited inventory must never
+      # silently strand an already accepted owner PR request.
+      - name: Owner PR-number completion via private signed queue (no new CI)
+        if: >-
+          github.repository == 'andylitvinov-design/books' &&
+          github.ref == 'refs/heads/codex/bootstrap-books' &&
+          (github.event_name == 'schedule' ||
+           (github.event_name == 'push' && github.event.deleted != true) ||
+           (github.event_name == 'workflow_dispatch' && inputs.dry_run != true))
+        uses: actions/github-script@v7
+        env:
+          HH_PM_OWNER_TOKEN: ${{ secrets.HH_AUTOMERGE_TOKEN }}
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const {drain}=require(process.env.GITHUB_WORKSPACE+
+              '/scripts/ci-pr-commander-pr-completion.cjs');
+            const inbox=require(process.env.GITHUB_WORKSPACE+
+              '/scripts/ci-pr-pm-agent-inbox.cjs');
+            const outcome=await drain({github,core,context,
+              ownerToken:process.env.HH_PM_OWNER_TOKEN,fetcher:fetch,
+              // OIDC claim and atomic CAS already verified the owner command.
+              // Deliver source repair inside this existing single-writer job.
+              dispatch:(gh,cmd,opts)=>inbox.dispatchLive(gh,cmd,{
+                ownerToken:opts.ownerToken,fetcher:opts.fetcher,
+                dispatchDirect:target=>inbox.dispatchOwnerQueue(gh,core,context,{
+                  ...target,ownerProof:opts.ownerProof})})});
+            core.info('HH_OWNER_PR_COMPLETION_GATEWAY '+JSON.stringify(outcome));
+            // Reuse this signed scheduled OR non-dry fallback reconcile run.
+            // No second Actions job, extra cron, CI wave or deployment.
+            const inputs=context.payload?.inputs||{};
+            const liveEligible=context.eventName==='schedule'||(
+              context.eventName==='workflow_dispatch'&&
+              String(inputs.dry_run||'false')==='false'&&
+              String(inputs.direct_dispatch||'false')!=='true'&&
+              String(inputs.completion_wake||'false')!=='true'&&
+              !inputs.pm_pr_number);
+            if(liveEligible){
+              const {sweep}=require(process.env.GITHUB_WORKSPACE+
+                '/scripts/ci-pr-live-acceptance.cjs');
+              try{
+                const release=await sweep({github,core,context,fetcher:fetch});
+                core.info('HH_PR_PRODUCTION_LIVE_SWEEP '+JSON.stringify(release));
+              }catch(e){core.warning('HH_PR_LIVE_SWEEP_UNVERIFIED '+String(e.name||'Error'));}
+            }
+      - name: HH PM inbox using verified Github free secret (existing runner only)
+        if: >-
+          github.repository == 'andylitvinov-design/books' &&
+          github.ref == 'refs/heads/codex/bootstrap-books' &&
+          (github.event_name == 'schedule' ||
+           (github.event_name == 'workflow_dispatch' && inputs.dry_run != true))
+        uses: actions/github-script@v7
+        env:
+          HH_PM_OPENROUTER_FREE_KEY: ${{ secrets.HH_OPENROUTER_FREE_API_KEY }}
+          HH_PM_SOURCE_OWNER_TOKEN: ${{ secrets.HH_AUTOMERGE_TOKEN }}
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const inbox=require(process.env.GITHUB_WORKSPACE+'/scripts/ci-pr-pm-agent-inbox.cjs');
+            const result=await inbox.run({github,core,context,fetcher:fetch,
+              token:process.env.HH_PM_OPENROUTER_FREE_KEY,
+              ownerToken:process.env.HH_PM_SOURCE_OWNER_TOKEN,
+              // Authenticated GitHub owner comment, checked during inbox claim.
+              // Same-run dispatcher; no nested PAT workflow_dispatch.
+              dispatchDirect:target=>inbox.dispatchOwnerQueue(github,core,context,{
+                pr:target.pr,sha:target.sha,
+                ownerProof:{source:'OWNER_ISSUE_3890',
+                  prNumber:target.pr,expectedSha:target.sha,
+                  commentId:target.ownerCommentId}})});
+            core.info('HH_PM_INBOX_VERIFIED '+JSON.stringify(result));
       # Decision/regression tests belong to HH PR watchdog contract on code changes.
       # A stale unit-test assertion must never prevent this live sweep from running.
       - name: Reconcile complete PR inventory; retry transient CI; hand off red source; dispatch guarded merge
@@ -111,7 +229,7 @@ jobs:
           # High-frequency reads use GITHUB_TOKEN, not the scarce merge PAT.
           github-token: ${{ github.token }}
           script: |
-            const {run} = require(process.env.GITHUB_WORKSPACE+'/scripts/ci-pr-ten-minute-watchdog.cjs');
+            const {run,isTrustedQualityFailureEvent} = require(process.env.GITHUB_WORKSPACE+'/scripts/ci-pr-ten-minute-watchdog.cjs');
             const token=process.env.HH_AUTOMERGE_TOKEN;
             // Only one trusted GitHub API mutation uses the existing dedicated token.
             // Its events can start CI; a GITHUB_TOKEN base update cannot do that.
@@ -145,8 +263,49 @@ jobs:
             }} : null;
             const dryRun=context.eventName==='push'||
               String(context.payload.inputs?.dry_run??'false')==='true';
+            const eventFastPath=isTrustedQualityFailureEvent(context);
             const report=await run({github,core,context,repairGithub,
-              hasMergeToken:Boolean(token),dryRun,directHandoffLocal:true});
+              hasMergeToken:Boolean(token),dryRun,directHandoffLocal:true,eventFastPath});
+            // Reuse this EXISTING scheduled runner when queued Actions exceed
+            // the soft 40-run pressure line, BEFORE optional worker capacity
+            // is blocked at 60/72. Actual cancellation still demands uniquely
+            // owned stale PR/run ancestry and positive safe state evidence.
+            // No new workflow, runner, CI dispatch, or source modification.
+            if(!dryRun&&Number(report.queuedActions)>40&&
+               Number(report.apiRemaining)>=250){
+              try{
+                const {trustedContext,runCleanup}=require(process.env.GITHUB_WORKSPACE+
+                  '/scripts/ci-pr-merged-queue-cleanup.cjs');
+                if(trustedContext(context)){
+                  const receipt=await runCleanup({github,context,core,
+                    observedQueued:report.queuedActions,
+                    observedRemaining:report.apiRemaining});
+                  const ghost=receipt?.non_cancelable?.find(x=>
+                    x.code==='QUEUED_WITH_ZERO_JOBS_CANCEL_409'&&
+                    Number.isSafeInteger(x.run_id)&&Number.isSafeInteger(x.pr));
+                  if(ghost)report.jobless409={
+                    code:ghost.code,run_id:ghost.run_id,pr:ghost.pr};
+                  core.info('HH_QUEUE_ORPHAN_RECONCILE '+JSON.stringify(receipt));
+                  // GitHub can report old 'in_progress' workflow shells even
+                  // though ALL their jobs finished two weeks ago. In the
+                  // existing Watchdog runner, delete at most two whose
+                  // uniquely verified source PR is ALREADY MERGED, with all
+                  // jobs terminal >1h and actual age >14d+1h. Never touch
+                  // current Core, Specialist, push/deploy, or source HEAD.
+                  // This is a GitHub Actions API clean-up, not another CI wave.
+                  const {run:pruneTerminalGhosts}=require(
+                    process.env.GITHUB_WORKSPACE+
+                    '/scripts/ci-pr-terminal-ghost-prune.cjs');
+                  const shells=await pruneTerminalGhosts({github,context,core,
+                    observedQueued:report.queuedActions,
+                    observedRemaining:report.apiRemaining});
+                  core.info('HH_TERMINAL_PR_GHOST_RECONCILE '+JSON.stringify(shells));
+                }
+              }catch(error){
+                core.warning('HH_QUEUE_ORPHAN_RECONCILE_UNAVAILABLE '+
+                  String(error?.message||'unknown').slice(0,150));
+              }
+            }
             // A code push is ALREADY an inspection-only Watchdog run; capture
             // first-seen timestamps into the existing issue without touching
             // any PR, CI, runner, or Watchdog KPI clock.
@@ -165,8 +324,16 @@ jobs:
             }
             // Reuse exactly this Watchdog's in-memory inventory. No second
             // all-open-PR read and no additional job, artifact or CI rerun.
-            if(!dryRun&&report?.inventoryComplete===true&&!report?.apiRateLimited&&
-               Array.isArray(report.prInventorySnapshot)){
+            // A *local* Watchdog inspection cap is not GitHub API exhaustion.
+            // The attached full inventory is reused once by the separately
+            // quota-guarded Dispatcher, after source HEAD/lease verification.
+            const sharingAllowed=!dryRun &&
+              require(process.env.GITHUB_WORKSPACE+
+                '/scripts/ci-pr-ten-minute-watchdog.cjs')
+                .canShareCompleteWatchdogInventory(report) &&
+              Array.isArray(report?.prInventorySnapshot) &&
+              report.prInventorySnapshot.length===report.open;
+            if(sharingAllowed){
               const {run:dispatch}=require(process.env.GITHUB_WORKSPACE+
                 '/scripts/ci-pr-queue-dispatcher.cjs');
               const routed=await dispatch({github,core,context,dryRun:false,
@@ -192,85 +359,9 @@ jobs:
                   String(error?.message||'unknown').slice(0,120));
               }
             }else core.info('HH_SNAPSHOT_HANDOFF_SKIPPED '+
-              (report?.apiRateLimited?'API_LIMITED':'NO_COMPLETE_SNAPSHOT_OR_DRY_RUN'));
-  conflict-event-handoff:
-    name: verified-dirty-conflict-event-handoff
-    # Reuse the exact same signed single-writer lease as Core/Watchdog.
-    # Never checkout or execute untrusted pull request HEAD code.
-    if: >-
-      github.repository == 'andylitvinov-design/books' &&
-      github.event_name == 'pull_request_target' &&
-      github.ref == 'refs/heads/codex/bootstrap-books' &&
-      github.event.pull_request.base.ref == 'codex/public-book-library' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.draft == false
-    concurrency:
-      group: hh-control-tower-single-writer
-      cancel-in-progress: false
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: write
-      issues: write
-      pull-requests: read
-      checks: read
-    steps:
-      - name: Checkout trusted default control plane only
-        uses: actions/checkout@v4
-        with:
-          ref: codex/bootstrap-books
-          persist-credentials: false
-          fetch-depth: 1
-      - name: Verify scoped event adapter syntax
-        run: |
-          node --check scripts/ci-pr-conflict-event-handoff.cjs
-          node --check scripts/ci-pr-direction-event-label.cjs
-          node --check scripts/ci-pr-queue-dispatcher.cjs
-          node --check scripts/ci-pr-monitor-feed.cjs
-          node --check scripts/ci-pr-ci-daytime-signals.cjs
-      - name: Route only the current verified dirty PR to Conflict Repair
-        uses: actions/github-script@v7
-        with:
-          github-token: ${{ github.token }}
-          script: |
-            // Piggyback on THIS existing trusted event job; do not start
-            // a separate workflow, CI check, queue scan or scheduled task.
-            const {run:seedDirection}=require(process.env.GITHUB_WORKSPACE+
-              '/scripts/ci-pr-direction-event-label.cjs');
-            try {
-              const seeded=await seedDirection({github,context});
-              core.info('HH_PR_DIRECTION_EVENT_SEED '+JSON.stringify(seeded));
-            }catch(error){
-              // Labels are informational: failure must NEVER block the
-              // independent exact-HEAD conflict handoff or CI pipeline.
-              core.warning('HH_PR_DIRECTION_EVENT_SEED_UNAVAILABLE '+
-                String(error?.message||error).slice(0,150));
-            }
-            const {run}=require(process.env.GITHUB_WORKSPACE+
-              '/scripts/ci-pr-conflict-event-handoff.cjs');
-            const result=await run({github,core,context,dryRun:false});
-            core.info('HH_CONFLICT_EVENT_HANDOFF '+JSON.stringify(result));
-            await core.summary.addHeading('Conflict: exact-HEAD event handoff')
-              .addCodeBlock(JSON.stringify(result,null,2)).write();
-            // No new runner or job: use this authenticated PR event to detect
-            // stale GitHub cron while respecting active-job and cooldown gates.
-            const {wakeStaleWatchdog}=require(process.env.GITHUB_WORKSPACE+
-              '/scripts/ci-pr-control-tower-wakeup.cjs');
-            const liveness=await wakeStaleWatchdog({github,context,
-              summary:{production:1},dryRun:false,log:msg=>core.info(msg)});
-            core.info('HH_PR_EVENT_WATCHDOG_LIVENESS '+JSON.stringify(liveness));
-            // Existing verified PR event: fill missing scheduled signal
-            // observations under the same Control Tower writer lease.
-            try{
-              const {publishCiSignalOnly}=require(process.env.GITHUB_WORKSPACE+
-                '/scripts/ci-pr-monitor-feed.cjs');
-              const signal=await publishCiSignalOnly({github,context});
-              core.info('HH_PR_EVENT_CI_DAYTIME_SIGNAL '+JSON.stringify(signal));
-            }catch(e){
-              core.warning('HH_PR_EVENT_CI_SIGNAL_UNAVAILABLE '+
-                String(e?.message||e).slice(0,120));
-            }
+              (report?.apiRateLimited?'RATE_OR_INVENTORY_UNVERIFIED':'NO_COMPLETE_SNAPSHOT_OR_DRY_RUN'));
+
+
   completion-wait:
     # Wait without holding the direct task writer lease.
     if: >-
@@ -279,7 +370,9 @@ jobs:
       github.event_name == 'workflow_dispatch' &&
       github.event.inputs.completion_wake == 'true' &&
       github.event.inputs.dry_run != 'true'
-    runs-on: ubuntu-24.04
+    # Read-only GitHub API/Node orchestration: one-vCPU slim runner is
+    # sufficient and stays below its 15-minute hard cap.
+    runs-on: ubuntu-slim
     timeout-minutes: 3
     concurrency:
       group: hh-direct-worker-completion-${{ github.event.inputs.worker_run_id }}
@@ -312,20 +405,39 @@ jobs:
       github.repository == 'andylitvinov-design/books' &&
       github.ref == 'refs/heads/codex/bootstrap-books' &&
       ((github.event_name == 'workflow_dispatch' &&
-        github.event.inputs.direct_dispatch == 'true' &&
-        github.event.inputs.completion_wake != 'true') ||
+        (github.event.inputs.direct_dispatch == 'true' ||
+          github.event.inputs.pm_pr_number != '') &&
+         github.event.inputs.completion_wake != 'true') ||
        (github.event_name == 'workflow_run' &&
         github.event.workflow_run.status == 'completed' &&
         github.event.workflow_run.repository.full_name == 'andylitvinov-design/books' &&
         github.event.workflow_run.conclusion != 'cancelled' &&
         github.event.workflow_run.conclusion != 'skipped' &&
-        (github.event.workflow_run.name == 'HH PR source Repair Worker' ||
-         github.event.workflow_run.name == 'HH zero-cost PR CI worker') &&
-        github.event.workflow_run.head_branch == 'codex/bootstrap-books' &&
-        (github.event.workflow_run.event == 'workflow_dispatch' ||
-         (github.event.workflow_run.name == 'HH zero-cost PR CI worker' &&
-          github.event.workflow_run.event == 'schedule'))))
-    runs-on: ubuntu-24.04
+        (
+          (
+            github.event.workflow_run.event == 'pull_request' &&
+            github.event.workflow_run.head_repository.full_name == 'andylitvinov-design/books' &&
+            (
+              github.event.workflow_run.conclusion == 'failure' ||
+              github.event.workflow_run.conclusion == 'timed_out' ||
+              github.event.workflow_run.conclusion == 'startup_failure'
+            ) &&
+            !contains(fromJSON('["HH PR core release gate","HH PR source Repair Worker","HH zero-cost PR CI worker"]'), github.event.workflow_run.name)
+          ) ||
+          (
+            (github.event.workflow_run.name == 'HH PR source Repair Worker' ||
+             github.event.workflow_run.name == 'HH zero-cost PR CI worker') &&
+            github.event.workflow_run.head_branch == 'codex/bootstrap-books' &&
+            (github.event.workflow_run.event == 'workflow_dispatch' ||
+             (github.event.workflow_run.name == 'HH zero-cost PR CI worker' &&
+              github.event.workflow_run.event == 'schedule')) &&
+            github.event.workflow_run.conclusion != 'cancelled' &&
+            github.event.workflow_run.conclusion != 'skipped'
+          )
+        )))
+    # Read-only GitHub API/Node orchestration: one-vCPU slim runner is
+    # sufficient and stays below its 15-minute hard cap.
+    runs-on: ubuntu-slim
     timeout-minutes: 8
     concurrency:
       # Same writer group as pre-migration Control Tower protects rollout races.
@@ -337,6 +449,7 @@ jobs:
       issues: write
       pull-requests: write
       checks: read
+      id-token: write
     steps:
       - name: Checkout trusted worker dispatcher
         uses: actions/checkout@v4
@@ -344,6 +457,32 @@ jobs:
           ref: codex/bootstrap-books
           persist-credentials: false
           fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: |
+            scripts
+            .github
+            ops/pr-monitor
+      # Same existing single-writer runner. An OIDC signed owner intent is
+      # checked BEFORE the next backlog scan; no new CI wave is created.
+      - name: Owner PR completion wake on verified finished worker
+        if: github.event_name == 'workflow_run'
+        uses: actions/github-script@v7
+        env:
+          HH_PM_OWNER_TOKEN: ${{ secrets.HH_AUTOMERGE_TOKEN }}
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const {drain}=require(process.env.GITHUB_WORKSPACE+
+              '/scripts/ci-pr-commander-pr-completion.cjs');
+            const inbox=require(process.env.GITHUB_WORKSPACE+
+              '/scripts/ci-pr-pm-agent-inbox.cjs');
+            const outcome=await drain({github,core,context,
+              ownerToken:process.env.HH_PM_OWNER_TOKEN,fetcher:fetch,
+              dispatch:(gh,cmd,opts)=>inbox.dispatchLive(gh,cmd,{
+                ownerToken:opts.ownerToken,fetcher:opts.fetcher,
+                dispatchDirect:target=>inbox.dispatchOwnerQueue(gh,core,context,{
+                  ...target,ownerProof:opts.ownerProof})})});
+            core.info('HH_OWNER_PR_WORKER_WAKE '+JSON.stringify(outcome));
       - name: Verify queue admission source
         run: |
           node --check scripts/ci-pr-task-state.cjs
@@ -360,14 +499,31 @@ jobs:
             const {run}=require(process.env.GITHUB_WORKSPACE+
               '/scripts/ci-pr-queue-dispatcher.cjs');
             const dryRun=String(context.payload.inputs?.dry_run ?? 'false')==='true';
-            const report=await run({github,core,context,dryRun});
+            const pmNumber=String(context.payload.inputs?.pm_pr_number||'');
+            const pmSha=String(context.payload.inputs?.pm_expected_sha||'');
+            const pmRequestId=String(context.payload.inputs?.pm_request_id||'');
+            const pmValid=pmNumber===''&&pmSha===''&&pmRequestId==='' ||
+              /^[1-9][0-9]{0,7}$/.test(pmNumber)&&
+              /^[a-f0-9]{40}$/i.test(pmSha)&&
+              /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(pmRequestId);
+            if(!pmValid)throw Error('HH_PM_INVALID_TARGET_INPUT');
+            const manualTarget=pmNumber!==''?{prNumber:Number(pmNumber),expectedSha:pmSha}:null;
+            let reportResult,report;
+            if(manualTarget){
+              report=await run({github,core,context,dryRun,manualTarget});
+            }else{
+              // Preserve existing direct-refill contract and single writer.
+              const report=await run({github,core,context,dryRun});
+              reportResult=report;
+            }
+            if(!manualTarget)report=reportResult;
             core.info('HH_WATCHDOG_DIRECT_HANDOFF '+JSON.stringify({
               candidates:report.candidates,dispatched:report.dispatchAccepted,
               blocked:report.blocked,reason:report.reason
             }));
             // The monitor consumes the same schema as before, but now from
             // live direct handoff receipts, never a Control Tower observer.
-            if(!dryRun && report?.schema==='HH_CONTROL_DISPATCH_V1' &&
+            if(!dryRun && !manualTarget && report?.schema==='HH_CONTROL_DISPATCH_V1' &&
                report.reason!=='UNTRUSTED_EVENT' &&
                context.repo.owner==='andylitvinov-design' &&
                context.repo.repo==='books'){
@@ -394,7 +550,9 @@ jobs:
       github.repository == 'andylitvinov-design/books' &&
       github.event_name == 'push' &&
       github.ref == 'refs/heads/codex/bootstrap-books'
-    runs-on: ubuntu-24.04
+    # Read-only GitHub API/Node orchestration: one-vCPU slim runner is
+    # sufficient and stays below its 15-minute hard cap.
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
       - name: Verify active workflows, repair disabled schedules and start one real cycle

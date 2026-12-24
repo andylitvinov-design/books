@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {parse,report,summarizePR}=require('../ops/pr-monitor/api/ci-journey-summary.js')._test;
+const {parse,report,summarizePR,parseRateRemaining,reconcileArchiveRows}=require('../ops/pr-monitor/api/ci-journey-summary.js')._test;
 const NOW=Date.parse('2026-11-04T17:00:00.000Z');
 const at=minutes=>new Date(NOW+minutes*60000).toISOString();
 const job=(id,start,end)=>({id,queued_at:at(start),started_at:at(start),
@@ -30,6 +30,7 @@ test('gap between repeated runs stays unknown but same-HEAD evidence is recorded
  assert.equal(row.wave_head_evidence.same_head_count,1);
  assert.equal(row.wave_head_evidence.same_head_ms,180000);
  assert.equal(row.wave_head_evidence.new_head_count,0);
+ assert.equal(row.wave_head_evidence.new_head_after_success_count,0);
  assert.equal(Object.values(row.stages_ms).reduce((a,b)=>a+b,0),row.elapsed_ms);
 });
 test('failed Core to next changed HEAD is distinct from a same-HEAD retry',()=>{
@@ -40,8 +41,22 @@ test('failed Core to next changed HEAD is distinct from a same-HEAD retry',()=>{
  assert.equal(row.wave_head_evidence.new_head_ms,180000);
  assert.equal(row.wave_head_evidence.previous_failed_count,1);
  assert.equal(row.wave_head_evidence.previous_failed_ms,180000);
+ assert.equal(row.wave_head_evidence.new_head_after_success_count,0);
  assert.equal(row.stages_ms.between_waves_unknown,180000);
  assert.equal(row.stages_ms.checks,540000);
+});
+test('Core success then changed HEAD flags review, not confirmed unnecessary source update',()=>{
+ const a=run(91,901,-50,-45),b={...run(91,902,-42,-38),source_head:'b'.repeat(40)};
+ const row=summarizePR(91,[a,b]);
+ assert.equal(row.wave_head_evidence.new_head_after_success_count,1);
+ assert.equal(row.wave_head_evidence.new_head_after_success_ms,180000);
+ assert.equal(row.wave_head_evidence.new_head_count,1);
+ assert.equal(row.wave_head_evidence.previous_failed_count,0);
+ const cohort=report(source([a,b]),24,NOW);
+ assert.equal(cohort.wave_head_evidence.new_head_after_success_count,1);
+ assert.equal(cohort.wave_head_evidence.new_head_after_success_ms,180000);
+ assert.equal(cohort.wave_head_evidence.total_gap_ms,180000);
+ assert.equal(cohort.wave_head_evidence.reconciled,true);
 });
 test('overlapping Core waves never manufacture idle gap or source-repair time',()=>{
  const a=run(18,210,-50,-40);
@@ -102,7 +117,7 @@ const registration=(id=42068667988)=>({pr:3615,run_id:id,attempt:1,
   jobs:[],partial_jobs:true,registration_only:true,
   empty_job_reason:'STARTUP_FAILURE_NO_JOBS',
   workflow_url:'https://github.com/andylitvinov-design/books/actions/runs/'+id});
-const archiveComment=r=>({user:{login:'github-actions[bot]'},
+const archiveComment=r=>({user:{login:'github-actions[bot]',type:'Bot',id:41898282},performed_via_github_app:{slug:'github-actions',id:15368},
   body:'<!-- HH_CORE_CI_JOURNEY_SHARD_V1:'+B+' -->\n'+
     JSON.stringify({schema:'HH_CORE_CI_JOURNEY_SHARD_V1',bucket:B,runs:[r]})});
 test('jobless Core registration survives archive parse without fabricated jobs',()=>{
@@ -181,4 +196,160 @@ test('overlapping same-name jobs are unioned; missing jobs remain null',()=>{
  assert.equal(reportData.job_clock_summary.clocks.core.mean_minutes,10);
  assert.equal(reportData.job_clock_summary.clocks.specialist.mean_minutes,null);
  assert.equal(reportData.job_clock_summary.clocks.specialist.measured_prs,0);
+});
+
+test('PR drilldown distinguishes current exact-head policy blockers from historical wave causes',()=>{
+ const {parsePrBlockerContext,attachWaveBlockerEvidence}=require('../ops/pr-monitor/api/ci-journey-summary.js')._test;
+ const pr=4748,first=run(pr,4901,-50,-45),
+  next={...run(pr,4902,-42,-38),source_head:'b'.repeat(40)};
+ const detail={schema:'HH_CI_WAVE_DETAIL_V1',waves:summarizePR(pr,[first,next]).wave_rows};
+ const eventAt=at(-44);
+ const events=[{event:'labeled',created_at:eventAt,label:{name:'hh:repair-manual'},
+   actor:{login:'github-actions[bot]'}},{event:'labeled',created_at:at(-60),
+   label:{name:'hh:hold'},actor:{login:'github-actions[bot]'}}];
+ const live={number:pr,state:'open',mergeable:false,mergeable_state:'dirty',
+   base:{ref:'codex/public-book-library'},head:{sha:'b'.repeat(40),
+    repo:{full_name:'andylitvinov-design/books'}},
+   labels:[{name:'hh:repair-manual'},{name:'hh:conflict-repair-needed'}]};
+ const c=parsePrBlockerContext(pr,events,live);
+ assert.equal(c.status,'VERIFIED');
+ assert.equal(c.current_reason_code,'MERGE_CONFLICT_DIRTY_NOW');
+ assert.equal(c.current_is_historical_cause,false);
+ const annotated=attachWaveBlockerEvidence(detail,c);
+ assert.equal(annotated.waves.length,1);
+ assert.equal(annotated.waves[0].observed_blocker_events.length,1);
+ assert.equal(annotated.waves[0].observed_blocker_events[0].label,'hh:repair-manual');
+ assert.equal(annotated.waves[0].cause_verified,false);
+ assert.equal(annotated.waves[0].observed_blocker_events[0].cause_verified,false);
+});
+test('untrusted, oversized, unrelated and incomplete PR evidence cannot become verified causal attribution',()=>{
+ const {parsePrBlockerContext,attachWaveBlockerEvidence}=require('../ops/pr-monitor/api/ci-journey-summary.js')._test;
+ const live={number:4748,state:'open',mergeable:false,mergeable_state:'dirty',
+   base:{ref:'codex/public-book-library'},
+   head:{sha:'a'.repeat(40),repo:{full_name:'andylitvinov-design/books'}},
+   labels:[{name:'hh:repair-manual'}]};
+ const event={event:'labeled',label:{name:'hh:repair-manual'},
+   created_at:at(-40),actor:{login:'github-actions[bot]'}};
+ assert.equal(parsePrBlockerContext(4749,[event],live).status,'UNVERIFIED');
+ assert.equal(parsePrBlockerContext(4748,[event],{...live,
+    head:{...live.head,repo:{full_name:'untrusted/repo'}}}).status,'UNVERIFIED');
+ assert.equal(parsePrBlockerContext(4748,Array(101).fill(event),live).status,'UNVERIFIED');
+ const partial=parsePrBlockerContext(4748,Array(100).fill(event),live);
+ assert.equal(partial.status,'PARTIAL');assert.equal(partial.history_complete,false);
+ assert.equal(attachWaveBlockerEvidence({waves:[]},{status:'UNAVAILABLE'}).waves.length,0);
+});
+
+test('public GitHub on-demand fallback identifies current policy without attributing past CI gaps',async()=>{
+ const {parseGithubBlockerContext,readBrowserBlockerContext,attachBrowserBlockerContext}
+ =require('../ops/pr-monitor/ci-journey-dashboard.js');
+ const pr=4748,time=at(-44),events=[
+  {event:'labeled',created_at:time,label:{name:'hh:repair-manual'},
+   actor:{login:'github-actions[bot]'}}
+ ];
+ const live={number:4748,state:'open',mergeable:false,mergeable_state:'dirty',
+  head:{sha:'b'.repeat(40),repo:{full_name:'andylitvinov-design/books'}},
+  base:{ref:'codex/public-book-library'},
+  labels:[{name:'hh:repair-manual'},{name:'hh:conflict-repair-needed'}]};
+ const ctx=parseGithubBlockerContext(pr,events,live);
+ assert.equal(ctx.current_reason_code,'MERGE_CONFLICT_DIRTY_NOW');
+ assert.equal(ctx.current_is_historical_cause,false);
+ assert.equal(ctx.observed_events.length,1);
+ assert.equal(ctx.observed_events[0].cause_verified,false);
+ const fetched=[];
+ const fetcher=async url=>{
+  fetched.push(url);
+  return {ok:true,json:async()=>url.endsWith('/pulls/4748')?live:events};
+ };
+ const loaded=await readBrowserBlockerContext(pr,fetcher);
+ assert.equal(fetched.length,2,'only one pair of bounded reads for opened PR');
+ assert.equal(loaded.current_reason_code,'MERGE_CONFLICT_DIRTY_NOW');
+ const one=summarizePR(pr,[{...run(pr,4901,-50,-45),conclusion:'failure'},
+  {...run(pr,4902,-42,-38),source_head:'b'.repeat(40)}]).wave_rows;
+ const detailed=attachBrowserBlockerContext({waves:one},loaded);
+ assert.equal(detailed.waves[0].observed_blocker_events.length,1);
+ assert.equal(detailed.waves[0].cause_verified,false);
+ assert.equal(detailed.blocker_context.current_head,'b'.repeat(40));
+});
+test('browser fallback refuses foreign PR, stale/unverifiable identity and unavailable API',async()=>{
+ const {parseGithubBlockerContext,readBrowserBlockerContext,attachBrowserBlockerContext}
+ =require('../ops/pr-monitor/ci-journey-dashboard.js');
+ const live={number:4748,state:'open',mergeable:true,mergeable_state:'clean',
+  head:{sha:'b'.repeat(40),repo:{full_name:'attacker/books'}},
+  base:{ref:'codex/public-book-library'},labels:[]};
+ assert.equal(parseGithubBlockerContext(4748,[],live),null);
+ assert.equal(parseGithubBlockerContext(4748,Array(101).fill({}),{
+  ...live,head:{...live.head,repo:{full_name:'andylitvinov-design/books'}}}),null);
+ const ctx=parseGithubBlockerContext(4748,Array(100).fill({}),{
+  ...live,head:{...live.head,repo:{full_name:'andylitvinov-design/books'}}});
+ assert.equal(ctx.status,'PARTIAL');
+ assert.equal(ctx.history_complete,false);
+ assert.equal(await readBrowserBlockerContext(4748,async()=>{throw Error('429')}),null);
+ assert.equal(await readBrowserBlockerContext(-1,async()=>{throw Error('called')}),null);
+ const original={waves:[]};
+ assert.equal(attachBrowserBlockerContext(original,null),original);
+});
+
+test('archive rejects spoofed actor/app and preserves malformed rows as missing, not zero',()=>{
+ const good=archiveComment(registration());
+ assert.equal(parse(good).length,1);
+ assert.deepEqual(parse({...good,user:{login:'github-actions[bot]'}}),[]);
+ assert.deepEqual(parse({...good,performed_via_github_app:{slug:'github-actions',id:7}}),[]);
+ const mixed={...good,body:'<!-- HH_CORE_CI_JOURNEY_SHARD_V1:'+B+' -->\n'+JSON.stringify({schema:'HH_CORE_CI_JOURNEY_SHARD_V1',bucket:B,runs:[null,registration(),{...registration(123),jobs:[null]}]})};
+ assert.equal(parse(mixed).length,1);
+});
+test('missing or malformed rate-limit metadata is unknown, not zero remaining',()=>{
+ for(const input of [null,undefined,'',' ',false,'-1','0x10','1.2','9007199254740992'])assert.equal(parseRateRemaining(input),null);
+ assert.equal(parseRateRemaining('0'),0);assert.equal(parseRateRemaining('9'),9);assert.equal(parseRateRemaining('55'),55);
+});
+test('explicit owner historical import stays partial without impersonating Actions',()=>{
+ const rec={...registration(),registration_only:false,empty_job_reason:undefined,conclusion:'success',jobs:[{id:888,queued_at:at(-9),started_at:at(-9),completed_at:at(-8)}],queued_at:at(-10),completed_at:at(-8)};
+ const c={user:{login:'andylitvinov-design',type:'User',id:274943885},performed_via_github_app:{slug:'chatgpt-codex-connector',id:1144995},body:'<!-- HH_CORE_CI_JOURNEY_IMPORT_V1 -->\n'+JSON.stringify({schema:'HH_CORE_CI_JOURNEY_IMPORT_V1',runs:[rec]})};
+ const rows=parse(c);assert.equal(rows.length,1);assert.equal(rows[0].partial_jobs,true);assert.equal(rows[0].source,'VERIFIED_PARTIAL_HISTORICAL_IMPORT');
+ assert.deepEqual(parse({...c,user:{login:'andylitvinov-design'}}),[]);
+});
+
+test('conflicting same-attempt PR/HEAD evidence is quarantined, not assigned by page order',()=>{
+ const a=registration(),b={...a,pr:9999},c=registration(987654321);
+ for(const rows of [[a,b,c],[b,a,c]]){
+  const o=reconcileArchiveRows(rows.map(archiveComment));
+  assert.equal(o.archive_conflicts,1);assert.equal(o.archive_duplicate_rows,1);
+  assert.deepEqual(o.runs.map(x=>x.run_id),[c.run_id]);
+ }
+ const other={...a,source_head:'b'.repeat(40)};
+ assert.equal(reconcileArchiveRows([a,other].map(archiveComment)).archive_conflicts,1);
+});
+test('consistent complete receipt supersedes partial; inconsistent full receipt quarantines group',()=>{
+ const one={...job(501,-10,-8),name:'core-lint-types-build'};
+ const two={...job(502,-7,-6),name:'hh-specialist'};
+ const partial={...run(10,12345,-12,-5,[one]),base:'codex/public-book-library',partial_jobs:true};
+ const full={...partial,jobs:[one,two],partial_jobs:false};
+ let o=reconcileArchiveRows([partial,full,full].map(archiveComment));
+ assert.equal(o.archive_conflicts,0);assert.equal(o.runs.length,1);assert.equal(o.runs[0].jobs.length,2);
+ assert.equal(o.archive_duplicate_rows,2);
+ o=reconcileArchiveRows([full,{...full,jobs:[{...one,conclusion:'failure'},two]}].map(archiveComment));
+ assert.equal(o.archive_conflicts,1);assert.equal(o.runs.length,0);
+});
+test('explicit archive conflicts are visible in report coverage',()=>{
+ const o=reconcileArchiveRows([registration(),{...registration(),pr:777}].map(archiveComment));
+ const data=report({...source(o.runs),...o},24,NOW);
+ assert.equal(data.coverage.archive_conflicts,1);assert.equal(data.summary.n,0);assert.equal(data.summary.average_minutes,null);
+});
+
+test('monitor discloses quarantined records and unknown legacy conflict coverage',()=>{
+ const {archiveConflictNote}=require('../ops/pr-monitor/ci-journey-dashboard.js');
+ assert.match(archiveConflictNote({archive_conflicts:2}),/Исключено конфликтующих запусков: 2/);
+ assert.equal(archiveConflictNote({archive_conflicts:0}),'');
+ for(const v of [undefined,null,'0',-1,1.2])assert.match(archiveConflictNote({archive_conflicts:v}),/не подтверждена/);
+});
+test('CSV distinguishes observed zero from missing stage measurement',()=>{
+ const {csvStageMinutes}=require('../ops/pr-monitor/ci-journey-dashboard.js');
+ assert.equal(csvStageMinutes(0),0);assert.equal(csvStageMinutes(60000),1);
+ for(const v of [null,undefined,'0',-1,Infinity,NaN])assert.equal(csvStageMinutes(v),null);
+});
+
+test('legacy coverage cannot silently become zero conflicts',()=>{
+ const data=report(source([]),24,NOW);
+ assert.equal(data.coverage.archive_conflicts,null);
+ assert.equal(data.coverage.archive_duplicate_rows,null);
+ assert.equal(data.coverage.archive_historical_rows_superseded,null);
 });

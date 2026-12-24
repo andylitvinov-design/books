@@ -3,8 +3,53 @@ on:
   pull_request:
     branches: ['codex/bootstrap-books']
     paths:
+      - 'ops/agents-director-standalone/**'
+      - 'ops/pr-monitor-isolated/**'
+      - 'ops/pr-monitor-standalone/**'
+      - 'ops/pr-monitor/ci-verified-model.cjs'
+      - 'ops/pr-monitor/api/ci-verified-load.js'
+      - 'ops/pr-monitor/tests/ci-verified-model.test.cjs'
+      - 'ops/pr-monitor/tests/ci-verified-oldest-page.test.cjs'
+      - 'ops/pr-monitor/commander-learning-model.cjs'
+      - 'ops/pr-monitor/api/commander-learning.js'
+      - 'ops/pr-monitor/commander-learning.js'
+      - 'ops/pr-monitor/api/commander-chats.js'
+      - 'ops/pr-monitor/api/commander-drafts.js'
+      - 'ops/pr-monitor/api/commander-session.js'
+      - 'ops/pr-monitor/api/pm-agent-chat.js'
+      - 'ops/pr-monitor/lib/commander-private-store.js'
+      - 'ops/pr-monitor/commander-auth.html'
+      - 'ops/pr-monitor/commander-auth.js'
+      - 'ops/pr-monitor/owner-google-signin.js'
+      - 'ops/pr-monitor/task-editor.js'
+      - 'ops/pr-monitor/commander-chats.js'
+      - 'ops/pr-monitor/tests/commander-private-store.test.mjs'
+      - 'ops/pr-monitor/tests/commander-chats.test.mjs'
+      - 'ops/pr-monitor/tests/commander-editor.test.mjs'
+      - 'ops/pr-monitor/tests/google-owner-sso.test.mjs'
+      - 'ops/pr-monitor/tests/pm-agent-chat.test.mjs'
+      - 'ops/pr-monitor/tests/commander-learning.test.mjs'
+      - 'ops/pr-monitor/pr-ai-repair-handoff.js'
+      - 'ops/pr-monitor/pr-ai-repair-handoff.css'
+      - 'ops/pr-monitor/project-management-public.html'
+      - 'ops/pr-monitor/commander-ui.js'
+      - 'ops/pr-monitor/tests/pr-ai-repair-handoff.test.mjs'
+      - 'ops/pr-monitor/vercel.json'
+      - 'ops/pr-monitor/tests/vercel-fallback.test.cjs'
+      - 'ops/pr-monitor/api/commander-codex.js'
+      - 'ops/pr-monitor/commander-codex.css'
+      - 'ops/pr-monitor/commander-codex.js'
+      - 'ops/pr-monitor/tests/commander-codex.test.mjs'
+      - 'ops/pr-monitor/learning.html'
+      - 'ops/pr-monitor/skills.html'
+      - 'ops/pr-monitor/pr-two-screen-boot.js'
+      - 'ops/pr-monitor/pr-recommendations.js'
+      - 'ops/pr-monitor/pr-recommendations.css'
+      - 'ops/pr-monitor/README_PR_RECOMMENDATIONS_20261109.md'
+      - 'ops/pr-monitor/tests/pr-recommendations.test.cjs'
       - 'scripts/ci-pr-ten-minute-watchdog.cjs'
       - 'scripts/ci-pr-event-handoff.cjs'
+      - 'scripts/ci-pr-quality-event.cjs'
       - 'scripts/ci-pr-conflict-event-handoff.cjs'
       - 'scripts/ci-pr-direction-event-label.cjs'
       - 'tests/ci-pr-conflict-event-handoff.test.cjs'
@@ -18,6 +63,7 @@ on:
       - 'tests/ci-pr-inprocess-snapshot.test.cjs'
       - 'tests/ci-pr-direct-handoff.test.cjs'
       - 'scripts/ci-pr-queue-dispatcher.cjs'
+      - 'scripts/ci-pr-capacity.cjs'
       - 'scripts/ci-pr-monitor-feed.cjs'
       - 'scripts/ci-pr-ci-daytime-signals.cjs'
       - 'tests/ci-pr-ci-daytime-signals.test.cjs'
@@ -42,6 +88,10 @@ on:
       - 'scripts/ci-pr-api-budget.cjs'
       - 'tests/ci-pr-api-budget.test.cjs'
       - 'scripts/ci-pr-live-verifier.cjs'
+      - 'scripts/ci-pr-live-acceptance.cjs'
+      - 'tests/ci-pr-live-acceptance.test.cjs'
+      - 'scripts/ci-pr-autonomous-repair-budget.cjs'
+      - 'tests/ci-pr-autonomous-repair-budget.test.cjs'
       - 'scripts/ci-pr-release-outcomes.cjs'
       - 'scripts/ci-pr-served-release.cjs'
       - 'tests/ci-pr-served-release.test.cjs'
@@ -56,16 +106,31 @@ on:
       - 'ops/pr-monitor/api/pr-merge-ci-head-trends.js'
       - 'ops/pr-monitor/pr-velocity-three-lines.js'
       - 'tests/pr-monitor-velocity-three-lines.test.cjs'
+      - 'ops/pr-monitor/api/pr-three-kpis.js'
+      - 'ops/pr-monitor/pr-three-kpi-ui.js'
+      - 'ops/pr-monitor/pr-three-kpi-ui.css'
+      - 'ops/pr-monitor/pr-wave-effectiveness-model.cjs'
+      - 'ops/pr-monitor/pr-two-screen-boot.js'
+      - 'tests/pr-monitor-wave-effectiveness.test.cjs'
+      - 'tests/pr-monitor-three-kpi-boot.test.cjs'
       - 'ops/pr-monitor/README_VELOCITY_THREE_LINES_20261105.md'
       - 'ops/pr-monitor/ci-journey-dashboard.js'
       - 'tests/ci-pr-core-journey-summary.test.cjs'
+      - 'scripts/ci-pr-core-journey-archive.cjs'
+      - 'scripts/ci-pr-jobless-startup.cjs'
+      - 'tests/ci-pr-core-journey-archive.test.cjs'
+      - 'ops/pr-monitor/pr-repair-cycle-model.cjs'
+      - 'ops/pr-monitor/tests/pr-repair-cycle-model.test.cjs'
       - 'ops/pr-monitor/api/pr-attribution.js'
+      - 'ops/pr-monitor/pr-error-funnel.js'
+      - 'ops/pr-monitor/tests/pr-error-funnel.test.cjs'
       - 'ops/pr-monitor/pr-attribution-ui.js'
       - 'ops/pr-monitor/pr-attribution-ui.css'
       - 'ops/pr-monitor/pr-open-queue.js'
       - 'ops/pr-monitor/pr-two-screen.js'
       - 'ops/pr-monitor/watchdog-control-tower.js'
       - 'tests/pr-monitor-reconciliation-v2.test.cjs'
+      - 'tests/pr-monitor-ci-wave-comparison.test.cjs'
       - 'tests/ci-pr-timeline-audit.test.cjs'
       - 'tests/pr-attribution-api.test.cjs'
       - 'ops/pr-monitor/pr-checkpoint-evidence.cjs'
@@ -73,33 +138,77 @@ on:
       - 'tests/ci-pr-kpi*.test.cjs tests/ci-pr-api-budget.test.cjs'
       - 'tests/ci-pr-live-verifier.test.cjs'
       - 'tests/ci-pr-orchestration-triggers.test.cjs'
+      - '.github/workflows/hh-hourly-vercel-production.yml'
+      - 'scripts/ci-vercel-deployment-prune.mjs'
+      - 'tests/ci-vercel-deployment-prune.test.mjs'
+      - 'tests/ci-vercel-hourly-cadence.test.mjs'
       - '.github/workflows/hh-native-auto-merge.yml'
       - 'scripts/ci-pr-base-freshness.cjs'
+      - 'scripts/ci-pr-core-tested-base-logs.cjs'
+      - 'scripts/ci-pr-sensitive-base-ci-wake.cjs'
+      - 'tests/ci-pr-core-tested-base-logs.test.cjs'
+      - 'tests/ci-pr-sensitive-base-ci-wake.test.cjs'
       - 'scripts/ci-pr-base-advanced-recovery.cjs'
       - 'tests/ci-pr-base-advanced-recovery.test.cjs'
       - '.github/workflows/hh-pr-direct-core-failure.yml'
+      - 'supabase/functions/agent-commander-private-store-v1/index.ts'
+      - 'supabase/functions/agent-commander-openrouter-worker/index.ts'
+      - 'supabase/functions/agent-commander-openrouter-worker/deno.json'
+      - 'supabase/migrations/20261110144812_commander_openrouter_worker_leases_20261110.sql'
+      - 'supabase/migrations/20261110150548_commander_openrouter_worker_schedule_20261110.sql'
+      - 'tests/commander-openrouter-worker.test.mjs'
+      - 'supabase/migrations/20261109200000_commander_ci_event_inbox.sql'
+      - 'scripts/ci-pr-hermes-event-bridge.cjs'
+      - 'scripts/ci-pr-commander-strategy-router.cjs'
+      - 'scripts/ci-pr-commander-route-receipt.cjs'
+      - 'scripts/ci-pr-readonly-route-intake.cjs'
+      - 'tests/ci-pr-readonly-route-intake.test.cjs'
+      - 'tests/ci-pr-commander-ci-route-receipt.test.cjs'
+      - 'tests/ci-pr-direct-core-intake.test.cjs'
+      - 'supabase/migrations/20261110153100_commander_ci_route_receipt_v1.sql'
+      - 'tests/ci-pr-commander-strategy-router.test.cjs'
+      - 'tests/ci-pr-hermes-event-bridge.test.cjs'
       - 'scripts/ci-pr-native-merge-policy.cjs'
       - 'tests/ci-pr-native-merge-policy.test.cjs'
       - 'tests/ci-pr-base-freshness.test.cjs'
       - 'tests/ci-pr-base-classifier-integration.test.cjs'
       - 'tests/ci-pr-merge-gates.test.cjs'
       - 'tests/ci-pr-ten-minute-watchdog.test.cjs'
+      - 'scripts/ci-pr-pm-agent-inbox.cjs'
+      - 'tests/ci-pr-pm-agent-inbox.test.cjs'
+      - 'scripts/ci-pr-commander-pr-completion.cjs'
+      - 'scripts/ci-pr-manual-resume.cjs'
+      - 'tests/ci-pr-manual-resume.test.cjs'
+      - 'tests/ci-pr-commander-pr-completion.test.cjs'
       - '.github/workflows/hh-pr-closed-run-cleanup.yml'
       - 'scripts/ci-pr-closed-run-cleanup.cjs'
       - 'tests/ci-pr-closed-run-cleanup.test.cjs'
+      - 'scripts/ci-pr-merged-queue-cleanup.cjs'
       - '.github/workflows/hh-pr-watchdog-contract-ci.yml'
       - '.github/workflows/hh-pr-ci-worker.yml'
       - '.github/workflows/hh-pr-repair-worker.yml'
       - '.github/workflows/hh-pr-cron-owner-repair.yml'
       - 'scripts/ci-pr-repair-worker.cjs'
+      - 'scripts/ci-pr-repair-owner-rate.cjs'
+      - 'scripts/ci-pr-repair-graphql-writer.cjs'
+      - 'tests/ci-pr-repair-graphql-writer.test.cjs'
+      - 'tests/ci-pr-repair-owner-rate.test.cjs'
       - 'scripts/ci-pr-runner-evidence.cjs'
       - 'tests/ci-pr-runner-evidence.test.cjs'
       - 'scripts/ci-pr-repair-test-scope.cjs'
       - 'scripts/ci-pr-repair-deterministic.cjs'
       - 'scripts/ci-pr-repair-free-agent.cjs'
+      - 'scripts/ci-pr-repair-openrouter-free.cjs'
+      - 'scripts/ci-pr-repair-budgeted-coder.cjs'
+      - 'tests/ci-pr-repair-budgeted-coder.test.cjs'
+      - 'tests/ci-pr-repair-openrouter-free.test.cjs'
       - 'scripts/ci-pr-repair-code-candidate.cjs'
       - 'tests/ci-pr-repair-free-agent.test.cjs'
       - 'tests/ci-pr-repair-worker.test.cjs'
+      - 'scripts/ci-pr-next-wave-proof.cjs'
+      - 'tests/ci-pr-next-wave-proof.test.cjs'
+      - 'scripts/ci-pr-repair-verified-finalizer.cjs'
+      - 'tests/ci-pr-repair-verified-finalizer.test.cjs'
       - 'tests/ci-pr-legacy-cloud.test.cjs'
       - 'tests/ci-pr-repair-source-proof.test.cjs'
       - 'tests/ci-pr-repair-test-scope.test.cjs'
@@ -109,6 +218,22 @@ on:
       - 'scripts/ci-pr-schedule-fallback.cjs'
       - 'tests/ci-pr-core-metadata-wake.test.cjs'
       - 'tests/ci-pr-ci-worker.test.cjs'
+      - 'scripts/ci-pr-red-ci-classifier.cjs'
+      - 'scripts/ci-pr-error-task.cjs'
+      - 'tests/ci-pr-error-task.test.cjs'
+      - 'scripts/ci-pr-error-rules.v1.json'
+      - 'tests/ci-pr-unified-error-classifier.test.cjs'
+      - 'tests/ci-pr-red-ci-classifier.test.cjs'
+
+      - 'tests/ci-pr-commander-ci-inbox.test.cjs'
+      - 'supabase/migrations/20261110182500_commander_ci_triage_disposition_backfill_v1.sql'
+      - 'tests/ci-pr-openrouter-quota-triage.test.cjs'
+      - 'supabase/migrations/20261110174500_commander_openrouter_rate_limit_triage.sql'
+      - 'tests/ci-pr-commander-assignment-receipts.test.cjs'
+      - 'supabase/migrations/20261110171500_commander_ci_executor_assignment_v1.sql'
+      - 'supabase/migrations/20261110124500_commander_ci_inbox_classifier_taxonomy_v2_20261110.sql'
+      - 'supabase/migrations/20261110125000_commander_ci_inbox_classification_receipt_v1_20261110.sql'
+      - 'supabase/migrations/20261110152000_commander_ci_autotask_reconcile_v2.sql'
   workflow_dispatch:
 permissions:
   contents: read
@@ -124,20 +249,102 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
+      # Fail-closed exact PR HEAD + file-status routing for policy-only changes.
+      - name: Identify exact PR-only watchdog policy change
+        id: control_scope
+        shell: bash
+        env:
+          HH_EVENT_KIND: ${{ github.event_name }}
+          HH_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          route=FULL
+          if [[ "$HH_EVENT_KIND" == pull_request && "$HH_PR_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] &&
+             [[ "$(git rev-parse HEAD^2 2>/dev/null || true)" == "$HH_PR_HEAD_SHA" ]]; then
+            changes="$(git diff --no-renames --name-status HEAD^1 HEAD)"
+            if [[ -n "$changes" ]]; then
+              route=CONTROL_ONLY
+              while IFS=$'\t' read -r status file; do
+                case "$status:$file" in
+                  M:.github/workflows/hh-pr-ten-minute-watchdog.yml|M:.github/workflows/hh-pr-watchdog-contract-ci.yml|M:tests/ci-pr-direct-handoff.test.cjs|M:tests/ci-pr-control-tower.test.cjs|M:tests/ci-pr-orchestration-triggers.test.cjs) ;;
+                  *) route=FULL ;;
+                esac
+              done <<< "$changes"
+            fi
+          fi
+          echo "route=$route" >> "$GITHUB_OUTPUT"
+          echo "Watchdog contract route: $route" >> "$GITHUB_STEP_SUMMARY"
+      - uses: denoland/setup-deno@v2
+        if: ${{ steps.control_scope.outputs.route != 'CONTROL_ONLY' }}
+        with:
+          deno-version: v2.x
+      - name: Resolve and syntax-compile Agent Commander Supabase Edge Function
+        if: ${{ steps.control_scope.outputs.route != 'CONTROL_ONLY' }}
+        run: |
+          cd supabase/functions/agent-commander-private-store-v1 && deno cache --no-lock index.ts
+          cd ../agent-commander-openrouter-worker && deno cache --no-lock index.ts
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
       - name: Install trusted test dependencies without lifecycle scripts
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Agent Director Tasks · PR→LIVE owner gateway and mobile UI
+        run: |
+          node --check ops/agents-director-standalone/pr-completion-mobile-model.js
+          node --check ops/agents-director-standalone/pr-completion-mobile.js
+          node --check ops/agents-director-standalone/api/commander-pr-completion.js
+          node --check ops/agents-director-standalone/commander-auth.js
+          node --check ops/agents-director-standalone/owner-google-signin.js
+          node --test ops/agents-director-standalone/tests/director.test.cjs ops/agents-director-standalone/tests/pr-completion.test.cjs ops/agents-director-standalone/tests/commander-shared-owner-session.test.js ops/agents-director-standalone/tests/commander-codex-owner-session.test.js
+      - name: Verify cloud OpenRouter worker leases, zero-cost, and typed SQL contracts
+        if: ${{ steps.control_scope.outputs.route != 'CONTROL_ONLY' }}
+        run: node --test tests/commander-openrouter-worker.test.mjs
       - name: Syntax-check trusted watchdog and tests
         run: |
+          node --check ops/pr-monitor/commander-learning-model.cjs
+          node --check ops/pr-monitor/api/commander-learning.js
+          node --check ops/pr-monitor/commander-learning.js
+          node --check ops/pr-monitor/api/commander-chats.js
+          node --check ops/pr-monitor/api/commander-drafts.js
+          node --check ops/pr-monitor/api/commander-session.js
+          node --check ops/pr-monitor/api/pm-agent-chat.js
+          node --check ops/pr-monitor/lib/commander-private-store.js
+          node --check ops/pr-monitor/commander-auth.js
+          node --check ops/pr-monitor/owner-google-signin.js
+          node --check ops/pr-monitor/tests/commander-private-store.test.mjs
+          node --check ops/pr-monitor/tests/commander-chats.test.mjs
+          node --check ops/pr-monitor/tests/commander-editor.test.mjs
+          node --check ops/pr-monitor/tests/google-owner-sso.test.mjs
+          node --check ops/pr-monitor/tests/pm-agent-chat.test.mjs
+          node --check ops/pr-monitor/pr-ai-repair-handoff.js
+          node --check ops/pr-monitor/tests/pr-ai-repair-handoff.test.mjs
+          node --check ops/pr-monitor/api/commander-codex.js
+          node --check ops/pr-monitor/commander-codex.js
           node --check scripts/ci-pr-priority.cjs
           node --check scripts/ci-pr-direction-watcher.cjs
           node --check tests/ci-pr-direction-watcher.test.cjs
           node --check tests/ci-pr-priority.test.cjs
           node --check scripts/ci-pr-ten-minute-watchdog.cjs
+          node --check scripts/ci-pr-quality-event.cjs
+          node --check scripts/ci-pr-pm-agent-inbox.cjs
+          node --check tests/ci-pr-pm-agent-inbox.test.cjs
+          node --check scripts/ci-pr-commander-pr-completion.cjs
+          node --check scripts/ci-pr-manual-resume.cjs
+          node --check tests/ci-pr-manual-resume.test.cjs
+          node --check tests/ci-pr-commander-pr-completion.test.cjs
           node --check scripts/ci-pr-event-handoff.cjs
+          node --check scripts/ci-pr-hermes-event-bridge.cjs
+          node --check scripts/ci-pr-commander-strategy-router.cjs
+          node --check scripts/ci-pr-commander-route-receipt.cjs
+          node --check scripts/ci-pr-readonly-route-intake.cjs
+          node --check tests/ci-pr-readonly-route-intake.test.cjs
+          node --check tests/ci-pr-commander-ci-route-receipt.test.cjs
+          node --check tests/ci-pr-direct-core-intake.test.cjs
+          node --check tests/ci-pr-commander-strategy-router.test.cjs
+          node --check tests/ci-pr-openrouter-quota-triage.test.cjs
+          node --check tests/ci-pr-commander-assignment-receipts.test.cjs
           node --check scripts/ci-pr-conflict-event-handoff.cjs
           node --check scripts/ci-pr-direction-event-label.cjs
           node --check tests/ci-pr-direction-event-label.test.cjs
@@ -165,25 +372,45 @@ jobs:
           node --check tests/ci-pr-slot-wakeup.test.cjs
           node --check tests/ci-pr-ten-minute-watchdog.test.cjs
           node --check scripts/ci-pr-closed-run-cleanup.cjs
+          node --check scripts/ci-pr-merged-queue-cleanup.cjs
+          node --check scripts/ci-vercel-deployment-prune.mjs
+          node --check tests/ci-vercel-deployment-prune.test.mjs
+          node --check tests/ci-vercel-hourly-cadence.test.mjs
           node --check tests/ci-pr-closed-run-cleanup.test.cjs
           node --check scripts/ci-pr-ci-worker.cjs
           node --check scripts/ci-pr-core-metadata-wake.cjs
           node --check scripts/ci-pr-schedule-fallback.cjs
           node --check tests/ci-pr-core-metadata-wake.test.cjs
           node --check scripts/ci-pr-repair-worker.cjs
+          node --check scripts/ci-pr-repair-owner-rate.cjs
+          node --check scripts/ci-pr-repair-graphql-writer.cjs
+          node --check tests/ci-pr-repair-graphql-writer.test.cjs
+          node --check tests/ci-pr-repair-owner-rate.test.cjs
           node --check scripts/ci-pr-runner-evidence.cjs
           node --check tests/ci-pr-runner-evidence.test.cjs
           node --check scripts/ci-pr-repair-test-scope.cjs
           node --check scripts/ci-pr-repair-deterministic.cjs
           node --check scripts/ci-pr-repair-free-agent.cjs
+          node --check scripts/ci-pr-repair-openrouter-free.cjs
+          node --check scripts/ci-pr-repair-budgeted-coder.cjs
+          node --check tests/ci-pr-repair-budgeted-coder.test.cjs
+          node --check tests/ci-pr-repair-openrouter-free.test.cjs
           node --check scripts/ci-pr-repair-code-candidate.cjs
           node --check tests/ci-pr-repair-free-agent.test.cjs
           node --check tests/ci-pr-repair-deterministic.test.cjs
           node --check scripts/ci-pr-live-verifier.cjs
+          node --check scripts/ci-pr-live-acceptance.cjs
+          node --check tests/ci-pr-live-acceptance.test.cjs
+          node --check scripts/ci-pr-autonomous-repair-budget.cjs
+          node --check tests/ci-pr-autonomous-repair-budget.test.cjs
           node --check scripts/ci-pr-base-freshness.cjs
           node --check scripts/ci-pr-base-advanced-recovery.cjs
           node --check tests/ci-pr-base-advanced-recovery.test.cjs
           node --check scripts/ci-pr-native-merge-policy.cjs
+          node --check scripts/ci-pr-core-tested-base-logs.cjs
+          node --check scripts/ci-pr-sensitive-base-ci-wake.cjs
+          node --check tests/ci-pr-core-tested-base-logs.test.cjs
+          node --check tests/ci-pr-sensitive-base-ci-wake.test.cjs
           node --check tests/ci-pr-native-merge-policy.test.cjs
           node --check tests/ci-pr-merge-gates.test.cjs
           node --check scripts/ci-pr-release-outcomes.cjs
@@ -192,16 +419,30 @@ jobs:
           node --check scripts/ci-pr-release-kpi.cjs
           node --check scripts/ci-pr-phase-times.cjs
           node --check scripts/ci-pr-timeline-audit.cjs
+          node --check scripts/ci-pr-core-journey-archive.cjs
+          node --check scripts/ci-pr-jobless-startup.cjs
+          node --check tests/ci-pr-core-journey-archive.test.cjs
           node --check ops/pr-monitor/ci-pr-timeline-audit.cjs
           node --check ops/pr-monitor/api/pr-attribution.js
+          node --check ops/pr-monitor/pr-error-funnel.js
+          node --check ops/pr-monitor/tests/pr-error-funnel.test.cjs
           node --check ops/pr-monitor/api/pr-merge-ci-head-trends.js
           node --check ops/pr-monitor/pr-velocity-three-lines.js
           node --check tests/pr-monitor-velocity-three-lines.test.cjs
+          node --check ops/pr-monitor/api/pr-three-kpis.js
+          node --check ops/pr-monitor/pr-three-kpi-ui.js
+          node --check ops/pr-monitor/pr-wave-effectiveness-model.cjs
+          node --check ops/pr-monitor/pr-two-screen-boot.js
+          node --check ops/pr-monitor/pr-recommendations.js
+          node --check ops/pr-monitor/tests/pr-recommendations.test.cjs
+          node --check tests/pr-monitor-wave-effectiveness.test.cjs
+          node --check tests/pr-monitor-three-kpi-boot.test.cjs
           node --check ops/pr-monitor/pr-attribution-ui.js
           node --check ops/pr-monitor/pr-cohort-wall-clock.js
           node --check ops/pr-monitor/pr-journey-health.js
           node --check ops/pr-monitor/pr-two-screen.js
           node --check ops/pr-monitor/api/ci-journey-summary.js
+          node --check tests/pr-monitor-ci-wave-comparison.test.cjs
           node --check ops/pr-monitor/ci-journey-dashboard.js
           node --check tests/pr-cohort-wall-clock.test.cjs
           node --check tests/pr-monitor-reconciliation-v2.test.cjs
@@ -210,23 +451,68 @@ jobs:
           node --check ops/pr-monitor/pr-checkpoint-evidence.cjs
           node --check tests/pr-checkpoint-evidence.test.cjs
           for f in scripts/ci-pr-kpi*.cjs tests/ci-pr-kpi*.test.cjs; do node --check "$f"; done
+          node --check scripts/ci-pr-red-ci-classifier.cjs
+          node --check tests/ci-pr-red-ci-classifier.test.cjs
+          node --check scripts/ci-pr-error-task.cjs
+          node --check tests/ci-pr-error-task.test.cjs
+          node --check tests/ci-pr-unified-error-classifier.test.cjs
+          node --check scripts/ci-pr-task-outcome.cjs
           node --check tests/ci-pr-ci-worker.test.cjs
           node --check tests/ci-pr-repair-worker.test.cjs
+          node --check scripts/ci-pr-next-wave-proof.cjs
+          node --check tests/ci-pr-next-wave-proof.test.cjs
+          node --check scripts/ci-pr-repair-verified-finalizer.cjs
+          node --check tests/ci-pr-repair-verified-finalizer.test.cjs
           node --check scripts/ci-pr-manus-handoff.cjs
           node --check tests/ci-pr-manus-handoff.test.cjs
           node --check tests/ci-pr-legacy-cloud.test.cjs
           node --check tests/ci-pr-repair-source-proof.test.cjs
+      - name: Validate bounded historical GitHub CI queue evidence
+        run: |
+          node --check ops/pr-monitor/ci-verified-model.cjs
+          node --check ops/pr-monitor/api/ci-verified-load.js
+          node --test ops/pr-monitor/tests/ci-verified-model.test.cjs ops/pr-monitor/tests/ci-verified-oldest-page.test.cjs
       - name: Watchdog decision contracts
-        run: node --test tests/ci-pr-direction-watcher.test.cjs tests/ci-pr-slot-wakeup.test.cjs tests/ci-pr-priority.test.cjs tests/ci-pr-ten-minute-watchdog.test.cjs tests/ci-pr-merge-gates.test.cjs tests/ci-pr-native-merge-policy.test.cjs tests/ci-pr-base-freshness.test.cjs tests/ci-pr-base-advanced-recovery.test.cjs tests/ci-pr-ci-worker.test.cjs tests/ci-pr-core-metadata-wake.test.cjs tests/ci-pr-repair-worker.test.cjs tests/ci-pr-legacy-cloud.test.cjs tests/ci-pr-repair-source-proof.test.cjs tests/ci-pr-runner-evidence.test.cjs tests/ci-pr-repair-test-scope.test.cjs tests/ci-pr-repair-deterministic.test.cjs tests/ci-pr-repair-free-agent.test.cjs tests/ci-pr-orchestration-triggers.test.cjs tests/ci-pr-control-tower-wakeup.test.cjs tests/ci-pr-control-tower.test.cjs tests/ci-pr-ci-wake-reconcile.test.cjs tests/ci-pr-selective-core-rerun.test.cjs tests/ci-pr-direct-handoff.test.cjs tests/ci-pr-inprocess-snapshot.test.cjs tests/ci-pr-monitor-feed.test.cjs tests/ci-pr-ci-daytime-signals.test.cjs tests/ci-pr-blocker-progress.test.cjs tests/ci-pr-event-handoff.test.cjs tests/ci-pr-conflict-event-handoff.test.cjs tests/ci-pr-direction-event-label.test.cjs tests/ci-pr-event-snapshot-fastpath.test.cjs tests/ci-pr-live-verifier.test.cjs tests/ci-pr-served-release.test.cjs tests/ci-pr-release-outcomes.test.cjs tests/ci-pr-release-kpi.test.cjs tests/ci-pr-kpi*.test.cjs tests/ci-pr-closed-run-cleanup.test.cjs tests/ci-pr-manus-handoff.test.cjs
+        run: node --test tests/ci-pr-core-tested-base-logs.test.cjs tests/ci-pr-sensitive-base-ci-wake.test.cjs tests/ci-pr-base-freshness.test.cjs tests/ci-pr-direction-watcher.test.cjs tests/ci-pr-slot-wakeup.test.cjs tests/ci-pr-priority.test.cjs tests/ci-pr-ten-minute-watchdog.test.cjs tests/ci-pr-pm-agent-inbox.test.cjs tests/ci-pr-commander-pr-completion.test.cjs tests/ci-pr-manual-resume.test.cjs tests/ci-pr-merge-gates.test.cjs tests/ci-pr-native-merge-policy.test.cjs tests/ci-pr-base-advanced-recovery.test.cjs tests/ci-pr-ci-worker.test.cjs tests/ci-pr-core-metadata-wake.test.cjs tests/ci-pr-repair-worker.test.cjs tests/ci-pr-repair-owner-rate.test.cjs tests/ci-pr-repair-graphql-writer.test.cjs tests/ci-pr-next-wave-proof.test.cjs tests/ci-pr-repair-verified-finalizer.test.cjs tests/ci-pr-legacy-cloud.test.cjs tests/ci-pr-repair-source-proof.test.cjs tests/ci-pr-runner-evidence.test.cjs tests/ci-pr-repair-test-scope.test.cjs tests/ci-pr-repair-deterministic.test.cjs tests/ci-pr-repair-free-agent.test.cjs tests/ci-pr-repair-openrouter-free.test.cjs tests/ci-pr-repair-budgeted-coder.test.cjs tests/ci-pr-orchestration-triggers.test.cjs tests/ci-pr-control-tower-wakeup.test.cjs tests/ci-pr-control-tower.test.cjs tests/ci-pr-ci-wake-reconcile.test.cjs tests/ci-pr-selective-core-rerun.test.cjs tests/ci-pr-direct-handoff.test.cjs tests/ci-pr-inprocess-snapshot.test.cjs tests/ci-pr-monitor-feed.test.cjs tests/ci-pr-ci-daytime-signals.test.cjs tests/ci-pr-blocker-progress.test.cjs tests/ci-pr-event-handoff.test.cjs tests/ci-pr-conflict-event-handoff.test.cjs tests/ci-pr-direction-event-label.test.cjs tests/ci-pr-event-snapshot-fastpath.test.cjs tests/ci-pr-live-verifier.test.cjs tests/ci-pr-served-release.test.cjs tests/ci-pr-release-outcomes.test.cjs tests/ci-pr-release-kpi.test.cjs tests/ci-pr-kpi*.test.cjs tests/ci-pr-closed-run-cleanup.test.cjs tests/ci-pr-manus-handoff.test.cjs tests/ci-pr-unified-error-classifier.test.cjs tests/ci-pr-red-ci-classifier.test.cjs tests/ci-pr-error-task.test.cjs tests/ci-pr-live-acceptance.test.cjs tests/ci-pr-autonomous-repair-budget.test.cjs
+      - name: Vercel rollback and deployment identity contracts
+        if: ${{ steps.control_scope.outputs.route != 'CONTROL_ONLY' }}
+        run: node --test tests/ci-vercel-deployment-prune.test.mjs tests/ci-vercel-hourly-cadence.test.mjs
+      - name: Hermes CI event bridge and private inbox contracts
+        run: node --test tests/ci-pr-hermes-event-bridge.test.cjs tests/ci-pr-commander-ci-inbox.test.cjs tests/ci-pr-commander-strategy-router.test.cjs tests/ci-pr-commander-ci-route-receipt.test.cjs tests/ci-pr-direct-core-intake.test.cjs tests/ci-pr-readonly-route-intake.test.cjs tests/ci-pr-commander-assignment-receipts.test.cjs tests/ci-pr-openrouter-quota-triage.test.cjs
+      - name: Agent Commander learning security and evidence contracts
+        if: ${{ steps.control_scope.outputs.route != 'CONTROL_ONLY' }}
+        run: node --test ops/pr-monitor/tests/commander-learning.test.mjs ops/pr-monitor/tests/pr-ai-repair-handoff.test.mjs
+      - name: Agent Commander private Supabase storage and OAuth handoff contracts
+        if: ${{ steps.control_scope.outputs.route != 'CONTROL_ONLY' }}
+        run: node --test ops/pr-monitor/tests/commander-private-store.test.mjs ops/pr-monitor/tests/commander-chats.test.mjs ops/pr-monitor/tests/commander-editor.test.mjs ops/pr-monitor/tests/google-owner-sso.test.mjs ops/pr-monitor/tests/pm-agent-chat.test.mjs
+      - name: Commander Codex dispatch security and exact-head contracts
+        if: ${{ steps.control_scope.outputs.route != 'CONTROL_ONLY' }}
+        run: node --test ops/pr-monitor/tests/commander-codex.test.mjs
+      - name: Standalone monitor legacy fallback contract
+        if: ${{ steps.control_scope.outputs.route != 'CONTROL_ONLY' }}
+        run: node --test ops/pr-monitor/tests/vercel-fallback.test.cjs
+      - name: Strict Created-and-Merged PR cohort contracts (both independent monitors)
+        if: ${{ steps.control_scope.outputs.route != 'CONTROL_ONLY' }}
+        run: |
+          node --check ops/pr-monitor-isolated/monitor.js
+          node --check ops/pr-monitor-standalone/pr-two-screen.js
+          node --check ops/pr-monitor-standalone/pr-merge-velocity-ui.js
+          node --test ops/pr-monitor-isolated/test-contract.cjs ops/pr-monitor-standalone/tests/standalone.test.cjs
+      - name: PR error funnel proof and diagnostic assignment contracts
+        if: ${{ steps.control_scope.outputs.route != 'CONTROL_ONLY' }}
+        run: node --test ops/pr-monitor/tests/pr-error-funnel.test.cjs
       - name: PR attribution timeline evidence contracts
-        run: node --test tests/ci-pr-timeline-audit.test.cjs tests/pr-attribution-api.test.cjs tests/pr-checkpoint-evidence.test.cjs tests/pr-cohort-wall-clock.test.cjs tests/pr-monitor-reconciliation-v2.test.cjs tests/ci-pr-core-journey-summary.test.cjs tests/pr-monitor-two-screen.test.cjs tests/pr-monitor-velocity-three-lines.test.cjs
+        if: ${{ steps.control_scope.outputs.route != 'CONTROL_ONLY' }}
+        run: node --test ops/pr-monitor/tests/pr-repair-cycle-model.test.cjs tests/ci-pr-timeline-audit.test.cjs tests/pr-attribution-api.test.cjs tests/pr-checkpoint-evidence.test.cjs tests/pr-cohort-wall-clock.test.cjs tests/pr-monitor-reconciliation-v2.test.cjs tests/ci-pr-core-journey-summary.test.cjs tests/ci-pr-core-journey-archive.test.cjs tests/pr-monitor-two-screen.test.cjs tests/pr-monitor-velocity-three-lines.test.cjs tests/pr-monitor-wave-effectiveness.test.cjs tests/pr-monitor-three-kpi-boot.test.cjs tests/pr-monitor-three-kpis.test.cjs tests/pr-monitor-three-kpis-api.test.cjs tests/pr-monitor-ci-wave-comparison.test.cjs ops/pr-monitor/tests/pr-recommendations.test.cjs
       - name: Checkout protected production classifier for integration test
+        if: ${{ steps.control_scope.outputs.route != 'CONTROL_ONLY' }}
         uses: actions/checkout@v4
         with:
           ref: codex/public-book-library
           path: .hh-merge-policy-production
           persist-credentials: false
       - name: Verify pinned classifier integration without write credentials
+        if: ${{ steps.control_scope.outputs.route != 'CONTROL_ONLY' }}
         run: node --test tests/ci-pr-base-classifier-integration.test.cjs
       - name: Probe real KPI evidence without write credentials
         if: >-
