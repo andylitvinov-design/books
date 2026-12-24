@@ -805,3 +805,8 @@
 /* Transcript navigation only: the private rating form stays on the portrait. */
 .nativeChatScreen .nativeChatRatingAction{flex:0 0 auto;min-width:52px;min-height:44px;padding:0 9px;border:1px solid #5b997a;border-radius:12px;background:#1d4938;color:#edfbf1;font:700 13px/1 system-ui;white-space:nowrap}
 .nativeChatScreen .nativeChatRatingAction:focus-visible,.nativePortraitRating:focus-visible{outline:2px solid #a4e8bf;outline-offset:2px}
+/* Only shown when the same coach has multiple released tracks for this locale/category. */
+.practiceClipNav{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;color:inherit}
+.practiceClipNav button{display:grid;place-items:center;width:44px;height:44px;min-width:44px;border:1px solid currentColor;border-radius:50%;background:#173e2d;color:#f7efdb;font:600 24px/1 system-ui;cursor:pointer}
+.practiceClipNav button:disabled{opacity:.45;cursor:default}
+.practiceClipNav span{font:600 13px/1.2 system-ui;min-width:44px;text-align:center}

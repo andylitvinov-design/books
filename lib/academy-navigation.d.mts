@@ -5,7 +5,7 @@ export type AcademyChild = MysteryView | "tao-advice" | "free-reading" | "deep-a
 export type AcademySectionView = MysteryView | "free-reading" | "deep-analyses" | "egyptian" | "taoist" | "special" | "myvideo";
 export type AcademySelection = { group: AcademyGroup; child?: AcademyChild };
 export const academyGroups: readonly { id: AcademyGroup; label: string; children: readonly {id: AcademyChild; label: string}[] }[];
-export function academyHref(locale: PublicLocale, tab: AcademyChild | "myvideo" | "artifacts"): string;
+export function academyHref(locale: PublicLocale, tab: AcademyChild | "myvideo" | "artifacts", video?: string): string;
 export function resolveAcademySection(raw?: string | string[]): AcademySectionView | undefined;
 export function academySelection(program?: string, section?: string): AcademySelection;
 export const mysteryViews: readonly MysteryView[];

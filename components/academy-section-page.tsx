@@ -20,7 +20,7 @@ export async function AcademySectionPage({locale,view,video}:{locale:PublicLocal
   const VideoContent=view==="myvideo"?(await import("./academy-mytube-content")).AcademyMyTubeContent:null;
   return <main className={styles.page} lang={locale} data-reiki-practitioner-landing data-academy-section={view}>
     <div className={styles.reikiShell}>
-      <MyReikiHeader locale={locale} program="free" academyView={view}/>
+      <MyReikiHeader locale={locale} program="free" academyView={view} academyVideo={view==="myvideo"?video:undefined}/>
       <AcademyNavigation locale={locale} selection={academySelection("free",view)}/>
     </div>
     <div className={[styles.wrap,styles.courseDeck,view==="myvideo"&&panelStyles.videoDeck].filter(Boolean).join(" ")}>

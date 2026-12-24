@@ -43,12 +43,34 @@ export default function PublicEnquiryOperatorReply({request,accountId,locale='en
  },[identity])
  const valid=UUID.test(String(request?.id||''))&&UUID.test(String(accountId||''))
  const hasDraft=typeof draft==='string'&&Boolean(draft.trim())
+ // A one-off contact lookup stays only in this transient operator view.
+ // Clear it when the draft is abandoned, the tab is hidden or the reveal
+ // expires. A later use must pass the same audited server gate again.
+ useEffect(()=>{
+  if(view.phase!=='busy'&&view.phase!=='ready')return
+  const clear=()=>{
+   active.current?.abort();active.current=null
+   setState({key:identity,phase:'idle',contact:null})
+  }
+  if(!hasDraft||document.visibilityState==='hidden'){clear();return}
+  const onVisibility=()=>{if(document.visibilityState==='hidden')clear()}
+  document.addEventListener('visibilitychange',onVisibility)
+  const timer=view.phase==='ready'?window.setTimeout(clear,300000):null
+  return ()=>{
+   document.removeEventListener('visibilitychange',onVisibility)
+   if(timer!==null)window.clearTimeout(timer)
+  }
+ },[identity,hasDraft,view.phase])
  async function reveal(){
-  if(!valid||!hasDraft||view.phase==='busy')return
-  active.current?.abort()
+  if(!valid||!hasDraft||view.phase==='busy'||active.current)return
   const controller=new AbortController()
   active.current=controller
   setState({key:identity,phase:'busy',contact:null})
+  const timer=window.setTimeout(()=>{
+   if(active.current!==controller||controller.signal.aborted)return
+   controller.abort();active.current=null
+   setState({key:identity,phase:'error',contact:null})
+  },15000)
   try{
    const response=await fetch('/api/app/messages/public-enquiries/'+encodeURIComponent(request.id)+'/reply-contact',{
     method:'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal,
@@ -57,11 +79,12 @@ export default function PublicEnquiryOperatorReply({request,accountId,locale='en
    if(!response.ok)throw Error('CONTACT_UNAVAILABLE')
    const data=await response.json()
    if(!validContact(data?.contact))throw Error('CONTACT_UNAVAILABLE')
-   if(!controller.signal.aborted)setState({key:identity,phase:'ready',
+   if(!controller.signal.aborted&&active.current===controller)setState({key:identity,phase:'ready',
     contact:{email:data.contact.email,phone:data.contact.phone}})
   }catch{
-   if(!controller.signal.aborted)setState({key:identity,phase:'error',contact:null})
+   if(!controller.signal.aborted&&active.current===controller)setState({key:identity,phase:'error',contact:null})
   }finally{
+   window.clearTimeout(timer)
    if(active.current===controller)active.current=null
   }
  }
