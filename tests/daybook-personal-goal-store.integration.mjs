@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import pg from 'pg'
+import {goalSnapshot} from '../lib/app/daybook-goal-snapshot.mjs'
+import {seal,operationHash} from '../lib/app/crypto.js'
 import {createPersonalGoalRepository} from '../lib/app/daybook-personal-goals.js'
 import {closeDatabase,transaction} from '../lib/app/database.js'
 import {assertCoachingGoalNotErased} from '../lib/app/coaching-goal-erasure.js'
@@ -147,11 +149,18 @@ test('stage-zero goal and complete 4+8 origin persist atomically, replay once an
 
 test('goal map is owner-only, survives old-client edits, retries and encrypted goal erasure',async()=>{
  const map={version:1,entries:{conflict:{text:'Synthetic private conflict',kind:'working-hypothesis',source:'client',recordedAt:'2026-12-24T18:00:00.000Z'},resource:{text:'Synthetic resource',kind:'client-confirmed',source:'client',recordedAt:'2026-12-24T18:00:00.000Z'}}}
- const input=draft({goalMap:map}),created=await repo.save(a,input)
- assert.deepEqual(created.goal.goalMap,map)
+ const forbidden=draft({goalMap:map})
+ await assert.rejects(repo.save(a,forbidden),{code:'GOAL_MAP_ROLLOUT_PENDING'})
+ assert.equal((await admin.query('select 1 from app_private.coaching_goals where id=$1',[forbidden.id])).rowCount,0)
+ const input=draft(),created=await repo.save(a,input)
+ assert.equal(Object.hasOwn(created.goal,'goalMap'),false)
+ // Emulate a snapshot written by a future compatible release, only in this disposable DB.
+ const future=goalSnapshot({...input,goalMap:map},{revision:1,requestFingerprint:operationHash(input,config),confirmedAt:'2026-12-24T18:00:00.000Z'})
+ await admin.query('update app_private.coaching_life_plan_changes set snapshot_ciphertext=$2 where id=$1',[input.operationId,seal(future,{accountId:a.id,recordId:input.operationId,field:'coaching.life_plan_change'},config)])
  assert.deepEqual((await repo.read(a,input.id)).goal.goalMap,map)
  await assert.rejects(repo.read(b,input.id),{code:'NOT_FOUND'})
- const old={...input,revision:1,operationId:randomUUID(),title:'Old client revision'};delete old.goalMap
+ await assert.rejects(repo.save(a,{...input,revision:1,operationId:randomUUID(),goalMap:{version:1,entries:{}}}),{code:'GOAL_MAP_ROLLOUT_PENDING'})
+ const old={...input,revision:1,operationId:randomUUID(),title:'Old client revision'}
  const edited=await repo.save(a,old)
  assert.deepEqual(edited.goal.goalMap,map);assert.equal((await repo.save(a,old)).replayed,true)
  const rows=(await admin.query("select snapshot_ciphertext from app_private.coaching_life_plan_changes where account_id=$1 and entity_kind='goal' and entity_id=$2",[a.id,input.id])).rows

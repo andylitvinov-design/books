@@ -4,7 +4,7 @@ import {appFetch} from '@/lib/app/client-fetch'
 import {goalStatusOptions} from '@/lib/app/daybook-goal-client.mjs'
 import {createGoalEditorSession} from '@/lib/app/daybook-goal-editor-session.mjs'
 import {PERSONAL_GOAL_AREAS,PERSONAL_GOAL_AXES} from '@/lib/app/daybook-personal-goal-contract.mjs'
-import {GOAL_MAP_FIELDS,GOAL_MAP_LABELS,editGoalMapEntry} from '@/lib/app/daybook-goal-map.mjs'
+import {GOAL_MAP_FIELDS,GOAL_MAP_LABELS,GOAL_MAP_WRITES_ENABLED,editGoalMapEntry} from '@/lib/app/daybook-goal-map.mjs'
 import {COACH_PROFILE_AXES} from '@/lib/coaching/coach-profile-intake.mjs'
 import css from './daybook-goal-editor.module.css'
 import DaybookVectorSummary from './daybook-vector-summary'
@@ -52,16 +52,16 @@ export default function DaybookGoalEditor({accountId,locale='en',initialGoal=nul
  return <form className={css.editor} onSubmit={save}><h2>{c.heading}</h2>{state.legacy&&<p>{c.legacy}</p>}
   {draft.vectorSelection&&<DaybookVectorSummary value={draft.vectorSelection} locale={lang}/>}
   {[['title','title',1000],['why','why',4000],['obstacles','obstacles',4000],['desiredOutcome','outcome',4000],['firstStep','step',2000],['fallbackStep','fallback',2000]].map(([key,label,max])=><label key={key}>{c[label]}<textarea rows={key==='title'?2:3} required={key==='title'} maxLength={max} value={draft[key]} disabled={locked} onChange={e=>change(key,e.target.value)}/></label>)}
-  <details className={css.goalMap}><summary>{MAP_COPY[lang].title} · {Object.keys(draft.goalMap?.entries||{}).length}/6</summary>
+  {(GOAL_MAP_WRITES_ENABLED||draft.goalMap)&&<details className={css.goalMap}><summary>{MAP_COPY[lang].title} · {Object.keys(draft.goalMap?.entries||{}).length}/6</summary>
    <p>{MAP_COPY[lang].intro}</p>
    {GOAL_MAP_FIELDS.map(field=>{
     const row=draft.goalMap?.entries?.[field]
-    return <fieldset key={field} disabled={locked}><legend>{GOAL_MAP_LABELS[field][lang]}</legend>
+    return <fieldset key={field} disabled={locked||!GOAL_MAP_WRITES_ENABLED}><legend>{GOAL_MAP_LABELS[field][lang]}</legend>
      <label>{GOAL_MAP_LABELS[field][lang]}<textarea rows={2} maxLength={2000} value={row?.text||''} onChange={e=>change('goalMap',editGoalMapEntry(draft.goalMap,field,{text:e.target.value}))}/></label>
      {row&&<label>{MAP_COPY[lang].state}<select value={row.kind} onChange={e=>change('goalMap',editGoalMapEntry(draft.goalMap,field,{kind:e.target.value}))}><option value="working-hypothesis">{MAP_COPY[lang].hypothesis}</option><option value="client-confirmed">{MAP_COPY[lang].confirmed}</option></select></label>}
     </fieldset>
    })}
-  </details>
+  </details>}
   <label>{c.area}<select value={draft.areaKey} disabled={locked} onChange={e=>change('areaKey',e.target.value)}>{PERSONAL_GOAL_AREAS.map((key,i)=><option key={key} value={key}>{AREA_LABELS[lang][i]}</option>)}</select></label>
   <fieldset disabled={locked}><legend>{c.axes}</legend>{PERSONAL_GOAL_AXES.map(axis=><label key={axis}><input type="checkbox" checked={draft.axes.includes(axis)} onChange={e=>change('axes',e.target.checked?[...draft.axes,axis]:draft.axes.filter(key=>key!==axis))}/>{COACH_PROFILE_AXES.find(item=>item.id===axis)?.name[lang]||axis}</label>)}</fieldset>
   <label>{c.deadline}<input type="date" value={draft.targetDate||''} disabled={locked} onChange={e=>change('targetDate',e.target.value||null)}/></label>
