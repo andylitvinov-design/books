@@ -10,7 +10,7 @@ import {
 import {submitCoachStudioDraft, submitCoachStudioPhoto} from '../actions'
 import styles from '../studio.module.css'
 import ReleasePanel from './release-panel'
-import {submitStudioForm} from '@/lib/coaching/studio-submit-lock.mjs'
+import {submitStudioForm, studioMutationReceipt} from '@/lib/coaching/studio-submit-lock.mjs'
 
 const titles = {
   name: 'Имя', role: 'Роль', description: 'Описание', approach: 'Подход', suitable: 'Кому подходит',
@@ -91,6 +91,7 @@ export default function Editor({initial, voices = {}, releases = [], cardsApprov
       } catch {
         return {status: form.get('intent') === 'check' ? 'check_unconfirmed' : 'save_unconfirmed'}
       }
+      if (!result?.status || result.status === 'saved' && !studioMutationReceipt(result, form, 'draft')) return {status: form.get('intent') === 'check' ? 'check_unconfirmed' : 'save_unconfirmed'}
       if (result.status === 'saved') {
         setLastSaved(result.draft)
         if (initial.revision === 0) window.history.replaceState(null, '', '/admin/my-coach/coaches/' + result.draft.id)
@@ -103,8 +104,8 @@ export default function Editor({initial, voices = {}, releases = [], cardsApprov
   const [photoState, upload, uploading] = useActionState(async (previous, form) => {
     try {
       const result = await submitCoachStudioPhoto(previous, form)
-      if (result?.status === 'photo_saved' && result.draft) setLastSaved(result.draft)
-      if (!result?.status || result.status === 'photo_saved' && !result.draft) return {status:'photo_unconfirmed'}
+      if (!result?.status || result.status === 'photo_saved' && !studioMutationReceipt(result, form, 'photo')) return {status:'photo_unconfirmed'}
+      if (result.status === 'photo_saved') setLastSaved(result.draft)
       return result
     } catch {
       // A transport error may follow a committed upload. Do not retry or
