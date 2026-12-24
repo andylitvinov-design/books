@@ -107,7 +107,7 @@ test('upward portrait swipe opens exactly once and ignores rating controls, canc
  const start=frame.indexOf(' function startSwipe'),end=frame.indexOf(' return <div className={styles.nativePracticePortrait}');
  assert.ok(start>=0&&end>start);
  assert.match(frame,/onTouchCancel=\{\(\)=>\{touch\.current=null\}\}/);
- const create=new Function('touch','swipeEnabled','openNativeChat','coachTranscriptSwipe',frame.slice(start,end)+';return {startSwipe,endSwipe}');
+ const create=new Function('touch','swipeEnabled','onTranscriptSwipe','coachTranscriptSwipe',frame.slice(start,end)+';return {startSwipe,endSwipe}');
  const pt=(identifier,clientX,clientY)=>({identifier,clientX,clientY});
  for(const [name,{start=[pt(1,45,245)],end=[pt(1,45,140)],rest=[],blocked=false,enabled=true,cancel=false,expected=0}] of [
   ['up',{expected:1}],['down',{end:[pt(1,45,340)]}],['short',{end:[pt(1,45,195)]}],
@@ -122,3 +122,18 @@ test('upward portrait swipe opens exactly once and ignores rating controls, canc
   assert.equal(opened,expected,name);
  }
 });
+
+test('standard sessions swipe to the existing transcript without focusing the composer',()=>{
+ const dialogue=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ assert.match(dialogue,/openNativeChat=\{openModuleChat\} swipeTranscript=\{canSwipeModuleTranscript\} onTranscriptSwipe=\{openModuleTranscript\}/)
+ const start=dialogue.indexOf('  const openModuleTranscript=()=>{')
+ const end=dialogue.indexOf('  const openModuleChat=()=>{',start)
+ assert.ok(start>=0&&end>start)
+ for(const allowed of [true,false]){
+  const calls=[]
+  const run=new Function('canSwipeModuleTranscript','sessionRootRef',dialogue.slice(start,end)+';return openModuleTranscript')(
+    allowed,{current:{querySelector(selector){assert.equal(selector,'[data-coach-live-transcript]');return {scrollIntoView:options=>calls.push(options)}}}})
+  run()
+  assert.deepEqual(calls,allowed?[{block:'start'}]:[])
+ }
+})

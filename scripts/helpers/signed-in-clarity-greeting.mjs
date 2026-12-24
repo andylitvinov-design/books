@@ -158,7 +158,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   const voiceNotice=quick.locator('[data-coach-quick-voice-notice]')
   await expect(voiceNotice).toBeVisible()
   await expect(voiceNotice).toHaveAttribute('id','hh-quick-native-voice')
-  await expect(voiceNotice).toContainText('Choosing live voice consents to sending audio to Google Gemini Free')
+  await expect(voiceNotice).toHaveText('For adults. You send microphone audio to Google Gemini Free (may train models). No personal data. Draft saved in your account.')
   await expect(quickRelax).toHaveAttribute('aria-describedby','hh-quick-native-voice')
   await expect(quick.locator('[data-coach-quick-voice-consent]')).toHaveCount(0)
   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)

@@ -79,6 +79,10 @@ test('same shared relay binds the published session, forwards PCM/captions and d
  socket.emit('message',JSON.stringify({setupComplete:{}}));await relay.settled()
  assert.equal(output[0]?.type,'hh_anti_stress_native_ready')
  assert.equal(sent.length,2)
+ socket.emit('message',JSON.stringify({serverContent:{inputTranscription:{text:'A fictional question',finished:false}}}))
+ assert.equal(output.at(-1)?.packet.serverContent.inputTranscription.finished,false)
+ socket.emit('message',JSON.stringify({serverContent:{inputTranscription:{finished:true}}}))
+ assert.deepEqual(output.at(-1)?.packet,{serverContent:{inputTranscription:{finished:true}}})
  const captions={inputTranscription:{text:'A fictional question',finished:true},outputTranscription:{text:'Choose a card'},modelTurn:{parts:[{inlineData:{data:'AAAA',mimeType:'audio/pcm;rate=24000'}}]},turnComplete:true}
  socket.emit('message',JSON.stringify({serverContent:captions}))
  assert.equal(output.at(-1)?.type,'hh_standard_module_provider')
@@ -130,8 +134,107 @@ test('standard server distinguishes the provider lease deadline from an upstream
   socket.emit('message',JSON.stringify({setupComplete:{}}));await relay.settled()
   if(mode==='deadline'){time+=timer.ms;timer.fn()}else socket.emit('close',1006)
   await new Promise(resolve=>setImmediate(resolve))
+  if(mode==='provider-drop')assert.deepEqual(output.at(-2),{type:'hh_anti_stress_native_error',reason:'provider_disconnected'})
   assert.equal(receipts.length,1)
   assert.equal(receipts[0]?.elapsedMs,mode==='deadline'?600000:undefined)
   assert.deepEqual(output.at(-1),{type:'hh_anti_stress_native_end',verified:mode==='deadline',...(mode==='deadline'?{reason:'time_limit'}:{})})
  }
+})
+
+test('standard relay returns a fixed admission failure before opening Gemini and does not echo internal error details',async()=>{
+ const client=new EventEmitter(),output=[]
+ client.readyState=1;client.bufferedAmount=0;client.send=value=>output.push(JSON.parse(value))
+ client.close=()=>{client.readyState=3;client.emit('close')}
+ const forbidden=()=>assert.fail('Denied entry cannot allocate time, record usage or open Gemini')
+ const relay=attachAntiStressNative(client,{owner:actor.id,program:'standard',
+  readStandard:async()=>{throw Error('internal recovery detail')},
+  verifyProject:forbidden,attempt:forbidden,delivered:forbidden,
+  reserve:forbidden,settle:forbidden,openProvider:forbidden,uuid:forbidden,
+  deadlineAt:1612000,now:()=>1000000,schedule:()=>1,cancel:()=>{}})
+ client.emit('message',JSON.stringify(entry('carmen','en','module_tarot_session_v1')))
+ await relay.settled()
+ assert.deepEqual(output,[{type:'hh_anti_stress_native_error',reason:'session_not_admitted'}])
+ assert.equal(client.readyState,3)
+})
+
+test('standard speech relay retains an empty upstream finalization marker for its own buffered ASR',async()=>{
+ const {readGeminiLiveServerMessage}=await import('../lib/coaching/gemini-live-transport.mjs')
+ const {createAntiStressObservedTranscript}=await import('../lib/coaching/anti-stress-observed-transcript.mjs')
+ for(const [locale,text] of [['ru','Ну давай'],['en','Yes please']]){
+  const observed=createAntiStressObservedTranscript()
+  const upstream=[{inputTranscription:{text,finished:false}},{inputTranscription:{finished:true,unexpected:'never forward'}},{turnComplete:true}]
+  let at=0,rows=[]
+  for(const content of upstream){
+   const event=readGeminiLiveServerMessage(JSON.stringify({serverContent:content}),locale)
+   const packet=standardModuleProviderPacket(event,content)
+   assert.ok(packet,'missing event '+JSON.stringify(content))
+   assert.ok(!JSON.stringify(packet).includes('unexpected'))
+   const frame=readGeminiLiveServerMessage(JSON.stringify(packet),locale)
+   if(at===1)assert.equal(frame.inputFinished,true)
+   rows=observed.observe(packet.serverContent,++at)
+  }
+  assert.deepEqual(rows,[{role:'client',text,atMs:3}])
+ }
+})
+test('standard relay preserves marker-only unfinished state and does not expose rejected input text',()=>{
+ const packet=standardModuleProviderPacket({audio:[]},{inputTranscription:{finished:false}})
+ assert.deepEqual(packet,{serverContent:{inputTranscription:{finished:false}}})
+ const reject=standardModuleProviderPacket({audio:[],inputRejected:true,turnComplete:true},{inputTranscription:{text:'invalid caption',finished:true},interimInputTranscription:{text:'invalid hypothesis'},outputTranscription:{text:'Please try again'}})
+ assert.deepEqual(reject,{serverContent:{outputTranscription:{text:'Please try again'},inputRejected:true,turnComplete:true}})
+ // A separate interim hypothesis remains only a preview, not a final answer.
+ assert.equal(standardModuleProviderPacket({audio:[]},{interimInputTranscription:{finished:true}}),null)
+ assert.equal(standardModuleProviderPacket({audio:[]},{inputTranscription:{finished:true,text:{injected:true}}}),null)
+})
+
+test('integrated browser and server relay retain two real-format synthetic mic turns for each registered standard topic and admitted new coach',async()=>{
+ const {connectSmartStartRelay}=await import('../lib/coaching/smart-start-browser-relay.mjs')
+ const {readGeminiLiveServerMessage,geminiLivePcmMessage}=await import('../lib/coaching/gemini-live-transport.mjs')
+ const {createAntiStressObservedTranscript}=await import('../lib/coaching/anti-stress-observed-transcript.mjs')
+ let exercised=0
+ for(const {id:selected} of STANDARD_SCENARIO_TOPICS)for(const persona of ['mira','carmen','cleopatra','dion','diana'])for(const locale of ['ru','en']){
+  const voice=lockedCoachSessionVoice(persona,locale)
+  if(!voice||!coachModuleVoiceLocaleAllowed(persona,locale,voice)){assert.equal(persona,'diana');continue}
+  const template=authoredStandardScenarioTemplates().find(row=>row.template.sessionId===selected).template
+  const row={...entry(persona,locale,selected),templateVersion:template.templateVersion}
+  const state={browser:null},sent=[],receipts=[],outcomes=[],observed=createAntiStressObservedTranscript(),captured=[]
+  const client=new EventEmitter(),socket=new EventEmitter()
+  let now=1000000,ready=0
+  client.readyState=1;client.bufferedAmount=0;client.send=packet=>state.browser.onmessage({data:packet})
+  client.close=()=>{client.readyState=3;client.emit('close')}
+  socket.close=code=>socket.emit('close',code)
+  class Browser {
+   constructor(){state.browser=this;this.readyState=1;this.bufferedAmount=0}
+   send(frame){client.emit('message',frame)}
+   close(){this.readyState=3}
+  }
+  const server=attachAntiStressNative(client,{owner:actor.id,program:'standard',
+   readStandard:frame=>({...readStandardModuleEntry(frame,{actor,key}),template,decidedFieldIds:[]}),
+   verifyProject:async()=>({model:ANTI_STRESS_NATIVE_MODEL,apiKey:'mock'}),attempt:async()=>{},delivered:async()=>{},
+   reserve:async req=>({startedAtMs:now,expiresAtMs:now+612000,admissionExpiresAtMs:now+30000,reservedSeconds:req.maxSeconds}),
+   settle:async(_,receipt)=>{receipts.push(receipt);return true},
+   openProvider:()=>({socket,send:packet=>sent.push(packet),close:()=>{}}),uuid:()=>assert.fail('unexpected fresh identity'),
+   deadlineAt:now+612000,now:()=>now,schedule:()=>1,cancel:()=>{}})
+  const browser=connectSmartStartRelay({mode:'standard',entry:row,Socket:Browser,location:{href:'https://test.local/'},onReady:()=>ready++,onClosing(){},onClosed:r=>outcomes.push(r),
+   onProvider:packet=>{const frame=readGeminiLiveServerMessage(packet,locale)
+    if(frame.audio.length)assert.equal(frame.audio.length,1)
+    captured.push(...observed.observe(JSON.parse(packet).serverContent,++now))
+   }})
+  state.browser.onopen();await server.settled();socket.emit('open')
+  socket.emit('message',JSON.stringify({setupComplete:{}}));await server.settled()
+  assert.equal(ready,1);assert.equal(sent[0].setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,voice)
+  for(const [i,data] of [[1,'AQACAA=='],[2,'AwAEAA==']]){
+   const mic=geminiLivePcmMessage(new Uint8Array([i,0,i+1,0]))
+   assert.equal(browser.sendAudio(mic),true);assert.deepEqual(sent.at(-1),mic)
+   const text=locale==='ru'?'Пример '+i:'Example '+i
+   const reply=locale==='ru'?'Ответ '+i:'Reply '+i
+   socket.emit('message',JSON.stringify({serverContent:{inputTranscription:{text,finished:false}}}))
+   socket.emit('message',JSON.stringify({serverContent:{inputTranscription:{finished:true}}}))
+   socket.emit('message',JSON.stringify({serverContent:{outputTranscription:{text:reply},modelTurn:{parts:[{inlineData:{data,mimeType:'audio/pcm;rate=24000'}}]},turnComplete:true}}))
+   assert.deepEqual(captured.slice(-2).map(t=>[t.role,t.text]),[['client',text],['coach',reply]])
+  }
+  assert.equal(browser.finish(),true);await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(receipts.length,1);assert.deepEqual(outcomes,[{terminalVerified:true,status:'closed',reason:null}])
+  exercised++
+ }
+ assert.ok(exercised>=STANDARD_SCENARIO_TOPICS.length*8)
 })
