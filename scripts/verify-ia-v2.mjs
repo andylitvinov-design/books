@@ -1,3 +1,4 @@
+import {verifyMyCoachHome} from './verify-my-coach-home-entry.mjs'
 // Write-capable acceptance harness: loopback + isolated CI Redis DB 15 ONLY.
 // There is deliberately no --live flag, production URL, seed route or real credential.
 import assert from 'node:assert/strict'
@@ -19,6 +20,8 @@ import { createAssessment, updateAssessment, transitionAssessment } from '../lib
 import { getSiteNavigation, getCompactNavigation } from '../lib/site-navigation-model.js'
 import { UNIFIED_DOCK_IDS, unifiedMobileDockHref } from '../lib/unified-mobile-dock.mjs'
 import { loopbackHeaders, loopbackLocation } from './ia-v2-loopback-proxy.mjs'
+import { verifySignedInClarityGreeting } from './helpers/signed-in-clarity-greeting.mjs'
+import {verifyExpressIndependentPractice} from './helpers/express-independent-practice.mjs'
 assert.equal(process.env.CI, 'true', 'Only isolated CI execution is supported')
 assert.equal(process.argv.length, 2, 'No runtime URL or live mode is accepted')
 // Only the trusted, exact-merge Messenger CI selector can request a private IA lane.
@@ -65,15 +68,35 @@ async function redis(command) {
   return JSON.parse(stdout)
 }
 async function startApp() {
-  app = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', '3203', '-H', '127.0.0.1'], { env: { ...process.env, ...environment }, stdio: ['ignore', 'pipe', 'pipe'] })
+  app = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', '3203', '-H', '127.0.0.1'], { env: { ...process.env, ...environment }, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
   app.stdout.on('data', chunk => { logs += chunk }); app.stderr.on('data', chunk => { logs += chunk })
   for (let i = 0; ; i++) {
-    try { if ((await fetch('http://127.0.0.1:3203/en/library')).ok) return } catch { /* starting */ }
+    try { if ((await fetch('http://127.0.0.1:3203/en/library', { signal: AbortSignal.timeout(3000) })).ok) return } catch { /* starting */ }
     assert.ok(i < 90 && app.exitCode === null, 'Local app failed to start')
     await pause(1000)
   }
 }
-async function stopApp() { if (app && app.exitCode === null) { const stopped = once(app, 'exit'); app.kill('SIGTERM'); await stopped } }
+async function stopApp() {
+  const child = app
+  if (!child || child.exitCode !== null || child.signalCode !== null) return
+  const signalGroup = signal => {
+    try { process.kill(-child.pid, signal) }
+    catch (error) { if (error.code !== 'ESRCH') throw error }
+  }
+  const waitForExit = async (signal, ms) => {
+    if (child.exitCode !== null || child.signalCode !== null) return
+    const stopped = once(child, 'exit', { signal: AbortSignal.timeout(ms) })
+    signalGroup(signal)
+    await stopped
+  }
+  try { await waitForExit('SIGTERM', 10000) }
+  catch (error) {
+    if (error.name !== 'AbortError') throw error
+    console.log('IA isolated Next restart: escalating overdue shutdown')
+    await waitForExit('SIGKILL', 5000)
+  }
+  assert.ok(child.exitCode !== null || child.signalCode !== null, 'Isolated Next process did not exit')
+}
 async function authenticateOwner(context) {
   const jar = new Map()
   const client = createServerClient(authOrigin, authKey, {
@@ -98,41 +121,13 @@ async function authenticateOwner(context) {
 
 async function go(page, path) {
   const response = await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 60000 })
-  await page.evaluate(() => document.fonts.ready)
+  await page.waitForFunction(() => document.fonts.status === 'loaded', undefined, { timeout: 15000 })
   return response
 }
 
-function expectedMobileNavigation(locale) { return getCompactNavigation(locale) }
-function visibleMobileLabel(locale, id) {
-  const names = {
-    en: {home:'Home',analysis:'Free Analysis',courses:'Courses',profile:'My Profile',alchemy:'Psychic Alchemy',pro:'Pro',temple:'Holistic Support'},
-    ru: {home:'Домой',analysis:'Разбор',courses:'Курсы',profile:'Профиль',alchemy:'Алхимия души',pro:'Pro',temple:'Поддержка'},
-    es: {home:'Inicio',analysis:'Análisis',courses:'Cursos',profile:'Mi perfil',alchemy:'Alquimia del Alma',pro:'Pro',temple:'Apoyo holístico'},
-  }
-  return names[locale][id]
-}
 
-async function assertPublicBottomNavigation(bottom, { locale, surface, label }) {
-  const expected = expectedMobileNavigation(locale)
-  const links = bottom.locator('[data-nav-item]')
-  assert.deepEqual(await links.evaluateAll(elements => elements.map(el => ({ id: el.getAttribute('data-nav-item'), href: el.getAttribute('href') }))), expected.map(({ id, href }) => ({ id, href })), label + ': exact seven bottom destinations')
-  await expect(links).toHaveCount(7)
-  const visible = await bottom.isVisible()
-  for (let index = 0; index < expected.length; index++) {
-    await expect(links.nth(index)).toHaveText(visibleMobileLabel(locale, expected[index].id))
-    if (visible) await expect(links.nth(index)).toHaveAccessibleName(expected[index].ariaLabel)
-  }
-  const active = ({home:'home',analysis:'analysis',courses:'courses',academy:'courses',pro:'pro',profile:'profile',alchemy:'alchemy',temple:'temple',
-    'temple-support':'temple','services/free-situation-review':'analysis',
-    'services/alchemy-of-soul':'alchemy','services/psychohomeopathy':'alchemy',
-    'client':'profile','client/tests':'profile','personality-profiles':'profile','temple-insights':'temple','holistic-support':'temple'})[surface]
-  await expect(bottom.locator('[aria-current="page"]')).toHaveCount(active ? 1 : 0)
-  if (active) await expect(bottom.locator('[data-nav-item="' + active + '"]')).toHaveAttribute('aria-current', 'page')
-  return expected
-}
-
-// The approved Home and free-review routes use a NEW single seven-item app dock,
-// not the editorial public footer. Assert the real rendered destination list,
+// Home, all public editorial pages and guest tests share one real seven-item app dock,
+// not the retired public footer. Assert the real rendered destination list,
 // visible tap geometry, keyboard order and absence of a second overlapping dock.
 async function assertUnifiedBottomNavigation(page,{locale,label,active=null,visible=true}){
   const dock=page.locator('[data-hh-unified-dock]')
@@ -143,10 +138,14 @@ async function assertUnifiedBottomNavigation(page,{locale,label,active=null,visi
   assert.equal(items.length,7,label+': seven approved destinations')
   assert.ok(items.every(item=>typeof item.href==='string'&&item.href.startsWith('/')))
   const links=dock.locator('[data-unified-dock-item]')
+  // Client hydration can replace the empty public shell after the enclosing
+  // dock appeared. Wait for the REAL seven links before comparing contents:
+  // evaluateAll() returns [] immediately and would otherwise misreport a
+  // hydration race as missing navigation. This still fails if links stay absent.
+  await expect(links).toHaveCount(7)
   assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(el=>({
     id:el.getAttribute('data-unified-dock-item'),href:el.getAttribute('href')}))),
     items,label+': exact global seven-dock destinations')
-  await expect(links).toHaveCount(7)
   await expect(dock.locator('[aria-current="page"]')).toHaveCount(active?1:0)
   if(active)await expect(dock.locator('[data-unified-dock-item="'+active+'"]')).toHaveAttribute('aria-current','page')
   if(visible){
@@ -280,12 +279,25 @@ async function verifyPublicHeaderMatrix(page, engine, locales = ['en', 'ru', 'es
   const publicHeaderWidths = engine === 'webkit' && process.env.GITHUB_EVENT_NAME === 'pull_request'
     ? prWebkitHeaderWidths : fullHeaderWidths
   for (const locale of locales) {
-    for (const [surface, path] of [['home', locale === 'es' ? '/es' : '/?lang=' + locale], ['energy', '/' + locale + '/explore/energy'], ['love', '/' + locale + '/explore/love'], ['business', '/' + locale + '/explore/business'], ['library', '/' + locale + '/library']]) {
+    for (const [surface, path] of [['home', locale === 'es' ? '/es' : '/?full=1&lang=' + locale], ['energy', '/' + locale + '/explore/energy'], ['love', '/' + locale + '/explore/love'], ['business', '/' + locale + '/explore/business'], ['library', '/' + locale + '/library']]) {
       for (const width of publicHeaderWidths) {
         const label = engine + '/' + locale + '/' + surface + '/' + width
         diagnostic.phase(label)
         await resizePublicViewport(page, { width, height: 900 })
         assert.equal((await go(page, path)).status(), 200, label)
+        // The home now owns the compact My Space chrome. Keep all eleven
+        // responsive widths, real interactions, accessibility and lower dock.
+        if(surface==='home'){
+          const catalog=await verifyMyCoachHome(page,locale)
+          const header=catalog.locator('header')
+          await expect(header.locator('select')).toBeVisible()
+          await expect(header.getByRole('button',{name:'iHelp',exact:true})).toBeVisible()
+          await header.screenshot({path:evidence+'/header-'+engine+'-'+locale+'-home-'+width+'.png'})
+          const bottom=await assertUnifiedBottomNavigation(page,{locale,label,active:'coach',visible:true})
+          if(width<760)await bottom.screenshot({path:evidence+'/bottom-'+engine+'-'+locale+'-home-'+width+'.png'})
+          pass('My Coach home alias: '+label)
+          continue
+        }
         const header = page.locator('header.house-header--services')
         await expect(header).toBeVisible()
         const expected = getSiteNavigation(locale)
@@ -352,37 +364,11 @@ async function verifyPublicHeaderMatrix(page, engine, locales = ['en', 'ru', 'es
         await expect(trigger).toBeFocused()
         await inViewport(trigger, label + '/language-after-escape')
         await header.screenshot({ path: evidence + '/header-' + engine + '-' + locale + '-' + surface + '-' + width + '.png' })
-        if(surface==='home'){
-          const bottom=await assertUnifiedBottomNavigation(page,{locale,label,visible:width<760})
-          if(width<760)await bottom.screenshot({path:evidence+'/bottom-'+engine+'-'+locale+'-'+surface+'-'+width+'.png'})
-        }else{
-          const bottom = page.locator('.mobile-bottom-navigation')
-          const expectedBottom = await assertPublicBottomNavigation(bottom, { locale, surface, label })
-          const bottomLinks = bottom.locator('[data-nav-item]')
-          assert.deepEqual(await bottomLinks.evaluateAll(elements => elements.map(el => ({ id: el.getAttribute('data-nav-item'), href: el.getAttribute('href') }))), expectedBottom.map(item => ({ id: item.id, href: item.href })), label + ': exact seven bottom destinations')
-          await expect(bottomLinks).toHaveCount(7)
-          await expect(bottom.locator('[aria-current="page"]')).toHaveCount(surface === 'home' ? 1 : 0)
-          if (surface === 'home') await expect(bottom.locator('[data-nav-item="home"]')).toHaveAttribute('aria-current', 'page')
-          if (width < 768) {
-            await inViewport(bottom, label + '/bottom-navigation')
-            await bottomLinks.first().focus()
-            let previousRight = 0
-            for (let index = 0; index < expectedBottom.length; index++) {
-              const link = bottomLinks.nth(index)
-              await inViewport(link, label + '/bottom-' + expectedBottom[index].id)
-              await expect(link).toHaveAccessibleName(expectedBottom[index].ariaLabel)
-              await expect(link).toBeFocused()
-              const box = await link.boundingBox()
-              assert.ok(box.x >= previousRight - 1, label + ': bottom navigation items must not overlap')
-              previousRight = box.x + box.width
-              if (index < expectedBottom.length - 1) await link.press('Tab')
-            }
-            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Bottom navigation overflow: ' + label)
-            await bottom.screenshot({ path: evidence + '/bottom-' + engine + '-' + locale + '-' + surface + '-' + width + '.png' })
-          } else {
-            await expect(bottom).toBeHidden()
-          }
-        }
+        // All editorial pages use the same dock as Home. Keep the complete
+        // locale-specific destination list, absence of the retired footer,
+        // 44px touch geometry, keyboard Tab order and desktop hide assertion.
+        const bottom=await assertUnifiedBottomNavigation(page,{locale,label,visible:width<760})
+        if(width<760)await bottom.screenshot({path:evidence+'/bottom-'+engine+'-'+locale+'-'+surface+'-'+width+'.png'})
         await verifySiteMenu(page, header, { locale, surface, label, expectedMenu, inViewport })
         pass('Public navigation: ' + label)
       }
@@ -410,23 +396,11 @@ async function verifyPublicDiscoveryNavigation(page, engine, locales = ['en', 'r
         assert.match(response.headers()['x-robots-tag'], /noindex/, label)
         assert.equal(response.headers()['referrer-policy'], 'no-referrer', label)
         await expect(page.locator('body')).toHaveAttribute('data-csp-class', 'private')
-        const bottom = page.locator('.mobile-bottom-navigation')
-        const expected = await assertPublicBottomNavigation(bottom, { locale, surface: 'profile', label })
-        if (width < 768) {
-          await expect(bottom).toBeVisible()
-          const links = bottom.locator('[data-nav-item]')
-          await links.first().focus()
-          let previousRight = 0
-          for (let index = 0; index < expected.length; index++) {
-            const link = links.nth(index)
-            await expect(link).toBeVisible()
-            await expect(link).toBeFocused()
-            const box = await link.boundingBox()
-            assert.ok(box && box.width >= 44 && box.height >= 44 && box.x >= previousRight - 1 && box.x + box.width <= width + 1 && box.y >= -1 && box.y + box.height <= 901, label + ': visible non-overlapping 44px mobile control')
-            previousRight = box.x + box.width
-            if (index < expected.length - 1) await link.press('Tab')
-          }
-        } else await expect(bottom).toBeHidden()
+        // Guest /client and /client/tests keep private CSP and the one global
+        // dock. Opening the public test catalogue is not a signed-in Profile.
+        const bottom=await assertUnifiedBottomNavigation(page,{locale,label,active:suffix==="client/tests"?"tests":null,visible:width<760})
+        await expect(bottom.locator('[data-unified-dock-item="profile"]')).toHaveAttribute(
+          'href','/'+locale+'/my-page')
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), label + ': discovery overflow')
       }
     }
@@ -452,7 +426,7 @@ async function verifyPublicDiscoveryNavigation(page, engine, locales = ['en', 'r
       await assertUnifiedBottomNavigation(page,{locale,label:engine+'/'+locale+'/alchemy/390',active:'services'})
     }
   await resizePublicViewport(page, originalViewport)
-  pass(engine + ': public client and client/tests discovery retain seven-slot navigation with My Profile active on free tests, keyboard order, responsive bounds and private headers in ' + locales.join('/'))
+  pass(engine + ': public client and client/tests discovery retain a single seven-slot dock and protected Profile link, keyboard order, responsive bounds and private headers in ' + locales.join('/'))
 }
 
 try {
@@ -548,47 +522,37 @@ try {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   if (!messengerOnly) {
-  assert.equal((await go(page, '/')).status(), 200)
+  // The private IA suite verifies the existing full React app. The CDN-first
+  // anonymous Home is covered by a separate Chromium/WebKit first-screen QA.
+  assert.equal((await go(page, '/?full=1')).status(), 200)
   assert.equal(await page.locator('html').getAttribute('lang'), 'en')
   for (const locale of ['en', 'ru', 'es']) {
     for (const width of [320, 360, 390, 430, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 })
       assert.equal((await go(page, `/${locale}/library`)).status(), 200)
       const expected = getSiteNavigation(locale)
-      for (const selector of ['.site-navigation', '.mobile-bottom-navigation']) {
-        const nav = page.locator(selector)
-        if (selector === '.site-navigation') {
-          await verifyDirectNavigation(nav, { locale, surface: 'library', expected, label: locale + '/library/' + width })
-          const current = nav.locator('.site-main-menu-panel a[aria-current="page"]')
-          await expect(current).toHaveCount(1)
-          await expect(current).toHaveAttribute('href', '/' + locale + '/library')
-        } else {
-          // Library remains in the expanded menu; it is not among the seven fixed tabs.
-          const expectedItems = await assertPublicBottomNavigation(nav, { locale, surface: 'library', label: locale + '/library/' + width })
-          assert.deepEqual(await nav.locator('[data-nav-item]').evaluateAll(elements => elements.map(el => ({ id: el.getAttribute('data-nav-item'), href: el.getAttribute('href') }))), expectedItems.map(x => ({ id: x.id, href: x.href })))
-          await expect(nav.locator('[data-nav-item]')).toHaveCount(7)
-          await expect(nav.locator('[aria-current="page"]')).toHaveCount(0)
-          // Both the old seven-item footer and the new app dock now open the
-          // same protected profile hub; the public profile builder stays in
-          // its Create sub-tab. Spanish private accounts use the EN fallback.
-          await expect(nav.locator('[data-nav-item="profile"]')).toHaveAttribute(
-            'href', '/' + (locale === 'es' ? 'en' : locale) + '/app/portrait')
-        }
-      }
+      const siteNav=page.locator('.site-navigation')
+      await verifyDirectNavigation(siteNav,{locale,surface:'library',expected,label:locale+'/library/'+width})
+      const current=siteNav.locator('.site-main-menu-panel a[aria-current="page"]')
+      await expect(current).toHaveCount(1)
+      await expect(current).toHaveAttribute('href','/'+locale+'/library')
+      const bottom=await assertUnifiedBottomNavigation(page,{
+        locale,label:locale+'/library/'+width,visible:width<760,
+      })
+      await expect(bottom.locator('[data-unified-dock-item="profile"]')).toHaveAttribute(
+        'href','/'+locale+'/my-page')
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `Overflow: ${locale}/${width}`)
-      const bottom = page.locator('.mobile-bottom-navigation')
-      if (await bottom.isVisible()) {
-        for (const link of await bottom.locator('[data-nav-item]').all()) {
-          const box = await link.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44)
-        }
-        const last = page.locator('.library-note'); await last.scrollIntoViewIfNeeded()
-        const box = await last.boundingBox(), bar = await bottom.boundingBox()
-        assert.ok(box.y + box.height <= bar.y + 2, 'Bottom navigation overlaps final content')
+      if(width<760){
+        const last=page.locator('.library-note')
+        await last.scrollIntoViewIfNeeded()
+        const box=await last.boundingBox(),bar=await bottom.boundingBox()
+        assert.ok(box&&bar&&box.y+box.height<=bar.y+2,
+          'Global seven-slot dock overlaps final Library content: '+locale+'/'+width)
       }
       await page.screenshot({ path: `${evidence}/library-${locale}-${width}.png`, fullPage: true })
     }
   }
-  pass('Desktop Cabinet entry and seven-slot mobile navigation with My Profile EN/RU/ES, active states, 320–1280px, tap targets and bottom spacing')
+  pass('Desktop Cabinet entry and global seven-slot mobile dock with Profile hrefs EN/RU/ES, 320–1280px, tap targets and bottom spacing')
   await verifyPublicHeaderMatrix(page, 'chromium')
   await verifyPublicDiscoveryNavigation(page, 'chromium')
   for (const path of ['/en/books', '/ru/books', '/es/books', '/en/homeopathy', '/ru/homeopathy', '/es/homeopathy', '/en/services', '/ru/services', '/es/services', '/en/about', '/ru/about', '/es/about']) assert.equal((await go(page, path)).status(), 200, path)
@@ -623,6 +587,14 @@ try {
   assert.ok([303,307,308].includes(legacy.status()), 'legacy admin cookie must remain unauthorized')
   await owner.clearCookies()
   await authenticateOwner(owner)
+  const courseDb=new pg.Client({connectionString:adminDb.toString()})
+  await courseDb.connect()
+  try{
+   await verifySignedInClarityGreeting(owner,origin,ownerId,courseDb)
+   console.log('PASS signed-in default Clarity: real owner catalog 200, registered Day 1 before voice')
+   await verifyExpressIndependentPractice(owner,origin,ownerId,courseDb)
+  }finally{await courseDb.end()}
+  pass('Seven Arts: all seven private exercise routes, mobile cards, optional timer, stop/restart, three independent practices and verified owner-journal saves; EN/ES route samples')
   const admin = await owner.newPage()
   // Isolated synthetic document: exercise the actual newly dedicated preview
   // route with the same owner permissions as the practitioner UI. Never use
@@ -780,7 +752,9 @@ try {
   await expect(pa.locator(`a[href="/ru/client/${links.a.selector}"]`)).toBeVisible()
   await pa.locator(`a[href="/ru/client/${links.a.selector}"]`).click(); await expect(pa).toHaveURL(origin + `/ru/client/${links.a.selector}`)
   await go(pa, '/es/client'); await expect(pa).toHaveURL(origin + `/en/client/${links.a.selector}`)
+  console.log('IA isolated Next restart: stopping previous server')
   await stopApp(); await startApp()
+  console.log('IA isolated Next restart: server ready; checking private-link persistence')
   await go(pa, '/en/client'); await expect(pa).toHaveURL(origin + '/en/client')
   await expect(pa.locator(`a[href="/en/client/${links.a.selector}"]`)).toBeHidden()
   await pa.getByText('Already have a private link from Andy?', { exact: true }).click()
@@ -808,7 +782,7 @@ try {
   pass('WebKit 390px: secure original report viewer remains readable with exactly two measurements')
   if(!messengerOnly){
     await go(sp, '/ru/library')
-    await expect(sp.locator('.mobile-bottom-navigation [data-nav-item="home"]')).toBeVisible()
+    await assertUnifiedBottomNavigation(sp,{locale:'ru',label:'webkit/ru/library/390',visible:true})
     assert.ok(await sp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1))
     await sp.screenshot({ path: `${evidence}/library-ru-webkit.png`, fullPage: true })
     pass('WebKit narrow navigation')

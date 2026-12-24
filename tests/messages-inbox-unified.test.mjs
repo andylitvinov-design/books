@@ -1,5 +1,5 @@
 import test from 'node:test'
-import {UNIFIED_DOCK_IDS,isUnifiedMobileDockPath,unifiedMobileDockHref} from '../lib/unified-mobile-dock.mjs'
+import {UNIFIED_DOCK_IDS,isUnifiedMobileDockPath,unifiedMobileDockHref,unifiedMobileDockActive} from '../lib/unified-mobile-dock.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
@@ -53,7 +53,7 @@ test('request details respond via existing secure APIs without creating duplicat
   assert.match(hub,/<DirectMessageInbox locale=\{locale\} embedded compact onOpenChange=\{setDirectOpen\}/)
   assert.match(hub,/ownerAccountId&&<section hidden=\{source!=='crm'\}/)
   assert.match(hub,/botCheck|CrmMessengerPanel/)
-  assert.ok(hub.indexOf('if(ownerAccountId)return <MessagesSimpleInbox')>0,
+  assert.ok(hub.indexOf('if(ownerAccountId){')>0&&hub.includes('const ownerInbox=<MessagesSimpleInbox'),
     'ordinary owner view still opens original CRM-backed inbox')
   assert.match(hub,/ownerAccountId&&directDestination/)
   assert.match(hub,/ownerAccountId&&<div className=\{styles\.sources\}/)
@@ -76,10 +76,11 @@ test('iPhone five-item Cabinet navigation retains My Progress and My Coaching Pl
   const start=workspace.indexOf('const nav = [')
   const end=workspace.indexOf('  ]',start)
   const nav=workspace.slice(start,end)
-  // Desktop Account navigation exposes My Progress and My Coaching Plan.
+  // Desktop Account navigation retains My Progress and My Coaching Plan and adds Wallet.
   // The iPhone dock still has four links plus its separate Home anchor.
-  assert.equal((nav.match(/id: '/g)||[]).length,8)
+  assert.equal((nav.match(/id: '/g)||[]).length,9)
   assert.match(nav,/id: 'my-coaching-plan'/)
+  assert.match(nav,/id: 'wallet'/)
   assert.match(nav,/id: 'progress'/)
   assert.match(nav,/id: 'messages'/)
   assert.match(workspace,/className="hh-mobile-app-nav-home"/)
@@ -87,6 +88,7 @@ test('iPhone five-item Cabinet navigation retains My Progress and My Coaching Pl
   assert.match(workspace,/const mobileNav = \[/)
   const mobile = workspace.slice(workspace.indexOf('const mobileNav = ['),workspace.indexOf('  ]',workspace.indexOf('const mobileNav = [')))
   assert.equal((mobile.match(/id: '/g)||[]).length,4)
+  assert.doesNotMatch(mobile,/id: 'wallet'/)
   assert.match(mobile,/id: 'progress'/)
   assert.match(mobile,/id: 'my-coaching-plan'/)
   assert.doesNotMatch(mobile,/id: 'settings'/)
@@ -125,7 +127,7 @@ test('Telegram CRM leads are visible under Requests from the existing owner inbo
   assert.doesNotMatch(requests,/fetch\('\/api\/app\/crm\/messenger'/)
   assert.doesNotMatch(requests,/body_ciphertext|telegramPhotoFileId/)
 })
-test('Messages uses the current seven-destination My Coach and Services global dock; legacy five-dock stays unmounted',()=>{
+test('Messages uses the approved seven-destination central Chats and side Tests dock; legacy five-dock stays unmounted',()=>{
   const page=read('app/[locale]/app/messages/page.tsx')
   const layout=read('app/layout.tsx')
   const dock=read('components/unified-mobile-dock.tsx')
@@ -144,15 +146,22 @@ test('Messages uses the current seven-destination My Coach and Services global d
   assert.match(oldNav,/className="hh-mobile-app-nav"/)
   assert.match(workspace,/const mobileNav = \[/)
   assert.match(css,/data-keyboard-open="true"/)
-  assert.deepEqual(UNIFIED_DOCK_IDS,['mytube','video','coach','ai','services','practice','profile'])
+  assert.deepEqual(UNIFIED_DOCK_IDS,['business','services','coach','chats','practice','tests','profile'])
   for(const locale of ['en','ru','es']){
     assert.equal(isUnifiedMobileDockPath('/'+locale+'/app/messages'),true)
-    assert.equal(unifiedMobileDockHref(locale,'ai'),'/'+locale+'/app/messages?section=ai')
-    assert.equal(unifiedMobileDockHref(locale,'practice'),'/'+locale+'/holistic-support/mobile')
+    assert.equal(unifiedMobileDockHref(locale,'chats'),'/'+locale+'/app/messages?section=chats')
+    assert.equal(unifiedMobileDockActive('/'+locale+'/app/messages'),'chats')
+    assert.equal(unifiedMobileDockHref(locale,'tests'),'/'+locale+'/my-coach/programs/personality-assessment')
+    assert.equal(unifiedMobileDockHref(locale,'ai'),null,'old AI dock alias must not reintroduce Messenger navigation')
+    assert.equal(unifiedMobileDockHref(locale,'practice'),'/'+locale+'/shamanica')
     assert.equal(unifiedMobileDockHref(locale,'coach'),'/'+locale+'/my-coach')
     assert.equal(unifiedMobileDockHref(locale,'master'),null,'removed master alias must not be exposed')
-    assert.ok(unifiedMobileDockHref(locale,'video'))
-    assert.ok(unifiedMobileDockHref(locale,'mytube'))
+    assert.equal(unifiedMobileDockHref(locale,'reiki'),null,'Reiki is now under the approved Practice navigation')
+    assert.equal(unifiedMobileDockHref(locale,'business'),'/'+locale+'/business')
+    assert.equal(unifiedMobileDockHref(locale,'video'),null)
+    assert.equal(unifiedMobileDockHref(locale,'mytube'),null,'MyTube is no longer a dock destination')
+    assert.equal(isUnifiedMobileDockPath('/'+locale+'/mytube'),true,'Direct public MyTube route remains supported')
+    assert.equal(unifiedMobileDockActive('/'+locale+'/mytube'),null)
     assert.ok(unifiedMobileDockHref(locale,'profile'))
     assert.equal(unifiedMobileDockHref(locale,'services'),'/'+locale+'/services')
     assert.equal(unifiedMobileDockHref(locale,'analysis'),null,'removed analysis alias must not bypass Services')
@@ -232,7 +241,9 @@ test('owner CRM inbox boots independently of slow/failed practitioner requests',
   assert.match(hub,/const safeCrmSummary=ownerAccountId\?crmSummary:null/)
   assert.match(hub,/const requestData=usableData\|\|\(ownerAccountId\?/)
   assert.match(hub,/crmState=\{safeCrmSummary\|\|/)
-  assert.ok(hub.indexOf('if(ownerAccountId)return <MessagesSimpleInbox')>0)
+  assert.ok(hub.indexOf('if(ownerAccountId){')>0)
+   assert.match(hub,/if\(!embedded\)return ownerInbox/)
+   assert.match(hub,/data-embedded-owner-messages[\s\S]*?data-owner-telegram-settings-shortcut/)
   assert.match(requests,/data.websiteUnavailable&&<p role="alert"/)
   assert.match(requests,/!data.websiteLoading&&!data.websiteUnavailable/)
   // CRM leads remain accessible in the single virtual row list, not another form.

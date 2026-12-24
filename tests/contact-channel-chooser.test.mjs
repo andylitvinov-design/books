@@ -1,3 +1,4 @@
+import './alchemy-booking-pipeline.test.mjs'
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -6,21 +7,29 @@ import { whatsappEnquiryUrl, telegramEnquiryUrlFromWhatsApp, TELEGRAM_USERNAME }
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
-test("Telegram prefill preserves all verified enquiry details in EN/RU/ES, without source query strings", () => {
+test("Telegram service handoff retains public title, not client text, prices or source queries", () => {
   for (const locale of ["en", "ru", "es"]) {
     const wa = whatsappEnquiryUrl({
       locale, service: "Tantra Reiki Level 1",
-      request: "Please confirm the full initiation and the available start date",
+      request: "Please confirm the full initiation and available date — private",
       option: "Personal initiation · €50 / 30 min",
-      topic: "Energy practice",
+      topic: "Energy practice and sensitive context",
+      context: "Confidential history",
       pagePath: "/" + locale + "/academy/reiki/tantra-reiki/free-initiation?private=do-not-send",
     });
     const tg = new URL(telegramEnquiryUrlFromWhatsApp(wa));
+    const body = tg.searchParams.get("text") || "";
     assert.equal(tg.origin, "https://t.me");
     assert.equal(tg.pathname, "/" + TELEGRAM_USERNAME);
-    assert.equal(tg.searchParams.get("text"), new URL(wa).searchParams.get("text"));
-    assert.match(tg.searchParams.get("text") || "", /Tantra Reiki Level 1/);
-    assert.doesNotMatch(tg.searchParams.get("text") || "", /do-not-send/);
+    assert.match(body, /Tantra Reiki Level 1/);
+    assert.doesNotMatch(body, /private|available date|€50|Energy practice|sensitive context|Confidential history|\/academy\/|do-not-send|HH-REQ|hhreview/);
+    assert.equal(tg.searchParams.has("start"), false);
+    assert.ok(body.length < 260, "Only a bounded public service description belongs in the draft");
+    // The original WhatsApp draft may retain voluntary client details; its
+    // text is NOT a Telegram consent, request submission or medical record.
+    assert.ok(new URL(wa).searchParams.get("text")?.includes("Selected option:") ||
+      new URL(wa).searchParams.get("text")?.includes("Выбранный вариант:") ||
+      new URL(wa).searchParams.get("text")?.includes("Opción elegida:"));
   }
 });
 
@@ -153,4 +162,47 @@ test("optional name disclosure uses one native user click, reset only on changed
   assert.match(src, /checked=\{consent\}/);
   assert.match(src, /onChange=\{event => \{ setConsent\(event\.target\.checked\)/);
   assert.match(src, /resetSignature = JSON\.stringify\(\[enquiryResetKey, quick, compactPhone, cartContact\]\)/);
+});
+
+test("automatic booking status shares the bounded optional-read lifecycle", async () => {
+  const { startBookingStatusRequest, startOptionalDocumentJsonGet } = await import("../lib/browser/optional-document-json-get.js");
+  const proof = { bookingSku: "synthetic", referenceCode: "HH-123456ABCDEF", booked: false };
+  let calls = 0, seen = [];
+  const opts = { setTimer: () => 1, clearTimer() {}, fetchImpl: async (url, options) => {
+    calls++; assert.equal(url, "/api/service-enquiries/booking-status");
+    assert.equal(options.credentials, "same-origin"); assert.equal(options.cache, "no-store");
+    assert.ok(options.signal); return { ok: true, json: async () => proof };
+  }};
+  for (const lifecycleTarget of [{ __hhOptionalReadsDeparting: true }, { __hhOwnsHistoryEntry: () => false }]) {
+    await startBookingStatusRequest(() => assert.fail("departing document"), { ...opts, lifecycleTarget }).done;
+  }
+  assert.equal(calls, 0);
+  const target = {};
+  const stale = startBookingStatusRequest(() => assert.fail("stale callback"), { ...opts, lifecycleTarget: target });
+  target.__hhOptionalReadsDeparting = true; await stale.done; assert.equal(calls, 0);
+  await startBookingStatusRequest(status => seen.push(status), { ...opts, lifecycleTarget: {} }).done;
+  assert.deepEqual(seen, [proof]); assert.equal(calls, 1);
+  await startBookingStatusRequest(() => assert.fail("not a signed proof"), { ...opts, lifecycleTarget: {},
+    fetchImpl: async () => ({ ok: false, status: 401 }) }).done;
+  assert.throws(() => startOptionalDocumentJsonGet("https://example.com/", () => {}), /OPTIONAL_GET_PATH_NOT_ALLOWED/);
+});
+test("booking XHR remains same-origin, uncached and canceled on hard navigation", async () => {
+  const { startBookingStatusRequest } = await import("../lib/browser/optional-document-json-get.js");
+  const events = new Map(), navigation = new Map(), calls = [], seen = [];
+  const lifecycleTarget = { addEventListener: (k, f) => events.set(k, f), removeEventListener: (k, f) => { if (events.get(k) === f) events.delete(k); },
+    navigation: { addEventListener: (k, f) => navigation.set(k, f), removeEventListener: (k, f) => { if (navigation.get(k) === f) navigation.delete(k); } } };
+  const xhr = { status: 200, responseText: '{"bookingSku":"synthetic"}', open(...a) { calls.push(["open", ...a]); },
+    setRequestHeader(...a) { calls.push(["header", ...a]); }, send() { calls.push(["send"]); }, abort() { calls.push(["abort"]); this.onabort?.(); } };
+  const request = startBookingStatusRequest(v => seen.push(v), { xhrFactory: () => xhr, lifecycleTarget, setTimer: () => 1, clearTimer() {} });
+  await Promise.resolve();
+  assert.deepEqual(calls, [["open", "GET", "/api/service-enquiries/booking-status", true], ["header", "Cache-Control", "no-store"], ["send"]]);
+  navigation.get("navigate")({ destination: { sameDocument: true } }); assert.equal(calls.length, 3);
+  navigation.get("navigate")({ destination: { sameDocument: false } }); await request.done;
+  assert.equal(calls.at(-1)[0], "abort"); assert.equal(xhr.onload, null);
+  assert.deepEqual(seen, []); assert.equal(events.size, 0); assert.equal(navigation.size, 0);
+  const src = read("components/contact-channel-chooser.tsx");
+  assert.match(src, /const request = startBookingStatusRequest/);
+  assert.match(src, /return \(\) => request\.cancel\(\)/);
+  assert.match(src, /async function checkBookingStatus\(\)[\s\S]*?fetch\("\/api\/service-enquiries\/booking-status"/);
+  assert.match(src, /status\.bookingSku !== bookingSku/);
 });

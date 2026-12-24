@@ -35,15 +35,15 @@ async function endpoint(request){
     result=await eraseOwnChatHistory(config,actor);
    }else if(request.method==='POST'){
     const body=await readBody(request,30000);
-    if(!body||Object.keys(body).some(key=>!['action','accepted','turnId','user','assistant'].includes(key)))
+    if(!body||Object.keys(body).some(key=>!['action','accepted','turnId','user','assistant','waveReceipt'].includes(key)))
      throw new AppError('INVALID_CHAT_HISTORY_REQUEST',400);
     if(body.action==='consent'&&Object.keys(body).every(key=>['action','accepted'].includes(key))){
      if(body.accepted!==false&&!historyEnabled)
       throw new AppError('CHAT_HISTORY_UNAVAILABLE',503);
      result=await setOwnChatHistoryConsent(config,actor,body.accepted);
-    } else if(body.action==='append'&&Object.keys(body).every(key=>['action','turnId','user','assistant'].includes(key))){
+    } else if(body.action==='append'&&Object.keys(body).every(key=>['action','turnId','user','assistant','waveReceipt'].includes(key))){
      if(!historyEnabled)throw new AppError('CHAT_HISTORY_UNAVAILABLE',503);
-     result=await appendOwnChatHistory(config,actor,body.turnId,body.user,body.assistant);
+     result=await appendOwnChatHistory(config,actor,body.turnId,body.user,body.assistant,{waveReceipt:body.waveReceipt});
     }
     else throw new AppError('INVALID_CHAT_HISTORY_REQUEST',400);
    }else throw new AppError('METHOD_NOT_ALLOWED',405);

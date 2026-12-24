@@ -2,12 +2,14 @@
 import {useCallback,useEffect,useState} from 'react'
 import {ArrowRight,ClipboardList,Link2,MessageCircle,ShieldCheck} from 'lucide-react'
 import {useSearchParams} from 'next/navigation'
+import Link from 'next/link'
 import DirectMessageInbox from './direct-message-inbox'
 import MessengerGuestGate from './messenger-guest-gate'
 import MessengerSignIn from './messenger-sign-in'
 import CrmMessengerPanel from './crm-messenger'
 import MessagesClientRequests from './messages-client-requests'
 import MessagesSimpleInbox from './messages-simple-inbox'
+import CoachCompanion from './coach-companion'
 import styles from './messages-hub.module.css'
 
 const COPY={
@@ -148,19 +150,34 @@ export default function MessagesHub({locale='en',embedded=false,onClientsCount=u
       ownerCrmAvailable expectedAccountId={ownerAccountId}
       simpleDetail={Boolean(directThreadId)} initialThreadId={directThreadId}/>
   </div>
-  if(ownerAccountId)return <MessagesSimpleInbox key={ownerAccountId} locale={locale}
-    initialDirectThreadId={directThreadId}
-    accountId={ownerAccountId} requests={requestData?.requests||[]}
-    businessEnquiries={requestData?.businessEnquiries||[]}
-    telegramUrl={telegramUrl}
-    websiteLoading={loading} websiteUnavailable={!usableData&&!loading}
-    onReload={()=>setRefreshKey(n=>n+1)} embedded={embedded}
-    onClientsCount={onClientsCount} onDetailChange={onDetailChange}/>
+  if(ownerAccountId){
+    const ownerInbox=<MessagesSimpleInbox key={ownerAccountId} locale={locale}
+      initialDirectThreadId={directThreadId}
+      accountId={ownerAccountId} requests={requestData?.requests||[]}
+      businessEnquiries={requestData?.businessEnquiries||[]}
+      telegramUrl={telegramUrl}
+      websiteLoading={loading} websiteUnavailable={!usableData&&!loading}
+      onReload={()=>setRefreshKey(n=>n+1)} embedded={embedded}
+      onClientsCount={onClientsCount} onDetailChange={onDetailChange}/>;
+    if(!embedded)return ownerInbox;
+    return <div className={styles.embeddedMessages} data-embedded-owner-messages>
+      <Link href={'/'+locale+'/app/messages/telegram-settings'}
+        prefetch={false} className={styles.ownerTelegramShortcut}
+        data-owner-telegram-settings-shortcut>
+        <span>{locale==='ru'?'⚙ Настройки Telegram-бота':locale==='es'?
+          '⚙ Configuración del bot Telegram':'⚙ Telegram bot settings'}</span>
+        <ArrowRight size={17} aria-hidden="true"/>
+      </Link>
+      {ownerInbox}
+    </div>;
+  }
   if(ownerBootstrapPending&&!data)return <p className={styles.authNotice} role="status">{t.loading}</p>
   // Practitioner and ordinary member accounts share the same compact protected
   // conversation-list UI, WITHOUT connecting to the owner-only Telegram CRM.
   // Their direct threads and assigned requests remain separately authorized.
-  if(embedded&&requestData?.accountId)return <MessagesSimpleInbox
+  if(embedded&&requestData?.accountId)return <div className={styles.embeddedMessages} data-embedded-member-messages>
+    {!directDestination&&!directThreadId&&<CoachCompanion key={requestData.accountId+':'+locale} accountId={requestData.accountId} locale={locale}/>}
+    <MessagesSimpleInbox
     key={requestData.accountId+':member'} locale={locale}
     accountId={requestData.accountId} requests={requestData.requests||[]}
     businessEnquiries={requestData.businessEnquiries||[]}
@@ -168,6 +185,7 @@ export default function MessagesHub({locale='en',embedded=false,onClientsCount=u
     websiteUnavailable={!usableData&&!loading}
     onClientsCount={onClientsCount} onDetailChange={onDetailChange}
     onReload={()=>setRefreshKey(value=>value+1)}/>
+  </div>
   // If the optional consultation-directory request fails, the standalone
   // private messenger still uses its own verified account API. Never hide
   // existing direct conversations just because one listing endpoint is down.
@@ -233,6 +251,7 @@ export default function MessagesHub({locale='en',embedded=false,onClientsCount=u
     </div>
     <section id="hh-inbox-panel-chats" role="tabpanel" aria-labelledby="hh-inbox-tab-chats"
       hidden={tab!=='chats'} className={styles.panel}>
+      {tab==='chats'&&!ownerAccountId&&requestData?.accountId&&!directDestination&&!directThreadId&&!directOpen&&<CoachCompanion key={requestData.accountId+':'+locale} accountId={requestData.accountId} locale={locale}/>}
       {ownerAccountId&&<div className={styles.sources} role="group" aria-label={t.sources}>
         <button type="button" aria-pressed={source==='crm'} onClick={()=>setSource('crm')}>
           {t.crmSource}</button>

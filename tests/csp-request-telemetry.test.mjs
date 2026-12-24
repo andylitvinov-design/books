@@ -46,6 +46,8 @@ test('broken observer storage and nonstandard input cannot change native behavio
 test('only known loopback public paths and exact RSC query shape are recorded', () => {
   for (const input of [requestUrl, new URL(requestUrl), new Request(requestUrl)]) assert.deepEqual(sanitizeCspRequest(input, origin), { path: '/en/about', rsc: true });
   for (const input of ['/api/app/guest/bootstrap', '/en/client', '/en/about?token=private', '/en/about?_rsc=x&other=y', '/en/about?_rsc=x&_rsc=y', '/en/about?_rsc=', 'https://example.com/en/about?_rsc=x', 'http://name:secret@127.0.0.1:3123/en/about', '/unknown', { url: requestUrl }]) assert.equal(sanitizeCspRequest(input, origin), null);
+  assert.deepEqual(sanitizeCspRequest(origin + '/en/services/alchemy-of-soul?_rsc=opaque', origin), { path: '/en/services/alchemy-of-soul', rsc: true });
+  for (const input of ['/en/services/alchemy-of-soul?token=private', '/en/services/alchemy-of-soul/other?_rsc=x']) assert.equal(sanitizeCspRequest(input, origin), null);
   assert.equal(sanitizeCspRequest('https://holistichouse.vercel.app/en/about', 'https://holistichouse.vercel.app'), null);
   for (const protocol of ['file:', 'ftp:']) assert.equal(sanitizeCspRequest(protocol + '//localhost/en/about', protocol + '//localhost'), null);
 });
@@ -168,4 +170,19 @@ test('Telegram cancellation telemetry records only its exact anonymous public pa
   observation.env.fetch('/api/public/telegram-diagnostic');
   assert.equal(observation.events()[0].path,'/api/public/telegram-diagnostic');
   assert.doesNotMatch(JSON.stringify(observation.events()),/token|https?:|scope/);
+});
+
+test('English presentation metadata GET has a queryless anonymous first-party telemetry footprint',()=>{
+  const path='/api/public/english-intro-video';
+  assert.deepEqual(sanitizeCspRequest(path,origin),{path,rsc:false});
+  for(const invalid of [path+'?token=private',path+'?_rsc=secret',
+    path+'/other',path+'?source=tracking','https://elsewhere.test'+path,
+    '/api/private/english-intro-video','/api/public/english-intro-video-v2']){
+    assert.equal(sanitizeCspRequest(invalid,origin),null,invalid);
+  }
+  const observed=fixture(()=>Promise.resolve(null));
+  observed.env.fetch(path,{signal:new AbortController().signal});
+  assert.deepEqual(observed.events()[0],{type:'fetch-start',path,rsc:false,
+    id:'fetch-1',documentProbe:'document-1',time:102});
+  assert.doesNotMatch(JSON.stringify(observed.events()),/token|headers|credentials|http/);
 });

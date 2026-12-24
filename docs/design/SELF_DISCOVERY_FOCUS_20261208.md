@@ -1,0 +1,7 @@
+# Self Discovery focus screen — owner-approved direction, 2026-12-08
+
+Scope: private signed-in Self Discovery V14.1 guided assessment (existing inline V13 runner), RU/EN/ES. References: owner iPhone screenshots and approved generated focus mockup. At 390 CSS px: 12–16px outer gutters, 22–28px question, 17px response, 54px minimum word-answer control, 10px gaps; short viewport 48px minimum. Warm ivory, subtle gold borders, emerald selection. Existing named rail (#6462) retained; no new route, no additional image on psychometric questions (avoid introducing visual cues). Exact source wording, anchors, instructions, scores, safety, account and save API unchanged. Footer secondary actions remain accessible, manual Next only where already required. No artificial network delay.
+
+Sound: short neutral synthesized sine acknowledgement, 130ms, low gain; same signal for all responses, no external asset or service. Unlock Web Audio on the user's gesture; play only once after server save, not after failures or safety interruption. Unavailable or blocked audio must not affect saving. No auto-play on load.
+
+QA: mock audio graph preflight and source-level checks; mandatory full CI and same-state authenticated Chromium/WebKit mobile screenshots, iOS audio and real saved-result/release-evidence remain separate acceptance gates. #6461 intro/launch and #6462 named rail are separate already-open work; no duplication. No new deployment or paid provider.

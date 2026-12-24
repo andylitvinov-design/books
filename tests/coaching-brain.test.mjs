@@ -10,6 +10,18 @@ import {
 } from '../lib/personal-coaching/coaching-brain.mjs'
 import {analyzeCoachingProtocol,coachingProtocolPrompt} from '../lib/personal-coaching/coaching-session-protocol.mjs'
 import {understandCoachingTurn,coachingTurnPrompt} from '../lib/personal-coaching/coaching-turn-understanding.mjs'
+// Run the same Director v2 method/persona regression contracts in both
+// focused coaching verification and the existing production prebuild suite.
+import './coach-session-director.test.mjs'
+import './my-coach-session-progress.test.mjs'
+// Reuse this existing trusted coaching prebuild gate; changing package.json
+// would trigger unrelated expensive CI fan-out.
+import './my-coach-dictation.test.mjs'
+import './my-coach-five-turn-flow.test.mjs'
+import './my-coach-low-latency.test.mjs'
+import './my-coach-webcodecs-stream.test.mjs'
+import './my-coach-barge-in.test.mjs'
+import './my-coach-duplex-barge.test.mjs'
 
 const uuid='e620286d-62ac-4efb-87e3-e58baa2c71b5'
 const req=(overrides={})=>({sessionId:uuid,locale:'en',consent:true,
@@ -194,6 +206,16 @@ test('server stays owner-scoped, rate-limited and provider gated; UI requires co
   assert.match(page,/session\.brainDecision\?\.confirmedAt/)
 })
 
+test('standalone stop commands pause before a provider call and do not match inside a statement',()=>{
+  for(const [locale,commands,statements] of [
+    ['ru',['Стоп','СТОП!','Остановись.','Остановитесь','Пожалуйста, остановись','Стоп, пожалуйста.'],['Стоп-сигнал в моих отношениях','Для меня это слово стоп','Я не могу остановиться']],
+    ['es',['Para.','¡Alto!','Por favor, para','¡Para, por favor!'],['Para mí es importante','Alto nivel de estrés','No puedo parar']],
+    ['en',['Stop','Please stop!'],["I can't stop worrying about work"]]
+  ]){
+    for(const message of commands)assert.equal(coachingBrainBoundary({locale,turns:[],message})?.boundary,'stop',message)
+    for(const message of statements)assert.equal(coachingBrainBoundary({locale,turns:[],message}),null,message)
+  }
+})
 test('resistance detector distinguishes a client boundary from a coaching obstacle',()=>{
   const skip=normalizeCoachingBrainInput(req({message:'I do not want to answer this'}))
   const boundary=classifyCoachingResistance(skip)
@@ -271,6 +293,7 @@ test('model output is rejected when it uses coercive language or stacks question
 test('explicit stop is respected in Russian and Spanish without entering model logic',()=>{
   for(const [locale,message] of [
     ['ru','Давайте закончим разговор'],
+    ['ru','Остановим разговор'],
     ['es','Por favor, terminemos esta conversación'],
   ]){
     const input=normalizeCoachingBrainInput(req({locale,message}))
@@ -544,4 +567,65 @@ test('offline coaching notices explicitly named constraints instead of asking ag
     normalizeCoachingBrainInput(req({message:'I am afraid of being criticized'})),
     'motivational_interviewing','explore')
   assert.equal((fallback.question.match(/[?？]/gu)||[]).length,1)
+})
+
+test('social greetings preserve rapport instead of imposing goal metrics RU/EN/ES',()=>{
+ for(const [locale,message,expected] of [
+  ['ru','Привет как дела','Привет'],
+  ['ru','Здравствуйте, как ваши дела?','Привет'],
+  ['en','Hi, how are you?','Hello'],
+  ['en','Hello there!','Hello'],
+  ['es','Hola, ¿cómo estás?','Hola'],
+  ['es','Buenas tardes','Hola']
+ ]){
+  const input=normalizeCoachingBrainInput(req({locale,message}))
+  assert.equal(understandCoachingTurn(input).act,'greeting')
+  assert.deepEqual(coachingBrainStageDecision(input),{stage:'clarify',reasonCode:'social_opening_no_goal'})
+  const r=offlineCoachingBrainReply(input,'grow','clarify')
+  assert.equal(r.mode,'offline')
+  assert.equal(r.planSuggestion,'')
+  assert.ok(r.question.includes(expected))
+  assert.doesNotMatch(r.question,/measure|outcome|измер|результат|objetivo medible/i)
+  assert.match(coachingBrainMessages(input,'grow','clarify')[1].content,/Greeting only/)
+  assert.throws(()=>parseCoachingBrainReply(JSON.stringify({
+   reflection:'We can talk about your goals.',
+   question:'How would you measure success?'
+  }),input,'grow','clarify'),/COACHING_BRAIN_RESPONSE_INVALID/)
+ }
+ assert.notEqual(understandCoachingTurn({locale:'ru',message:'Привет! Я хочу обсудить работу.',turns:[]}).act,'greeting')
+})
+
+test('My Coach local unavailable-model path uses semantic Coach Mind instead of turn-count questionnaire',()=>{
+ const ui=source('components/my-coach-live-dialogue.jsx')
+ assert.match(ui,/coachingBrainStageDecision\(input\)/)
+ assert.match(ui,/offlineCoachingBrainReply\(input,selectCoachingBrainMethod\(input\),semanticStage\)/)
+ assert.match(ui,/mode,reason:mode==='offline'/)
+ assert.match(ui,/stage:offlineReply\.stage\|\|semanticStage/)
+ assert.doesNotMatch(ui,/const userCount=turns\.filter/)
+ assert.match(ui,/coachingBrainSafety\(input\)\|\|coachingBrainBoundary\(input\)/)
+ assert.match(ui,/selectedGeminiEngine\?!geminiEngineReady:readiness\.status!=='verified'/)
+ assert.match(ui,/!selectedGeminiEngine&&await retryCoachModelAfterOutage\(\)/)
+})
+
+test('ordinary fatigue, overload and thanks do not solicit an exit on the shared offline path',()=>{
+ const exit=/pause|take a break|shorter conversation|end our conversation|пауз|сократить разговор|закончить разговор|pausar|acortar la conversación|terminar nuestra conversación/iu
+ for(const [locale,message] of [['en','I feel overwhelmed by everything'],['en','thanks'],['ru','Я устал и у меня нет сил'],['ru','спасибо'],['es','gracias']]){
+  const input=normalizeCoachingBrainInput(req({locale,message}))
+  const out=offlineCoachingBrainReply(input,'grow','explore')
+  assert.doesNotMatch(out.reflection+' '+out.question,exit)
+ }
+})
+
+test('standalone spoken clarification is not an answer to the current coaching question',()=>{
+ const samples=[["ru","Я не понял."],["ru","Не поняла"],["ru","Я не совсем понимаю."],["ru","Можно попроще?"],["ru","Скажи проще"],["ru","Объясните это попроще."],["ru","Можно ещё проще?"],["ru","Не понимаю…"],["en","I didn’t get it."],["en","I don't understand."],["en","I didn’t quite understand."],["en","That wasn't clear."],["en","Could you say that more simply?"],["en","Can you explain that?"],["en","I did not understand"],["en","It isn’t clear."],["es","No entendí."],["es","No entiendo"],["es","No comprendí."],["es","No me quedó claro."],["es","¿Puedes explicarlo de otra manera?"],["es","¿Podrías explicarlo más sencillo?"],["es","¿Puedes decirlo de otra manera?"],["es","No comprendo…"]]
+ const negatives=[["ru","Я не понял, почему он ушёл.","substantive_reply"],["ru","Я не понимаю, зачем он изменил план.","substantive_reply"],["ru","Нет, я имел в виду другое.","correction"],["ru","Не знаю","uncertainty"],["en","I don't understand why they changed the plan.","substantive_reply"],["en","I didn't get it done yesterday.","substantive_reply"],["en","That's not what I meant.","correction"],["en","Not sure","uncertainty"],["es","No entiendo por qué cambió el plan.","substantive_reply"],["es","No entendí la decisión de mi jefe.","substantive_reply"],["es","No me entendiste.","correction"],["es","No sé","uncertainty"]]
+ const prompts={"ru":"Какой результат для вас важен?","en":"Which result matters most?","es":"¿Qué resultado te importa más?"}
+ for(const [locale,message] of samples)for(const turns of [[],[{role:'assistant',content:prompts[locale]}]]){
+  const understood=understandCoachingTurn({locale,message,turns})
+  assert.equal(understood.act,'clarification_request',locale+' '+message)
+  assert.equal(understood.hasPriorCoachQuestion,turns.length>0)
+  assert.equal(understood.confirmedStop,false)
+  assert.match(coachingTurnPrompt(understood),/relevant previous question or explanation/)
+ }
+ for(const [locale,message,expected] of negatives)assert.equal(understandCoachingTurn({locale,message}).act,expected,message)
 })

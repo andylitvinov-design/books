@@ -70,8 +70,20 @@ async function verify(engine, browser, locale, width) {
       assert.equal(await root.locator('[data-offer-action="'+kind+'"]').count(),2,
         label+": two usable compact "+kind+" offers");
     }
-    await root.locator('[data-direction-filter="work-stress"]').click();
-    assert.equal(await root.locator('[data-direction-filter="work-stress"]').getAttribute("aria-pressed"),"true",
+    const workStress = root.locator('[data-direction-filter="work-stress"]');
+    // The server intentionally disables topic controls until the React handler
+    // hydrates. A real WebKit click must commit selection, not merely dispatch
+    // while the button is still pre-hydration or the state update is pending.
+    await page.waitForFunction(() => {
+      const filter = document.querySelector(
+        '[data-direction-offers="business"] [data-direction-filter="work-stress"]');
+      return !!filter && !filter.disabled;
+    }, null, {timeout:15000});
+    await workStress.click();
+    await page.waitForFunction(() => document.querySelector(
+      '[data-direction-offers="business"] [data-direction-filter="work-stress"]')
+      ?.getAttribute("aria-pressed") === "true", null, {timeout:10000});
+    assert.equal(await workStress.getAttribute("aria-pressed"),"true",
       label+": focus selection reacts");
     const sessionMore = root.locator('[data-direction-show-more="session"]');
     await sessionMore.click();
@@ -129,6 +141,11 @@ async function verify(engine, browser, locale, width) {
     await root.locator("[data-direction-wish-submit]").click();
     const guide = root.locator('[data-direction-dialogue][data-dialog-topic="money-beliefs"][data-dialog-intent="session"]');
     await guide.waitFor({state:"visible",timeout:12000});
+    const clarification = guide.locator('[data-business-clarification]');
+    await clarification.waitFor({state:"visible"});
+    assert.equal(await clarification.locator('[data-business-clarification-choice]').count(),3);
+    await clarification.locator('[data-business-clarification-choice="stability"]').click();
+    await clarification.locator('[data-business-clarification-tip]').waitFor({state:"visible"});
     const suggested = guide.locator('[data-dialog-offer="primary-session"]');
     await suggested.waitFor({state:"visible"});
     assert.equal(new URL(await suggested.getAttribute("href"),origin).pathname,
@@ -203,8 +220,11 @@ async function verify(engine, browser, locale, width) {
       url.hash==="#business-direct-request",{waitUntil:"domcontentloaded",timeout:15000});
     await page.locator('[data-business-offer="express"] [data-business-direct-option="express"]').click();
     await directNavigation;
-    assert.equal(await enquiry.locator('[data-business-field="format"]').inputValue(),"express",
+    assert.equal(await enquiry.locator('[data-business-option="express"]').getAttribute("aria-pressed"),"true",
       label+": express format retained when opening the handoff");
+    const options = enquiry.locator('[data-business-option]');
+    assert.equal(await options.count(),4,label+': free, express, full and mentoring');
+    assert.equal(await options.locator('img').count(),4,label+': the existing images illustrate the choices');
     const messenger=enquiry.locator('[data-messenger-only-contact]');
     const details=messenger.locator('details');
     if(await details.count())await details.locator(':scope > summary').click();

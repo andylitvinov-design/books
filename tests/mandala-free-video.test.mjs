@@ -1,7 +1,10 @@
+import "./mandala-storyboard-photo-semantic.test.mjs";
+import "./video-gift-live-sequence.test.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import {stripApprovedIntroVideoSources} from "./helpers/approved-mandala-intro-sources.mjs";
+import {ownerCaesarDialogueCsp} from "../lib/coaching/owner-caesar-video-csp.mjs";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
@@ -29,7 +32,8 @@ test("video recorder keeps legacy durations and adds the 15-second brief option 
   assert.match(source, /type Aspect = "square" \| "portrait" \| "landscape"/);
   for (const key of ['"glow"', '"energy"', '"prosperity"', '"temple"']) assert.ok(source.includes(key));
   for (const language of ["en:", "ru:", "es:"]) assert.ok(source.includes(language));
-  assert.match(source, /onClick=\{\(\)=>void createVideo\(\)\}/);
+  assert.match(source, /data-mandala-video-generate[\s\S]*?onClick=\{openReadyForGeneration\}/);
+   assert.match(source, /onGenerateBasicVideo=\{\(\)=>\{[\s\S]*?return createQuickVideo\(\)/);
   assert.match(source, /data-mandala-video-download/);
   assert.match(source, /playsInline/);
   assert.match(source, /recorder\.ondataavailable/);
@@ -45,10 +49,46 @@ test("Mandala video preview has path-scoped blob media CSP and iPhone-safe compa
   const middleware = read("middleware.ts");
   const css = read("components/mandala-meditation.module.css");
   assert.match(middleware, /const publicMandalaLocalImages = \/\^\\\/\(en\|ru\|es\)\\\/holistic-support\\\/mandala/);
-  assert.match(middleware, /publicMandalaLocalImages\|\|ownerMessengerImages\|\|liveAudioPage\) \? ' blob:'/);
+  // Check the exact, route-scoped media allowance instead of a trailing
+  // substring that broke when the reviewed owner avatar routes were added.
+  const media = middleware.split("\n").find(line => line.includes("media-src 'self'") && line.includes("publicMandalaLocalImages"));
+  assert.ok(media, "Mandala must retain its scoped media-src directive");
+  const gate = media.match(/\+\s*\(\(([A-Za-z0-9_| \t]+)\)\s*\?\s*' blob:'\s*:\s*''\)/);
+  assert.ok(gate, "blob media must be conditional, not globally enabled");
+  assert.deepEqual(gate[1].split("||").map(value => value.trim()).sort(), [
+    "ownerRecorderPage", "deliveryOrigin", "reportNarrationReader",
+    "reikiIntroAudioManager", "coachingOwnerAudioManager", "practitionerCourseEditor",
+    "publicMandalaLocalImages", "ownerMessengerImages", "liveAudioPage",
+    "ownerAvatarPilotPage", "ownerSimliDialoguePage", "ownerCaesarDialoguePage", "ownerLukasVideoCheckPage",
+  ].sort());
+  assert.match(middleware, /const publicMandalaLocalImages = \/\^\\\/\(en\|ru\|es\)\\\/holistic-support\\\/mandala\\\/\?\$\/\.test\(pathname\)/);
   assert.match(css, /\.focus \.freeVideoPanel\{display:none\}/);
   assert.match(css, /@media\(max-width:350px\)\{\.freeVideoSettings\{grid-template-columns:1fr\}/);
   assert.match(css, /\.freeVideoDownload/);
+});
+
+test("Caesar blob media exception remains an exact flagged owner session document", () => {
+  const middleware = read("middleware.ts");
+  assert.match(middleware, /const ownerCaesarDialoguePage = ownerCaesarDialogueCsp\(pathname, process\.env\)/);
+  const env = {
+    VERCEL_ENV: "production",
+    HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED: "true",
+    NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT: "true",
+    HH_SIMLI_OWNER_DIALOGUE_PILOT: "owner-caesar-non-sensitive-only",
+    HH_SIMLI_DIALOGUE_PRIVACY_APPROVED: "true",
+    HH_COACH_AVATAR_PILOT: "owner-free-only",
+    HH_SIMLI_FREE_ACCOUNT_VERIFIED: "true",
+  };
+  for (const path of ["/ru/coaching/sessions", "/en/coaching/sessions", "/ru/coaching/sessions/"]) {
+    assert.equal(ownerCaesarDialogueCsp(path, env), true, path);
+  }
+  for (const path of ["/es/coaching/sessions", "/ru/my-coach", "/ru/app/messages", "/en/coaching/sessions/extra", "/api/app/my-coach/owner-caesar-video", "/ru/app/daybook", "/"]) {
+    assert.equal(ownerCaesarDialogueCsp(path, env), false, path);
+  }
+  for (const key of Object.keys(env)) {
+    assert.equal(ownerCaesarDialogueCsp("/en/coaching/sessions", {...env, [key]: ""}), false, key);
+  }
+  assert.equal(ownerCaesarDialogueCsp("/en/coaching/sessions", {...env, VERCEL_ENV: "preview"}), false);
 });
 
 
@@ -107,7 +147,7 @@ test("cinematic customer video renders real layered motion, portrait and 720/108
   assert.match(studio, /source = backgroundOnly \? BACKGROUND_CLIP : photoUrl \|\| frameUrl \|\| BACKGROUND_CLIP/);
   assert.match(studio, /CinematicSceneThumbnail/);
   assert.match(studio, /const \[moneyScene, setMoneyScene\] = useState<MoneySceneId \| null>\("golden-rain"\)/);
-  assert.match(studio, /videoBitsPerSecond:quality==="fullhd"\?5_000_000:3_000_000/);
+  assert.match(studio, /videoBitsPerSecond:isApplePhone\?1_400_000:quality==="fullhd"\?5_000_000:3_000_000/);
   assert.match(parent, /photoUrl=\{imageUrl\}/);
   assert.match(renderer, /movingCoins\(ctx,scene,t,w,h,false\)/);
   assert.match(renderer, /movingCoins\(ctx,scene,t,w,h,true\)/);
@@ -225,8 +265,8 @@ test("only loads the first master MP4 after Play/Create, without deadlocking Cre
   assert.match(studio,/if\(!\(await masterPreparation\)\)[\s\S]*?setExportUnavailable\(true\)/);
   assert.match(studio,/const canGenerate = Boolean\(source\) &&/);
   assert.doesNotMatch(studio,/const canGenerate = Boolean\(source\) && \(!activeFilm \|\| premiumReady\)/);
-  assert.match(studio,/onClick=\{createQuickVideo\}/);
-  assert.match(studio,/onClick=\{\(\)=>void createVideo\(\)\}/);
+  assert.match(studio,/onClick=\{openReadyForGeneration\}/);
+  assert.match(studio,/data-mandala-video-generate[\s\S]*?onClick=\{openReadyForGeneration\}/);
   const { ensureDecodedVideoOnUserIntent }=await import("../lib/mandala/intent-video-loading.mjs");
   class FakeVideo extends EventTarget {
     readyState=0;videoWidth=0;videoHeight=0;error=null;networkState=1;muted=false;

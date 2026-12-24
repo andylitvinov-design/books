@@ -2,11 +2,15 @@
 import {cloneElement,isValidElement,useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {useSearchParams} from 'next/navigation'
 import Link from 'next/link'
-import {ArrowLeft,ArrowRight,Bell,Clock3,Headphones,MessageCircle,PackageCheck,History,SquarePen,ShoppingBag,Leaf,Search,SlidersHorizontal,UsersRound,ChevronRight,Sparkles,Newspaper} from 'lucide-react'
+import {ArrowLeft,ArrowRight,Bell,Clock3,Headphones,MessageCircle,MessageCircleQuestion,PackageCheck,UserRound,SquarePen,ChevronDown,Leaf,Search,SlidersHorizontal,UsersRound,ChevronRight,Sparkles,Newspaper,Menu} from 'lucide-react'
 import PracticeRequestConversation from './practice-request-conversation'
 import MessengerAiWorkspace from './messenger-ai-workspace'
 import MessagesDailyBriefing from './messages-daily-briefing'
+import PersonalChats from './personal-chats'
+import {messengerSection,messengerChatTab,setMessengerSection} from '@/lib/app/messenger-chat-navigation.mjs'
 import MessengerGuestGate from './messenger-guest-gate'
+import AliPersonaPicker from './ali-persona-picker'
+import {useAliPersona} from './use-ali-persona'
 import styles from './messages-orders-clients.module.css'
 
 const TEXT={
@@ -96,11 +100,17 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
   const [locale,setLocale]=useState(routeLocale)
   useEffect(()=>setLocale(routeLocale),[routeLocale])
   const t=TEXT[locale]||TEXT.en,status=STATES[locale]||STATES.en
-  const [section,setSection]=useState(()=>{
-    const requested=searchParams.get('section')
-    return requested==='clients'||searchParams.has('requestId')||searchParams.has('to')||searchParams.has('tab')?'clients':
-      requested==='orders'||searchParams.has('order')?'orders':requested==='news'?'news':'ai'
-  })
+  const {persona}=useAliPersona()
+  const [personaOpen,setPersonaOpen]=useState(false)
+  const [chatTabsOpen,setChatTabsOpen]=useState(false)
+  const closePersona=useCallback(()=>setPersonaOpen(false),[])
+  useEffect(()=>{
+    const openPersona=()=>setPersonaOpen(true)
+    window.addEventListener('hh:messenger-open-persona',openPersona)
+    return()=>window.removeEventListener('hh:messenger-open-persona',openPersona)
+  },[])
+  const [section,setSection]=useState(()=>messengerSection(searchParams))
+  const [chatTab,setChatTab]=useState(()=>messengerChatTab(searchParams))
   const [ordersData,setOrdersData]=useState(null)
   // Keep AI authentication separate from potentially unavailable orders data.
   const [aiIdentity,setAiIdentity]=useState({status:'checking',accountId:null})
@@ -116,6 +126,7 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
   const [clientDetailOpen,setClientDetailOpen]=useState(false)
   const [clientsVisited,setClientsVisited]=useState(()=>section==='clients')
   useEffect(()=>{if(section==='clients')setClientsVisited(true)},[section])
+  useEffect(()=>{if(section!=='ai')setChatTabsOpen(false)},[section])
   const [selectedId,setSelectedId]=useState('')
   const orderChatRef=useRef(null)
   const hubRef=useRef(null)
@@ -124,8 +135,8 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
   useEffect(()=>{
     const q=new URLSearchParams(window.location.search)
     const requested=q.get('section')
-    setSection(requested==='clients'||q.has('requestId')||q.has('to')||q.has('tab')?'clients':
-      requested==='orders'||q.has('order')?'orders':requested==='news'?'news':'ai')
+    setSection(messengerSection(q))
+    setChatTab(messengerChatTab(q))
     const id=q.get('order')
     // Switching folders removes ?order= from the URL, but must not discard
     // the private conversation still mounted behind the current tab.
@@ -136,6 +147,9 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
   const retryAiIdentity=useCallback(()=>setIdentityCheck(v=>v+1),[])
   useEffect(()=>{
     const controller=new AbortController()
+    let active=true
+    // Never leave a public Home choice waiting indefinitely for account data.
+    const timeout=window.setTimeout(()=>controller.abort(),6000)
     setAiIdentity({status:'checking',accountId:null})
     fetch('/api/app/session',{credentials:'same-origin',cache:'no-store',signal:controller.signal})
       .then(async response=>{
@@ -146,9 +160,10 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
           return {status:'unavailable',accountId:null}
         return {status:'authenticated',accountId:data.accountId}
       })
-      .then(identity=>{if(!controller.signal.aborted)setAiIdentity(identity)})
-      .catch(()=>{if(!controller.signal.aborted)setAiIdentity({status:'unavailable',accountId:null})})
-    return()=>controller.abort()
+      .then(identity=>{if(active)setAiIdentity(identity)})
+      .catch(()=>{if(active)setAiIdentity({status:'unavailable',accountId:null})})
+      .finally(()=>window.clearTimeout(timeout))
+    return()=>{active=false;window.clearTimeout(timeout);controller.abort()}
   },[identityCheck])
   useEffect(()=>{
     const controller=new AbortController()
@@ -289,18 +304,18 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
     }
   },[section])
 
-  function chooseSection(value){
-    if(!['ai','orders','clients','news'].includes(value))return
+  function chooseSection(value,requestedChatTab){
+    if(!['ai','orders','clients','news','chats'].includes(value))return
+    // A folder switch dismisses the outgoing editor's keyboard without
+    // clearing its draft. Hidden-but-mounted AI must not keep the dock hidden.
+    if(value!==section&&hubRef.current?.contains(document.activeElement)&&
+      document.activeElement?.matches?.('textarea,input,[contenteditable="true"]'))
+      document.activeElement.blur()
     setSection(value)
+    const nextChatTab=value==='orders'?'orders':value==='chats'&&requestedChatTab==='courses'?'courses':'coaches'
+    setChatTab(nextChatTab)
     const url=new URL(window.location.href)
-    url.searchParams.set('section',value)
-    if(value!=='clients'){
-      url.searchParams.delete('tab')
-      url.searchParams.delete('to')
-      url.searchParams.delete('requestId')
-    }
-    if(value!=='orders')url.searchParams.delete('order')
-    else if(selectedId)url.searchParams.set('order',selectedId)
+    setMessengerSection(url.searchParams,value,nextChatTab,selectedId)
     // Preserve selected client/order and their unsent drafts while changing folders.
     window.history.replaceState(window.history.state,'',url)
   }
@@ -318,15 +333,24 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
   function chooseOrder(id){
     setSelectedId(id)
     const url=new URL(window.location.href)
-    if(id)url.searchParams.set('order',id)
-    else url.searchParams.delete('order')
+    setMessengerSection(url.searchParams,'orders','orders',id)
     window.history.replaceState(window.history.state,'',url)
   }
   const guestAccess=aiIdentity.status==='guest'
   const clientTab=ordersData?.hasPractice?t.clients:t.conversations
   const detailMode=(section==='orders'&&Boolean(selected))||(section==='clients'&&clientDetailOpen)
+  // Keep one stable header shell across all folders; only copy is localized and contextual.
+  const chatsOpen=section==='chats'||section==='orders'
+  const assistantTitle=chatsOpen?(locale==='ru'?'Чаты':'Chats'):section==='ai'
+    ?(locale==='ru'?'Ali · Внутренний алхимик':locale==='es'?'Ali · Alquimista interior':'Ali · Inner Alchemist')
+    :(locale==='ru'?'ИИ-ассистент':locale==='es'?'Asistente IA':'AI Assistant')
+  const assistantSubtitle=chatsOpen?(locale==='ru'?'Ваши коучи, курсы и заказы':locale==='es'?'Tus coaches, cursos y pedidos':'Your coaches, courses and orders'):section==='ai'
+    ?(locale==='ru'?'Понять · Поддержать · Изменить':locale==='es'?'Comprender · Apoyar · Transformar':'Understand · Support · Transform')
+    :(locale==='ru'?'Спросить · Исследовать · Учиться · Создавать':
+      locale==='es'?'Preguntar · Explorar · Aprender · Crear':'Ask · Explore · Learn · Create')
+
   // Load-dependent helper lives inside the active panel, not above the tabs.
-  const listHelper=section!=='ai'&&section!=='news'&&!detailMode&&!loading&&!error&&Boolean(ordersData)&&(
+  const listHelper=section!=='ai'&&section!=='news'&&section!=='chats'&&!detailMode&&!loading&&!error&&Boolean(ordersData)&&(
     <div className={styles.introCard} data-messenger-list-helper>
       <span className={styles.introIcon}><Leaf size={25} aria-hidden="true"/></span>
       <span className={styles.introCopy}><strong>{section==='orders'?t.introOrders:t.introClients}</strong>
@@ -336,30 +360,19 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
     </div>
   )
   return <section ref={hubRef} className={styles.root} lang={locale} data-orders-clients-hub
-    data-detail-open={detailMode||undefined} data-section={section}>
-    <div className={styles.languageBar} data-hh-messenger-language-switcher>
-      <span className={styles.languageLabel}>{locale==='ru'?'Язык':locale==='es'?'Idioma':'Language'}</span>
-      <div className={styles.languageOptions} role="group"
-        aria-label={locale==='ru'?'Язык мессенджера':locale==='es'?'Idioma del mensajero':'Messenger language'}>
-        {['en','ru','es'].map(language=><button key={language} type="button"
-          data-hh-messenger-language-option={language}
-          aria-label={language==='en'?'English':language==='ru'?'Русский':'Español'}
-          aria-pressed={locale===language} title={language==='en'?'English':language==='ru'?'Русский':'Español'}
-          onClick={()=>chooseLocale(language)}>{language.toUpperCase()}</button>)}
-      </div>
-    </div>
-    <div className={styles.sections} role="tablist" aria-label={t.title} data-chat-top-tabs>
+    data-detail-open={detailMode||undefined} data-section={section}
+    style={{'--hh-ai-persona-image':`url("${persona.image}")`}}>
+    <div id="hh-chat-tabs" className={styles.sections} role="tablist" aria-label={t.title}
+      data-chat-top-tabs data-chat-tabs-open={chatTabsOpen||undefined}>
       <button type="button" role="tab" aria-controls="hh-ai-panel" aria-selected={section==='ai'}
         className={styles.aiTab} onClick={()=>chooseSection('ai')}>
         <Sparkles size={21} aria-hidden="true"/><span><strong>{
           locale==="ru"?"ИИ":locale==="es"?"IA":"AI"
         }</strong></span>
       </button>
-      <button type="button" role="tab" aria-controls="hh-orders-panel" aria-selected={section==='orders'}
-        onClick={()=>chooseSection('orders')}><ShoppingBag size={23} aria-hidden="true"/>
-        <span><strong>{t.orders}</strong></span>
-        {!loading&&orders.length>0&&<b className={styles.count} aria-label={t.orders}>
-          {orders.length>99?'99+':orders.length}</b>}
+      <button type="button" role="tab" aria-controls="hh-personal-chats-panel" aria-selected={chatsOpen}
+        onClick={()=>{if(!chatsOpen)chooseSection('chats')}}><MessageCircle size={21} aria-hidden="true"/>
+        <span><strong>{locale==='ru'?'Чаты':'Chats'}</strong></span>
       </button>
       <button type="button" role="tab" aria-controls="hh-clients-panel" aria-selected={section==='clients'}
         onClick={()=>chooseSection('clients')}><UsersRound size={22} aria-hidden="true"/>
@@ -372,32 +385,80 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
       </button>
     </div>
     <header className={styles.head} data-hh-ai-assistant-header>
-      <div><h1>{locale==='ru'?'ИИ-ассистент':locale==='es'?'Asistente IA':'AI Assistant'}</h1>
-        <p>{locale==='ru'?'Спросить · Исследовать · Учиться · Создавать':
-          locale==='es'?'Preguntar · Explorar · Aprender · Crear':'Ask · Explore · Learn · Create'}</p></div>
-      <span className={styles.headerActions} data-hh-ai-assistant-actions>
+      {section==='ai'?<>
+        <Link href={'/'+locale} className={styles.chatSiteBrand} data-hh-ai-chat-brand
+          aria-label={locale==='ru'?'На главную Holistic House':locale==='es'?'Inicio de Holistic House':'Holistic House home'}>
+          <Leaf size={31} aria-hidden="true"/>
+          <span>Holistic House<small>Therapy · Coaching · Growth</small></span>
+        </Link>
+        <div className={styles.presenterIdentity} data-hh-ali-active-persona={persona.id}>
+          <Link href={'/'+locale} className={styles.dialogueBack} aria-label={locale==='ru'?'На главную':locale==='es'?'Inicio':'Home'}>‹</Link>
+          <img src={persona.image} alt="" width={44} height={44}/>
+          <div><h1>Holistic House · {persona.name[locale]}</h1>
+            <p><span className={styles.onlineDot} aria-hidden="true"/>{locale==='ru'?'Онлайн':locale==='es'?'En línea':'Online'}</p>
+          </div>
+        </div></>:
+        <div><h1>{assistantTitle}</h1><p>{assistantSubtitle}</p></div>}
+      <div className={styles.headerActions} data-hh-ai-assistant-actions>
+        <div className={styles.languagePicker} data-hh-messenger-language-switcher
+          role="group" aria-label={locale==='ru'?'Язык мессенджера':locale==='es'?'Idioma del mensajero':'Messenger language'}>
+          <div className={styles.languageOptions}>
+            {['en','ru','es'].map(language=><button key={language} type="button"
+              data-hh-messenger-language-option={language}
+              aria-label={language==='en'?'English':language==='ru'?'Русский':'Español'}
+              aria-pressed={locale===language}
+              title={language==='en'?'English':language==='ru'?'Русский':'Español'}
+              onClick={()=>chooseLocale(language)}>{language.toUpperCase()}</button>)}
+          </div>
+          <label className={styles.languageCompact}>
+            <span className={styles.visuallyHidden}>{locale==='ru'?'Язык':locale==='es'?'Idioma':'Language'}</span>
+            <select data-hh-messenger-language-select value={locale}
+              onChange={event=>chooseLocale(event.currentTarget.value)}>
+              <option value="en">EN</option>
+              <option value="ru">RU</option>
+              <option value="es">ES</option>
+            </select>
+            <ChevronDown size={15} aria-hidden="true"/>
+          </label>
+        </div>
         <button type="button" className={styles.notificationSettings}
-          data-hh-ai-chat-history
-          onClick={()=>{chooseSection('ai');window.dispatchEvent(new Event('hh:messenger-open-history'));}}
-          aria-label={locale==='ru'?'История диалогов':locale==='es'?'Historial de conversaciones':'Conversation history'}
-          title={locale==='ru'?'История':locale==='es'?'Historial':'History'}>
-          <History size={19} aria-hidden="true"/>
+          data-hh-ali-persona-open
+          onClick={()=>{chooseSection('ai');setPersonaOpen(true)}}
+          aria-label={locale==='ru'?'Выбрать ведущего':locale==='es'?'Elegir guía':'Choose persona'}
+          title={locale==='ru'?'Персоналия':locale==='es'?'Personaje':'Persona'}>
+          <UserRound size={24} aria-hidden="true"/>
+          <span className={styles.personaActionText}>{locale==='ru'?'Персона':locale==='es'?'Guía':'Persona'}</span>
         </button>
         <button type="button" className={styles.refresh}
           data-hh-ai-new-chat
           onClick={()=>{chooseSection('ai');window.dispatchEvent(new Event('hh:messenger-new-chat'));}}
           aria-label={locale==='ru'?'Новый диалог':locale==='es'?'Nuevo chat':'New chat'}
           title={locale==='ru'?'Новый диалог':locale==='es'?'Nuevo chat':'New chat'}>
-          <SquarePen size={19} aria-hidden="true"/>
+          <SquarePen size={24} aria-hidden="true"/>
         </button>
-      </span>
+        {section==='chats'&&<button type="button" className={styles.chatsHelp} data-hh-chats-inline-help
+          onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))}
+          aria-label={locale==='ru'?'Открыть iHelp':locale==='es'?'Abrir iHelp':'Open iHelp'}>
+          <MessageCircleQuestion size={18} aria-hidden="true"/><span>iHelp</span>
+        </button>}
+        {section==='ai'&&<button type="button" className={styles.chatTabsToggle}
+          data-hh-ai-chat-menu aria-controls="hh-chat-tabs"
+          aria-expanded={chatTabsOpen} onClick={()=>setChatTabsOpen(open=>!open)}
+          aria-label={locale==='ru'?'Разделы и заказы':locale==='es'?'Secciones y pedidos':'Sections and orders'}>
+          <Menu size={22} aria-hidden="true"/>
+        </button>}
+      </div>
     </header>
+    <AliPersonaPicker open={personaOpen} onClose={closePersona} locale={locale}/>
     <div id="hh-ai-panel" role="tabpanel" data-hh-messenger-ai hidden={section!=='ai'}>
       <MessengerAiWorkspace key={aiSession} locale={locale}
           onConversationLocaleChange={chooseLocale} authenticated={aiIdentity.status==='authenticated'} authStatus={aiIdentity.status}
           onAuthRetry={retryAiIdentity}/>
     </div>
-    <div id="hh-orders-panel" role="tabpanel" className={styles.panel} hidden={section!=='orders'}>
+    <div id="hh-personal-chats-panel" role="tabpanel" hidden={!chatsOpen}>
+      {chatsOpen&&<PersonalChats key={aiIdentity.accountId||aiIdentity.status} locale={locale} accountId={aiIdentity.accountId} authStatus={aiIdentity.status} onAuthRetry={retryAiIdentity}
+        tab={chatTab} onTabChange={next=>chooseSection(next==='orders'?'orders':'chats',next)} orderCount={loading?null:orders.length}/>}
+    <div id="hh-orders-panel" role="tabpanel" aria-labelledby="personal-chats-tab-orders" className={styles.panel} hidden={section!=='orders'}>
       {guestAccess?(section==='orders'?<MessengerGuestGate locale={locale} section="orders"/>:null):<>
       {listHelper}
       {!loading&&!error&&orders.length>0&&!selected&&
@@ -514,6 +575,7 @@ export default function MessagesOrdersClients({locale:routeLocale='en',children}
         </div>
       </div>}
       </>}
+    </div>
     </div>
     <div id="hh-clients-panel" role="tabpanel" className={styles.clients} hidden={section!=='clients'}>
       {guestAccess?(section==='clients'?<MessengerGuestGate locale={locale} section="clients"/>:null):<>

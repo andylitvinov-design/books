@@ -60,6 +60,15 @@ async function verify(browserType, browser, locale, width) {
     await hub.waitFor({ state: "visible", timeout: 30000 });
     const switchboard = hub.locator("[data-tests-coaching-hub]");
     await switchboard.waitFor({ state: "visible" });
+    // Readiness must prove the actual interactive card is hydrated before
+    // the first real tap. Do not wait for unrelated photos, media or the
+    // document load event. Fonts still settle before geometry assertions.
+    await page.waitForFunction(() => {
+      const card = document.querySelector('[data-tests-coaching-path="profile"]');
+      const key = Object.keys(card || {}).find(name => name.startsWith("__reactProps$"));
+      return Boolean(key && typeof card[key]?.onClick === "function" &&
+        (!document.fonts || document.fonts.status === "loaded"));
+    }, null, { timeout: 30000 });
     const cards = switchboard.locator("[data-tests-coaching-path]");
     assert.equal(await cards.count(), 4, label + ": exactly four clear opening journeys");
     const heading = switchboard.locator("#tests-coaching-title");
@@ -79,6 +88,14 @@ async function verify(browserType, browser, locale, width) {
       label + ": all four choices remain available above the first fold");
     const profilePath = switchboard.locator('[data-tests-coaching-path="profile"]');
     await profilePath.tap();
+    // One tap must open the real details panel; wait for the React state
+    // commit, not a synchronous aria snapshot immediately after tap().
+    await page.waitForFunction(() => {
+      const card = document.querySelector('[data-tests-coaching-path="profile"]');
+      const detail = document.querySelector("#tests-coaching-detail");
+      return card?.getAttribute("aria-expanded") === "true" &&
+        detail?.getAttribute("data-selected-path") === "profile";
+    }, null, { timeout: 10000 });
     assert.equal(await profilePath.getAttribute("aria-expanded"), "true");
     assert.equal(await switchboard.locator('[data-personality-profiles-entry] a[href="/' + locale + '/personality-profiles"]').count(), 1,
       label + ": canonical profile builder, no duplicate tests or storage");
@@ -86,6 +103,9 @@ async function verify(browserType, browser, locale, width) {
     assert.equal(await switchboard.locator("nav[hidden] [data-tests-coaching-path]:visible").count(), 0,
       label + ": hide the four paths after choosing one");
     await backPath.tap();
+    await page.waitForFunction(() =>
+      document.querySelector("#tests-coaching-detail")?.hasAttribute("hidden") === true,
+      null, { timeout: 10000 });
     assert.equal(await cards.filter({ visible: true }).count(), 4,
       label + ": four routes return after using Back");
     const coachingPath = switchboard.locator('[data-tests-coaching-path="coaching"]');
@@ -106,8 +126,17 @@ async function verify(browserType, browser, locale, width) {
     assert.equal(await support.getByRole("status").count(), 1,
       label + ": consent, practice and completion work");
     await backPath.tap();
+    await page.waitForFunction(() =>
+      document.querySelector("#tests-coaching-detail")?.hasAttribute("hidden") === true,
+      null, { timeout: 10000 });
     const templePath = switchboard.locator('[data-tests-coaching-path="temple"]');
     await templePath.tap();
+    await page.waitForFunction(() => {
+      const card = document.querySelector('[data-tests-coaching-path="temple"]');
+      const detail = document.querySelector("#tests-coaching-detail");
+      return card?.getAttribute("aria-expanded") === "true" &&
+        detail?.getAttribute("data-selected-path") === "temple";
+    }, null, { timeout: 10000 });
     assert.equal(await templePath.getAttribute("aria-expanded"), "true");
     const hero = hub.locator("[data-ideas-hero]");
     const inputBounds = await hero.locator("#ideas-question").boundingBox();
@@ -117,8 +146,9 @@ async function verify(browserType, browser, locale, width) {
     assert.ok(primary && primary.height >= 44, label + ": Dao CTA is finger sized");
     const testAction = hub.locator("[data-ideas-free-test]");
     assert.equal(await testAction.getAttribute("aria-expanded"), "false");
-    await hub.locator("#ideas-question").fill(
-      locale === "ru" ? "Меня тревожит стресс" : locale === "es" ? "Tengo ansiedad" : "I feel anxious and stressed");
+    const stressQuestion = locale === "ru" ? "Меня тревожит стресс" :
+      locale === "es" ? "Tengo ansiedad" : "I feel anxious and stressed";
+    await hub.locator("#ideas-question").fill(stressQuestion);
     // Instrument the actual touch path: no synthetic clicks, no hidden retry.
     // A lost iPhone tap must remain a failure with actionable event evidence.
     await testAction.evaluate(el => {
@@ -131,7 +161,17 @@ async function verify(browserType, browser, locale, width) {
         el.addEventListener(kind, event => sample(event, "button"), { capture: true });
       document.addEventListener("click", event => sample(event, "document"), { capture: true });
     });
-    await page.waitForTimeout(120);
+    // Observe committed controlled state and the actual hydrated click
+    // handler rather than sleeping for a fixed interval. Keep one real tap.
+    await page.waitForFunction(expected => {
+      const input = document.querySelector("#ideas-question");
+      const button = document.querySelector("[data-ideas-free-test]");
+      const inputKey = Object.keys(input || {}).find(name => name.startsWith("__reactProps$"));
+      const buttonKey = Object.keys(button || {}).find(name => name.startsWith("__reactProps$"));
+      return Boolean(inputKey && buttonKey && input.value === expected &&
+        input[inputKey]?.value === expected &&
+        typeof button[buttonKey]?.onClick === "function");
+    }, stressQuestion, { timeout: 10000 });
     await testAction.tap();
     const filtered = hub.locator('[data-ideas-filtered-tests]:visible');
     try {
@@ -173,7 +213,22 @@ async function verify(browserType, browser, locale, width) {
       const before = await previewAphorisms.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-ideas-aphorism-id")));
       assert.equal(new Set(before).size, 3, label + ": unique on first open");
       await page.reload({ waitUntil: "domcontentloaded" });
+      // Reapply the same real-handler readiness precondition as on the first
+      // navigation. A visible server-rendered card is not proof of hydration.
+      // Keep a single physical tap, then verify its actual committed state.
+      await page.waitForFunction(() => {
+        const card = document.querySelector('[data-tests-coaching-path="temple"]');
+        const key = Object.keys(card || {}).find(name => name.startsWith("__reactProps$"));
+        return Boolean(key && typeof card[key]?.onClick === "function" &&
+          (!document.fonts || document.fonts.status === "loaded"));
+      }, null, { timeout: 30000 });
       await hub.locator('[data-tests-coaching-path="temple"]').tap();
+      await page.waitForFunction(() => {
+        const card = document.querySelector('[data-tests-coaching-path="temple"]');
+        const detail = document.querySelector("#tests-coaching-detail");
+        return card?.getAttribute("aria-expanded") === "true" &&
+          detail?.getAttribute("data-selected-path") === "temple";
+      }, null, { timeout: 10000 });
       await hub.locator("[data-ideas-preview-ready]").waitFor({ state: "visible" });
       const after = await previewAphorisms.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-ideas-aphorism-id")));
       assert.equal(new Set(after).size, 3, label + ": unique after reload");

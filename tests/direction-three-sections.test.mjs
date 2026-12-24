@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import * as businessQuestionGuide from '../lib/business-consulting/question-guide.js'
 
 const read = path => readFileSync(new URL('../'+path,import.meta.url),'utf8')
 const source = read('components/direction-offers.tsx')
@@ -46,6 +47,7 @@ function fixture(direction,locale,suggestions={}){
       return [state[i],next=>{state[i]=typeof next==='function'?next(state[i]):next}] }},
     '@/lib/assessments/topic-journeys':{journeyFocusForTopics:(j,selected)=>
       j.topics.find(t=>t.id===selected[0])?.focus || j.focus},
+    '@/lib/business-consulting/question-guide':businessQuestionGuide,
     './direction-offers.module.css':{__esModule:true,default:new Proxy({}, {get:(_,key)=>String(key)})},
   }
   const code=ts.transpileModule(source,{fileName:'direction-offers.tsx',compilerOptions:{

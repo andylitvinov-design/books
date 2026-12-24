@@ -6,6 +6,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:https'
 import { mkdirSync, readFileSync, writeFileSync, createWriteStream } from 'node:fs'
 import { promisify } from 'node:util'
+import {classifyIsolatedVideoRedisCommand} from './helpers/isolate-video-redis-command.mjs'
 import { chromium, expect } from '@playwright/test'
 import { verifyAboutTestimonials } from './verify-about-testimonials-browser.mjs'
 import {assertMessengerOnlyCapture} from './helpers/messenger-only-contract.mjs'
@@ -35,6 +36,14 @@ try {
         const command = JSON.parse(raw)
         assert.ok(Array.isArray(command))
         assert.ok(['HGET', 'HGETALL', 'EVAL'].includes(command[0]))
+        const redisScope=classifyIsolatedVideoRedisCommand(command)
+        assert.notEqual(redisScope,'deny')
+        if(redisScope==='synthetic-missing'){
+          // Missing optional EN YouTube upload is not a fabricated player.
+          response.writeHead(200,{'Content-Type':'application/json'})
+          response.end(JSON.stringify({result:null}))
+          return
+        }
         assert.equal(command[command[0] === 'EVAL' ? 3 : 1], namespace)
         const { stdout } = await exec('redis-cli', ['-h', '127.0.0.1', '-p', '6379', '--json', ...command.map(String)], { maxBuffer: 4 * 1024 * 1024 })
         response.writeHead(200, { 'Content-Type': 'application/json' })
@@ -71,11 +80,29 @@ try {
   }
   browser = await chromium.launch({ headless: true })
   const context = await browser.newContext({ viewport: { width: 1365, height: 1000 }, serviceWorkers: 'block' })
+  // Next 15 DEV can briefly lack a clientReferenceManifest on the first
+  // dynamically compiled /ru home render. Precompile both public Home routes
+  // by an isolated HTTP GET before any browser page can receive that transient
+  // server error. A genuine repeated 500 remains fatal; LIVE is unchanged.
+  if(!live){
+    for(const warmPath of ['/', '/ru']){
+      let ready=false
+      for(let attempt=0;attempt<3;attempt++){
+        const response=await context.request.get(origin+warmPath,{timeout:60000})
+        if(response.status()===200){ready=true;break}
+        if(response.status()!==500)throw new Error('Next DEV warmup unexpected status '+response.status()+' on '+warmPath)
+        await pause(450)
+      }
+      assert.ok(ready,'Next DEV public route failed first-render warmup: '+warmPath)
+    }
+  }
   const page = await context.newPage()
   const pageErrors = []
-  page.on('pageerror', error => pageErrors.push({ message: error.message, url: page.url() }))
+  // Keep every JavaScript error fatal and preserve bounded stack evidence.
+  page.on('pageerror', error => pageErrors.push({ message: error.message,
+    url: page.url(), stack: String(error.stack || '').slice(0, 1800) }))
   async function navigate(target) {
-    const options = { waitUntil: 'domcontentloaded', timeout: 60000 }
+    const options = { waitUntil: live ? 'domcontentloaded' : 'load', timeout: 60000 }
     const destination = new URL(target, origin)
     const previous = new URL(page.url())
     // Multiple placements can share one Services path and differ by #anchor.
@@ -111,51 +138,118 @@ try {
     }
   }
   for (const [target, slot, locale, id, youtubeId] of [
-    ['/en/services', 'services-intro', 'en', '48105a2f2228e7cb3a67391e97acaf8b', 's30Y42IwPcg'],
+    ['/en/services?assist=quiz', 'services-intro', 'en', '48105a2f2228e7cb3a67391e97acaf8b', 's30Y42IwPcg'],
     ['/en/homeopathy', 'homeopathy-intro', 'en', '34df311e461509433b45929908a9097a', 'ILyRWyHtJoE'],
-    ['/ru/services', 'services-intro', 'ru', '79c2845577865979cd95ac40a08fc01a', 'Cz6SxXJNZbw'],
+    ['/ru/services?assist=quiz', 'services-intro', 'ru', '79c2845577865979cd95ac40a08fc01a', 'Cz6SxXJNZbw'],
     ['/ru/homeopathy', 'homeopathy-intro', 'ru', '0f984780d06948b1e78166e6e553e4e9', 'Q9NvYECKWuc'],
   ]) {
     await navigate(target)
-    if (slot === 'services-intro' && await page.locator('#method-videos').count()) {
-      // Videos are visible by default; old production may still use a closed disclosure.
-      if (await page.locator('#method-videos').getAttribute('open') === null) {
-        await page.locator('#method-videos > summary').click()
-      }
-      await expect(page.locator('#method-videos')).toHaveAttribute('open', '')
+    if (slot === 'services-intro') {
+      // The approved Services page keeps the introduction under an explicit About panel.
+      // Exercise the real user-opened disclosure before validating the actual player.
+      const about = page.locator('[data-services-unified-panel="about"]')
+      await expect(about).toHaveCount(1)
+      await expect.poll(
+        () => page.evaluate(() => history.pushState.toString().includes("__NA")),
+        { timeout: 30000, message: 'Services introduction requires hydrated disclosure' },
+      ).toBe(true)
+      await about.locator(':scope > button[aria-controls="services-unified-about"]').click()
+      await expect(about).toHaveAttribute('data-expanded', 'true')
     }
     const block = page.locator(`[data-video-slot="${slot}"][data-video-locale="${locale}"]`)
     await expect(block).toHaveCount(1)
     assert.equal(await block.locator('iframe').count(), 0)
     const play = block.getByRole('button', { name: /^(Watch video|Open video|Смотреть видео):/ })
     if (live) await pause(1200)
-    await play.click()
+    // English archival HeyGen IDs MUST have an actual verified upload receipt.
+    // The isolated CI Redis is intentionally empty; its first click must fail closed.
+    // The separately marked local fixture tests only the client click-to-iframe wiring.
+    let expectedYouTubeId = youtubeId
+    let isolatedReceiptRoute = null
+    if (locale === 'en') {
+      const endpoint = new URL('/api/public/english-intro-video?videoId='+encodeURIComponent(id), origin)
+      const receiptResponse = await context.request.get(endpoint.href, { timeout: 15000 })
+      assert.equal(receiptResponse.status(), 200, 'Verified-channel readback endpoint must respond')
+      const payload = await receiptResponse.json()
+      const verified = payload?.youtubeId
+      assert.ok(verified === null || (typeof verified === 'string' && /^[A-Za-z0-9_-]{11}$/.test(verified)),
+        'Never accept an unverifiable video ID')
+      if (verified) {
+        expectedYouTubeId = verified
+        await play.click()
+      } else {
+        await play.click()
+        await expect(block.locator('[data-english-video-source="youtube"]')).toContainText(
+          'not yet been verified on the English YouTube channel', { timeout: 15000 })
+        await expect(block.locator('iframe')).toHaveCount(0)
+        if (live) throw new Error('LIVE blocked: missing verified English YouTube receipt for '+slot)
+        // Isolated CI UI fixture is not provider confirmation or LIVE proof.
+        isolatedReceiptRoute = url => url.pathname === '/api/public/english-intro-video' &&
+          url.searchParams.get('videoId') === id
+        await page.route(isolatedReceiptRoute, route => route.fulfill({
+          status: 200, contentType: 'application/json',
+          headers: { 'cache-control': 'no-store' },
+          body: JSON.stringify({ youtubeId }),
+        }))
+        console.log('LOCAL_UI_FIXTURE_ONLY_NO_PROVIDER_PROOF '+slot)
+        await play.click()
+      }
+    } else {
+      await play.click()
+    }
     if (live && await block.locator('iframe').count() === 0) {
-      // A very fast synthetic click can land before Next hydration has attached
-      // client handlers to SSR markup. Retry once after hydration rather than
-      // treating that test-timing race as a playback failure.
+      // Retry a click once after real hydration, not after a provider failure.
       await pause(1200)
       if (await play.count()) await play.click()
     }
-    await expect(block.locator('iframe')).toHaveAttribute('src', new RegExp(`^https://www\\.youtube-nocookie\\.com/embed/${youtubeId}\\?`), { timeout: 10000 })
+    await expect(block.locator('iframe')).toHaveAttribute('src', new RegExp(
+      `^https://www\\.youtube-nocookie\\.com/embed/${expectedYouTubeId}\\?`), { timeout: 15000 })
     await expect(block.locator('iframe')).toHaveAttribute('data-video-playback', 'youtube')
+    if (isolatedReceiptRoute) await page.unroute(isolatedReceiptRoute)
   }
   let russianPresentationVerified = false
-  for (const home of ['/', '/ru']) {
+  let coachHomeVerified = 0
+  for (const home of ['/?full=1', '/ru?full=1']) {
     await navigate(home)
+    const locale = home.startsWith('/ru') ? 'ru' : 'en'
+    const canonical = '/' + locale + '/my-coach'
+    if (!live || new URL(page.url()).pathname === canonical) {
+      // Candidate and updated production must expose the actual catalog, never the retired video/composer.
+      await expect(page).toHaveURL(url => url.pathname === canonical)
+      const catalog = page.locator('[data-my-coach-catalog]')
+      await expect(catalog).toHaveCount(1)
+      await expect(catalog).toHaveAttribute('lang', locale)
+      await expect(catalog.locator('[data-my-coach-hero]')).toBeVisible()
+      await expect(page.locator('[data-video-slot="home-intro"], [data-video-slot="home-presentation"], [data-home-dialogue-entry], [data-home-intent-form]')).toHaveCount(0)
+      await expect(page.locator('[data-unified-dock-item="coach"]')).toHaveAttribute('aria-current', 'page')
+      coachHomeVerified++
+      continue
+    }
     // The withdrawn 2026-10-01 intro remains retired; this is a different
     // owner-approved 2026-10-30 presentation, not an old HeyGen fallback.
     await expect(page.locator('[data-video-slot="home-intro"]')).toHaveCount(0)
     const presentation = page.locator('[data-video-slot="home-presentation"]')
-    if (home === '/ru') {
+    if (home.startsWith('/ru')) {
       // A production-domain check may run before this PR is deployed.
       // Local/preview builds MUST show the approved RU presentation.
       if (!live || await presentation.count()) {
         await expect(presentation).toHaveCount(1)
         await expect(presentation).toHaveAttribute('data-video-locale', 'ru')
         await expect(presentation.locator('iframe')).toHaveCount(0)
+        // This secondary player is below the initial Home fold. A DEV
+        // DOMContentLoaded response may precede React hydration, leaving
+        // its intentionally inert SSR Play button disabled. Simulate the
+        // real visitor scrolling into view and prove hydration rather than
+        // pressing an unbound control or waiving the playback assertion.
+        await presentation.scrollIntoViewIfNeeded()
+        if (!live) await page.waitForLoadState('load', { timeout: 60000 })
+        await expect.poll(
+          () => page.evaluate(() => history.pushState.toString().includes('__NA')),
+          { timeout: 30000, message: 'RU presentation requires a hydrated Next router' },
+        ).toBe(true)
         const play = presentation.locator('button.site-video-play')
-        await expect(play).toBeEnabled({ timeout: 30000 })
+        await expect(play).toHaveAttribute('aria-busy', 'false', { timeout: 30000 })
+        await expect(play).toBeEnabled()
         await play.click()
         await expect(presentation.locator('iframe')).toHaveAttribute('src', /^https:\/\/www\.youtube-nocookie\.com\/embed\/G0Db6yOCMto\?/, { timeout: 10000 })
         russianPresentationVerified = true
@@ -166,10 +260,15 @@ try {
       await expect(presentation).toHaveAttribute('data-video-locale', 'en')
       await expect(presentation.locator('iframe')).toHaveCount(0)
     }
-    await expect(page.locator('[data-personal-testimonials="home"]')).toHaveCount(1)
+    await expect(page.locator('[data-home-dialogue-entry]')).toHaveCount(1)
+    await expect(page.locator('[data-home-intent-form]')).toHaveCount(1)
+    // Testimonial galleries now load only when the visitor explicitly expands
+    // the lower catalogue, never before Ali's main composer is interactive.
   }
   pass(`${live ? 'Production' : 'Local'}: withdrawn intros hidden; EN publication gate checked`)
-  if (russianPresentationVerified) {
+  if (coachHomeVerified === 2) {
+    pass(`${live ? 'Production' : 'Local'}: EN/RU aliases open My Coach; retired Home video and composer absent`)
+  } else if (russianPresentationVerified) {
     pass(`${live ? 'Production' : 'Local'}: approved RU presentation click-to-iframe verified`)
   } else {
     const skipped = 'SKIPPED: production RU presentation slot absent; click-to-iframe not verified'
@@ -178,80 +277,198 @@ try {
   }
 
   // Regressions reported by the owner: the Services videos were buried inside
-  // a collapsed block, while the detailed service pages contained no players.
-  // These checks run against built/served pages in an isolated local environment.
+  // Approved 10x3 Services catalogue: the legacy intro and video gallery remain
+  // available when their informational panels are opened by the visitor.
+  // First-screen Videos is a three-offer shelf, not a duplicate page or hidden checkout.
   if (!live) {
     for (const locale of ['en', 'ru']) {
+      // The real Support entry is programs-only; the legacy video catalogue
+      // remains reachable by its existing explicit compatibility URL.
       await navigate('/' + locale + '/services')
-      const visibleGallery = page.locator('#method-videos')
-      await expect(visibleGallery).toHaveAttribute('open', '')
-      // Services introduction is a sibling of #method-videos after the studio layout revision.
-      // Verify the real poster is present without an eagerly mounted YouTube iframe.
-      const intro = page.locator(`[data-services-meet] [data-video-slot="services-intro"][data-video-locale="${locale}"]`)
+      await expect(page.locator('main[data-support-programs-only]')).toBeVisible()
+      await expect(page.locator('[data-services-unified-panel]')).toHaveCount(0)
+      await navigate('/' + locale + '/services?assist=quiz')
+      await expect.poll(
+        () => page.evaluate(() => history.pushState.toString().includes("__NA")),
+        { timeout: 30000, message: 'Services media disclosures require hydrated React' },
+      ).toBe(true)
+      const aboutPanel = page.locator('[data-services-unified-panel="about"]')
+      const galleryPanel = page.locator('[data-services-unified-panel="mytube"]')
+      const intro = aboutPanel.locator('[data-services-meet] [data-video-slot="services-intro"][data-video-locale="' + locale + '"]')
+      const gallery = galleryPanel.locator('#method-videos')
+      await expect(aboutPanel).toHaveCount(1)
+      await expect(galleryPanel).toHaveCount(1)
+      await expect(intro.locator('button.site-video-play')).toBeHidden()
+      await expect(gallery).toBeHidden()
+      await aboutPanel.locator(':scope > button[aria-controls="services-unified-about"]').click()
+      await galleryPanel.locator(':scope > button[aria-controls="services-unified-mytube"]').click()
+      await expect(aboutPanel).toHaveAttribute('data-expanded','true')
+      await expect(galleryPanel).toHaveAttribute('data-expanded','true')
       await expect(intro.locator('button.site-video-play')).toBeVisible()
       await expect(intro.locator('iframe')).toHaveCount(0)
-      // Keep the current production's additional EN method-poster acceptance.
+      await expect(gallery).toBeVisible()
+      await expect(gallery).toHaveAttribute('open', '')
       if (locale === 'en') {
-        await expect(visibleGallery.locator('[data-video-slot="method-hypnotherapy"] .site-video-play')).toBeVisible()
-        await expect(visibleGallery.locator('[data-video-slot="method-constellations"] .site-video-play')).toBeVisible()
+        await expect(gallery.locator('[data-video-slot="method-hypnotherapy"] .site-video-play')).toBeVisible()
+        await expect(gallery.locator('[data-video-slot="method-constellations"] .site-video-play')).toBeVisible()
       }
+      // The original paid service modules remain mounted under the optional
+      // nested details; the new three-offer cards are their primary discovery.
       const offers = page.locator('[data-services-studio-paid] [data-services-studio-card]')
       const expectedPaidOfferIds = ["monthly-support", "alchemy", "hypnotherapy", "constellations", "business", "remote-energy-support"]
       await expect(offers).toHaveCount(expectedPaidOfferIds.length)
       const paidOfferIds = await offers.evaluateAll(cards => cards.map(card => card.getAttribute('data-services-studio-card')))
-      assert.deepEqual(paidOfferIds, expectedPaidOfferIds, 'Services paid catalogue changed: ' + locale)
+      assert.deepEqual(paidOfferIds, expectedPaidOfferIds, 'Original Services paid catalogue changed: ' + locale)
       for (const [id, suffix] of [['alchemy', 'alchemy-of-soul'], ['hypnotherapy', 'hypnotherapy-course']]) {
-        // The offer itself is the matching card, not an obsolete direct-video link.
         const hrefs = await page.locator('[data-services-studio-card="' + id + '"] a[href]')
           .evaluateAll(links => links.map(link => link.getAttribute('href')))
         assert.ok(hrefs.includes('/' + locale + '/services/' + suffix), id + ' route not reachable from Services')
       }
+      // Return to the initial collapsed informational presentation before
+      // checking the REAL phone UI: six upper category links + three video offers.
+      await aboutPanel.locator(':scope > button[aria-controls="services-unified-about"]').click()
+      await galleryPanel.locator(':scope > button[aria-controls="services-unified-mytube"]').click()
       await page.setViewportSize({ width: 390, height: 844 })
-      await expect(intro.locator('button.site-video-play')).toBeVisible()
-      await expect(visibleGallery).toHaveAttribute('open', '')
+      await expect(intro.locator('button.site-video-play')).toBeHidden()
+      await expect(gallery).toBeHidden()
+      const videoPanel = page.locator('[data-services-unified-panel="video"]')
+      await expect(videoPanel).toBeVisible()
+      const variants = videoPanel.locator(':scope > [data-services-three-visible] > [data-service-variant]')
+      await expect(variants).toHaveCount(3)
+      for (const variant of await variants.all()) {
+        await expect(variant).toBeVisible()
+        await expect(variant.locator('[data-service-price]')).toBeVisible()
+        await expect(variant.locator('img')).toBeVisible()
+        const buttons=variant.locator(':scope > [data-service-card-actions] > div[role="group"] > button')
+        await expect(buttons).toHaveCount(2)
+        await expect(buttons.first()).toBeVisible()
+        await expect(buttons.nth(1)).toBeVisible()
+      }
+      const actions = variants.first().locator(':scope > [data-service-card-actions]')
+      const controls = actions.locator(':scope > div[role="group"] > button')
+      const details = controls.first()
+      const order = controls.nth(1)
+      await expect(details).toHaveAttribute('aria-expanded','false')
+      await expect(order).toHaveAttribute('aria-expanded','false')
+      const mobileVideo = videoPanel.locator('[data-assist-video-generation]')
+      await expect(mobileVideo).toBeHidden()
+      await details.click()
+      await expect(details).toHaveAttribute('aria-expanded','true')
+      await expect(order).toHaveAttribute('aria-expanded','false')
+      const description = actions.locator(':scope > [data-service-card-details]')
+      await expect(description).toBeVisible()
+      await expect(description.locator('p')).toBeVisible()
+      const studioLink = description.locator('a[href]')
+      await expect(studioLink).toHaveCount(1)
+      await expect(studioLink).toHaveAttribute('href', '/' + locale + '/holistic-support/mandala')
+      const studioLinkBox = await studioLink.boundingBox()
+      assert.ok(studioLinkBox && studioLinkBox.height >= 44, 'Mobile video studio link must be finger-sized: ' + locale)
+      await expect(actions.locator(':scope > [data-service-card-order]')).toBeHidden()
+      await order.click()
+      await expect(details).toHaveAttribute('aria-expanded','false')
+      await expect(order).toHaveAttribute('aria-expanded','true')
+      await expect(description).toBeHidden()
+      const orderRegion = actions.locator(':scope > [data-service-card-order]')
+      await expect(orderRegion).toBeVisible()
+      await expect(orderRegion.locator('[data-messenger-only-channel="whatsapp"]')).toBeVisible()
+      await expect(orderRegion.locator('[data-messenger-only-channel="telegram"]')).toBeVisible()
+      await order.click()
+      await expect(order).toHaveAttribute('aria-expanded','false')
+      await expect(orderRegion).toBeHidden()
+      await expect(mobileVideo.locator('iframe')).toHaveCount(0)
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2), 'Services mobile overflow: ' + locale)
       await page.screenshot({ path: `${evidence}/services-${locale}-mobile-video.png`, fullPage: true })
       await page.setViewportSize({ width: 1365, height: 1000 })
     }
-    pass('EN/RU Services galleries are open on load, video links work, and mobile width is safe')
+    pass('EN/RU Services legacy videos play after user disclosure; all 3 mobile video offers preserve Details, Order and links')
 
+    // EN HeyGen masters must not expose an archival provider player/link.
+    // Genuine LIVE proves a paired-channel receipt; isolated CI first asserts
+    // no iframe and then uses a clearly labeled UI-only YouTube fixture.
     const detailRoutes = [
-      ['/en/services/alchemy-of-soul', 'alchemy', 'https://app.heygen.com/embeds/7c6b243f048b9c0581ae29619a4a89fc'],
-      ['/en/services/hypnotherapy-course', 'hypnotherapy', 'https://app.heygen.com/embeds/8c1634ce904434a91931429b6a7eefe1'],
-      ['/ru/services/alchemy-of-soul', 'alchemy', 'https://www.youtube-nocookie.com/embed/Cz6SxXJNZbw?'],
-      // Owner-approved RU guided-imagery video in data/service-video-library.ts,
-      // not the generic Russian overview used by Alchemy and constellations.
-      ['/ru/services/hypnotherapy-course', 'hypnotherapy', 'https://www.youtube-nocookie.com/embed/eLsjFaKCBhI?'],
-      ['/en/services/psychohomeopathy', 'alchemy', 'https://app.heygen.com/embeds/7c6b243f048b9c0581ae29619a4a89fc'],
-      ['/ru/services/psychohomeopathy', 'alchemy', 'https://www.youtube-nocookie.com/embed/Cz6SxXJNZbw?'],
-      ['/es/services/imagery-therapy', 'hypnotherapy', 'https://app.heygen.com/embeds/8c1634ce904434a91931429b6a7eefe1'],
-      // The standalone systemic-constellations landing uses the owner's
-      // published business-constellations case, not the generic method video.
-      ['/en/services/systemic-constellations', 'constellation-case', 'https://www.youtube-nocookie.com/embed/sfVFOQNr2qk?'],
-      // FreeEntryLanding owns its own inline intro; it does not render the old
-      // ServiceVideoShowcase wrapper. The approved overview recording is kept.
-      ['/en/services/free-situation-review', 'free-review-intro', 'https://www.youtube-nocookie.com/embed/s30Y42IwPcg?'],
+      ['/en/services/alchemy-of-soul', 'alchemy', null, '7c6b243f048b9c0581ae29619a4a89fc'],
+      ['/en/services/hypnotherapy-course', 'hypnotherapy', null, '8c1634ce904434a91931429b6a7eefe1'],
+      ['/ru/services/alchemy-of-soul', 'alchemy', 'https://www.youtube-nocookie.com/embed/Cz6SxXJNZbw?', null],
+      ['/ru/services/hypnotherapy-course', 'hypnotherapy', 'https://www.youtube-nocookie.com/embed/eLsjFaKCBhI?', null],
+      ['/en/services/psychohomeopathy', 'alchemy', null, '7c6b243f048b9c0581ae29619a4a89fc'],
+      ['/ru/services/psychohomeopathy', 'alchemy', 'https://www.youtube-nocookie.com/embed/Cz6SxXJNZbw?', null],
+      ['/es/services/imagery-therapy', 'hypnotherapy', null, '8c1634ce904434a91931429b6a7eefe1'],
+      ['/en/services/systemic-constellations', 'constellation-case', 'https://www.youtube-nocookie.com/embed/sfVFOQNr2qk?', null],
+      ['/en/services/free-situation-review', 'free-review-intro', 'https://www.youtube-nocookie.com/embed/s30Y42IwPcg?', null],
     ]
-    for (const [route, topic, expectedUrl] of detailRoutes) {
+    for (const [route, topic, directYoutubePrefix, englishMasterId] of detailRoutes) {
       await navigate(route)
       if (route.endsWith('/psychohomeopathy')) {
-        assert.equal(new URL(page.url()).pathname, route.replace('/psychohomeopathy', '/alchemy-of-soul'), 'Legacy service redirects to its canonical Alchemy page')
+        assert.equal(new URL(page.url()).pathname, route.replace('/psychohomeopathy', '/alchemy-of-soul'),
+          'Legacy service redirects to its canonical Alchemy page')
       }
       const block = page.locator(topic === 'alchemy' ? '[data-alchemy-panel="video"]' :
         topic === 'free-review-intro' ? '[data-free-review-intro-video]' :
-        `[data-service-video="${topic}"]`)
+        '[data-service-video="' + topic + '"]')
       await expect(block).toHaveCount(1)
       await block.scrollIntoViewIfNeeded()
-      await expect(block.locator('.site-video-play')).toBeVisible()
-      assert.equal(await block.locator('iframe').count(), 0, route + ' eager third-party iframe')
+      const play = block.locator('.site-video-play')
+      await expect(play).toBeVisible()
+      await expect(play).toBeEnabled()
+      await expect(block.locator('iframe')).toHaveCount(0)
       const transcript = block.locator('details.site-video-transcript')
-      if (await transcript.count() && !(await transcript.evaluate(node => node.open))) await transcript.locator('summary').click()
-      await expect(block.locator('.site-video-watch-link').first()).toHaveAttribute('href', /^https:\/\//)
-      await block.locator('.site-video-play').click()
-      await expect.poll(async () => (await block.locator('iframe').getAttribute('src'))?.startsWith(expectedUrl), {
-        timeout: 10000, message: `${route}: player must embed the exact approved public source ${expectedUrl}`,
-      }).toBe(true)
-      assert.equal(await block.locator('.site-video-play').count(), 0, route + ' poster remained after Play')
+      if (await transcript.count() && !(await transcript.evaluate(node => node.open)))
+        await transcript.locator('summary').click()
+      const offsite = block.locator('.site-video-watch-link').first()
+      let expectedPrefix=directYoutubePrefix
+      let isolatedRoute=null
+      try {
+        if (englishMasterId) {
+          // Do not accept a Russian channel, guessed mirror or HeyGen URL.
+          await expect(block.locator('a[href^="https://app.heygen.com"]')).toHaveCount(0)
+          const endpoint = new URL('/api/public/english-intro-video?videoId='+
+            encodeURIComponent(englishMasterId), origin)
+          // Only an isolated idempotent receipt read may retry a transport reset.
+          // Playwright maxRetries retries ECONNRESET, never a non-200 response.
+          const reply = await context.request.get(endpoint.href,{timeout:15000,maxRetries:live?0:1})
+          assert.equal(reply.status(),200,'Exact EN source lookup must respond')
+          const data=await reply.json()
+          assert.ok(data?.youtubeId===null||
+            (typeof data?.youtubeId==='string'&&/^[A-Za-z0-9_-]{11}$/.test(data.youtubeId)),
+            'EN video may expose only a validated permanent YouTube watch ID')
+          if (data.youtubeId) {
+            expectedPrefix='https://www.youtube-nocookie.com/embed/'+data.youtubeId+'?'
+            await expect(offsite).toHaveAttribute('href',
+              'https://www.youtube.com/watch?v='+data.youtubeId)
+            await play.click()
+          } else {
+            await expect(offsite).toHaveCount(0)
+            await play.click()
+            await expect(block.locator('[data-english-video-source="youtube"]'))
+              .toBeVisible({timeout:15000})
+            await expect(block.locator('iframe')).toHaveCount(0)
+            if (live) throw new Error('LIVE English upload receipt missing for '+route)
+            // This fixture proves CLIENT UX only, not an actual provider upload.
+            const fixtureId='QaFrame123_'
+            isolatedRoute=url=>url.pathname==='/api/public/english-intro-video'&&
+              url.searchParams.get('videoId')===englishMasterId&&url.searchParams.size===1
+            await page.route(isolatedRoute,route=>route.fulfill({
+              status:200,contentType:'application/json',headers:{'cache-control':'no-store'},
+              body:JSON.stringify({youtubeId:fixtureId}),
+            }))
+            expectedPrefix='https://www.youtube-nocookie.com/embed/'+fixtureId+'?'
+            console.log('LOCAL_UI_FIXTURE_ONLY_NO_PROVIDER_PROOF '+route)
+            await expect(play).toBeEnabled()
+            await play.click()
+          }
+        } else {
+          await expect(offsite).toHaveAttribute('href',/^https:\/\/www\.youtube\.com\/watch\?v=/)
+          await play.click()
+        }
+        await expect.poll(async()=>{
+          const src=await block.locator('iframe').getAttribute('src')
+          return typeof src==='string'&&src.startsWith(expectedPrefix)
+        },{timeout:15000,message:route+' must embed the exact approved YouTube source'}).toBe(true)
+        await expect(block.locator('iframe')).toHaveAttribute('data-video-playback','youtube')
+        await expect(play).toHaveCount(0)
+      } finally {
+        if(isolatedRoute)await page.unroute(isolatedRoute)
+      }
     }
     // Wu Xing is now a focused free entry and consented enquiry, not a
     // separate automatic method-video promotion. Preserve the approved flow.
@@ -312,6 +529,14 @@ try {
     await page.setViewportSize({ width, height: 900 })
     for (const path of paths) {
       await navigate(path)
+      // Do not abort in-flight Next DEV RSC/JSON while immediately navigating
+      // away at DOMContentLoaded. All page errors remain fatal below.
+      if (!live) {
+        await page.waitForLoadState('load', { timeout: 30000 })
+        // Next DEV keeps background RSC/metadata requests alive; networkidle can
+        // wait forever without indicating a page defect. Keep the real load
+        // readiness, all 14 route/overflow checks, and fatal page errors.
+      }
       const sizes = await page.evaluate(() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth }))
       assert.ok(sizes.document <= sizes.viewport + 2, `Overflow on ${path}: ${JSON.stringify(sizes)}`)
     }

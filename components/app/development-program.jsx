@@ -1,5 +1,6 @@
 'use client'
 
+import {coachCourseTitle} from '../../lib/coaching/course-catalog.mjs'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, BookOpen, CheckCircle2, ChevronDown, CircleHelp, ClipboardList, LockKeyhole, Save, SlidersHorizontal, Sparkles, Target } from 'lucide-react'
@@ -121,8 +122,8 @@ const words = {
 }
 const programmeText = {
   stress: {
-    en: { title: 'OPORA · Stress Relief', detail: 'Everyday grounding, regulation, recovery and self-support.' },
-    ru: { title: 'ОПОРА · Антистресс', detail: 'Практики устойчивости, саморегуляции, восстановления и поддержки себя.' },
+    en: { title: coachCourseTitle('anti-stress-skills', 'en'), detail: 'Everyday grounding, regulation, recovery and self-support.' },
+    ru: { title: coachCourseTitle('anti-stress-skills', 'ru'), detail: 'Практики устойчивости, саморегуляции, восстановления и поддержки себя.' },
   },
   confidence: {
     en: { title: 'Inner Confidence', detail: 'Self-support, relationships and healthy boundaries.' },

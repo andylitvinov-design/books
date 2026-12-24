@@ -4,10 +4,14 @@ import { academyDirections, academyDisplayTitle, preferredAcademyRecords } from 
 import { MONITORING_CATALOG } from "@/data/assessments/catalog";
 import { coreServiceOffers } from "@/data/core-service-offers";
 import { books } from "@/data/library";
+import { getRemedyDirectory } from "@/data/remedies";
+import { getAttunementDirectory } from "@/data/remedy-attunements";
 import { localizedBookText } from "@/data/library-localization";
 import { personalServiceCopy, personalServicePaths } from "@/data/personal-service-pages";
 import { loadPublicLibraryFeed } from "@/lib/public-library-feed";
 import type { PublicLocale } from "@/lib/public-locales";
+import { getVisibleCoachPrograms } from "@/lib/coach-program-comparison.mjs";
+import { coachCourseDetailsHref } from "@/lib/coaching/course-catalog.mjs";
 import { searchPublicItems } from "@/lib/public-site-search.mjs";
 
 export type SiteSearchKind = "service" | "course" | "test" | "material" | "article" | "video";
@@ -22,7 +26,6 @@ const feedTtlMs = 60_000;
 const curated: Record<PublicLocale, Array<{ title: string; description: string; path: string; kind: SiteSearchKind; keywords: string }>> = {
   en: [
     { title: "Free wellbeing and personality tests", description: "Find a free self-check for stress, sleep, feelings, relationships and personal strengths.", path: "tests", kind: "test", keywords: "questionnaires psychoprofile assessment" },
-    { title: "OPORA · Free anti-stress course", description: "Practical self-support, grounding and stress relief lessons.", path: "courses/antistress", kind: "course", keywords: "anxiety relaxation support" },
     { title: "Free Reiki Practitioner Course", description: "Five lessons with Tantra Reiki, Kundalini Reiki and Yggdrasil.", path: "academy/principles-of-energywork", kind: "course", keywords: "tantra kundalini yggdrasil initiation" },
     { title: "Kundalini Reiki", description: "Energywork lessons and introductory Reiki training.", path: "academy/reiki/kundalini-reiki", kind: "course", keywords: "kundalini attunement" },
     { title: "Business & career development", description: "Business courses, growth programs and personal consultations.", path: "explore/business", kind: "course", keywords: "career strategy founder coaching" },
@@ -31,7 +34,6 @@ const curated: Record<PublicLocale, Array<{ title: string; description: string; 
   ],
   ru: [
     { title: "Бесплатные тесты самочувствия и личности", description: "Поиск тестов: стресс, сон, отношения, ресурсы, тревога и личность.", path: "tests", kind: "test", keywords: "диагностика психопрофиль опросники" },
-    { title: "ОПОРА · бесплатный курс антистресс", description: "Практики поддержки, заземления и восстановления.", path: "courses/antistress", kind: "course", keywords: "стресс тревога расслабление" },
     { title: "Практик Рейки · бесплатный курс", description: "Пять уроков Тантра Рейки, Кундалини Рейки и Иггдрасиль.", path: "academy/principles-of-energywork", kind: "course", keywords: "инициация обучение tantra reiki" },
     { title: "Кундалини Рейки", description: "Обучение и вводные практики энергетической системы.", path: "academy/reiki/kundalini-reiki", kind: "course", keywords: "kundalini reiki инициация" },
     { title: "Бизнес и карьера", description: "Курсы развития и консультации по бизнесу.", path: "explore/business", kind: "course", keywords: "коучинг предпринимательство стратегия" },
@@ -40,7 +42,6 @@ const curated: Record<PublicLocale, Array<{ title: string; description: string; 
   ],
   es: [
     { title: "Tests gratuitos de bienestar y personalidad", description: "Tests sobre estrés, sueño, relaciones y recursos personales.", path: "tests", kind: "test", keywords: "cuestionarios evaluación" },
-    { title: "OPORA · Curso gratis para el estrés", description: "Lecciones de apoyo personal y autorregulación.", path: "courses/antistress", kind: "course", keywords: "ansiedad calma" },
     { title: "Curso gratis Reiki Practitioner", description: "Lecciones de Tantra Reiki, Kundalini Reiki y Yggdrasil.", path: "academy/principles-of-energywork", kind: "course", keywords: "reiki iniciación" },
     { title: "Kundalini Reiki", description: "Cursos y prácticas introductorias de energía.", path: "academy/reiki/kundalini-reiki", kind: "course", keywords: "reiki kundalini" },
     { title: "Negocios y desarrollo profesional", description: "Cursos y sesiones sobre estrategia y carrera.", path: "explore/business", kind: "course", keywords: "empresas coaching" },
@@ -56,6 +57,12 @@ function staticPublicEntries(locale: PublicLocale): SearchEntry[] {
   const add = (entry: SearchEntry) => {
     if (entry.title && entry.href) entries.push(entry);
   };
+  for (const course of getVisibleCoachPrograms(locale).programs) {
+    const href = coachCourseDetailsHref(locale, course.id);
+    if (!href) continue;
+    add({kind: "course", title: course.title, description: course.description,
+      href, keywords: course.id === "anti-stress-skills" ? "OPORA ОПОРА 14" : undefined});
+  }
   for (const item of curated[locale]) {
     add({ title: item.title, description: item.description, keywords: item.keywords, href: "/" + locale + "/" + item.path, kind: item.kind });
   }
@@ -77,6 +84,21 @@ function staticPublicEntries(locale: PublicLocale): SearchEntry[] {
       href: "/" + bookLocale + "/books/" + encodeURIComponent(book.id),
       keywords: [book.title, book.description, book.category, ...(book.tags || []),
         ...book.chapters.map(chapter => chapter.title)].join(" ") });
+  }
+  // Both public pages are individually discoverable. ES searches point to available EN pages.
+  const remedyLocale = locale === "es" ? "en" : locale;
+  for (const entry of getRemedyDirectory(remedyLocale)) {
+    add({kind: "material", title: entry.title,
+      description: locale === "ru" ? "Описание препарата · Алхимия Души" : "Remedy description · Alchemy of the Soul",
+      href: `/${remedyLocale}/homeopathy/remedies/${entry.slug}`,
+      keywords: [entry.commonName, ...entry.aliases, entry.searchText, "гомеопатия", "remedy"].join(" ")});
+  }
+  for (const entry of getAttunementDirectory(remedyLocale)) {
+    add({kind: "material",
+      title: locale === "ru" ? `Стих-настройка · ${entry.title}` : `Original poem · ${entry.title}`,
+      description: entry.poemTitles.join(" · "),
+      href: `/${remedyLocale}/homeopathy/attunements/${entry.slug}`,
+      keywords: [entry.commonName, ...entry.aliases, entry.poemSearchText, "стих настройка поэзия стихотворение", "poem verse attunement"].join(" ")});
   }
   for (const direction of academyDirections) {
     add({ kind: "course", title: direction.title[locale], description: direction.description[locale],

@@ -1,16 +1,21 @@
+import {clarityResumeRunId} from '@/lib/coaching/clarity-resume-scope.mjs'
+import {goalTopicById} from '@/lib/coaching/coach-program-topics.mjs'
+import {clarityDay} from '@/lib/coaching/clarity-entry-link.mjs'
 import { notFound } from 'next/navigation'
 import MyCoachCatalog from '@/components/my-coach-catalog'
+import {coachStudioCardsApproved} from '@/lib/app/my-coach-studio-public'
+import {getMyCoachCatalogData} from '@/lib/my-coach-catalog-data.mjs'
 import { metadataBaseFor } from '@/data/site-metadata'
 import styles from './page.module.css'
 
 const locales = ['en', 'ru', 'es']
 const metadata = {
-  en: { title: 'My Coach · AI coaching personas | Holistic House',
-    description: 'Explore eight fictional AI coach personalities, compare coaching styles and choose how your guided session unfolds.' },
-  ru: { title: 'My Coach · Каталог AI-коучей | Holistic House',
-    description: 'Выберите AI-персонажа для коучинга: восемь профилей, индивидуальные стили, темы и настройки поведения.' },
-  es: { title: 'My Coach · Personajes de coaching con IA | Holistic House',
-    description: 'Elige entre ocho personajes de coach con IA y adapta el ritmo, el estilo y las preguntas de seguimiento.' },
+  en: { title: 'My Coach · AI coaches & real practitioners | Holistic House',
+    description: 'Explore AI coaches and real human practitioners, and request a personal psychotherapy session.' },
+  ru: { title: 'My Coach · AI-коучи и реальные специалисты | Holistic House',
+    description: 'Выберите AI-коуча или реального терапевта для индивидуальной сессии.' },
+  es: { title: 'My Coach · Coaches IA y profesionales reales | Holistic House',
+    description: 'Elige un coach de IA o un profesional real y solicita una sesión de terapia individual.' },
 }
 export function generateStaticParams() { return locales.map(locale => ({ locale })) }
 export async function generateMetadata({ params }) {
@@ -24,10 +29,16 @@ export async function generateMetadata({ params }) {
     },
   }
 }
-export default async function MyCoachPage({ params }) {
+export default async function MyCoachPage({ params, searchParams }) {
   const { locale } = await params
   if (!locales.includes(locale)) notFound()
+  const query=await searchParams
+  const day=clarityDay(query?.clarityDay)
+  const goalCourseId=goalTopicById(query?.goalCourse)?.id??null
+  if((query?.clarityDay!==undefined&&!day)||(query?.goalCourse!==undefined&&(!goalCourseId||day)))notFound()
+  if(query?.courseRunId!==undefined&&(!day||!clarityResumeRunId(query.courseRunId)))notFound()
   return <div className={styles.page} lang={locale} data-my-coach-page>
-    <MyCoachCatalog locale={locale} />
+    <MyCoachCatalog studioCardsEnabled={coachStudioCardsApproved()} locale={locale} goalCourseId={goalCourseId} clarityDay={day} courseRunId={clarityResumeRunId(query?.courseRunId)}
+      catalogData={getMyCoachCatalogData(locale,goalCourseId?'goal':day?'clarity':null)} />
   </div>
 }

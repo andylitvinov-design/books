@@ -689,14 +689,14 @@ const runEngine = async ([engine, browserType]) => {
           "the right-hand quote and total react to the quality switch");
         await quick.locator('[data-video-quality-option="meditation-smart"]').click();
         assert.match(await quick.locator('[data-video-practice-price="meditation"]').innerText(),/\$4\.90/);
-        assert.equal(await quick.locator("[data-video-quick-generate]").isDisabled(),true,
-          "planned meditation pricing must not enable paid checkout");
+        assert.equal(await quick.locator("[data-video-quick-generate]").isEnabled(),true,
+          "only Ready navigation is available; no paid checkout or video request starts");
         await quick.locator('[data-video-practice-pick="course"]').click();
         assert.equal(await quick.locator('[data-video-practice-details="course"]').isVisible(),true);
         assert.equal(await quick.locator('[data-video-practice-details="meditation"]').isVisible(),false);
         assert.equal(await quick.locator('[data-video-practice-card][data-selected="true"]').count(),1);
-        assert.equal(await quick.locator("[data-video-quick-generate]").isDisabled(),true,
-          "eight sessions cannot be sold before real delivery");
+        assert.equal(await quick.locator("[data-video-quick-generate]").isEnabled(),true,
+          "course selection still requires separate fulfilment; this only opens Ready basic");
         await quick.locator('[data-video-practice-pick="video"]').click();
         assert.equal(await quick.locator('[data-video-practice-details="course"]').isVisible(),false);
         assert.equal(await quick.locator('[data-video-practice-details="video"]').isVisible(),true);
@@ -1000,6 +1000,30 @@ const runEngine = async ([engine, browserType]) => {
         await expect(conceptPanel).toBeVisible({timeout:15000});
         await expect(conceptPanel.locator("[data-video-concept-approve]")).toBeVisible();
         await workspaceQuick.locator('[data-video-quick-control="editor"]').click();
+        await page.locator('[data-video-montage-tab="effects"]').click();
+        await expect(page.locator("[data-video-montage-living-hero]")).toBeVisible();
+        await page.evaluate(()=>window.scrollTo(0,0));
+        const photoFold=await page.evaluate(()=>{
+          const rect=selector=>document.querySelector(selector)?.getBoundingClientRect().toJSON();
+          return {hero:rect("[data-video-montage-living-hero]"),steps:rect("[data-video-montage-progress]"),
+            upload:rect("[data-video-montage-photo-upload]"),choices:rect("[data-video-montage-photo-options]"),
+            library:rect("[data-video-montage-avatar-library]"),next:rect('[data-video-montage-next="audio"]'),
+            dock:rect("[data-mandala-support-bottom-nav]"),viewport:innerHeight,
+            scrollWidth:document.documentElement.scrollWidth,width:document.documentElement.clientWidth};
+        });
+        assert.ok(photoFold.hero&&photoFold.steps&&photoFold.upload&&photoFold.choices&&photoFold.library&&photoFold.next,
+          "living-photo elements must all render");
+        assert.ok(photoFold.hero.bottom<=photoFold.steps.top+2&&photoFold.library.top>=photoFold.upload.bottom-2&&
+          photoFold.choices.top>=photoFold.library.bottom-2&&
+          photoFold.next.top>=photoFold.choices.bottom-2&&photoFold.scrollWidth<=photoFold.width+2,
+          engine+" "+locale+" "+width+" Montage photo hierarchy/overflow: "+JSON.stringify(photoFold));
+        await expect(page.locator("[data-video-montage-photo-choice]")).toHaveCount(2);
+        assert.ok(photoFold.next.bottom<=Math.min(photoFold.viewport,photoFold.dock?.top??photoFold.viewport)+2,
+          engine+" "+locale+" "+width+" Montage CTA below fold/dock: "+JSON.stringify(photoFold));
+        if(width===390){
+          mkdirSync("artifacts/mandala-audio",{recursive:true});
+          await page.screenshot({path:"artifacts/mandala-audio/"+engine+"-"+locale+"-390-montage-photo-fold.png",fullPage:false,animations:"disabled"});
+        }
         await page.locator('[data-video-montage-tab="settings"]').click();
         const conceptTextTools=page.locator("[data-video-concept-text-tools]");
         if(!(await conceptTextTools.evaluate(node=>node.open)))
@@ -2428,17 +2452,46 @@ const runEngine = async ([engine, browserType]) => {
           assert.deepEqual(await page.locator("[data-free-film-source]").evaluateAll(
             nodes=>nodes.map(node=>node.getAttribute("data-free-film-source"))),selectedSources);
           await workspaceNav.locator('[data-video-quick-control="editor"]').click();
+          // A real user-triggered local encoder produces a Blob, but anonymous
+          // downloads remain sign-in-gated. Capture only test-owned Blob bytes.
+          await page.evaluate(()=>{
+            const create=URL.createObjectURL.bind(URL);
+            const files=new Map();
+            window.__hhMontageTestBlobs=files;
+            URL.createObjectURL=blob=>{
+              const url=create(blob);
+              if(blob instanceof Blob&&blob.type.startsWith("video/"))files.set(url,blob);
+              return url;
+            };
+          });
           const createMontage=page.locator('[data-video-quick-generate]');
           await expect(createMontage).toBeEnabled({timeout:60000});
           await createMontage.click();
-          const saveMontage=page.locator('[data-mandala-video-download]');
-          await saveMontage.waitFor({state:"visible",timeout:90000});
+          const readyMontage=page.locator('[data-video-ready]');
+          await expect(readyMontage).toHaveAttribute('data-ready-state','choose');
+          const readyGenerate=readyMontage.locator('[data-ready-generate]');
+          await expect(readyGenerate).toBeEnabled({timeout:20000});
+          await readyGenerate.click();
+          await expect(readyMontage).toHaveAttribute('data-ready-state','complete',{timeout:90000});
+          await expect(readyMontage.locator('[data-ready-save]')).toBeVisible();
           assert.equal(await page.locator('[data-video-result]').getAttribute('data-video-result-mode'),
             'rendered',"a catalog source is not a personalized montage");
-          const [montageDownload]=await Promise.all([
-            page.waitForEvent('download',{timeout:25000}),saveMontage.click()]);
-          const montageBytes=await bufferFromStream(await montageDownload.createReadStream());
-          assert.ok(montageBytes.length>20000,"montage download must contain encoded media");
+          const movieBase64=await page.evaluate(async()=>{
+            const video=document.querySelector('[data-video-ready] video');
+            if(!(video instanceof HTMLVideoElement))throw Error('MONTAGE_READY_VIDEO_MISSING');
+            const blob=window.__hhMontageTestBlobs?.get(video.currentSrc)||
+              window.__hhMontageTestBlobs?.get(video.getAttribute('src'));
+            if(!(blob instanceof Blob))throw Error('MONTAGE_REAL_BLOB_MISSING');
+            const dataUrl=await new Promise((resolve,reject)=>{
+              const reader=new FileReader();
+              reader.onerror=()=>reject(Error('MONTAGE_REAL_BLOB_READ_FAILED'));
+              reader.onload=()=>resolve(reader.result);
+              reader.readAsDataURL(blob);
+            });
+            return String(dataUrl).split(',')[1];
+          });
+          const montageBytes=Buffer.from(movieBase64,'base64');
+          assert.ok(montageBytes.length>20000,"Ready-rendered montage contains actual encoded media");
           const mediaDir=mkdtempSync(join(tmpdir(),'hh-montage-'));
           try {
             const file=join(mediaDir,'montage');

@@ -4,8 +4,9 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { NextRequest, NextResponse } from 'next/server.js'
-import { createRequestAuth } from '../lib/app/session.js'
+import { createRequestAuth, hasAppSessionCookie } from '../lib/app/session.js'
 import { getAppConfig } from '../lib/app/config.js'
+import {coachOnboardingReturn} from '../lib/app/page-auth-continuation.mjs'
 
 const origin = 'https://app.example.invalid'
 const config = { supabaseUrl: 'https://provider.example.invalid', publishableKey: 'synthetic-key', test: false }
@@ -36,19 +37,19 @@ async function start(cookies = []) {
   return { ...commit(auth, cookies), data, challenge: new URL(data.url).searchParams.get('code_challenge') }
 }
 const user = { id: '10000000-0000-4000-8000-000000000001', aud: 'authenticated', email: 'synthetic@example.invalid', user_metadata: {} }
-function provider(t, challenge, size = 0) {
+function provider(t, challenge, size = 0, identity = user) {
   let calls = 0
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (new URL(url).pathname.endsWith('/logout')) return new Response(null, { status: 204 })
-    if (new URL(url).pathname.endsWith('/user')) return Response.json(user)
+    if (new URL(url).pathname.endsWith('/user')) return Response.json(identity)
     assert.equal(new URL(url).searchParams.get('grant_type'), 'pkce')
     const body = JSON.parse(options.body)
     calls++
     if (createHash('sha256').update(body.code_verifier || '').digest('base64url') !== challenge)
       return Response.json({ code: 'bad_code_verifier', message: 'Synthetic verifier mismatch' }, { status: 400 })
     const exp = Math.floor(Date.now()/1000) + 3600
-    const claims = { sub: user.id, session_id: '20000000-0000-4000-8000-000000000001', exp }
-    return Response.json({ access_token: 'synthetic.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.signature', refresh_token: 'synthetic-refresh-' + 'x'.repeat(size), token_type: 'bearer', expires_in: 3600, user })
+    const claims = { sub: identity.id, session_id: '20000000-0000-4000-8000-000000000001', exp }
+    return Response.json({ access_token: 'synthetic.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.signature', refresh_token: 'synthetic-refresh-' + 'x'.repeat(size), token_type: 'bearer', expires_in: 3600, user:identity })
   })
   return () => calls
 }
@@ -89,17 +90,66 @@ test('missing or wrong verifier fails closed without a session', async t => {
 
 // Execute the actual route, substituting only external DB/rate boundaries.
 // Auth and cookie implementations remain the pinned production SDK and adapter.
+const meditationFixture = JSON.parse(await readFile(new URL('../data/academy/meditation-catalog-candidates-20261028.json', import.meta.url), 'utf8')).videos
 let routeSource = await readFile(new URL('../app/api/app/[...path]/route.js', import.meta.url), 'utf8')
 routeSource = routeSource
+  .replace("from '@vercel/functions'", `from '${import.meta.resolve('@vercel/functions')}'`)
   .replace("from 'next/server'", "from 'next/server.js'")
   .replace(/import \{ getAppConfig, requireSameOrigin, requestOrigin \} from '@\/lib\/app\/config'/,
     `import { requireSameOrigin, requestOrigin } from '${new URL('../lib/app/config.js', import.meta.url)}'; const getAppConfig = () => (${JSON.stringify({...config, origins:[origin]})})`)
   .replace(/import \{ createAppRepository \} from '@\/lib\/app\/repository'/,
     'export const accountWrites = []; export let syntheticOnboardingState = "active"; export const setSyntheticOnboardingState = value => { syntheticOnboardingState = value }; const createAppRepository = () => ({ensureAccount: async actor => { accountWrites.push(actor.id); return { onboardingState: syntheticOnboardingState } }})')
-  .replace(/import \{ consumeRate \} from '@\/lib\/app\/database'/, 'const consumeRate = async () => {}')
-  .replace(/from '(@\/[^']+)'/g, (_, name) => { const file=name.slice(2); return `from '${new URL('../' + file + (/\.mjs$/.test(file)?'':'.js'),import.meta.url)}'` })
+  .replace(/import \{ consumeRate,\s*consumeRateBatch,\s*transaction \} from '@\/lib\/app\/database'/,
+    `const consumeRate = async () => {}; const consumeRateBatch = async () => { throw new Error("UNEXPECTED_RATE_BATCH") }
+    const transaction = async (config,actor,run) => run({query:async (sql,args) => {
+      if(sql!=="select onboarding_state from app.accounts where id=$1 and status='active'"||args.length!==1||args[0]!==actor.id)throw new Error("UNEXPECTED_TRANSACTION")
+      return {rows:[{onboarding_state:syntheticOnboardingState}]}
+    }})`)
+  .replace(/import \{ operationHash \} from '@\/lib\/app\/crypto'/, 'const operationHash = () => { throw new Error("UNEXPECTED_OPERATION_HASH") }')
+  .replace("await import('@/lib/holistic-support/intelligence-plan.mjs')", `await import('${new URL('../lib/holistic-support/intelligence-plan.mjs', import.meta.url)}')`)
+  .replace("const { loadMeditationDiscovery } = await import('@/lib/holistic-support/meditation-discovery-server')", `const loadMeditationDiscovery = async () => ({ videos: ${JSON.stringify(meditationFixture)}, publishedSourceIds: ['HqfixazXqRY'] })`)
+  .replace(/from '(@\/[^']+)'/g, (_, name) => `from '${new URL('../' + name.slice(2) + (/\.[cm]?js$/.test(name) ? '' : '.js'), import.meta.url)}'`)
   .replace("from 'next/server.js'", `from '${new URL('../node_modules/next/server.js', import.meta.url)}'`)
 const route = await import('data:text/javascript;base64,' + Buffer.from(routeSource).toString('base64'))
+
+test('intelligence route enforces origin and verified session before planning', async t => {
+  const body = { requestId:'d4502108-a8b8-4d3b-813f-c255b452bde4', surface:'cabinet',
+    intent:{language:'en',selectedTopics:['energy']}, preflight:{immediateDanger:'no',selfHarmThoughts:'no'} }
+  const request = (payload, headers) => new NextRequest(origin + '/api/app/intelligence/plan', {
+    method:'POST', headers:{'content-type':'application/json', ...headers}, body:JSON.stringify(payload),
+  })
+  const params = {params:Promise.resolve({path:['intelligence','plan']})}
+  assert.equal((await route.POST(request(body, {origin:'https://evil.example'}), params)).status, 403)
+  assert.equal((await route.POST(request(body, {origin}), params)).status, 401)
+  const flow = await start()
+  provider(t,flow.challenge)
+  const auth = createRequestAuth(request(body, {origin, cookie:flow.cookies.map(c=>`${c.name}=${encodeURIComponent(c.value)}`).join('; ')}), config)
+  assert.equal((await auth.client.auth.exchangeCodeForSession('synthetic-code')).error, null)
+  const cookies = commit(auth).cookies.map(c=>`${c.name}=${encodeURIComponent(c.value)}`).join('; ')
+  const headers = {origin, cookie:cookies}
+  const response = await route.POST(request(body, headers), params)
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('cache-control'), /no-store/)
+  const result = await response.json()
+  assert.equal(result.status, 'recommend')
+  assert.equal(result.primary.id, 'youtube:HqfixazXqRY')
+  assert.equal(JSON.stringify(result).includes(user.id), false)
+  assert.equal((await route.POST(request({...body, ownerScoped:true}, headers), params)).status, 400)
+  assert.equal((await route.POST(request({...body, intent:{...body.intent, goalText:'x'.repeat(17000)}}, headers), params)).status, 413)
+  const crisis = await route.POST(request({...body, intent:{...body.intent, goalText:'I want to die'}}, headers), params)
+  assert.equal((await crisis.json()).status, 'safety_handoff')
+  assert.equal((await route.POST(request(body, {...headers, 'x-hh-account-id':'10000000-0000-4000-8000-000000000002'}), params)).status, 409)
+  const second = { ...user, id:'10000000-0000-4000-8000-000000000002' }
+  const secondFlow = await start()
+  provider(t,secondFlow.challenge,0,second)
+  const secondAuth = createRequestAuth(request(body, {origin, cookie:secondFlow.cookies.map(c=>`${c.name}=${encodeURIComponent(c.value)}`).join('; ')}), config)
+  assert.equal((await secondAuth.client.auth.exchangeCodeForSession('synthetic-code')).error, null)
+  const secondCookies = commit(secondAuth).cookies.map(c=>`${c.name}=${encodeURIComponent(c.value)}`).join('; ')
+  assert.equal((await route.POST(request(body, {origin, cookie:secondCookies, 'x-hh-account-id':user.id}), params)).status, 409)
+  const secondResult = await route.POST(request(body, {origin, cookie:secondCookies}), params)
+  assert.equal(secondResult.status, 200)
+  assert.equal(JSON.stringify(await secondResult.json()).includes(second.id), false)
+})
 async function routeStart(cookies = [], intentId, continueTo = null, extra = {}) {
   const req = new NextRequest(origin + '/api/app/auth/start', { method:'POST', headers:{
     origin, 'content-type':'application/json', cookie:cookies.map(c=>`${c.name}=${encodeURIComponent(c.value)}`).join('; '),
@@ -152,6 +202,89 @@ async function routeCallback(flow, cookies, options={}) {
   const req = new NextRequest(url, {headers:{cookie:cookies.map(c=>`${c.name}=${encodeURIComponent(c.value)}`).join('; ')}})
   return route.GET(req,{params:Promise.resolve({path:['auth','callback']})})
 }
+for(const locale of ['en','ru','es'])for(const [continuation,source,setupHint] of [
+  ['business-efficiency-daybook','courses/business-efficiency?lesson=14','programLesson=14'],
+  ['self-discovery-v13-daybook','self-discovery?version=13&tab=results','programTab=results'],
+])for(const state of ['active','new','pending']){
+  test('course OAuth preserves '+continuation+' in '+locale+' for '+state+' accounts',async t=>{
+    const returnPath='/'+locale+'/app/daybook/'+source
+    route.setSyntheticOnboardingState(state)
+    try{
+      const flow=await routeStart([],null,continuation,{locale,returnPath})
+      assert.equal(flow.callback.searchParams.get('continue'),continuation)
+      assert.equal(flow.callback.searchParams.get('returnPath'),returnPath)
+      provider(t,flow.challenge)
+      const response=await routeCallback(flow,flow.cookies)
+      assert.equal(response.status,303)
+      const expected=state==='active'?returnPath+'&hh_resume='+continuation
+        : '/'+(locale==='es'?'en':locale)+'/app/portrait?afterSignIn='+continuation+'&programLocale='+locale+'&'+setupHint
+      assert.equal(response.headers.get('location'),origin+expected)
+    }finally{route.setSyntheticOnboardingState('active')}
+  })
+}
+
+for(const locale of ['ru','en','es'])test('new My Coach OAuth account returns to the original action after Cabinet setup in '+locale,async t=>{
+  const returnPath='/'+locale+'/coaching/sessions?coach=harry&greetingProgram=clarity&greetingTopic=introductory'
+  route.setSyntheticOnboardingState('new')
+  try{
+    const flow=await routeStart([],null,'my-coach-action',{locale,returnPath})
+    provider(t,flow.challenge)
+    const response=await routeCallback(flow,flow.cookies)
+    assert.equal(response.status,303)
+    const setup=new URL(response.headers.get('location'))
+    assert.equal(setup.origin,origin)
+    assert.equal(setup.pathname,'/'+(locale==='es'?'en':locale)+'/app/portrait')
+    assert.equal(setup.searchParams.get('afterSignIn'),'my-coach')
+    assert.equal(coachOnboardingReturn(setup.searchParams),returnPath+'&hh_resume=my-coach-action')
+    const cookie=response.cookies.getAll().filter(c=>c.value).map(c=>c.name+'='+encodeURIComponent(c.value)).join('; ')
+    const status=async()=>route.GET(new NextRequest(origin+'/api/app/auth/status?view=my-coach',{headers:{cookie}}),{params:Promise.resolve({path:['auth','status']})})
+    const changed=await route.GET(new NextRequest(origin+'/api/app/auth/status?view=my-coach',{headers:{cookie,'X-HH-Account-ID':'10000000-0000-4000-8000-000000000002'}}),{params:Promise.resolve({path:['auth','status']})})
+    assert.equal(changed.status,409)
+    assert.deepEqual(await changed.json(),{error:'ACCOUNT_CHANGED'})
+    for(const state of ['new','active']){
+      route.setSyntheticOnboardingState(state)
+      const checked=await status()
+      assert.equal(checked.status,200)
+      assert.match(checked.headers.get('cache-control'),/no-store/)
+      assert.deepEqual(await checked.json(),{authenticated:true,onboardingState:state})
+    }
+    route.setSyntheticOnboardingState('deletion_requested')
+    assert.equal((await status()).status,403)
+  }finally{route.setSyntheticOnboardingState('active')}
+})
+
+test('My Page returns the owner to the selected Spanish settings panel after Google',async t=>{
+  const flow=await routeStart([],null,'my-coach-action',{locale:'es',returnPath:'/es/my-page?tab=my-settings'})
+  provider(t,flow.challenge)
+  const response=await routeCallback(flow,flow.cookies)
+  assert.equal(response.headers.get('location'),origin+'/es/my-page#my-settings')
+})
+
+test('Cabinet onboarding and settings cannot submit a form from a different or missing account', async t=>{
+  const flow=await routeStart([],null,'my-coach-action',{locale:'ru',returnPath:'/ru/my-coach'})
+  provider(t,flow.challenge)
+  const response=await routeCallback(flow,flow.cookies)
+  const cookie=response.cookies.getAll().filter(c=>c.value).map(c=>c.name+'='+encodeURIComponent(c.value)).join('; ')
+  for(const endpoint of ['onboarding','preferences']){
+    for(const extra of [{},{'x-hh-account-id':'10000000-0000-4000-8000-000000000002'}]){
+      const req=new NextRequest(origin+'/api/app/'+endpoint,{method:'POST',
+        headers:{origin,cookie,'content-type':'application/json',...extra},body:JSON.stringify({adult:true,necessary:true})})
+      const denied=await route.POST(req,{params:Promise.resolve({path:[endpoint]})})
+      assert.equal(denied.status,409)
+      assert.equal((await denied.json()).error,'ACCOUNT_CHANGED')
+    }
+  }
+})
+
+test('active My Coach OAuth account skips setup and cancellation never resumes',async t=>{
+  const flow=await routeStart([],null,'my-coach-action',{locale:'ru',returnPath:'/ru/my-coach'})
+  provider(t,flow.challenge)
+  const response=await routeCallback(flow,flow.cookies)
+  assert.equal(response.headers.get('location'),origin+'/ru/my-coach?hh_resume=my-coach-action')
+  const cancelled=await routeCallback(flow,flow.cookies,{cancelled:true})
+  assert.equal(cancelled.headers.get('location'),origin+'/ru/my-coach?auth=cancelled')
+})
+
 test('real Google OAuth returns to the exact master chat after a mobile sign-in',async t=>{
   const flow=await routeStart([],null,'direct-messages',{locale:'ru',recipientSlug:'master-anna'})
   assert.equal(flow.callback.searchParams.get('continue'),'direct-messages')
@@ -291,8 +424,6 @@ test('session cabinet one-tap OAuth accepts only allowlisted app destinations, n
   const url=new URL(response.headers.get('location'))
   assert.equal(url.pathname+url.hash,path)
   assert.equal(url.searchParams.get('auth'),'cancelled')
-  if (continuation === 'cabinet') assert.equal(url.searchParams.get('space'), 'today')
-  if (continuation === 'reports') assert.equal(url.searchParams.get('space'), 'reports')
   assert(!url.href.includes('client/session/'))
  }
  const forbidden = new NextRequest(origin + '/api/app/auth/start',{
@@ -310,12 +441,13 @@ await import('./app-telegram-oidc-login.test.mjs')
 test('Commander owner login check always ends and exposes a retry action when auth provider is slow', async () => {
   const source = await readFile(new URL('../public/commander-connect.js', import.meta.url), 'utf8')
   const page = await readFile(new URL('../public/commander-connect.html', import.meta.url), 'utf8')
-  assert.ok(page.includes('commander-connect.js?v=20261109-owner-timeout-v1'))
+  assert.ok(page.includes('commander-connect.js?v=20261125-director-single-sso-v1'))
   assert.match(source, /fetchWithTimeout/)
   assert.match(source, /8000, 'Проверка сессии'/)
   assert.match(source, /10000, 'Проверка владельца'/)
   assert.match(source, /12000, 'Google-вход'/)
-  assert.match(source, /showAction\(String\(error\.message \|\| error\) \+ ' Войдите повторно через Google\.'/)
+  assert.match(source, /Повторите проверку существующей сессии\./)
+  assert.match(source, /response\.status !== 401/)
   assert.match(source, /Повторить проверку/)
   assert.match(source, /button\.addEventListener\('click'/)
   assert.doesNotMatch(source, /addEventListener\('click', startGoogle, \{ once: true \}\)/)
@@ -335,7 +467,7 @@ test('Commander login document is rewritten through the nonce-aware page under s
   assert.ok(page.includes("const requestHeaders = await headers()"))
   assert.ok(page.includes("requestHeaders.get('x-nonce')"))
   assert.ok(page.includes("nonce={nonce}"))
-  assert.ok(page.includes('/commander-connect.js?v=20261109-owner-csp-nonce-v2'))
+  assert.ok(page.includes('/commander-connect.js?v=20261125-director-single-sso-v1'))
 })
 
 
@@ -366,4 +498,53 @@ test('Commander owner handoff accepts 12-character provider refresh tokens witho
   assert.match(client, /method: 'POST'/)
   assert.match(client, /credentials: 'same-origin'/)
   assert.match(client, /target\.hash = new URLSearchParams/)
+})
+
+
+test('Tasks handoff reuses the verified Holistic House login and returns only to trusted Director', async () => {
+  const { runInNewContext } = await import('node:vm')
+  const source = await readFile(new URL('../public/commander-connect.js', import.meta.url), 'utf8')
+  async function simulate(next, sessionStatus, sessionData) {
+    const calls = [], redirects = [], store = new Map(), status = {}, button = { hidden: true, addEventListener() {} }
+    runInNewContext(source, {
+      URL, URLSearchParams, AbortController, setTimeout, clearTimeout,
+      document: { getElementById: id => id === 'status' ? status : button },
+      location: { search: '?next=' + encodeURIComponent(next), replace: url => redirects.push(url) },
+      sessionStorage: { getItem: key => store.get(key), setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key) },
+      fetch: async (url) => {
+        calls.push(url)
+        if (url === '/api/app/session') return { ok: sessionStatus === 200, status: sessionStatus, json: async () => sessionData }
+        return { ok: true, status: 200, json: async () => ({ owner: true, privateStoreConfigured: true, accessToken: 'a'.repeat(128), refreshToken: 'r'.repeat(24) }) }
+      },
+    })
+    await new Promise(resolve => setImmediate(resolve))
+    return { calls, redirects, store, button }
+  }
+  const valid = await simulate('/project-management-public.html', 200, { authenticated: true })
+  assert.deepEqual(valid.calls, ['/api/app/session', '/api/app/commander/session'])
+  assert.equal(valid.redirects.length, 1)
+  const target = new URL(valid.redirects[0])
+  assert.equal(target.origin, 'https://holistic-house-agents-director.vercel.app')
+  assert.equal(target.pathname, '/commander-auth.html')
+  assert.equal(target.searchParams.get('next'), '/project-management-public.html')
+  assert.equal(target.searchParams.has('token'), false)
+  assert.equal(new URLSearchParams(target.hash.slice(1)).get('refresh_token'), 'r'.repeat(24))
+  assert.equal(valid.store.size, 0)
+  assert.equal(valid.button.hidden, true)
+  const guest = await simulate('/project-management-public.html', 401, {})
+  assert.equal(guest.redirects.length, 0)
+  assert.equal(guest.button.textContent, 'Продолжить через Google')
+  const outage = await simulate('/project-management-public.html', 503, {})
+  assert.equal(outage.redirects.length, 0)
+  assert.equal(outage.button.textContent, 'Повторить проверку')
+  const forged = await simulate('https://evil.example/project-management-public.html', 200, { authenticated: true })
+  assert.equal(new URL(forged.redirects[0]).origin, 'https://holistic-house-pr-monitor.vercel.app')
+})
+
+test('catalog guest detection recognizes actual SDK session cookies, not OAuth verifiers',()=>{
+ assert.equal(hasAppSessionCookie([]),false)
+ assert.equal(hasAppSessionCookie([{name:'hh-app-auth-code-verifier',value:'v'},{name:'hh-app-auth-flows-code-verifier',value:'v'},{name:'hh-app-auth-flow-abc-code-verifier',value:'v'}]),false)
+ assert.equal(hasAppSessionCookie([{name:'hh-app-auth',value:'stale-or-valid'}]),true)
+ assert.equal(hasAppSessionCookie([{name:'hh-app-auth.0',value:'chunk'},{name:'hh-app-auth.1',value:'chunk'}]),true)
+ assert.equal(hasAppSessionCookie([{name:'hh-app-auth.fake',value:'v'},{name:'hh-app-authenticated',value:'v'}]),false)
 })

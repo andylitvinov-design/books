@@ -35,15 +35,142 @@ for (const engine of [chromium, webkit]) {
             body: JSON.stringify(qaSupportDirectoryResponse(locale, kind)) });
         });
         try {
-          const response = await page.goto(origin + "/" + locale + "/holistic-support/mobile",
+          // The owner reference combines a five-step first screen with the
+          // original three schools and eight source-backed course links below.
+          const studyResponse = await page.goto(origin + "/" + locale + "/holistic-support/mobile",
+            { waitUntil: "domcontentloaded", timeout: 60000 });
+          assert.equal(studyResponse?.status(), 200, label + " public Study entry");
+          const directory = page.locator('[data-holistic-study-academy]');
+          await directory.waitFor({state:"visible",timeout:30000});
+          assert.equal(await directory.getAttribute("lang"),locale,label+" locale");
+          const quiz = directory.locator('[data-study-personalized-path]');
+          await directory.locator('[data-study-personalized-path][data-study-hydrated="true"]')
+            .waitFor({state:"visible",timeout:30000});
+          assert.equal(await directory.locator('[data-study-mobile-quiz]:visible').count(),1,
+            label+" compact owner-approved mobile quiz is first");
+          assert.equal(await quiz.locator('nav button').count(),5,
+            label+" five numbered journey steps");
+          assert.equal(await quiz.getAttribute("data-study-step"),"1",
+            label+" one question per screen");
+          assert.equal(await quiz.getAttribute("data-study-active-goal"),"stress",
+            label+" reference screenshot's editable stress selection");
+          assert.equal(await quiz.locator('section[aria-label] [role="group"] button').count(),4,
+            label+" four direct answers");
+          assert.equal(await quiz.locator('[data-study-next]').isEnabled(),true,
+            label+" selected response is already a usable CTA");
+          assert.equal(await quiz.locator('[data-study-recommendation]').count(),3,
+            label+" three real initial recommendations");
+          assert.equal(await quiz.locator('[data-study-recommendation]').first()
+            .getAttribute('data-study-recommendation'),"study-opora",
+            label+" actual OPORA anti-stress course leads a stress match");
+          const firstCourse = quiz.locator('[data-study-recommendation="study-opora"]');
+          assert.equal(await firstCourse.getAttribute("href"),
+            "/"+locale+"/courses/antistress",label+" real local course link");
+          const categoryTabs = quiz.locator(
+            'section[aria-labelledby="study-recommended-title"] [role="group"] button');
+          assert.equal(await categoryTabs.count(),4,label+" four working catalog tabs");
+          await categoryTabs.nth(1).click();
+          assert.equal(await quiz.locator('[data-study-recommendation]').count(),2,
+            label+" two original source-backed Mystery programs");
+          await categoryTabs.first().click();
+          assert.equal(await quiz.locator('[data-study-recommendation]').count(),3,
+            label+" Courses category restores three ranked published links");
+          const rects = await page.evaluate(()=>{
+            const quiz=document.querySelector('[data-study-personalized-path]')?.getBoundingClientRect();
+            const programs=document.querySelector('[data-study-academy-group]')?.getBoundingClientRect();
+            return {quizTop:quiz?.top,programsTop:programs?.top,
+              width:document.documentElement.clientWidth,
+              scroll:document.documentElement.scrollWidth};
+          });
+          assert.ok(rects.quizTop != null && rects.programsTop != null &&
+            rects.quizTop < rects.programsTop,
+            label+" quiz must render ABOVE the real Academy");
+          assert.ok(rects.scroll <= rects.width+2,label+" no horizontal overflow");
+          assert.equal(await directory.locator('[data-study-school-nav]').count(),3,
+            label+" preserved three Academy school links");
+          assert.equal(await directory.locator('[data-study-academy-group]').count(),3,
+            label+" preserved three original Academy sections");
+          assert.equal(await directory.locator('[data-study-academy-course]').count(),8,
+            label+" preserved all eight published Academy entries");
+          for (const [school,keys] of [
+            ["reiki",["yggdrasil","tantra","kundalini"]],
+            ["mysteries",["greece","egypt"]],
+            ["free",["practitioner","magic","meditation"]],
+          ]) {
+            const section=directory.locator('[data-study-academy-group="'+school+'"]');
+            assert.equal(await section.count(),1,label+" section "+school);
+            assert.equal(await section.locator('[data-study-academy-course]').count(),keys.length,
+              label+" cards in "+school);
+            for (const key of keys) {
+              const href=await section.locator('[data-study-academy-course="'+key+'"]').getAttribute('href');
+              if(key==="magic") assert.equal(href,"/ru/academy/elements/elemental-magic",
+                label+" preserve canonical Russian archive URL");
+              else assert.ok(href?.startsWith("/"+locale+"/"),
+                label+" published canonical route "+key);
+            }
+          }
+          assert.equal(await directory.locator('nav[aria-label="Language"] a').count(),3,
+            label+" existing three language links");
+          assert.equal(await page.locator('[data-holistic-mobile-alternative]').count(),0,
+            label+" no duplicate legacy support app");
+          assert.equal(await page.locator('[data-support-practice-tabs]:visible').count(),0,
+            label+" old toolbar is hidden on mobile Study");
+          assert.equal(await page.locator('[data-hh-unified-dock]:visible').count(),1,
+            label+" exactly one shared dock");
+          if(width===390){
+            const answers=quiz.locator('section[aria-label] [role="group"] button');
+            await answers.nth(2).click();
+            await directory.locator('[data-study-personalized-path][data-study-active-goal="energy"]')
+              .waitFor({state:"visible",timeout:10000});
+            assert.equal(await quiz.getAttribute("data-study-active-goal"),"energy",
+              label+" selecting Energy changes the actual current goal");
+            assert.equal(await quiz.locator('[data-study-recommendation]').first()
+              .getAttribute('data-study-recommendation'),"academy-yggdrasil",
+              label+" Energy ranks published Reiki before OPORA");
+            await answers.first().click();
+            await directory.locator('[data-study-personalized-path][data-study-active-goal="stress"]')
+              .waitFor({state:"visible",timeout:10000});
+            assert.equal(await quiz.getAttribute("data-study-active-goal"),"stress",
+              label+" returning to stress changes recommendation back");
+            for(let step=1;step<=5;step++){
+              if(step>1) await quiz.locator('section[aria-label] [role="group"] button').first().click();
+              await quiz.locator('[data-study-next]').click();
+              if(step<5)assert.equal(await quiz.getAttribute("data-study-step"),String(step+1),
+                label+" progresses to next numbered question");
+            }
+            assert.equal(await quiz.getAttribute("data-study-finished"),"true",
+              label+" finish becomes true only after five responses");
+            await quiz.locator('button[aria-label]').last().click();
+            assert.equal(await quiz.getAttribute("data-study-step"),"1",
+              label+" reset goes to first step");
+            assert.equal(await quiz.getAttribute("data-study-active-goal"),"none",
+              label+" reset clears the earlier selected goal");
+            assert.equal(await quiz.locator('[data-study-next]').isDisabled(),true,
+              label+" reset disables continuation without an answer");
+          }
+          await directory.locator('[data-study-school-nav="free"]').click();
+          assert.equal(new URL(page.url()).hash,"#study-free",
+            label+" original real school anchor remains functional");
+          await directory.locator('[data-study-academy-group="free"]')
+            .waitFor({state:"visible",timeout:10000});
+
+          // Legacy meditation/scales, Reiki, talisman and master services still
+          // exist; test their exact view instead of demanding obsolete chrome
+          // on the owner's redesigned default Study entry.
+          const response = await page.goto(origin + "/" + locale + "/holistic-support/mobile?view=meditation",
             { waitUntil: "domcontentloaded", timeout: 60000 });
           assert.equal(response?.status(), 200, label + " existing mobile route");
           const root = page.locator("[data-holistic-mobile-alternative]");
           await root.waitFor({ state: "visible", timeout: 30000 });
+          // SSR range inputs are visible before React commits. Wait for this same
+          // component's existing mount marker before real keyboard interaction.
+          await root.locator('[data-support-photo-hydrated="true"]').waitFor({state:"attached",timeout:30000});
           const relationshipsInput=root.locator('[data-support-scale="relationships"] input[type="range"]');
           await relationshipsInput.waitFor({state:"visible",timeout:30000});
-          assert.equal(await root.locator('[data-support-scale] input[type="range"]').count(),4,
-            label+" four hydrated, user-operable scale controls");
+          const scaleKeys = await root.locator('[data-support-scale]:has(input[type="range"])')
+            .evaluateAll(rows => rows.map(row => row.getAttribute("data-support-scale")));
+          assert.deepEqual(scaleKeys, ["energy", "money", "relationships", "meaning", "stress"],
+            label + " four existing hydrated scales and an independent Anti-stress scale");
 
           const assessment = root.locator('[aria-labelledby="mobile-assessment-title"]');
           const photo = root.locator("[data-support-photo]");
@@ -53,8 +180,8 @@ for (const engine of [chromium, webkit]) {
           assert.equal(await launch.count(), 1, label + " one recommendation action");
           assert.equal(await root.locator("[data-support-recommendations]").count(), 1,
             label + " no duplicate focus picker");
-          assert.equal(await root.locator('[data-support-scale] input[type="range"]').count(), 4,
-            label + " four editable self-scores");
+          assert.equal(await assessment.locator('[data-support-scale] input[type="range"]:enabled').count(), 5,
+            label + " five editable self-scores");
           assert.equal(await root.locator("[data-support-active-focus]").count(), 1,
             label + " one current focus indicator");
           assert.equal(await root.locator('[data-support-detailed-analysis]').count(), 0,
@@ -87,11 +214,13 @@ for (const engine of [chromium, webkit]) {
           await relationships.press("Home");
           await relationships.press("ArrowRight");
           assert.equal(await relationships.inputValue(), "2", label + " keyboard 2/10");
+          await page.waitForFunction(()=>document.querySelector('[data-support-scale="relationships"] input')?.getAttribute("aria-valuetext")==="2 / 10",{},{timeout:10000});
           await launch.click();
           const basis = gallery.locator("[data-support-meditation-basis]");
           await basis.waitFor({ state:"visible", timeout:10000 });
-          assert.ok((await basis.innerText()).includes("2/10"),
-            label + " real selected minimum in gallery");
+          const firstBasisText=await basis.innerText();
+          assert.ok(firstBasisText.includes("2/10"),
+            label + " real selected minimum in gallery: "+firstBasisText);
           assert.ok((await basis.innerText()).includes({
             en:"Relationships",ru:"Отношения",es:"Relaciones",
           }[locale]), label + " matched lowest topic in user language");
@@ -105,23 +234,10 @@ for (const engine of [chromium, webkit]) {
           const selectedThumb = gallery.locator("[data-support-video]").last();
           const id = await selectedThumb.getAttribute("data-support-video");
           assert.match(id, /^[A-Za-z0-9_-]{11}$/, label + " verified selected video ID");
-          // Match an iPhone finger press, rather than an offscreen desktop
-          // mouse click while a previous recommendation scroll is settling.
-          await selectedThumb.evaluate(element=>element.scrollIntoView({
-            behavior:"instant",block:"center",inline:"nearest"
-          }));
-          await page.waitForFunction(videoId=>{
-            const card=document.querySelector('[data-support-video="'+videoId+'"]');
-            if(!card)return false;
-            const rect=card.getBoundingClientRect();
-            const dock=document.querySelector('[data-support-mobile-bottom-nav]');
-            const visibleDock=dock&&getComputedStyle(dock).display!=="none";
-            if(rect.top<0||visibleDock&&rect.bottom>dock.getBoundingClientRect().top-5)return false;
-            const x=rect.left+rect.width/2,y=rect.top+rect.height/2;
-            const hit=document.elementFromPoint(x,y);
-            return hit===card||card.contains(hit);
-          },id,{timeout:12000});
-          await selectedThumb.tap();
+          // Playwright's real touch actionability check scrolls into view and
+          // verifies the thumbnail receives input, even with a fixed mobile dock.
+          // No force/click fallback or bypass of the verified React state.
+          await selectedThumb.tap({ timeout: 12000 });
           // Verify the real React state; WebKit can commit after tap() resolves.
           await page.waitForFunction(videoId=>{
             const el=document.querySelector('[data-support-video="'+videoId+'"]');
@@ -142,6 +258,8 @@ for (const engine of [chromium, webkit]) {
           await money.focus();
           await money.press("Home");
           assert.equal(await money.inputValue(), "1", label + " lower money to 1");
+          await page.waitForFunction(()=>document.querySelector('[data-support-scale="money"] input')?.getAttribute("aria-valuetext")==="1 / 10",{},{timeout:10000});
+          await basis.waitFor({state:"detached",timeout:10000});
           assert.equal(await basis.count(), 0, label + " stale ranking is removed");
           await launch.click();
           await basis.waitFor({ state:"visible" });
@@ -156,23 +274,49 @@ for (const engine of [chromium, webkit]) {
 
           // The independent talisman flow still opens an existing SKU and local
           // quotation dialog; a click is NOT a lead, charge or delivery.
-          await root.locator('[data-support-tool="talisman"]').click();
+          const talismanTool = root.locator('[data-support-tool="talisman"]');
+          await talismanTool.tap();
+          await root.locator('[data-support-tool="talisman"][aria-pressed="true"]')
+            .waitFor({ state: "visible" });
           const viewer = root.locator("[data-support-talisman-viewer]");
           await viewer.waitFor({ state: "visible" });
           assert.equal(await viewer.locator("[data-support-talisman-thumb]").count(), 3,
             label + " three approved symbolic illustrations");
           const categories = viewer.locator("[data-support-talisman-category]");
-          assert.equal(await categories.count(), 6, label + " six real-data intent shortcuts");
-          await viewer.locator('[data-support-talisman-category="relationships"]').click();
-          // WebKit may commit React state after click() resolves: require the real SKU transition.
-          await page.waitForFunction(expected => document.querySelector('[data-support-talisman]')?.getAttribute('data-support-talisman') === expected,
-            "fu-harmony", {timeout:12000});
+          assert.deepEqual(await categories.evaluateAll(items =>
+            items.map(item => item.getAttribute("data-support-talisman-category"))),
+            ["energy", "money", "relationships", "goals", "stress", "balance", "calm"],
+            label + " exact supported intent shortcuts");
+          const stressCategory = viewer.locator('[data-support-talisman-category="stress"]');
+          await stressCategory.scrollIntoViewIfNeeded();
+          await stressCategory.tap();
+          await viewer.locator('[data-support-talisman-category="stress"][aria-pressed="true"]')
+            .waitFor({ state: "visible" });
+          await viewer.locator('[data-support-talisman="fu-balance"]').waitFor({ state: "visible" });
+          // This is an actual phone touch test (hasTouch:true), not a synthetic mouse click.
+          // Keep the real selected category AND existing source SKU transitions mandatory.
+          const loveCategory = viewer.locator('[data-support-talisman-category="relationships"]');
+          await loveCategory.scrollIntoViewIfNeeded();
+          await loveCategory.tap();
+          await page.waitForFunction(expected => {
+            const v = document.querySelector('[data-support-talisman-viewer]');
+            return v?.querySelector('[data-support-talisman-category="relationships"]')?.getAttribute('aria-pressed') === "true" &&
+              v?.querySelector('[data-support-talisman]')?.getAttribute('data-support-talisman') === expected;
+          }, "fu-harmony", { timeout:12000 });
+          assert.equal(await loveCategory.getAttribute("aria-pressed"), "true",
+            label + " touch selects relationship category");
           assert.equal(await viewer.locator("[data-support-talisman]").getAttribute("data-support-talisman"),
             "fu-harmony", label + " love category selects existing harmony art");
-          await viewer.locator('[data-support-talisman-category="money"]').click();
-          // WebKit may commit React state after click() resolves: require the real SKU transition.
-          await page.waitForFunction(expected => document.querySelector('[data-support-talisman]')?.getAttribute('data-support-talisman') === expected,
-            "fu-prosperity", {timeout:12000});
+          const moneyCategory = viewer.locator('[data-support-talisman-category="money"]');
+          await moneyCategory.scrollIntoViewIfNeeded();
+          await moneyCategory.tap();
+          await page.waitForFunction(expected => {
+            const v = document.querySelector('[data-support-talisman-viewer]');
+            return v?.querySelector('[data-support-talisman-category="money"]')?.getAttribute('aria-pressed') === "true" &&
+              v?.querySelector('[data-support-talisman]')?.getAttribute('data-support-talisman') === expected;
+          }, "fu-prosperity", { timeout:12000 });
+          assert.equal(await moneyCategory.getAttribute("aria-pressed"), "true",
+            label + " touch selects money category");
           assert.equal(await viewer.locator("[data-support-talisman]").getAttribute("data-support-talisman"),
             "fu-prosperity", label + " money category selects existing prosperity art");
           const categoryRail = viewer.locator("[data-support-talisman-categories]");
@@ -206,9 +350,33 @@ for (const engine of [chromium, webkit]) {
             "fu-prosperity", label + " money is the lowest score");
           await viewer.locator("[data-support-talisman-next]").click();
           await viewer.locator('[data-support-talisman-thumb="fu-prosperity"]').click();
-          await viewer.locator("[data-support-talisman-request]").click();
+          const requestButton=viewer.locator("[data-support-talisman-request]");
+          // Real iPhone taps must open the existing native dialog, without a
+          // synthetic checkout request or a forced/progammatic button click.
+          if(engine.name()==="webkit")await requestButton.tap();
+          else await requestButton.click();
+          await page.waitForFunction(()=>
+            document.querySelector("[data-support-talisman-viewer]")
+              ?.getAttribute("data-talisman-request-open")==="true",
+            null,{timeout:10000});
           const modal = page.locator('dialog[aria-labelledby="support-talisman-order-title"]');
-          await modal.waitFor({ state:"visible" });
+          try {
+            await modal.waitFor({ state:"visible", timeout:15000 });
+          } catch (reason) {
+            // Keep the *real* visibility gate. Record safe structural evidence
+            // rather than publishing guest selections, session tokens or contacts.
+            const state = await viewer.evaluate(element => {
+              const dialog = element.querySelector('dialog[aria-labelledby="support-talisman-order-title"]');
+              return {
+                dialogOpen: Boolean(dialog?.open),
+                dialogConnected: Boolean(dialog?.isConnected),
+                shownError: Boolean(element.querySelector('[role="alert"]')),
+                cartPresent: Boolean(dialog?.querySelector('[data-taoist-talisman-cart]')),
+              };
+            });
+            throw new Error(label + " talisman quote was not visible: " +
+              JSON.stringify(state) + " / " + String(reason));
+          }
           assert.equal(await modal.locator('[data-taoist-talisman-cart][data-inline="true"]').count(), 1,
             label + " existing protected quote UI, no new backend");
           assert.equal(await modal.locator('[data-cart-talisman="fu-prosperity"]').count(), 1,
@@ -264,6 +432,8 @@ for (const engine of [chromium, webkit]) {
           assert.deepEqual(errors, [], label + " no JS exceptions");
           evidence.push({ locale, width, engine:engine.name(), firstId, fourVideos:true,
             highestNeed:"money=1", railAboveHero:true, noAutoplay:true, quoteNotSubmitted:true });
+        } catch (cause) {
+          throw new Error(label + " support recommendations case failed", { cause });
         } finally { await page.close(); }
       }
     }

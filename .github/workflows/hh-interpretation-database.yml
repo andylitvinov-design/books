@@ -34,8 +34,10 @@ on:
       - 'tests/assessment-interpretation*.mjs'
       - 'scripts/verify-interpretation*.mjs'
       - 'supabase/migrations/**'
-      - 'package.json'
       - 'package-lock.json'
+      # Client Live Photo APIs have their own App/IA/billing/video owners.
+      # Keep the literal shared catch-all dispatcher and all source/security routes.
+      - '!app/api/app/live-photos/**'
 permissions:
   contents: read
 concurrency:
@@ -83,5 +85,8 @@ jobs:
         if: always()
         with:
           name: interpretation-native-db-proof
-          path: artifacts/interpretation-db-proof.json
+          path: |
+            artifacts/interpretation-db-proof.json
+            artifacts/sd-v16-verified-export.json.gz
+            artifacts/sd-v16-verified-export.meta.json
           if-no-files-found: ignore

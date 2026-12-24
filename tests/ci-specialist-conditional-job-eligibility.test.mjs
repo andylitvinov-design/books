@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { inspectJobs, trustedConditionallyInapplicableJobs } from '../lib/ci/specialist-aggregate.mjs';
+import { readFileSync } from 'node:fs';
+import { inspectJobs, trustedConditionalJobs, trustedConditionallyInapplicableJobs } from '../lib/ci/specialist-aggregate.mjs';
 
 const repository='andylitvinov-design/books';
 const pr=(headRef='feat/mytube-unified-six-bottom',baseRef='codex/public-book-library')=>({
@@ -49,4 +50,27 @@ test('unknown functions, contexts and non-single-line guards never waive a skipp
   assert.deepEqual(trustedConditionallyInapplicableJobs(unknownFunction,unknownFunction,pr()),[]);
   assert.deepEqual(trustedConditionallyInapplicableJobs(unknownContext,unknownContext,pr()),[]);
   assert.deepEqual(trustedConditionallyInapplicableJobs(multiline,multiline,pr()),[]);
+});
+
+test('App Browser one-runner PR receipt requires actual executed source contracts and only permits the non-PR matrix skip',()=>{
+  const path='.github/workflows/hh-app-browser.yml';
+  const source=readFileSync(new URL('../'+path,import.meta.url),'utf8');
+  const allowed=trustedConditionallyInapplicableJobs(source,source,pr());
+  assert.deepEqual(allowed,['browser']);
+  assert.deepEqual(trustedConditionalJobs(source,pr().head.ref),['browser']);
+  const matrix={name:'browser',status:'completed',conclusion:'skipped'};
+  const receipt={name:'browser-journey-complete',status:'completed',conclusion:'success'};
+  assert.equal(inspectJobs([matrix,receipt],path,allowed),1);
+  assert.throws(()=>inspectJobs([matrix],path,allowed),/NO_EXECUTED_REQUIRED_SPECIALIST_JOB/);
+  for(const conclusion of ['failure','cancelled','skipped']) {
+    assert.throws(()=>inspectJobs([matrix,{...receipt,conclusion}],path,allowed),/UNSUCCESSFUL_SPECIALIST_JOB/);
+  }
+  assert.throws(()=>inspectJobs([{...matrix,conclusion:'failure'},receipt],path,allowed),/UNSUCCESSFUL_SPECIALIST_JOB/);
+  assert.deepEqual(trustedConditionallyInapplicableJobs(source,source.replace("if: github.event_name != 'pull_request'","if: true"),pr()),[]);
+  assert.match(source,/run: test "\$MATRIX_RESULT" = skipped/);
+  assert.match(source,/run: test "\$MATRIX_RESULT" = success/);
+  const [matrixSource,prSource]=source.split('  browser-journey-complete:\n');
+  assert.ok(matrixSource.includes('Browser journey with protocol double, never Google or production'));
+  assert.ok(!matrixSource.includes('Fast App R1 browser-source contracts on PR'));
+  assert.ok(prSource.includes('node --test tests/ci-heavy-impact.test.mjs'));
 });

@@ -9,7 +9,7 @@ const agent=read('components/holistic-agent-chat.tsx')
 const agentCss=read('components/holistic-agent-chat.module.css')
 const runner=read('components/app/messenger-test-journey.jsx')
 
-test('first screen shows six owner-requested projects with explanatory subtitles in RU/EN/ES',()=>{
+test('conversation-first welcome retains all six localized projects in the composer menu',()=>{
  for(const locale of ['en','ru','es'])assert.match(projects,new RegExp('^'+locale+':\\{','m'))
  const ru=projects.slice(projects.indexOf("\nru:{"),projects.indexOf("\nes:{"));
  const es=projects.slice(projects.indexOf("\nes:{"));
@@ -23,8 +23,19 @@ test('first screen shows six owner-requested projects with explanatory subtitles
    assert.ok(projects.includes('id:"'+id+'"'),id)
    assert.ok(projectCss.includes('data-hh-ai-project="'+id+'"'),id)
  }
- assert.match(agent,/messengerView&&!pageHelp&&!messages\.length&&<>/)
- assert.match(agent,/<MessengerSixProjects locale=\{locale\} onSelect=\{startProject\}\/>/)
+ // Current approved conversation-first welcome has three journeys; the six
+ // original projects remain available in the same composer disclosure.
+ assert.match(agent,/compact&&messengerView&&!pageHelp&&!messages\.length&&!homeHandoffPreview&&\(!lukasPanelOpen\|\|supportQuizOpen\)&&<>/)
+ assert.match(agent,/<MessengerAiLanding locale=\{locale\} composer=\{composer\}/)
+ assert.match(agent,/onJourneySelect=\{startJourney\}/)
+ const landing=read('components/app/messenger-ai-landing.tsx')
+ assert.deepEqual([...landing.matchAll(/data-hh-genie-path-choice="([^"]+)"/g)].map(m=>m[1]),['therapy','consultation','goal'])
+ for(const id of ['therapy','consultation','goal'])assert.ok(landing.includes("onJourneySelect('"+id+"')"),id)
+ const tools=agent.match(/<details className=\{styles\.alchemistTools\} data-hh-alchemist-tools>[\s\S]*?<\/details>/)?.[0]||''
+ assert.match(tools,/<MessengerSixProjects locale=\{locale\} onSelect=\{id=>\{closeComposerMenu\(\);startProject\(id\);\}\}\/>/)
+ assert.match(agent,/data-home-handoff-user-preview/)
+ // Selecting a project closes the viewport-safe popup before starting the same flow.
+ assert.match(agent,/<MessengerSixProjects locale=\{locale\} onSelect=\{id=>\{closeComposerMenu\(\);startProject\(id\);\}\}\/>/)
  assert.match(agentCss,/data-hh-messenger-six-projects/)
  assert.match(projectCss,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/)
  assert.match(projectCss,/@media\(min-width:700px\)/)
@@ -52,7 +63,16 @@ test('each direction keeps a single-question dialogue and routes to existing fir
  assert.match(agent,/entry\.question/)
  assert.match(agent,/setProjectFlow\(null\)/)
  assert.match(agent,/composerRef\.current\?\.focus/)
- assert.match(agent,/<form onSubmit=\{submit\} className=\{styles\.form\}>/)
+ // A working Gemini form may gain new data-* state attributes. Assert the
+ // single real submit form and both core composer flags, not an exact tag end.
+ const submitForms=[...agent.matchAll(/<form\s+onSubmit=\{submit\}[\s\S]*?>/g)].map(match=>match[0])
+ assert.equal(submitForms.length,1,'Messenger retains one working submit form')
+ const composerForm=submitForms[0]
+ for(const attribute of [
+   /className=\{styles\.form\}/,
+   /data-hh-ai-chat-composer=\{messengerView\|\|undefined\}/,
+   /data-landing-composer=\{showLandingComposer\|\|undefined\}/,
+ ])assert.match(composerForm,attribute,'the same form serves Messenger and its landing composer')
  assert.match(agent,/if\(id==="ai-video"\)\{startContent\(\);return;\}/)
  for(const path of ['app/[locale]/mytube/page.tsx','app/[locale]/tests/page.tsx',
    'app/[locale]/courses/antistress','app/[locale]/services/business-consulting',
@@ -64,12 +84,18 @@ test('each direction keeps a single-question dialogue and routes to existing fir
    assert.ok(projects.includes('href:"'+suffix+'"'),suffix)
 })
 
-test('test focus filters only the existing cleared, guest-eligible catalogue; consent remains required',()=>{
+test('test topics prioritize existing cleared guest tests while the complete catalogue stays searchable and consented',()=>{
  assert.match(agent,/focus=\{testFocus\}/)
  assert.match(agent,/setTestFocus\(option\.focus\);setGuideLink\("tests"\);setTestChatOpen\(true\)/)
  assert.match(runner,/const FOCUS_TERMS =/)
  assert.match(runner,/rightsStatus === 'cleared' && item\.guestEligible === true/)
- assert.match(runner,/const source = !search\.trim\(\) && !expanded && focusMatches\.length \? focusMatches : ALL_TESTS/)
+ // Focus controls ranking, not eligibility: the full cleared guest catalogue is still searchable.
+ assert.match(runner,/const recommended = focusMatches\.length \? focusMatches : ALL_TESTS/)
+ assert.match(runner,/const ranked = \[/)
+ assert.match(runner,/\.\.\.recommended\.filter\(entry => entry\.item\.key !== featured\?\.item\.key\)/)
+ assert.match(runner,/\.\.\.ALL_TESTS\.filter\(entry => !recommended\.some/)
+ assert.match(runner,/const filtered = ranked\.filter\(entry =>/)
+ assert.match(runner,/filtered\.slice\(0,visibleCount\)/)
  assert.match(runner,/if \(!adult \|\| !definition \|\| busy\) return/)
  assert.match(runner,/hasTraumaAdministration\(definition\)/)
 })
