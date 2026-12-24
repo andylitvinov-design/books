@@ -820,3 +820,13 @@
 .callHints [data-smart-live-review]>:is(strong,p,small){grid-column:1/-1;margin:0}
 .callHints [data-smart-live-review]>button{min-width:0;overflow-wrap:anywhere}
 .nativeRehearsal .callHints button[data-smart-confirm-review]{background:#0b745c;border-color:#87ffdd}
+
+/* Keep the measured preview frame after Play. The profile's approved immersive
+   layout remains the initial reference; browser chrome or revealed actions
+   must not resize the media. Explicit expansion and practice mode are separate. */
+.cinema[data-expanded='false'][data-coach-greeting-frame-locked]:not([data-coach-portrait-mode='practice']):not(:has([data-coach-smart-start])) :is(.cinemaMedia,.cinemaShade){
+  width:100%;height:auto;aspect-ratio:var(--hh-greeting-media-ratio);
+}
+.cinema[data-expanded='false'][data-coach-greeting-frame-locked]:not([data-coach-portrait-mode='practice']):not(:has([data-coach-smart-start])) .portraitSpace{
+  flex:0 0 auto;width:100%;height:auto;min-height:0;aspect-ratio:var(--hh-greeting-portrait-ratio);
+}
