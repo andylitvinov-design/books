@@ -144,3 +144,20 @@ test('stage-zero goal and complete 4+8 origin persist atomically, replay once an
  await assert.rejects(repo.save(a,invalid),{code:'INVALID_GOAL_VECTOR'})
  assert.equal((await admin.query('select 1 from app_private.coaching_goals where id=$1',[invalid.id])).rowCount,0)
 })
+
+test('goal map is owner-only, survives old-client edits, retries and encrypted goal erasure',async()=>{
+ const map={version:1,entries:{conflict:{text:'Synthetic private conflict',kind:'working-hypothesis',source:'client',recordedAt:'2026-12-24T18:00:00.000Z'},resource:{text:'Synthetic resource',kind:'client-confirmed',source:'client',recordedAt:'2026-12-24T18:00:00.000Z'}}}
+ const input=draft({goalMap:map}),created=await repo.save(a,input)
+ assert.deepEqual(created.goal.goalMap,map)
+ assert.deepEqual((await repo.read(a,input.id)).goal.goalMap,map)
+ await assert.rejects(repo.read(b,input.id),{code:'NOT_FOUND'})
+ const old={...input,revision:1,operationId:randomUUID(),title:'Old client revision'};delete old.goalMap
+ const edited=await repo.save(a,old)
+ assert.deepEqual(edited.goal.goalMap,map);assert.equal((await repo.save(a,old)).replayed,true)
+ const rows=(await admin.query("select snapshot_ciphertext from app_private.coaching_life_plan_changes where account_id=$1 and entity_kind='goal' and entity_id=$2",[a.id,input.id])).rows
+ assert.equal(rows.length,2);assert.ok(!JSON.stringify(rows).includes(map.entries.conflict.text))
+ const removal={id:input.id,revision:2,operationId:randomUUID(),confirmed:true}
+ await assert.rejects(repo.remove(b,removal))
+ assert.equal((await repo.remove(a,removal)).deleted,true)
+ assert.equal((await admin.query("select 1 from app_private.coaching_life_plan_changes where account_id=$1 and entity_kind='goal' and entity_id=$2",[a.id,input.id])).rowCount,0)
+})
