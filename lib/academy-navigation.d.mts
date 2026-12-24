@@ -18,3 +18,5 @@ export const academyVideoTopics:readonly {id:AcademyVideoTopic;label:string}[];
 export function academyVideoSelection(topic?:unknown,feed?:unknown):AcademyVideoSelection;
 export function academyVideoHref(locale:PublicLocale,selection:Pick<AcademyVideoSelection,"topic"|"feed">,video?:string):string;
 export function academyVideoLocaleHref(locale:PublicLocale,selection:AcademyVideoSelection,video?:string):string;
+
+export function academyVideoInitialAudioLanguage(scoped:boolean,featured:boolean,audioLanguage?:string):PublicLocale|"all"|undefined;

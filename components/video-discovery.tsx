@@ -4,6 +4,7 @@ import {HolisticHouseBrand} from "./holistic-house-brand";
 
 import {ArrowLeft, BookOpen, Bookmark, Globe, Play, RotateCcw, Search, Settings, Sparkles} from "lucide-react";
 import {useEffect, useMemo, useRef, useState, type ReactNode} from "react";
+import {academyVideoInitialAudioLanguage} from "@/lib/academy-navigation.mjs";
 import Link from "next/link";
 import {rankDiscoveryVideos, VIDEO_GOALS} from "@/lib/video-discovery/ranker.mjs";
 import {VIDEO_LIFE_AREAS,VIDEO_CONTENT_TYPES,VIDEO_DIRECTIONS,VIDEO_TRADITIONS,lifeAreasForIntent} from "@/lib/video-discovery/taxonomy.mjs";
@@ -99,7 +100,7 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle,navigat
   const [contentType,setContentType]=useState("all");
   const [direction,setDirection]=useState("all");
   const [tradition,setTradition]=useState("all");
-  const [language,setLanguage]=useState<string>(scopedAcademy&&featured?(["ru","en","es"].includes(featuredAudioLanguage||"")?featuredAudioLanguage!:"all"):variant==="mytube"?locale:"all");
+  const [language,setLanguage]=useState<string>(academyVideoInitialAudioLanguage(scopedAcademy,Boolean(featured),featuredAudioLanguage)??(variant==="mytube"?locale:"all"));
   const [sort,setSort]=useState<Order>("for-you");
   const [savedOnly,setSavedOnly]=useState(false);
   const [savedIds,setSavedIds]=useState<string[]>([]);

@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {academyGroups,academyHref,academySelection,academyVideoTopics,academyVideoSelection,academyVideoHref,academyVideoLocaleHref} from '../lib/academy-navigation.mjs'
+import {academyGroups,academyHref,academySelection,academyVideoTopics,academyVideoSelection,academyVideoHref,academyVideoLocaleHref,academyVideoInitialAudioLanguage} from '../lib/academy-navigation.mjs'
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
 test('existing Academy navigation unchanged; 24 topic/feed/locale permutations stable',()=>{
  assert.deepEqual(academyGroups.map(x=>[x.id,x.children.length]),[['diagnostics',3],['study',4],['mysteries',8],['myvideo',0]])
@@ -45,4 +45,14 @@ test('course cards delegate to canonical course entrances, preserve access and a
  assert.match(cards,/<Image src=\{card.image\}/)
  assert.match(cards,/<Link href=\{card.href\} prefetch=\{false\} className=\{styles.videoCourseOpen\}/)
  assert.doesNotMatch(cards,/autoplay|<iframe|fetch\(/i)
+})
+
+test('standalone default is unchanged and selected Academy clip uses original audio',()=>{
+ for(const locale of ['ru','en','es']){
+  assert.equal(academyVideoInitialAudioLanguage(false,true,locale),undefined)
+  assert.equal(academyVideoInitialAudioLanguage(true,false,locale),undefined)
+  assert.equal(academyVideoInitialAudioLanguage(true,true,locale),locale)
+ }
+ assert.equal(academyVideoInitialAudioLanguage(true,true,undefined),'all')
+ assert.equal(academyVideoInitialAudioLanguage(true,true,'de'),'all')
 })
