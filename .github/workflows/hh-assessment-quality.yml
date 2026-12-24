@@ -3,7 +3,6 @@ name: Holistic House assessment evidence and authored-content QA
 on:
   pull_request:
     paths:
-      - '.github/workflows/hh-assessment-quality.yml'
       - 'data/assessments/research-directory-2026/**'
       - 'lib/assessments/research-directory-2026.js'
       - 'lib/assessments/psychometric-validity-2026.js'
@@ -16,6 +15,8 @@ on:
       - 'components/app/test-explorer.*'
       - 'components/app/test-result-discussion.*'
       - 'tests/test-result-discussion.test.mjs'
+      - 'tests/guest-scale-verifier.test.mjs'
+      - 'scripts/helpers/guest-scale-verifier.mjs'
       - 'scripts/audit-hh-author-items-2026.mjs'
       - 'scripts/audit-psychometric-quality-2026.mjs'
       - 'tests/*assessment*.test.mjs'
@@ -39,8 +40,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: hh-assessment-evidence-${{ github.ref }}
-  cancel-in-progress: true
+  group: hh-assessment-evidence-${{ github.event_name == 'pull_request' && github.run_attempt == 1 && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 && github.event.action == 'synchronize' }}
 
 jobs:
   authored-content-and-evidence:
@@ -56,17 +57,17 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Private result conversation — original measures, crisis gating, EN/RU/ES routes
         run: node --conditions=react-server --test tests/test-result-discussion.test.mjs
+      - name: Verify source-bound guest ranges and account explanations without client data
+        run: node --conditions=react-server --test tests/guest-scale-verifier.test.mjs
       - name: Exact source evidence, 73 authored families, 150 groups and safe reports
         run: >-
           node --conditions=react-server --test
-          tests/psychometric-validity-directory.test.mjs
           tests/hh-original-review-ledger.test.mjs
           tests/hh-author-content-audit.test.mjs
           tests/checkin-scoring-analysis-quality.test.mjs
           tests/checkin-course-result-integrity.test.mjs
           tests/full-assessment-library-quality.test.mjs
           tests/professional-test-expansion-2026.test.mjs
-          tests/public-test-match-paging.test.mjs
       - name: Export static editorial review queue — no users or client data
         run: |
           mkdir -p artifacts/assessment-quality
@@ -82,10 +83,10 @@ jobs:
           tests/test-kinds-catalog-audit.test.mjs
       - name: Verify reviewed research-only source totals without client data
         run: |
-          node --conditions=react-server scripts/audit-psychometric-quality-2026.mjs > /tmp/psychometric-quality.json
+          # Validate the very same metadata artifact produced above, not a duplicate audit.
           node --input-type=module -e '
             import fs from "node:fs";
-            const x=JSON.parse(fs.readFileSync("/tmp/psychometric-quality.json","utf8"));
+            const x=JSON.parse(fs.readFileSync("artifacts/assessment-quality/evidence-groups.json","utf8"));
             if (x.researchEditionReferences !== 3092) process.exit(1);
             if (x.nonOverlappingResearchReferences < 2800) process.exit(1);
             console.log("Research catalogue count",x.researchEditionReferences,

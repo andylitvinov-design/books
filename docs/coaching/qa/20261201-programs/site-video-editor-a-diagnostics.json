@@ -1,0 +1,190 @@
+{
+  "schema": "hh-site-video-editor-a-diagnostic-review-v1",
+  "prepared_at_utc": "2026-12-01 18:37:41 UTC",
+  "repository": "andylitvinov-design/books",
+  "parent_commit": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
+  "scope": "Diagnostic-only verifier delta; no product/runtime or branch update.",
+  "files": {
+    "scripts/verify-site-video-admin-browser.mjs": {
+      "base_blob": "ff029d202e7f7ce97699153dd1376288d6760182",
+      "new_blob": "75a170c7dea5a507e7b34b5b1216bce55ef1b048"
+    },
+    "app/admin/videos/actions.js": {
+      "unchanged_blob": "fbcee4b73ba4b03c9ee766bab94cb9b644fbf5f2"
+    },
+    "components/site-video-manager.tsx": {
+      "unchanged_blob": "335ec899a6b47450d23130d3360ae3102a04de9b"
+    },
+    "lib/site-videos/store.js": {
+      "unchanged_blob": "751fed415b3be7a66698283722fe42492cd1d59b"
+    }
+  },
+  "actual_native_failure": {
+    "head": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
+    "run_id": 46711511012,
+    "job_id": 142871972286,
+    "conclusion": "failure",
+    "verified_prior_progress": [
+      "5/5 preliminary tests passed",
+      "16 EN and 14 RU real owner publication scenarios passed",
+      "Authenticated mobile no-overflow check passed",
+      "Draft publication isolation passed"
+    ],
+    "failure": {
+      "source_line": 337,
+      "inside_save_line": 226,
+      "phase": "Editor A publish after second tab has opened, before stale writer B action",
+      "expected_notice": "Video published to the selected page.",
+      "actual_notice": "Could not save. Your changes remain in the form; please try again.",
+      "timeout_ms": 30000
+    },
+    "cause": "UNKNOWN: the existing failure evidence did not correlate A's request/response or Redis operation result.",
+    "dev_log_tail": {
+      "last_admin_post_status": 200,
+      "last_admin_post_elapsed_ms": 4186,
+      "correlation": "Last /admin/videos POST in retained tail; not independently correlated to A action.",
+      "earlier_aborted": "Appeared beside public-translate 502 before subsequent successful publication scenarios; not evidence of A's cause."
+    },
+    "artifact": {
+      "id": 15521577499,
+      "files": 3,
+      "size_bytes": 2093845,
+      "sha256": "b30035fb1a5a072f8f579759dfe370f10413db2d6a256b87f4832461919295c3",
+      "downloaded": true,
+      "extracted": false,
+      "limitations": "No usable execution environment; full admin-dev.log was not extracted. No signed download URL or private payload stored in this receipt."
+    }
+  },
+  "diagnostic_contract": {
+    "request_fields": [
+      "slot",
+      "locale",
+      "intent",
+      "numeric expectedRevision",
+      "monotonic elapsed time",
+      "fixed transport failure label"
+    ],
+    "response_fields": [
+      "HTTP status",
+      "allowlisted content type",
+      "monotonic observed/finished times"
+    ],
+    "action_body": "Only after actual requestfinished, known responseBodySize <=65536 and identity encoding; read is detached and fully caught. Up to 64 lines /8192 chars per line /8 top-level Flight summaries. Only boolean ok, fixed error enum, and strictly bounded numeric/hex digest may be recorded.",
+    "redis_fields": [
+      "operation",
+      "monotonic elapsed time",
+      "fixed outcome",
+      "allowlisted error code",
+      "numeric revision",
+      "actual response finish/close ordering"
+    ],
+    "redis_limits": {
+      "max_operations": 24,
+      "max_stdout_chars_for_diagnostic_parse": 200000,
+      "new_redis_calls": 0
+    },
+    "revision_provenance": "beforeRevision and afterRevision are assigned only from existing direct Redis HGETs. If the failure prevents the after-read, afterRevision stays null. acknowledgedCasRevision is separate evidence from a successful EVAL response, never an independent after-readback.",
+    "store_contract": "Actual unchanged 751fed store uses EVAL argv[4]=record key, argv[5]=expectedRevision, argv[6]=serialized record and accepts only result 1. The diagnostic follows this exact call shape.",
+    "failure_behavior": "Best-effort write/capture catches errors and rethrows the SAME original verifier error. No body/size promise is awaited by test workflow, no extra polling, retries, timeouts or API requests.",
+    "max_output_chars": 24000,
+    "output": "Existing evidence directory, editor-a-diagnostic.json plus bounded job log metadata.",
+    "excluded": [
+      "raw form/transcript/title",
+      "request body",
+      "response RSC body",
+      "Redis command arguments/result payload",
+      "tokens",
+      "cookies",
+      "authorization",
+      "raw errors/stack traces",
+      "provider calls"
+    ]
+  },
+  "preservation": {
+    "reversal_exact_base": true,
+    "all_original_427_lines_retained_in_order": true,
+    "all_original_assertion_lines_identical": true,
+    "all_original_timeout_lines_identical": true,
+    "original_true_redis_exec_calls_identical": true,
+    "auth_lines_identical": true,
+    "same_original_error_rethrow": true,
+    "source_delta_added_lines": 182,
+    "full_verifier_v8_async_syntax_parse": "PASS (imports removed for parse only)",
+    "app_runtime_changed": false,
+    "workflow_changed": false,
+    "branch_updated": false,
+    "ci_rerun": false,
+    "production_changed": false
+  },
+  "portable_actual_source": {
+    "mode": "portable V8 actual diagnostic function callbacks; no browser/Redis/native run",
+    "callbacks": 8,
+    "assertions": 87,
+    "tests": [
+      {
+        "name": "strict A request selection excludes secrets, unrelated requests and malformed inputs",
+        "assertions": 13,
+        "passed": true
+      },
+      {
+        "name": "response body is never requested before requestfinished and only fixed fields survive",
+        "assertions": 7,
+        "passed": true
+      },
+      {
+        "name": "body encoding/size/parse bounds and all asynchronous failures are handled",
+        "assertions": 19,
+        "passed": true
+      },
+      {
+        "name": "Flight summaries have finite count and line bounds and do not scan nested content",
+        "assertions": 8,
+        "passed": true
+      },
+      {
+        "name": "real Redis metadata keeps HGET revision distinct from CAS acknowledgement and after-readback",
+        "assertions": 8,
+        "passed": true
+      },
+      {
+        "name": "pending/closed/failed bridge durations preserve ambiguity and expose no raw errors",
+        "assertions": 11,
+        "passed": true
+      },
+      {
+        "name": "bridge count, invalid payload, session namespace and transport errors stay bounded",
+        "assertions": 11,
+        "passed": true
+      },
+      {
+        "name": "observer failures cannot replace the existing assertion or require network/body waits",
+        "assertions": 10,
+        "passed": true
+      }
+    ]
+  },
+  "negative_mutants": [
+    {
+      "name": "capture private raw form",
+      "caught": true,
+      "failure": "No request secrets"
+    },
+    {
+      "name": "CAS acknowledgement treated as independent readback",
+      "caught": true,
+      "failure": "CAS not mislabeled independent readback"
+    },
+    {
+      "name": "unclassified transport copied verbatim",
+      "caught": true,
+      "failure": "No arbitrary transport message"
+    }
+  ],
+  "portable_replay_source": "async function replayEditorDiagnostic(source) {\n  const start = source.indexOf('function createEditorASaveDiagnostic(')\n  const end = source.indexOf('\\nconst editorASaveDiagnostic =', start)\n  if (start < 0 || end < 0) throw Error('Actual diagnostic function missing')\n  const create = Function(source.slice(start, end) + '\\nreturn createEditorASaveDiagnostic')()\n  let assertions = 0\n  const ok = (value, message) => { assertions++; if (!value) throw Error(message) }\n  const equal = (a, b, message) => ok(JSON.stringify(a) === JSON.stringify(b), message)\n  const tests = []\n  const test = async (name, run) => {\n    const before = assertions\n    await run()\n    tests.push({ name, assertions: assertions - before, passed: true })\n  }\n  const origin = 'http://127.0.0.1:3100'\n  const secret = 'DO_NOT_RECORD_PRIVATE_FORM_OR_COOKIE_541'\n  const clock = () => {\n    let ms = 100\n    return { now: () => ms, add: value => { ms += value } }\n  }\n  const request = (overrides = {}) => ({\n    url: () => origin + '/admin/videos', method: () => 'POST',\n    postData: () => JSON.stringify([{ slot: 'home-intro', locale: 'en', intent: 'publish',\n      expectedRevision: 17, title: secret, transcript: secret, cookie: secret }]),\n    sizes: async () => ({ responseBodySize: 4096 }),\n    failure: () => ({ errorText: secret }),\n    ...overrides,\n  })\n  const response = (req, body, overrides = {}) => ({\n    request: () => req, status: () => 200,\n    headers: () => ({ 'content-type': 'text/x-component; charset=utf-8', 'set-cookie': secret }),\n    text: async () => body,\n    ...overrides,\n  })\n  const bridge = () => {\n    const events = new Map()\n    return { once: (name, handler) => { events.set(name, handler) },\n      emit: name => events.get(name)?.() }\n  }\n  const make = () => { const c = clock(); return { c, d: create(origin, c.now) } }\n\n  await test('strict A request selection excludes secrets, unrelated requests and malformed inputs', async () => {\n    const { d } = make()\n    const r = request()\n    d.request(r)\n    equal(d.snapshot('failure').request, null, 'Inactive cannot capture')\n    d.start(17)\n    const bad = [\n      request({ url: () => origin + '/api/private' }), request({ method: () => 'GET' }),\n      request({ postData: () => '{bad' }), request({ postData: () => 'x'.repeat(500001) }),\n      request({ postData: () => JSON.stringify([{ slot: 'home-intro', locale: 'ru', intent: 'publish', expectedRevision: 17 }]) }),\n      request({ postData: () => JSON.stringify([{ slot: 'home-intro', locale: 'en', intent: 'draft', expectedRevision: 17 }]) }),\n      request({ postData: () => JSON.stringify([{ slot: 'home-intro', locale: 'en', intent: 'publish', expectedRevision: '17' }]) }),\n      request({ postData: () => JSON.stringify([{ slot: 'home-intro', locale: 'en', intent: 'publish', expectedRevision: -1 }]) }),\n      request({ postData: () => JSON.stringify([{}, {}]) }),\n    ]\n    for (const item of bad) { d.request(item); equal(d.snapshot('failure').request, null, 'Invalid request not recorded') }\n    d.request(r)\n    equal(d.snapshot('failure').request, { slot: 'home-intro', locale: 'en', intent: 'publish',\n      expectedRevision: 17, observedAtMs: 0 }, 'Only allowed request metadata')\n    ok(!JSON.stringify(d.snapshot('failure')).includes(secret), 'No request secrets')\n    d.request(request({ postData: () => JSON.stringify([{ slot: 'home-intro', locale: 'en', intent: 'publish', expectedRevision: 18 }]) }))\n    equal(d.snapshot('failure').request.expectedRevision, 17, 'Never replace A with another request')\n  })\n  await test('response body is never requested before requestfinished and only fixed fields survive', async () => {\n    const { c, d } = make(); const r = request(); let reads = 0\n    d.start(17); d.request(r)\n    d.response(response(request(), '1:{\"ok\":false,\"error\":\"storage\"}'))\n    equal(d.snapshot('failure').response, null, 'Different request response ignored')\n    const body = '1:{\"ok\":false,\"error\":\"storage\",\"message\":\"' + secret + '\"}\\n' +\n      '2:{\"record\":{\"ok\":false,\"error\":\"master\",\"title\":\"' + secret + '\"}}\\n' +\n      '3:E{\"digest\":\"123456789\",\"message\":\"' + secret + '\"}\\n' +\n      '4:{\"title\":\"error:storage\",\"error\":\"' + secret + '\"}\\n' +\n      '5:E{\"digest\":\"NEXT_REDIRECT;' + secret + '\",\"message\":\"' + secret + '\"}'\n    d.response(response(r, body, { text: async () => { reads++; return body } }))\n    equal(reads, 0, 'Response headers must not cause body wait')\n    equal(d.snapshot('failure').response.contentType, 'text/x-component', 'Content type normalized')\n    c.add(4186)\n    await d.finished(r)\n    equal(reads, 1, 'Completed bounded body read once')\n    equal(d.snapshot('failure').body, { state: 'complete', summary: [\n      { ok: false, error: 'storage' }, { digest: '123456789' }] }, 'No nested/error message leakage')\n    equal(d.snapshot('failure').response.finishedAtMs, 4186, 'Actual clock reflected')\n    ok(!JSON.stringify(d.snapshot('failure')).includes(secret), 'No action private fields')\n  })\n  await test('body encoding/size/parse bounds and all asynchronous failures are handled', async () => {\n    for (const entry of [\n      { encoding: 'gzip', bytes: 10, state: 'not-read-encoded' },\n      { encoding: 'identity', bytes: 65537, state: 'not-read-unbounded' },\n      { encoding: 'identity', bytes: undefined, state: 'not-read-unbounded' },\n      { encoding: 'identity', bytes: -1, state: 'not-read-unbounded' },\n      { encoding: 'identity', bytes: 1.5, state: 'not-read-unbounded' },\n    ]) {\n      const { d } = make(); let reads = 0\n      const r = request({ sizes: async () => ({ responseBodySize: entry.bytes }) })\n      d.start(17); d.request(r)\n      d.response(response(r, '', { headers: () => ({ 'content-type': 'text/x-component', 'content-encoding': entry.encoding }),\n        text: async () => { reads++; return secret } }))\n      await d.finished(r)\n      equal(reads, 0, 'Unbounded or encoded body never read')\n      equal(d.snapshot('failure').body.state, entry.state, 'Exact size/encoding reason')\n    }\n    for (const mode of ['size-rejection', 'body-rejection', 'body-too-large']) {\n      const { d } = make()\n      const r = request({ sizes: async () => {\n        if (mode === 'size-rejection') throw Error(secret)\n        return { responseBodySize: 100 }\n      } })\n      d.start(17); d.request(r)\n      d.response(response(r, '', { text: async () => {\n        if (mode === 'body-rejection') throw Error(secret)\n        return 'x'.repeat(65537)\n      } }))\n      await d.finished(r)\n      equal(d.snapshot('failure').body.state, mode === 'body-too-large' ? 'not-parsed-oversize' : 'unavailable', 'Caught async reason')\n      ok(!JSON.stringify(d.snapshot('failure')).includes(secret), 'Caught rejection not serialized')\n    }\n    const { d } = make(); let release\n    const r = request({ sizes: () => new Promise(resolve => { release = resolve }) })\n    d.start(17); d.request(r); d.response(response(r, '1:{\"ok\":true}'))\n    const detached = d.finished(r)\n    equal(d.snapshot('failure').body.state, 'complete-size-pending', 'Snapshot never waits on pending size')\n    equal(d.snapshot('failure').afterRevision, null, 'No invented after-readback')\n    release({ responseBodySize: 13 })\n    await detached\n    equal(d.snapshot('failure').body.state, 'complete', 'Detached capture eventually handles completion')\n  })\n  await test('Flight summaries have finite count and line bounds and do not scan nested content', async () => {\n    for (const [body, expectedCount] of [\n      [Array.from({ length: 20 }, (_, i) => i.toString(16) + ':{\"ok\":false,\"error\":\"storage\"}').join('\\n'), 8],\n      [Array.from({ length: 64 }, () => 'ignored').join('\\n') + '\\n1:{\"ok\":false,\"error\":\"master\"}', 0],\n      ['1:{\"ok\":false,\"error\":\"master\",\"padding\":\"' + 'x'.repeat(8200) + '\"}', 0],\n      ['1:{\"record\":{\"ok\":false,\"error\":\"master\"}}\\n2:E{\"digest\":\"' + secret + '\"}\\n3:{\"ok\":false,\"error\":\"' + secret + '\"}', 1],\n    ]) {\n      const { d } = make(); const r = request()\n      d.start(17); d.request(r); d.response(response(r, body)); await d.finished(r)\n      equal(d.snapshot('failure').body.summary.length, expectedCount, 'Bounded summary count')\n      ok(!JSON.stringify(d.snapshot('failure')).includes(secret), 'No unapproved error/digest')\n    }\n  })\n  await test('real Redis metadata keeps HGET revision distinct from CAS acknowledgement and after-readback', async () => {\n    const { c, d } = make(); d.start(17)\n    const get = bridge()\n    const g = d.bridgeStart(['HGET', 'isolated', 'home-intro:en'], get)\n    c.add(10)\n    d.bridgeEnd(g, ['HGET', 'isolated', 'home-intro:en'], JSON.stringify(JSON.stringify({ key: 'home-intro:en', revision: 17, title: secret })))\n    get.emit('finish'); get.emit('close')\n    equal(d.snapshot('failure').bridge[0].observedRevision, 17, 'Read comes from actual stdout record')\n    equal(d.snapshot('failure').bridge[0].closedBeforeFinish, false, 'Normal response closed after finish')\n    const cmd = ['EVAL', secret, 1, 'isolated', 'home-intro:en', 17, JSON.stringify({ key: 'home-intro:en', revision: 18, title: secret })]\n    const res = bridge(); const e = d.bridgeStart(cmd, res)\n    c.add(4); d.bridgeEnd(e, cmd, '1')\n    equal(d.snapshot('failure').acknowledgedCasRevision, 18, 'Only acknowledged successful EVAL revision')\n    equal(d.snapshot('failure').afterRevision, null, 'CAS not mislabeled independent readback')\n    equal(d.snapshot('failure').bridge[1].outcome, 'cas-accepted', 'Actual EVAL result')\n    ok(!JSON.stringify(d.snapshot('failure')).includes(secret), 'No command or record content')\n    d.complete(18)\n    equal(d.snapshot('after-save').afterRevision, 18, 'Existing separate direct read assigned explicitly')\n    equal(d.bridgeStart(cmd, bridge()), null, 'B and later phases cannot enter A bridge')\n  })\n  await test('pending/closed/failed bridge durations preserve ambiguity and expose no raw errors', async () => {\n    const { c, d } = make(); d.start(17)\n    const res = bridge(); const cmd = ['HGET', 'isolated', 'home-intro:en']\n    const operation = d.bridgeStart(cmd, res)\n    c.add(5000); res.emit('close')\n    let s = d.snapshot('failure')\n    equal(s.bridge[0].outcome, 'pending', 'Closed socket does not invent Redis result')\n    equal(s.bridge[0].elapsedMs, 5000, 'Pending duration from monotonic clock')\n    equal(s.bridge[0].closedBeforeFinish, true, 'Actual close ordering observed')\n    equal(s.bridge[0].responseClosedAtMs, 5000, 'Actual close timestamp')\n    c.add(150)\n    d.bridgeEnd(operation, null, null, { code: 'ETIMEDOUT', message: secret, stderr: secret })\n    s = d.snapshot('failure')\n    equal(s.bridge[0].elapsedMs, 5150, 'Terminal command duration')\n    equal(s.bridge[0].errorCode, 'ETIMEDOUT', 'Fixed operational code only')\n    equal(s.bridge[0].outcome, 'failed', 'Actual rejected command')\n    equal(s.afterRevision, null, 'Failed result cannot set after revision')\n    ok(!JSON.stringify(s).includes(secret), 'Raw error and stderr excluded')\n    for (const code of [secret, 1]) {\n      const op = d.bridgeStart(cmd, bridge())\n      d.bridgeEnd(op, null, null, { code, message: secret })\n      equal(d.snapshot('failure').bridge.at(-1).errorCode, code === 1 ? 'child-exit' : 'unclassified', 'No arbitrary code')\n    }\n  })\n  await test('bridge count, invalid payload, session namespace and transport errors stay bounded', async () => {\n    const { d } = make(); d.start(17)\n    equal(d.bridgeStart(['GET', secret], bridge()), null, 'Session GET unobserved')\n    equal(d.bridgeStart(['SET', secret], bridge()), null, 'Session SET unobserved')\n    const cmd = ['EVAL', secret, 1, 'isolated', 'home-intro:en', 17, 'bad-json']\n    const op = d.bridgeStart(cmd, bridge()); d.bridgeEnd(op, cmd, '0')\n    equal(d.snapshot('failure').bridge[0].outcome, 'cas-rejected', 'Zero actual CAS result')\n    equal(d.snapshot('failure').acknowledgedCasRevision, null, 'Rejected CAS cannot claim revision')\n    const invalid = d.bridgeStart(['HGET', 'isolated', 'home-intro:en'], bridge())\n    d.bridgeEnd(invalid, ['HGET', 'isolated', 'home-intro:en'], 'bad-json')\n    equal(d.snapshot('failure').bridge[1].outcome, 'invalid-json', 'Malformed stdout remains diagnostic')\n    for (let i = 0; i < 60; i++) d.bridgeStart(['HGETALL', 'isolated'], bridge())\n    equal(d.snapshot('failure').bridge.length, 24, 'Finite bridge memory')\n    equal(d.snapshot('failure').omittedBridgeOperations, 38, 'Exact overflow count')\n    const r = request()\n    d.request(r); d.failed(r)\n    equal(d.snapshot('failure').request.failure, 'transport-unclassified', 'No arbitrary transport message')\n    ok(JSON.stringify(d.snapshot('failure')).length < 24000, 'Bounded serialized evidence')\n    ok(!JSON.stringify(d.snapshot('failure')).includes(secret), 'No secret in final evidence')\n    const normal = request({ failure: () => ({ errorText: 'net::ERR_ABORTED' }) })\n    const e = make().d; e.start(17); e.request(normal); e.failed(normal)\n    equal(e.snapshot('failure').request.failure, 'net::ERR_ABORTED', 'Allowlisted actual error preserved')\n  })\n  await test('observer failures cannot replace the existing assertion or require network/body waits', async () => {\n    const { d } = make(); d.start(17)\n    equal(d.request(request({ postData: () => { throw Error(secret) } })), null, 'Request accessor caught')\n    d.request(request())\n    equal(d.response({ request: () => { throw Error(secret) } }), null, 'Response accessor caught')\n    const writerStart = source.indexOf('function writeEditorASaveDiagnostic(stage)')\n    const writerEnd = source.indexOf('\\nlet provider,', writerStart)\n    const writerBody = source.slice(writerStart, writerEnd)\n    const catchStart = source.lastIndexOf('}catch(error){')\n    const catchEnd = source.indexOf('}finally{', catchStart)\n    const actualCatch = Function('error', 'writeEditorASaveDiagnostic', 'console', 'readFileSync', 'evidence',\n      source.slice(catchStart + '}catch(error){'.length, catchEnd))\n    for (const failWrite of [false, true]) {\n      const output = []\n      const writer = Function('editorASaveDiagnostic', 'writeFileSync', 'console', 'evidence',\n        writerBody + '\\nreturn writeEditorASaveDiagnostic')(d,\n        (path, json) => { if (failWrite) throw Error(secret); output.push(json) },\n        { error: (...args) => { output.push(JSON.stringify(args)) } }, '/tmp/isolated-evidence')\n      const original = new Error('original verifier assertion')\n      let rethrown\n      try { actualCatch(original, writer, { error() {} }, () => { throw Error('no dev log') }, '/tmp/isolated-evidence') }\n      catch (error) { rethrown = error }\n      ok(rethrown === original, 'Exact original failure block rethrows same error')\n      ok(!JSON.stringify(output).includes(secret), 'Exact writer emits no poisoned input')\n      equal(output.length, failWrite ? 0 : 2, 'Best effort output does not alter failure')\n    }\n    const malformed = create(origin, () => { throw Error(secret) })\n    equal(malformed.start(17), null, 'Diagnostic clock failure is contained')\n    equal(malformed.snapshot('failure')?.beforeRevision, null, 'No fabricated revision on failure')\n  })\n  return { mode: 'portable V8 actual diagnostic function callbacks; no browser/Redis/native run',\n    callbacks: tests.length, assertions, tests }\n}",
+  "limitations": [
+    "No native Node, Playwright, Redis or production run of the new bytes was performed; the ordinary protected native job remains required.",
+    "Nonfinished, encoded, oversized, unavailable-size or failed body reads remain explicitly unavailable. No response stream is waited on to improve diagnostics.",
+    "These observations do not establish the existing editor failure's root cause.",
+    "The native failed head and the new diagnostic-only source are distinct evidence."
+  ]
+}
