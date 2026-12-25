@@ -177,7 +177,7 @@ test('without independently verified merge a stale BLOCKED remains stalled',()=>
  assert.equal(byId(result,'live').state,'unknown');
 });
 
-test('a served Vercel descendant with independent proof upgrades merged PR to LIVE',()=>{
+test('served Vercel descendant confirms publication, never functional LIVE',()=>{
  const item={...ownerItem,status:'MERGED',mergeSha:MERGE};
  const gh={pr:{...pr,state:'closed',merged:true,merge_commit_sha:MERGE,merged_at:NOW},
   checks:[checked(ORIGINAL,'success')],checksComplete:true,commentsComplete:false};
@@ -187,10 +187,16 @@ test('a served Vercel descendant with independent proof upgrades merged PR to LI
   production_sha:'c'.repeat(40),deployment_id:'dpl_B34A56cd78'};
  const live=buildPrCompletionJourney({item,github:gh,production,observedAt:NOW});
  assert.equal(live.productionVerified,true);
+ assert.equal(live.publicationVerified,true);
+ assert.equal(live.functionalLiveVerified,false);
  assert.equal(live.deploymentId,production.deployment_id);
  assert.equal(byId(live,'merge').state,'done');
  assert.equal(byId(live,'live').state,'done');
- assert.equal(live.currentStage,'live');
+ assert.equal(byId(live,'functional').state,'unknown');
+ assert.equal(live.currentStage,'functional');
+ const claimed=buildPrCompletionJourney({item,github:gh,production:{...production,functionalLiveVerified:true},observedAt:NOW});
+ assert.equal(claimed.functionalLiveVerified,false,'publication payload cannot certify functional acceptance');
+ assert.equal(byId(claimed,'functional').state,'unknown');
  const unproven=buildPrCompletionJourney({item,github:gh,
   production:{...production,merge_sha:'d'.repeat(40)},observedAt:NOW});
  assert.equal(unproven.productionVerified,false);
@@ -205,7 +211,8 @@ test('live check is server-owned, details-only and cannot accept user-supplied s
  assert.match(route,/if\(detailsRequested\)/);
  assert.match(route,/await auth\.verified\(\)/);
  assert.match(client,/productionVerified===true/);
- assert.match(client,/Vercel LIVE/);
+ assert.match(client,/Vercel · код опубликован/);
+ assert.doesNotMatch(client,/'Production LIVE подтверждён'/);
  assert.doesNotMatch(client,/dangerouslySetInnerHTML|GITHUB_TOKEN|VERCEL_TOKEN/);
 });
 
