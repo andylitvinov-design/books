@@ -172,7 +172,7 @@ export default function MyCoachSocialProfile({locale,profile:p}){
    <section className={styles.hero}>
     {p.cover&&<div className={styles.heroCover} aria-hidden="true"><Poster src={p.cover} symbol={p.symbol} priority/></div>}
     <div className={styles.shade}/>
-    <div className={styles.identity}><div className={styles.avatar}><Poster src={p.avatar} symbol={p.symbol}/></div><div className={styles.identityText}><h1>{p.name}</h1><p>{p.role}</p><div className={styles.stats}><span><ImageIcon size={15}/>{p.photos.length}</span><span><Video size={15}/>{p.videos.length}</span><span className={styles.ai}>{c.ai}</span></div></div></div>
+    <div className={styles.identity}><div className={styles.avatar}><Poster src={p.avatar} symbol={p.symbol}/></div><div className={styles.identityText}><h1>{p.name}</h1><p>{p.role}</p><div className={styles.stats}><span><ImageIcon size={15}/>{p.photos.length}</span><span><Video size={15}/>{p.videos.length+practiceVideos.length}</span><span className={styles.ai}>{c.ai}</span></div></div></div>
     <p className={styles.description}>{p.description}</p>
     <div className={styles.tags}>{p.tags.map(tag=><span key={tag}>{tag}</span>)}</div>
    </section>
@@ -189,7 +189,7 @@ export default function MyCoachSocialProfile({locale,profile:p}){
      <article className={styles.introAudio}><h3><Headphones size={19}/>{c.introAudio}</h3><p>{p.name} · {p.role}</p>{audioPlayer({id:'profile-intro',title:c.introAudio+' · '+p.name,audioHref:p.presentationAudioHref},c.listenIntro)}</article>
     </div>
    </section>
-   {tab!=='meditations'&&<section id="coach-profile-meditations" className={styles.homeMedia} aria-label={c.meditations} data-coach-profile-home-meditations><h2 className={styles.homeTitle}><Headphones size={20}/>{c.meditations}</h2>{meditationLibrary()}</section>}
+   {tab!=='meditations'&&tab!=='videos'&&<section id="coach-profile-meditations" className={styles.homeMedia} aria-label={c.meditations} data-coach-profile-home-meditations><h2 className={styles.homeTitle}><Headphones size={20}/>{c.meditations}</h2>{meditationLibrary()}</section>}
    <nav className={styles.tabs} aria-label="My Coach">{tabs.map(([id,Icon])=><button type="button" key={id} aria-pressed={tab===id} onClick={()=>selectTab(id)}><Icon size={18}/><span>{c[id]}</span>{counts[id]!==undefined&&<small>{counts[id]}</small>}</button>)}</nav>
    <section id={tab==='meditations'?'coach-profile-meditations':undefined} className={styles.content} ref={content} aria-label={c[tab]} data-coach-profile-tab={tab}>
     {tab==='photos'&&(p.photos.length?<div className={styles.gallery}>{p.photos.map((item,i)=><button key={item.id} type="button" className={styles.tile} onClick={()=>setPhoto(item.src)} aria-label={c.photo+' '+(i+1)+': '+p.name}><Poster src={item.src} alt={p.name} symbol={p.symbol}/></button>)}</div>:<p className={styles.empty}>{c.empty}</p>)}
