@@ -640,7 +640,7 @@ test('greeting portrait leaves identity and action row unobstructed without drop
  const allowance=greeting.indexOf('data-coach-greeting-allowance-below',fieldsetEnd)
  assert.ok(name>=0&&quick>name&&legacy>quick&&stack>legacy&&main>stack&&nativeNotice>main&&privateNotice>nativeNotice&&fieldsetEnd>privateNotice&&allowance>fieldsetEnd)
  assert.doesNotMatch(greeting.slice(name,quick),/CoachingDailyAllowance|entryVoiceNotice|nativeVoiceStartNotice/)
- assert.match(greeting.slice(name,quick),/data-coach-profile-chat[^>]*aria-describedby=\{!smartStartSelected&&!separateEntry&&nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.match(greeting.slice(name,quick),/data-coach-profile-chat[^>]*aria-describedby=\{smartStartSelected&&smartStartVoiceAllowed\?'hh-profile-smart-start-voice':!smartStartSelected&&!separateEntry&&nativeOwner\?'hh-profile-live-voice-notice'/)
  assert.match(greeting.slice(quick,legacy),/id="hh-profile-live-voice-notice"[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
  const approved=greeting.slice(quick,legacy)
  assert.doesNotMatch(greeting,/type="checkbox"|smartStartConsentKey/)

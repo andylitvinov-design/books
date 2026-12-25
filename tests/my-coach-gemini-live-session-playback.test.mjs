@@ -20,7 +20,7 @@ import {
   GeminiLivePcmPlayer,GeminiLiveBargeGate,GeminiLiveBargeDetector,bytesToBase64,
   GeminiLiveReplyWatchdog,geminiLiveCanResumeStalledReply,
   GeminiLivePcmResampler,geminiLiveAudioRms,geminiLivePcmMessage,base64ToPcmFloats,
-  geminiLiveSetupMessage,geminiLiveSetupForToken,geminiLiveSocketUrl,
+  geminiLiveSetupForToken,geminiLiveSocketUrl,
   geminiLiveTextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
   readGeminiLiveServerMessage,assembleGeminiInputCaption,appendGeminiLiveTranscript,
 } from '../lib/coaching/gemini-live-transport.mjs'
@@ -2037,4 +2037,84 @@ for(const loss of ['muted','suspended','ended'])test('resume stays paused after 
   assert.equal(h.track.readyState,'ended')
   assert.ok(!h.phases.includes('listening'))
   assert.equal(h.notices.at(-1),'mic failed')
+})
+
+test('a fresh direct connection cannot inherit queued mic blocks or interpolation history',async()=>{
+  for(const worklet of [true,false]){
+    const h=session(),{r}=h
+    const node=()=>({connect(){},disconnect(){}})
+    const context=r.context
+    context.createMediaStreamSource=node
+    context.createScriptProcessor=node
+    if(worklet)context.audioWorklet={addModule:async()=>{}}
+    class WorkletNode{constructor(){Object.assign(this,node(),{port:{}})}}
+    const install=runInNewContext('('+section('  async function installCapture(','  function retryDirectHandshake(')+')',
+      {window:{AudioWorkletNode:WorkletNode},capture:h.capture,Float32Array,GeminiLivePcmResampler})
+    await install(r)
+    const handler=()=>{
+      const callback=worklet?r.processor.port.onmessage:r.processor.onaudioprocess
+      return samples=>callback({data:samples,inputBuffer:{getChannelData:()=>samples}})
+    }
+    const old=handler(),privateBlock=new Float32Array(1536).fill(.25)
+    old(privateBlock)
+    assert.equal(h.sent.length,1)
+    r.ready=false;r.speechEpoch=2
+    h.handleAudio(r,JSON.stringify({setupComplete:{}}))
+    old(privateBlock)
+    handler()(new Float32Array(1536))
+    assert.equal(h.sent.length,2,'late callback from the retired processor')
+    assert.ok(transmittedFrames(h)[1].every(sample=>sample===0),'resampler tail crossed sockets')
+    h.assertLive()
+  }
+})
+
+test('continuous PCM publishes speaking once without losing the next speaking transition',()=>{
+  const phases=[],runtime={current:{}}
+  const change=runInNewContext(section('  const phaseChange=value=>','  function silence(r)')+'\nphaseChange',{
+    runtime,coachScreenNeedsWake:()=>true,setPhase(){},propsRef:{current:{onVoiceStateChange:e=>phases.push(e.phase)}},
+  })
+  const h=session(48000,{phaseChange:change})
+  for(let i=0;i<50;i++)h.receive({audio:[pcm(.02)],turnComplete:i===49})
+  h.clock.advanceTo(1.5)
+  assert.equal(h.clock.heardSamples,24000)
+  assert.equal(phases.filter(phase=>phase==='speaking').length,1)
+  h.receive({audio:[pcm(.02)],turnComplete:true})
+  assert.deepEqual(phases,['speaking','listening','speaking'])
+})
+
+test('direct turn timing uses successful PCM, explicit ASR, playback drain and actual mic reopen',async()=>{
+  const {createNativeTurnTiming}=await import('../lib/coaching/native-turn-timing.mjs')
+  const h=session(),timing=h.r.turnTiming=createNativeTurnTiming()
+  humanTurn(h)
+  h.clock.advanceTo(.6)
+  h.receive({input:'Synthetic answer',inputFinished:true})
+  h.clock.advanceTo(.8)
+  h.receive({audio:[coachVoicePcm(.2)],turnComplete:true})
+  assert.deepEqual(timing.snapshot(),[])
+  h.clock.advanceTo(2)
+  captureBlock(h)
+  const [row]=timing.snapshot()
+  assert.equal(row?.voiceToFinalAsrMs,312)
+  assert.equal(row.voiceToProviderAudioMs,512)
+  assert.equal(row.providerAudioToGateMs,0)
+  assert.equal(row.voiceToPlaybackMs,512)
+  assert.equal(row.playbackToMicMs,997)
+  h.assertLive()
+})
+
+test('muted, cancelled, failed and typed replies cannot become acoustic timing receipts',async()=>{
+  const {createNativeTurnTiming}=await import('../lib/coaching/native-turn-timing.mjs')
+  for(const reason of ['mute','interrupt','error','text']){
+    const h=session(),timing=h.r.turnTiming=createNativeTurnTiming()
+    if(reason==='mute')h.r.player.setMuted(true)
+    humanTurn(h)
+    if(reason==='error')h.clock.context.failStart=true
+    if(reason==='text')assert.ok(h.sendText('Synthetic question'))
+    h.receive({audio:[coachVoicePcm(.2)],turnComplete:true})
+    if(reason==='interrupt')h.interrupt()
+    h.clock.advanceTo(2)
+    h.r.player.setMuted(false)
+    captureBlock(h)
+    assert.deepEqual(timing.snapshot(),[],reason)
+  }
 })

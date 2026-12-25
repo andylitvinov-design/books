@@ -95,3 +95,27 @@ test('an already cancelled request does not ask for a local recognition capabili
  assert.equal(reads,0)
  assert.deepEqual(fallback.stats(),[0,0])
 })
+
+
+for(const [locale,reply,expected] of [
+ ['ru','Ну, я бы сказал, примерно на семь баллов из десяти.',7],
+ ['ru','Я оцениваю напряжение на пять баллов.',5],
+ ['ru','Наверное, на шесть из десяти.',6],
+ ['en','Well, I’d say about seven out of ten.',7],
+ ['en','I would rate it at five points out of ten.',5],
+ ['en','I rate my tension at zero.',0],
+])test('natural explicit locally recognized rating remains confirmable: '+reply,async()=>{
+ const f=setup('available',reply),drafts=[],states=[]
+ await choosePrivateTensionVoice({Speech:f.Speech,locale,current:()=>true,onDraft:n=>drafts.push(n),onState:s=>states.push(s)})
+ assert.deepEqual(drafts,[expected]);assert.deepEqual(states,['listening','confirm'])
+})
+for(const [locale,reply] of [
+ ['ru','Я бы сказал, не на семь.'],['ru','Я оцениваю напряжение на семь или восемь.'],
+ ['ru','Я бы сказал, примерно на пять из семи.'],['ru','Наверное, на семь?'],
+ ['en','I would rate it at five or six.'],['en','I would rate it at five out of seven.'],
+ ['en','I’d say not seven.'],['en','I rate my tension at five, yesterday it was eight.'],
+])test('compound phrasing never accepts a negation, multiple values or wrong scale: '+reply,async()=>{
+ const f=setup('available',reply),states=[]
+ await choosePrivateTensionVoice({Speech:f.Speech,locale,current:()=>true,onDraft:()=>assert.fail('nonrating'),onState:s=>states.push(s)})
+ assert.deepEqual(states,['listening','retry'])
+})

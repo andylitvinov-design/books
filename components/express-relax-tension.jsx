@@ -52,7 +52,10 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
  // The existing reviewed controller remains the sole write path.
  const scopedBefore=attuned?Boolean(beforeOpen&&attunedRatingCheckpoint(spec,snapshot,assessment,'before')):beforeOpen
  const scopedAfter=attuned?Boolean(afterOpen&&attunedRatingCheckpoint(spec,snapshot,assessment,'after')):afterOpen
- const selectedTopic=state.tensionTopic||(attuned?assessment?.topic:chosenTopic)||''
+ // The legacy compact invitation asks for general tension and has no
+ // Director-selected topic. Show the explicit editable default so all 11
+ // number buttons work on the first screen; keep measured topics locked.
+ const selectedTopic=state.tensionTopic||(attuned?assessment?.topic:chosenTopic)||(liveCompact&&!attuned?'general':'')
  const topicLocked=attuned||state.tension.before!==null||state.tension.after!==null
  const ratingReady=ready&&(!attuned||typeof onAssessmentDecision==='function')
  // Retire private recognition synchronously before a decision lets the
@@ -101,6 +104,7 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
   return <section className={styles.liveTensionCard} data-relax-first-screen-rating={when} aria-label={title}>
    <strong>{title} · {t[when]}</strong>
    <small>{ru?'0 — нет напряжения, 10 — максимальное. Выберите цифру или пропустите.':'0 means no tension; 10 means maximum. Select a number or skip.'}</small>
+   {!attuned&&<label className={styles.liveTensionTopic}>{ru?'Что оцениваем?':'What are you rating?'} <select aria-label={ru?'Тема оценки':'Rating topic'} value={selectedTopic} disabled={topicLocked||navigationBusy} onChange={e=>setChosenTopic(e.target.value)}>{RELAX_TENSION_TOPICS.map(topic=><option key={topic} value={topic}>{tensionTopicLabel(topic,spec.locale)}</option>)}</select></label>}
    {attuned&&<small>{hasLocalVoice?(ru?'Голосом: сначала нажмите «Сказать число».':'To speak a number, tap Say a number first.'):(ru?'Голосовой ответ в этой оценке недоступен на устройстве.':'Speaking a number is unavailable on this device for this rating.')}</small>}
    <div className={styles.liveTensionChoices} role="group" aria-label={title}>
     {Array.from({length:11},(_,n)=><button key={n} type="button" aria-label={n+'/10'} aria-pressed={state.tension[when]===n} disabled={!ratingReady||navigationBusy||!validTensionTopic(selectedTopic)} onClick={()=>submit(when,n)}>{n}</button>)}
