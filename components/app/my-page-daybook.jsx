@@ -2,6 +2,7 @@
 import CoachPromotionalPrice from '../coach-promotional-price'
 import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
+import CoachSessionDocumentLink from './coach-session-document-link'
 import {ArrowRight,Leaf,Flower2,Target,ChevronDown,ChevronLeft,ChevronRight,Play,Check,CheckCircle2,ClipboardList,Layers,Headphones,BarChart3} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {pendingDaybookActions,daybookActionHref,daybookTodayGrowthPractice,daybookSelectedSession,daybookPickerChoices,daybookCurrentCourse,daybookPrimaryPractice,daybookRailPracticeState,daybookIndependentPracticeCoaches,daybookJourneyProgress} from '@/lib/app/my-page-daybook.mjs'
@@ -138,7 +139,7 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
  const protocolHref=expressProtocol?root+'/app/my-coaching-plan?tab=reports&expressSession='+encodeURIComponent(expressProtocol.coachId):session?.number>1?appRoot+'/my-coaching-plan?tab=reports&goalSession='+(session.number-1):null
  const buttons=<div className={styles.heroActions} data-daybook-primary-actions data-session-actions={session?'true':undefined}>
     {session&&(expressProtocol?<button type="button" className={styles.protocolButton} data-daybook-protocol aria-expanded={protocolOpen===protocolKey} onClick={()=>setProtocolOpen(v=>v===protocolKey?null:protocolKey)}><ClipboardList size={23} aria-hidden="true"/><span><strong>{t.session} {expressProtocol.number}</strong><small>{layout.protocolResult}</small></span><ChevronDown size={16} aria-hidden="true"/></button>:protocolHref?<Link className={styles.protocolButton} data-daybook-protocol href={protocolHref} prefetch={false}><ClipboardList size={23} aria-hidden="true"/><span><strong>{t.session} {session.number-1}</strong><small>{layout.protocolResult}</small></span><ChevronRight size={16} aria-hidden="true"/></Link>:<span className={styles.protocolButton} aria-disabled="true"><ClipboardList size={23} aria-hidden="true"/><span><strong>{t.protocol}</strong><small>{t.noPrevious}</small></span></span>)}
-    {sessionHref?<Link className={styles.primary} data-daybook-resume data-daybook-session-kind={course?.sessionKind||'course'} href={sessionHref} prefetch={false}>{session&&<Headphones size={21} aria-hidden="true"/>}{course?.kind==='catalog'&&!course.sessionHref?extra.details:sessionLabel}<ArrowRight size={17} aria-hidden="true"/></Link>:<Link className={styles.primary} href={chooseHref} prefetch={false}>{t.all}<ArrowRight size={17} aria-hidden="true"/></Link>}
+    {sessionHref?<CoachSessionDocumentLink className={styles.primary} data-daybook-resume data-daybook-session-kind={course?.sessionKind||'course'} href={sessionHref}>{session&&<Headphones size={21} aria-hidden="true"/>}{course?.kind==='catalog'&&!course.sessionHref?extra.details:sessionLabel}<ArrowRight size={17} aria-hidden="true"/></CoachSessionDocumentLink>:<Link className={styles.primary} href={chooseHref} prefetch={false}>{t.all}<ArrowRight size={17} aria-hidden="true"/></Link>}
    </div>
  return <div className={styles.root} data-my-page-daybook>
   <section className={styles.hero} data-express-journey-hero={express?'true':undefined} data-my-page-today data-my-page-personal-guidance>
