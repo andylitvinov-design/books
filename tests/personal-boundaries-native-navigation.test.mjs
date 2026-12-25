@@ -11,9 +11,11 @@ test('Native session picker exposes all eight registered Boundaries lessons in c
   const entry=declarativeCoachMenuEntries(locale,coachId).find(row=>row.id===BOUNDARIES_VOICE_PROGRAM_ID)
   const rows=boundariesSessionPickerChoices(entry,locale,coachId)
   assert.deepEqual(rows.map(row=>row.id),boundariesLessons)
+  assert.equal(entry.href,rows[0].href)
   for(const [i,row] of rows.entries()){
    const url='/'+locale+'/coaching/sessions?coach='+coachId+'&goalCourse='+row.id
    assert.equal(row.href,url)
+   assert.equal(entry.sessions[i].href,url)
    assert.equal(standardVoicePracticeEntry(row.id,locale,coachId).href,url)
    assert.match(row.status,i<3?/Free trial|Бесплатно/:/purchase required|подтверждённая покупка/)
    const session=entry.sessions.find(item=>item.id===row.id)
@@ -28,6 +30,8 @@ test('Native session picker exposes all eight registered Boundaries lessons in c
 })
 test('Spanish stays visibly unadmitted, never an implied live launch',()=>{
  const entry=declarativeCoachMenuEntries('es','carmen').find(row=>row.id===BOUNDARIES_VOICE_PROGRAM_ID)
+ assert.equal(entry.href,null)
+ assert.ok(entry.sessions.every(row=>row.href===null))
  assert.ok(boundariesSessionPickerChoices(entry,'es','carmen').every(row=>row.href===null))
  assert.equal(portraitCoachChatHref({locale:'es',coachId:'carmen',entry,session:entry.sessions[0]}),null)
 })

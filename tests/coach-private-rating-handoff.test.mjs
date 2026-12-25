@@ -7,17 +7,17 @@ const start=source.includes(' const cancelLocalVoice=')?source.indexOf(' const c
 const end=source.indexOf(' const ratingInput=',start)
 assert.ok(start>=0&&end>start)
 const binding=source.slice(start,end)
-function fixture({stale=false,busy=false,ready=true,attuned=true,liveCompact=true}={}){
- const events=[],voiceGeneration={current:1},voiceAbort={current:{abort:()=>events.push('abort')}},voiceCleanup={current:()=>events.push('cleanup')}
+function fixture({stale=false,busy=false,ready=true,attuned=true,liveCompact=true,after=false}={}){
+ const events=[],legacyDismissed={},voiceGeneration={current:1},voiceAbort={current:{abort:()=>events.push('abort')}},voiceCleanup={current:()=>events.push('cleanup')}
  const scope={voiceGeneration,voiceAbort,voiceCleanup,
   setVoiceDraft:()=>events.push('clear-draft'),setVoiceState:()=>events.push('idle'),
-  navigationBusy:busy,ratingReady:ready,attuned,liveCompact,isAssessmentCurrent:()=>!stale,scopedBefore:true,scopedAfter:false,
+  legacyDismissed,setLegacyDismissed:update=>{Object.assign(legacyDismissed,update(legacyDismissed));events.push('dismiss')},accountId:'owner',id:'synthetic',navigationBusy:busy,ratingReady:ready,attuned,liveCompact,isAssessmentCurrent:()=>!stale,scopedBefore:!after,scopedAfter:after,
   spec:{locale:'ru'},snapshot:{id:'synthetic'},assessment:{sequence:1},selectedTopic:'general',controller:{current:{setTension:()=>{events.push('legacy-decision');return true}}},
   validTensionTopic:()=>true,validTensionRating:n=>Number.isInteger(n)&&n>=0&&n<=10,
   onAssessmentDecision:()=>{},submitAttunedRating:({skip,value})=>{events.push(skip?'skip':'decision:'+value);return true},
   setInput:()=>events.push('clear-input')}
  const funcs=Function(...Object.keys(scope),binding+'\nreturn {skipRating,submit};')(...Object.values(scope))
- return {events,voiceGeneration,voiceAbort,voiceCleanup,...funcs}
+ return {events,legacyDismissed,voiceGeneration,voiceAbort,voiceCleanup,...funcs}
 }
 test('manual zero and ten abort local ASR before opening the next Director step',()=>{
  for(const n of [0,10]){
@@ -51,3 +51,10 @@ test('aborted or stale assessment does not update a replacement rating',async()=
  }
  assert.deepEqual(states,[])
 })
+
+test('legacy live skip closes only the current optional card without writing or Director advancement',()=>{
+ const f=fixture({attuned:false,ready:false});f.skipRating('before');assert.deepEqual(f.events,['dismiss']);assert.deepEqual(f.legacyDismissed,{'owner:synthetic:before':true});f.skipRating('after');assert.deepEqual(f.events,['dismiss']);
+ const g=fixture({attuned:false,liveCompact:false});g.skipRating('before');assert.deepEqual(g.events,[]);
+ const h=fixture({attuned:false,after:true});h.skipRating('after');assert.deepEqual(h.legacyDismissed,{'owner:synthetic:after':true});assert.deepEqual(h.events,['dismiss']);
+ assert.ok(source.includes("!attuned&&legacyDismissed[accountId+':'+id+':'+when]"))
+ })

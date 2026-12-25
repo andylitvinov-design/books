@@ -133,7 +133,7 @@ export function ProtocolFieldChecks({ru,row,checked,persisted,rawRecorded=false}
   <span hidden data-native-save-check={persisted?'true':'false'}/>
  </span>
 }
-export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,accountId,running=false,reviewStateRef,reviewOnlyEntry=null,previousProtocol=null,awaitingChoice=false,tabLocale=spec.locale,draftExtra=null,previousContent=null,history=null,savedHref=null,onSaveError=null}){
+export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,accountId,running=false,reviewStateRef,reviewOnlyEntry=null,previousProtocol=null,awaitingChoice=false,tabLocale=spec.locale,draftExtra=null,previousContent=null,history=null,savedHref=null,onSaveError=null,onReviewChange=null}){
  const snapshot=!awaitingChoice&&nativeProtocolSnapshotMatches(spec,incomingSnapshot)?incomingSnapshot:null
  const mini=spec.mode==='relax-preferences',ru=spec.locale==='ru'
  const t=mini?{...copy[spec.locale],title:ru?'Протокол релакса':'Relax protocol',notice:ru?'Здесь только нейтральные варианты упражнения. Проверенные нейтральные варианты автоматически сохраняются после записи черновика, если автосохранение включено. Согласия подтверждаются отдельно. Самооценка напряжения сохраняется отдельно в этой же записи только после вашего подтверждения. Черновая расшифровка сохраняется отдельно и перепроверяется.':'Only neutral exercise choices appear here. Verified neutral choices are saved after draft storage when automatic saving is enabled. Consent is confirmed separately. Your optional tension rating is saved to the same entry only with your confirmation. The draft transcript is saved separately and rechecked.',candidate:ru?'Ответ · ожидает проверки':'Answer · awaiting review',saving:ru?'Сохраняем ответы…':'Saving answers…',saved:ru?'Ответы сохранены в Daybook.':'Exercise choices saved in Daybook.',noFields:ru?'На этом этапе нет отдельных полей.':'No separate fields in this stage.'}:copy[spec.locale],controller=useRef(null)
@@ -167,6 +167,8 @@ export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,
  const same=(a,b)=>Boolean(a&&b&&a.status===b.status&&a.value===b.value)
  const currentController=useCallback(()=>controllerScope.current?.sessionId===sessionId&&controllerScope.current?.accountId===accountId&&controllerScope.current?.spec===spec?controller.current:null,[sessionId,accountId,spec])
  useImperativeHandle(reviewStateRef,()=>({getState:()=>({...nativeProtocolReviewState(snapshot,currentController()?.status()??empty,excluded),accountId})}),[snapshot,accountId,currentController,excluded])
+ // The parent's deferred navigation reads getState after this committed update.
+ useEffect(()=>{if(!running)onReviewChange?.()},[snapshot,status,running,onReviewChange])
  function confirm(row){
   const accepted=Boolean(snapshot&&row&&currentController()?.approve(snapshot,row.fieldId,row.value,row.status))
   setReviewRejected(!accepted)
