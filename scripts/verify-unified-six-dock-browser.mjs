@@ -126,6 +126,21 @@ async function assertCompactGoal(page,locale,id,exerciseStages=false){
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),id+" no horizontal document overflow");
   const hero=main.locator("[data-goal-program-landing]");
   await expect(hero.locator("[data-program-request-trigger]")).toHaveCount(1);
+  const brochureLocale=locale==="ru"?"ru":"en";
+  const brochure=hero.locator("[data-personal-goal-report-pdf]");
+  await expect(brochure).toHaveCount(1);
+  await expect(brochure).toBeVisible();
+  await expect(brochure).toHaveAttribute("href","/reports/egyptian-goal-program/"+brochureLocale+"-a4-20261225.pdf");
+  await expect(brochure).toHaveAttribute("download","egyptian-coaching-program-"+brochureLocale+"-20261225.pdf");
+  await expect(brochure).toHaveAttribute("hreflang",brochureLocale);
+  if(locale==="es")await expect(brochure).toContainText("EN");
+  await page.evaluate(()=>document.fonts.ready);
+  const ctaGeometry=await hero.evaluate(root=>{
+    const a=root.querySelector("[data-program-request-trigger]").getBoundingClientRect();
+    const b=root.querySelector("[data-personal-goal-report-pdf]").getBoundingClientRect();
+    return {fits:a.left>=0&&b.right<=innerWidth+1&&a.height>=44&&b.height>=44,row:Math.abs(a.top-b.top)<=2&&a.right<=b.left+1&&a.width>b.width};
+  });
+  assert.ok(ctaGeometry.fits&&ctaGeometry.row,id+" compact personal goal CTA with adjacent brochure "+JSON.stringify(ctaGeometry));
   await expect(main.locator("[data-goal-register],[data-goal-vector-entry],[data-goal-final-start]")).toHaveCount(0);
   await hero.locator("[data-program-request-trigger]").click();
   await expect(hero.locator("[data-messenger-only-channel=telegram]")).toBeVisible();
@@ -781,12 +796,15 @@ try{
  await expect(page.locator('[data-unified-dock-item="business"]')).toHaveAttribute("aria-current","page");
  await expect(page.locator("[data-business-landing] [data-profile-business]")).toBeVisible({timeout:30000});
  await expect(page.locator("[data-business-view-tabs] a")).toHaveText(["Кратко","Подробно","Записаться"]);
- await expect(page.locator("[data-business-report-pdf]")).toHaveCount(0);
+ await expect(page.locator("[data-business-report-pdf]")).toHaveCount(1);
+ await expect(page.locator("[data-business-report-pdf]")).toBeVisible();
+ await expect(page.locator("[data-business-report-pdf]")).toHaveAttribute("href","/reports/business-program/ru-a4-20261215.pdf");
  await page.locator('[data-business-view-tab="details"]').click();
  await expect(page.locator("[data-business-report-pdf]")).toBeVisible();
  await page.locator('[data-business-view-tab="summary"]').click();
  await expect(page.locator("[data-business-benefits]")).toBeVisible();
  await expect(page.locator("[data-business-book-consultation]")).toBeVisible();
+ await expect(page.locator("[data-business-report-pdf]")).toBeVisible();
  await expect(page.locator("[data-business-top-tabs] a")).toHaveText(["Бизнес-цель","Личная цель"]);
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
  await page.locator('[data-business-format-tab="advanced"]').click();
