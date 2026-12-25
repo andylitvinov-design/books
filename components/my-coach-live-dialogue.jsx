@@ -3876,18 +3876,6 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         setFreshRecovery({...prepared,status:'error'})
     }finally{output?.cancel();if(freshRecoveryAttempt.current===prepared)freshRecoveryAttempt.current=null}
   }
-  // An explicitly requested voice restore may fail because the saved draft
-  // belongs to text or its voice allowance has expired. Prepare a fresh offer
-  // now, without a microphone, provider or confirmed entry. The visible final
-  // disclosed Start button remains the only action that commits a new session.
-  useEffect(()=>{
-    if(!freshRecovery?.standardVoiceDraftUnavailable||freshRecovery.owner!==protocolOwnerRef.current||
-       !standardVoiceOffer||!protocolOwnerReady||resumeBusy||resumeInFlight.current||freshRecoveryAttempt.current||
-       draftRecovery?.owner===protocolOwnerRef.current||greetingEntered.current||
-       channelEntry||courseRunId||businessRunId||!standardScenarioTopic(freshRecovery.id))return
-    const id=freshRecovery.id
-    offerFreshSession(id,{freshStandardVoice:true,intent:{accountId:freshRecovery.owner,personaId,courseRunId:null,courseSessionId:id,kind:'course',startVoice:true,autoEnterModule:false}})
-  },[freshRecovery,standardVoiceOffer,protocolOwnerReady,resumeBusy,draftRecovery,channelEntry,courseRunId,businessRunId,personaId])
   async function acceptRelaxIntent(intent){
     if(channelEntry)return false
     if(!draftMountedRef.current||greetingEntered.current||resumeInFlight.current||!protocolOwnerReady||
@@ -4066,6 +4054,18 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     else if(intent.startVoice===true&&!confirmedFresh)startFreshVoiceRef.current?.(id,intent.liveConsent===true)
     return true
   }
+  // An explicitly requested voice restore may fail because the saved draft
+  // belongs to text or its voice allowance has expired. Prepare a fresh offer
+  // now, without a microphone, provider or confirmed entry. The visible final
+  // disclosed Start button remains the only action that commits a new session.
+  useEffect(()=>{
+    if(!freshRecovery?.standardVoiceDraftUnavailable||freshRecovery.owner!==protocolOwnerRef.current||
+       !standardVoiceOffer||!protocolOwnerReady||resumeBusy||resumeInFlight.current||freshRecoveryAttempt.current||
+       draftRecovery?.owner===protocolOwnerRef.current||greetingEntered.current||
+       channelEntry||courseRunId||businessRunId||!standardScenarioTopic(freshRecovery.id))return
+    const id=freshRecovery.id
+    offerFreshSession(id,{freshStandardVoice:true,intent:{accountId:freshRecovery.owner,personaId,courseRunId:null,courseSessionId:id,kind:'course',startVoice:true,autoEnterModule:false}})
+  },[freshRecovery,standardVoiceOffer,protocolOwnerReady,resumeBusy,draftRecovery,channelEntry,courseRunId,businessRunId,personaId])
   const motionPhase=trainingEntry?(trainingView?.busy===true?(trainingView.playbackPhase==='speaking'?'speaking':'thinking'):'idle'):
     paused||voiceState.phase==='paused'?'idle':voiceState.phase==='speaking'?'speaking':
     voiceState.phase==='listening'?'listening':
