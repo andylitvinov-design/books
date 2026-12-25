@@ -242,11 +242,19 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
     if (button === business) await screenshot()
     if (button === love) {
       assert.deepEqual(await railIds(),allCoachIds,'Love must not filter out any public coach')
-      const cta=hero.locator('[data-my-coach-love-landing]')
+      // Owner 2026-12-25: Love uses the same yellow coach presentation CTA.
+      // The separate, already verified compact course card retains its landing.
+      const cta=hero.locator('[data-my-coach-hero-start]')
       const href=new URL(await cta.getAttribute('href'),'https://example.invalid')
-      assert.equal(href.pathname,'/'+locale+'/my-coach/programs/erotic-fantasies')
-      assert.equal(href.searchParams.get('coach'),await hero.getAttribute('data-my-coach-hero'))
+      const selected=await hero.getAttribute('data-my-coach-hero')
+      assert.equal(href.pathname,'/'+locale+'/coaching/sessions')
+      assert.equal(href.searchParams.get('coach'),selected)
+      assert.equal(href.searchParams.get('coachFormat'),'erotic-fantasies')
+      assert.equal(await cta.getAttribute('data-my-coach-hero-start'),selected)
+      assert.match(await cta.innerText(),({en:/Talk now with/i,ru:/Поговорить с/iu,es:/Hablar(?: ahora)? con/iu})[locale])
       assert.ok(await cta.isVisible())
+      const actionBox=await cta.boundingBox()
+      assert.ok(actionBox&&actionBox.height>=44,'Love coach CTA remains tappable')
     }
   }
   await magic.click()
