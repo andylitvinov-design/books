@@ -767,7 +767,8 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     r.hadAudio=false
     r.outputWithoutAudio=false
     r.lastAssistantTurnFinished=true
-    r.player?.setVolume?.(1)
+    // A late terminal boundary cannot reopen the output during a parked turn.
+    r.player?.setVolume?.(r.paused?0:1)
     if(r.resumeAfterDrain){r.resumeAfterDrain=false;scheduleReconnect(r)}
     else if(missingAudio&&!r.paused)recoverStalledReply(r,t.noReplyAudio)
     else if(r.reconnectSoon)maybeReconnectOnGoAway(r)
@@ -958,6 +959,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   }
   function queueLivePart(r,part){
     if(r.outputWithoutAudio)return 'dropped'
+    // A provider packet can arrive after backgrounding. Keep the bounded tail
+    // but leave the gain and local audio route untouched until verified Play.
+    if(r.paused)return holdAudioPart(r,part)
     if(!r.hadAudio&&!r.pendingAudio.length){
       // A new reply needs its own overlap admission. Streaming chunks of the
       // same reply must not reset a microphone probe already in progress.
@@ -965,7 +969,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       r.player?.setVolume?.(1)
       refreshLiveAudioRoute(r,!r.routePrimed)
     }
-    if(r.paused||r.context.state!=='running')return holdAudioPart(r,part)
+    if(r.context.state!=='running')return holdAudioPart(r,part)
     if(r.pendingAudio.length&&!flushPendingAudio(r)){
       if(!r.outputWithoutAudio&&r.context.state!=='running')return holdAudioPart(r,part)
       return 'dropped'
@@ -1959,7 +1963,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   useEffect(()=>{
     const r=runtime.current
     r?.duplexCapture?.reset()
-    r?.player?.setVolume?.(1)
+    // User mute changes must not reopen the parked output. The verified
+    // resume path restores it only after fresh capture is confirmed.
+    r?.player?.setVolume?.(r.paused?0:1)
     r?.player?.setMuted(outputMuted)
     if(outputMuted)r?.privateGreeting?.cancel()
   },[outputMuted])

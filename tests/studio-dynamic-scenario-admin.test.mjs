@@ -12,10 +12,16 @@ test('admin route composes verified owner transaction, disabled flag, explicit r
  assert.match(read('app/admin/my-coach/scenarios/page.jsx'),/dynamicReleaseEnabled=\{process\.env\.HH_STUDIO_DYNAMIC_SCENARIO_ENABLED==='true'\}/)
  assert.match(read('app/admin/my-coach/scenarios/editor.jsx'),/dynamicReleaseEnabled&&draft.revision>0&&!draft.dirty&&!busy/)
  assert.doesNotMatch(actions,/generateContent|native-live-token|voice\/synthesize/)
+ assert.match(actions,/listRegisteredStudioScenarios\(\)[\s\S]*?access\('read'/)
+ const page=read('app/admin/my-coach/scenarios/page.jsx')
+ assert.match(page,/dynamicReleaseEnabled\?listRegisteredStudioScenarios\(\):null/)
+ assert.match(page,/dynamicCatalog\?\.error/)
+ assert.match(page,/entry\.title\.ru/);assert.match(page,/entry\.title\.en/);assert.match(page,/entry\.title\.es/)
+ assert.doesNotMatch(page,/entry\.(?:source|blueprints|ownerId|proof)/)
 })
 test('actual admin panel review and register preserve scope, retry exact intent, and never enable public launch',async()=>{
  const sourceId=randomUUID(),slug='fresh_fixture',revision=1,sessionId='module_fresh_fixture_v1'
- let slots=[],effects=[],index=0,started=false,tree,status={sourceId,revision,slug,activeReleaseId:null,activeRevision:0,releases:[],active:null},calls=[],reviewId=null,failOnce=true
+ let slots=[],effects=[],index=0,started=false,tree,status={sourceId,revision,slug,activeReleaseId:null,activeRevision:0,releases:[],active:null},calls=[],reviewId=null,failOnce=true,refreshes=0
  const useState=initial=>{const i=index++;if(!(i in slots))slots[i]=initial;return [slots[i],v=>slots[i]=typeof v==='function'?v(slots[i]):v]}
  const useRef=initial=>{const i=index++;if(!(i in slots))slots[i]={current:initial};return slots[i]}
  const useEffect=f=>{index++;if(!started)effects.push(f)}
@@ -25,7 +31,7 @@ test('actual admin panel review and register preserve scope, retry exact intent,
   status={...status,activeReleaseId:input.releaseId,activeRevision:1,releases:[{releaseId:input.releaseId,revision,sessionId,templateVersion:'fixture-v1'}],active:{sessionId,templateVersion:'fixture-v1',admitted:false}}
   return {releaseId:input.releaseId,sourceId,revision,activeRevision:1,sessionId,admitted:false}},
  changeStudioDynamicScenario:async()=>assert.fail('not requested')}
- const modules={react:{useState,useRef,useEffect},'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},'./release-actions':actions,'../coaches/studio.module.css':{default:{}}}
+ const modules={'next/navigation':{useRouter:()=>({refresh:()=>{refreshes++}})},react:{useState,useRef,useEffect},'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},'./release-actions':actions,'../coaches/studio.module.css':{default:{}}}
  const compiled=ts.transpileModule(read('app/admin/my-coach/scenarios/dynamic-release-panel.jsx'),{fileName:'panel.jsx',compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS}}).outputText
  const exports={},mod={exports};new Function('require','module','exports','crypto','window',compiled)(id=>modules[id],mod,exports,{randomUUID},{confirm:()=>true})
  const render=()=>{index=0;tree=mod.exports.default({sourceId,revision,slug});if(!started){started=true;for(const f of effects)f()}}
@@ -37,8 +43,9 @@ test('actual admin panel review and register preserve scope, retry exact intent,
  await button('Подтвердить сохранённую ревизию').props.onClick();render()
  assert.equal(button('Зарегистрировать версию').props.disabled,false)
  await button('Зарегистрировать версию').props.onClick();render()
+ assert.equal(refreshes,0)
  await button('Зарегистрировать версию').props.onClick();render()
- assert.deepEqual(calls[0],calls[1]);assert.equal(status.activeRevision,1)
+ assert.deepEqual(calls[0],calls[1]);assert.equal(status.activeRevision,1);assert.equal(refreshes,1)
  assert.equal(button('Опубликовать для посетителей').props.disabled,true)
  assert.equal(button('Зарегистрировать версию').props.disabled,true)
 })

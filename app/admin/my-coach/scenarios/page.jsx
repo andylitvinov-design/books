@@ -9,6 +9,7 @@ import {compareStandardProtocolContents,compareStandardProtocolVersions,summariz
 import {standardScenarioCandidateTemplate} from '@/lib/coaching/protocol-template-seed.mjs'
 import {openCoachStudio} from '@/lib/app/my-coach-studio-drafts'
 import {listSources} from './actions'
+import {listRegisteredStudioScenarios} from './release-actions'
 import Editor from './editor'
 import styles from '../coaches/studio.module.css'
 
@@ -29,7 +30,8 @@ export default async function Page() {
   // Payloads are read only for public source-owned scenario templates and
   // never serialized into the client editor.
   const heads=technicalHeads?.map(({payload,...head})=>head)??null
-  const [saved,coaches]=await Promise.all([listSources(),openCoachStudio()])
+  const dynamicReleaseEnabled=process.env.HH_STUDIO_DYNAMIC_SCENARIO_ENABLED==='true'
+  const [saved,coaches,dynamicCatalog]=await Promise.all([listSources(),openCoachStudio(),dynamicReleaseEnabled?listRegisteredStudioScenarios():null])
   const registry=summarizeStandardProtocolRegistration(rows,heads)
   const parity=compareStandardProtocolVersions(rows,registry.registered,thematicScenarioVersion)
   const contentParity=compareStandardProtocolContents(rows,technicalHeads,standardScenarioCandidateTemplate)
@@ -56,6 +58,17 @@ export default async function Page() {
       {registry.ambiguous.length>0 && <details><summary>Запись требует проверки ({registry.ambiguous.length})</summary>
         <ul>{registry.ambiguous.map(row=><li key={row.id}>{row.title.ru} · {row.id}</li>)}</ul>
       </details>}
+    </section>}
+    {dynamicReleaseEnabled&&<section className={styles.panel} aria-label="Динамически зарегистрированные сценарии">
+      <h2>Динамически зарегистрированные сценарии</h2>
+      <p>Активные версии из реестра, независимо от текущего черновика. Публичный запуск и голос ещё не подтверждены.</p>
+      {dynamicCatalog?.error?<p role="alert">{dynamicCatalog.error}</p>:<>
+        <p>Зарегистрировано: {dynamicCatalog?.entries?.length??0}</p>
+        {(dynamicCatalog?.entries??[]).map(entry=><details key={entry.releaseId}><summary>{entry.title.ru} · {entry.sessionId}</summary>
+          <p>{entry.description.ru}</p><p>EN: {entry.title.en}</p><p>ES: {entry.title.es}</p>
+          <p>Ревизия {entry.revision} · версия {entry.templateVersion}</p>
+        </details>)}
+      </>}
     </section>}
     <Editor dynamicReleaseEnabled={process.env.HH_STUDIO_DYNAMIC_SCENARIO_ENABLED==='true'} rows={rows} initial={saved.drafts ?? []} heads={heads} coaches={coaches.drafts ?? []}/>
     {heads ? <details className={styles.panel}><summary>Все версии протоколов в работе ({heads.length})</summary>

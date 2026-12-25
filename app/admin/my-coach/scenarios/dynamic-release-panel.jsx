@@ -1,8 +1,10 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
+import {useRouter} from 'next/navigation'
 import {studioScenarioHistory,reviewStudioDynamicScenario,registerStudioDynamicScenario,changeStudioDynamicScenario} from './release-actions'
 import styles from '../coaches/studio.module.css'
 export default function DynamicReleasePanel({sourceId,revision,slug}){
+ const router=useRouter()
  const [status,setStatus]=useState(null),[proof,setProof]=useState(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('')
  const operation=useRef({reviewId:null,releaseId:null,registerIntent:null,pointer:null,epoch:0,busy:false})
  async function load(){
@@ -13,7 +15,7 @@ export default function DynamicReleasePanel({sourceId,revision,slug}){
    if(g.registerIntent&&result.activeReleaseId===g.registerIntent.releaseId&&result.activeRevision===g.registerIntent.expectedActiveRevision+1&&
      result.active?.sessionId===g.registerIntent.sessionId){
     setProof(null);g.reviewId=null;g.releaseId=null;g.registerIntent=null
-    setMessage('Версия зарегистрирована. Публичный запуск пока недоступен.')
+    setMessage('Версия зарегистрирована. Публичный запуск пока недоступен.');router.refresh()
    }
   }catch{if(epoch===g.epoch){setStatus(null);setMessage('Состояние не подтверждено.')}}
  }
@@ -39,7 +41,7 @@ export default function DynamicReleasePanel({sourceId,revision,slug}){
     result=await registerStudioDynamicScenario(request)
     if(epoch!==g.epoch)return
     if(!result?.error&&result?.releaseId===g.releaseId&&result?.sourceId===sourceId&&result?.revision===revision&&result?.activeRevision===g.registerIntent.expectedActiveRevision+1&&result?.sessionId===g.registerIntent.sessionId&&result?.admitted===false){
-     setMessage('Версия зарегистрирована. Публичный запуск пока недоступен.');setProof(null);g.reviewId=null;g.releaseId=null;g.registerIntent=null;await load();return
+     setMessage('Версия зарегистрирована. Публичный запуск пока недоступен.');setProof(null);g.reviewId=null;g.releaseId=null;g.registerIntent=null;await load();router.refresh();return
     }
    }else{
     const intent={slug,action:kind,expectedActiveReleaseId:status.activeReleaseId,expectedActiveRevision:status.activeRevision,targetReleaseId:target}
@@ -47,7 +49,7 @@ export default function DynamicReleasePanel({sourceId,revision,slug}){
     result=await changeStudioDynamicScenario({...intent,operationId:g.pointer.id})
     if(epoch!==g.epoch)return
     if(!result?.error&&result?.operationId===g.pointer.id&&result?.activeReleaseId===target&&result?.activeRevision===status.activeRevision+1&&result?.admitted===false){
-     g.pointer=null;setMessage(kind==='rollback'?'Версия переключена.':'Сценарий снят с внутренней регистрации.');await load();return
+     g.pointer=null;setMessage(kind==='rollback'?'Версия переключена.':'Сценарий снят с внутренней регистрации.');await load();router.refresh();return
     }
    }
    setMessage(result?.error??'Не удалось подтвердить операцию. Обновите состояние.')

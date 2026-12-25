@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {compileStandardScenario} from '../lib/coaching/standard-scenario-contract.mjs'
 import {standardScenarioCandidateTemplate} from '../lib/coaching/protocol-template-seed.mjs'
-import {reviewStudioScenarioInTransaction,publishStudioScenarioInTransaction,readActiveStudioScenarioInTransaction,changeStudioScenarioPointerInTransaction,readStudioScenarioAdminHistoryInTransaction} from '../lib/app/studio-dynamic-scenario-release-core.mjs'
+import {reviewStudioScenarioInTransaction,publishStudioScenarioInTransaction,readActiveStudioScenarioInTransaction,changeStudioScenarioPointerInTransaction,readStudioScenarioAdminHistoryInTransaction,listActiveStudioScenarioCatalogInTransaction} from '../lib/app/studio-dynamic-scenario-release-core.mjs'
 const connectionString=process.env.HH_STUDIO_SCENARIO_TEST_URL
 test('isolated dynamic studio scenario registry and versioned rollback',{skip:!connectionString},async()=>{
  const url=new URL(connectionString)
@@ -40,6 +40,7 @@ try{
   await t.query("select set_config('request.jwt.claims',$1,true),set_config('hh.my_coach_studio_access','verified_admin',true),set_config('hh.protocol_editor',$2,true)",[JSON.stringify({sub:who.id}),editor?'1':'0'])
   return fn(t)
  })
+ assert.deepEqual(await run(actor,t=>listActiveStudioScenarioCatalogInTransaction(t,actor)),[])
  const history0=await run(actor,t=>readStudioScenarioAdminHistoryInTransaction(t,actor,{sourceId,revision:1}))
  assert.equal(history0.activeReleaseId,null);assert.equal(history0.activeRevision,0);assert.deepEqual(history0.releases,[])
  await assert.rejects(run(other,t=>readStudioScenarioAdminHistoryInTransaction(t,other,{sourceId,revision:1})))
@@ -52,6 +53,10 @@ try{
  const saved=await run(actor,t=>publishStudioScenarioInTransaction(t,actor,publish))
  assert.equal(saved.admitted,false)
  assert.equal(saved.sessionId,'module_synthetic_studio_fresh_v1')
+ const catalog1=await run(actor,t=>listActiveStudioScenarioCatalogInTransaction(t,actor),false)
+ assert.equal(catalog1.length,1);assert.equal(catalog1[0].sessionId,saved.sessionId);assert.equal(catalog1[0].title.ru,source.title.ru);assert.equal(catalog1[0].admitted,false)
+ assert.deepEqual(Object.keys(catalog1[0]).sort(),['slug','releaseId','revision','activeRevision','sessionId','templateVersion','title','description','admitted'].sort())
+ assert.deepEqual(await run(other,t=>listActiveStudioScenarioCatalogInTransaction(t,other),false),[])
  assert.deepEqual(await run(actor,t=>publishStudioScenarioInTransaction(t,actor,publish)),saved)
  assert.equal((await db.query('select count(*)::int n from app_private.protocol_template_heads')).rows[0].n,0)
  assert.equal((await db.query('select count(*)::int n from app_private.studio_scenario_releases')).rows[0].n,1)
@@ -60,6 +65,7 @@ try{
  await assert.rejects(run(actor,t=>publishStudioScenarioInTransaction(t,actor,{...publish,releaseId:randomUUID()})))
  await db.query('update app_private.my_coach_scenario_sources set revision=2,source=$3 where owner_id=$1 and id=$2',[actor.id,sourceId,{...source,title:loc('Changed')}])
  await assert.rejects(run(actor,t=>publishStudioScenarioInTransaction(t,actor,publish)))
+ assert.deepEqual(await run(actor,t=>listActiveStudioScenarioCatalogInTransaction(t,actor),false),catalog1)
  assert.equal((await db.query('select count(*)::int n from app_private.studio_scenario_releases')).rows[0].n,1)
  await assert.rejects(run(actor,t=>t.query('update app_private.studio_scenario_reviews set source=$1 where review_id=$2',[source,reviewId])))
  const secondId=randomUUID(),secondReview=randomUUID(),secondRelease=randomUUID(),secondSource={...source,slug:'synthetic_conflict_fixture'}
@@ -96,11 +102,13 @@ try{
  assert.deepEqual(await run(actor,t=>changeStudioScenarioPointerInTransaction(t,actor,rollback)),rolled)
  const back=await run(actor,t=>readActiveStudioScenarioInTransaction(t,actor,source.slug))
  assert.equal(back.sessionId,saved.sessionId);assert.equal(back.activeRevision,3)
+ assert.equal((await run(actor,t=>listActiveStudioScenarioCatalogInTransaction(t,actor),false))[0].sessionId,saved.sessionId)
  await assert.rejects(run(actor,t=>publishStudioScenarioInTransaction(t,actor,{...version2Scope,expectedActiveReleaseId:releaseId,expectedActiveRevision:1})))
  const remove={slug:source.slug,action:'unpublish',operationId:randomUUID(),expectedActiveReleaseId:releaseId,expectedActiveRevision:3,targetReleaseId:null}
  const removed=await run(actor,t=>changeStudioScenarioPointerInTransaction(t,actor,remove))
  assert.equal(removed.activeRevision,4);assert.equal(removed.activeReleaseId,null)
  assert.equal(await run(actor,t=>readActiveStudioScenarioInTransaction(t,actor,source.slug)),null)
+ assert.deepEqual(await run(actor,t=>listActiveStudioScenarioCatalogInTransaction(t,actor),false),[])
  assert.deepEqual(await run(actor,t=>changeStudioScenarioPointerInTransaction(t,actor,remove)),removed)
  await assert.rejects(run(actor,t=>changeStudioScenarioPointerInTransaction(t,actor,rollback)))
  assert.equal((await db.query('select count(*)::int n from app_private.studio_scenario_releases where slug=$1',[source.slug])).rows[0].n,2)

@@ -11,3 +11,5 @@ Release holds:
 4. Real free two-way microphone and mobile acceptance remain open.
 
 Evidence: 5 focused unit/component checks and 53 local isolated PostgreSQL assertions using existing schema migrations plus this candidate. No actual production, provider, account, or customer data read or modified. Dedicated optional PostgreSQL integration can run only against an empty localhost `hh_studio_scenario_test` database.
+
+The verified-admin catalogue enumerates active immutable registrations from the owner-scoped database pointers, not the static build-time index or editable drafts. An exact revision change refreshes the catalogue; rollback and removal are reflected without a rebuild. This is metadata-only internal discovery, not public or provider admission.
