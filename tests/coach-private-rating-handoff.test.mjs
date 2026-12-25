@@ -77,3 +77,51 @@ test('legacy compact first-screen rating has an explicit valid topic and all 0�
  assert.match(compact,/!validTensionTopic\(selectedTopic\)/)
  const f=fixture({attuned:false,selectedTopic:topic({},false,null,'',true)});f.submit('before',0);assert.deepEqual(f.events,['legacy-decision','clear-input'])
 })
+
+function recognitionFixture({deferred=false}={}){
+ const instances=[],requests=[]
+ let settle
+ class Speech{
+  constructor(){this.processLocally=false;this.starts=0;this.aborts=0;instances.push(this)}
+  start(){assert.equal(this.processLocally,true);this.starts++}
+  abort(){this.aborts++;this.onend?.()}
+ }
+ Speech.available=options=>{requests.push(options);return deferred?new Promise(resolve=>settle=resolve):Promise.resolve('available')}
+ const result=(instance,transcript)=>instance.onresult({resultIndex:0,results:[{0:{transcript},isFinal:true}]})
+ return {Speech,instances,requests,result,settle:value=>settle(value)}
+}
+test('synchronous cancel in listening notification cannot start a retired local recognizer',async()=>{
+ const f=recognitionFixture(),abort=new AbortController(),states=[]
+ const cleanup=await choosePrivateTensionVoice({Speech:f.Speech,locale:'ru',current:()=>true,signal:abort.signal,onState:s=>{states.push(s);if(s==='listening')abort.abort()},onDraft:()=>assert.fail('no draft')})
+ assert.equal(cleanup,null);assert.equal(f.instances[0].starts,0);assert.equal(f.instances[0].aborts,1)
+ assert.deepEqual(f.requests,[{langs:['ru-RU'],processLocally:true}])
+ const next=await choosePrivateTensionVoice({Speech:f.Speech,locale:'en',current:()=>true,onState:()=>{},onDraft:()=>{}})
+ assert.equal(f.instances[1].starts,1);next()
+})
+test('a throwing draft observer releases local capture before the next numeric attempt',async()=>{
+ const f=recognitionFixture(),states=[],drafts=[]
+ await choosePrivateTensionVoice({Speech:f.Speech,locale:'ru',current:()=>true,onState:s=>states.push(s),onDraft:()=>{assert.equal(f.instances[0].aborts,1);throw Error('render failed')}})
+ f.result(f.instances[0],'пять')
+ assert.equal(f.instances[0].aborts,1);assert.deepEqual(states,['listening','retry'])
+ await choosePrivateTensionVoice({Speech:f.Speech,locale:'en',current:()=>true,onState:s=>states.push(s),onDraft:n=>drafts.push(n)})
+ f.result(f.instances[1],'ten')
+ assert.deepEqual(drafts,[10]);assert.equal(f.instances[1].aborts,1);assert.equal(states.at(-1),'confirm')
+})
+test('retired availability or final transcript cannot update another assessment or retain a mic lease',async()=>{
+ const late=recognitionFixture({deferred:true});let current=true;const states=[]
+ const pending=choosePrivateTensionVoice({Speech:late.Speech,locale:'ru',current:()=>current,onState:s=>states.push(s),onDraft:()=>assert.fail('old draft')})
+ current=false;late.settle('available');assert.equal(await pending,null);assert.equal(late.instances.length,0);assert.deepEqual(states,[])
+ const f=recognitionFixture();current=true
+ await choosePrivateTensionVoice({Speech:f.Speech,locale:'ru',current:()=>current,onState:s=>states.push(s),onDraft:()=>assert.fail('stale number')})
+ current=false;f.result(f.instances[0],'два');assert.deepEqual(states,['listening']);assert.equal(f.instances[0].aborts,1)
+ const fresh=await choosePrivateTensionVoice({Speech:f.Speech,locale:'en',current:()=>true,onState:()=>{},onDraft:()=>{}})
+ assert.equal(f.instances[1].starts,1);fresh()
+})
+test('a throwing listening observer or malformed transcript releases without network fallback',async()=>{
+ const f=recognitionFixture(),states=[]
+ const bad=await choosePrivateTensionVoice({Speech:f.Speech,locale:'en',current:()=>true,onState:s=>{if(s==='listening')throw Error('UI')},onDraft:()=>assert.fail('no draft')})
+ assert.equal(bad,null);assert.equal(f.instances[0].starts,0);assert.equal(f.instances[0].aborts,1)
+ await choosePrivateTensionVoice({Speech:f.Speech,locale:'ru',current:()=>true,onState:s=>states.push(s),onDraft:()=>assert.fail('no draft')})
+ f.instances[1].onresult({get results(){throw Error('native result')}})
+ assert.deepEqual(states,['listening','retry']);assert.equal(f.instances[1].aborts,1)
+})

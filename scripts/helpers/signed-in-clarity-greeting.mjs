@@ -128,7 +128,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   const relaxCoaches=expressRelaxCatalogIds('en')
   assert.ok(relaxCoaches.includes('merlin')&&relaxCoaches.includes('caesar'))
   assert.equal(new Set(relaxCoaches).size,relaxCoaches.length)
-  await expect(quick.locator('[data-coach-greeting-relax]')).toContainText(relaxCoaches.length+' × 5 min')
+  await expect(quick.locator('[data-coach-greeting-relax]')).toContainText(relaxCoaches.length+' × '+(expressRelaxCatalogDurationSeconds('en')/60)+' min')
   await expect(quick.locator('[data-coach-quick-goal]')).toContainText('Basic Coaching')
   await expect(quick.locator('[data-coach-quick-pro-relax]')).toContainText('Pro: Relax Program')
   await expect(quick.locator('[data-coach-quick-pro-dreams]')).toContainText('Pro: Dreams Coaching')
