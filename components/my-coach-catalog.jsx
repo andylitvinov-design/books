@@ -474,7 +474,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   return <main className={[styles.root,heroStyles.catalogRoot].join(' ')} data-my-coach-catalog lang={lang}>
     <div className={styles.frame}>
       <header className={[styles.brandHeader, heroStyles.stickyHeader].join(' ')}>
-        <HolisticHouseBrand locale={lang} />
+        <HolisticHouseBrand locale={lang} dark />
         <nav className={[styles.brandActions, heroStyles.brandControls].join(' ')} aria-label={hw.nav}>
           <label className={heroStyles.localePill}>
             <span aria-hidden="true">◎</span>
@@ -637,7 +637,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
               placeholder={t.searchPlaceholder} autoComplete="off" maxLength={90} />
           </label>
           <button type="button" className={showFilters ? styles.filtersActive : styles.filtersButton}
-            aria-pressed={showFilters} aria-expanded={showFilters} aria-controls="my-coach-filter-panel"
+            aria-label={d.filters} aria-pressed={showFilters} aria-expanded={showFilters} aria-controls="my-coach-filter-panel"
             onClick={() => setShowFilters(value => !value)}>
             <SlidersHorizontal size={20} aria-hidden="true" /> <span>{d.filters}</span>
             {topic !== 'all' || paceFilter !== 'any' ? <i aria-hidden="true" className={styles.filterDot} /> : null}
