@@ -42,3 +42,9 @@ The three RJSF 6.11.1 packages are Apache-2.0 (installed trees of 2,620,420, 2,8
 ## Reproducing the mobile defect
 
 Prepare the approved offline posters with `node scripts/prepare-samir-motion-mp4.mjs` in a non-production checkout with ffmpeg-static installed. Run `node --test tests/my-coach-photographic-motion.test.mjs tests/english-home-alias.test.mjs`. Use the regular Design Guard with `--prove-regression` on the local build. The pre-fix guard measured one low-contrast brand on all 12 mobile samples and one unnamed filter on the six samples at 320 and 354 px. The fix uses the existing dark wordmark and localized filter name. The course chooser had three non-existent generic poster paths. It now uses the same module media as the catalogue, and the small approved Genie still (31,310 bytes in the offline fixture instead of 180,602). The large opening frame for the selected hero is unchanged.
+
+## Default motion
+
+The initial reduced-motion guest fixture missed an automatic download. The existing Lighthouse 13.6.0 mobile profile requested 380,276 bytes for the Mira MP4 on the signed-out local catalogue before selection. The common hero now waits for explicit selection of that coach, including on the course page. Load, elapsed time and a coach query parameter cannot start media. The approved first frame remains visible without JavaScript. The immersive greeting and admitted session keep their existing independent playback conditions.
+
+The existing snapshot journey checks a decoded poster with zero media after the previous fallback deadline, then clicks the real Mira choice and checks the opening, return, presence and reduced-motion fallback. No new CI job. Lighthouse 13.6.0 (Apache-2.0, 117 packages, 175 MiB isolated installation, zero advisories in that install) is a local QA tool. No runtime dependency is added.

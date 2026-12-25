@@ -79,6 +79,7 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
  const deep=course.id==='anti-stress'?deepAntiStressCopy(lang):null
  const paidOffer=coachCourseOffer(course.id,lang)
  const [selectedId,setSelectedId]=useState(()=>normalizeLaunchCoach(initialCoach))
+ const [activatedCoach,setActivatedCoach]=useState(null)
  const [all,setAll]=useState(false)
  const stage=useRef(null),directoryTrigger=useRef(null)
  const progress=useCourseSessionProgress(course.id,course.count,course.available)
@@ -91,6 +92,7 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
  const actionLabel=course.id==='clarity'?(resumeClarity?progressWords[lang].resume.replace('{session}',progress.session):copy.start).replace('{name}',name):
   course.id==='acquaintance'?copy.meetAction:course.id==='goal'?copy.session:course.id==='anti-stress'?copy.practice:copy.open
  function choose(id){
+  setActivatedCoach(id)
   setSelectedId(id)
   if(all){setAll(false);stage.current?.scrollIntoView({block:'nearest',behavior:'auto'})}
  }
@@ -122,7 +124,7 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
 <section aria-labelledby="meet-course-coach">
     <div className={styles.meetHeading}><h2 id="meet-course-coach" className={styles.meet}>{copy.meet}</h2><button ref={directoryTrigger} type="button" className={styles.all} aria-haspopup="dialog" aria-expanded={all} data-course-all-coaches onClick={()=>setAll(true)}>{copy.all}<ArrowRight size={17} aria-hidden="true"/></button></div>
     <div ref={stage} className={[heroStyles.heroStage,styles.stage].join(' ')} data-my-coach-hero={selected.id}>
-     <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true"><MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero"/></div>
+     <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true"><MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" pilotActivated={activatedCoach===selected.id} deferHiddenHeroMedia/></div>
      {course.id==='clarity'&&<SessionProgressRing progress={progress} lang={lang}/>}
      <div className={heroStyles.stageGreeting}><h2>{name}</h2><p>{selected.id==='mira'?copy.mira:localCoachText(selected.role,lang)}</p></div>
      <div className={[heroStyles.stageActions,styles.action].join(' ')}>
