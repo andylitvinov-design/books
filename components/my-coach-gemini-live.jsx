@@ -1501,12 +1501,10 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     return data
   }
   function watchMicrophone(r){
-    const stream=r.stream
     const current=()=>!r.ended&&!r.paused&&!r.relayDraining&&r.stream===stream&&runtime.current===r
-    const tracks=stream.getAudioTracks()
     let mutedTimer=null
     const clearMuted=()=>{if(mutedTimer!==null){clearTimeout(mutedTimer);mutedTimer=null}}
-    const usable=()=>tracks.some(track=>track.readyState==='live'&&track.enabled&&track.muted!==true)
+    const usable=()=>stream.getAudioTracks().some(track=>track.readyState==='live'&&track.enabled&&track.muted!==true)
     const interrupted=()=>{if(current()){pauseSession();notify(t.micResumeFailed)}}
     function checkMuted(){
       if(!current()||usable()){clearMuted();return}
@@ -1518,14 +1516,15 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         if(current()&&!usable())interrupted()
       },750)
     }
-    for(const track of tracks){
+    const stream=r.stream
+    for(const track of stream.getAudioTracks()){
       track.addEventListener('ended',()=>{clearMuted();interrupted()},{once:true})
       track.addEventListener('mute',checkMuted)
       track.addEventListener('unmute',checkMuted)
     }
     r.abort.signal.addEventListener('abort',clearMuted,{once:true})
     // Do not equate an already-muted browser grant with a working microphone.
-    if(tracks.some(track=>track.muted===true))checkMuted()
+    if(stream.getAudioTracks().some(track=>track.muted===true))checkMuted()
   }
 
   // Retire local media immediately; retain the server stop ACK separately.
