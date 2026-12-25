@@ -4,10 +4,11 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 const body=readFileSync(new URL('../lib/coaching/smart-start-browser-relay.mjs',import.meta.url),'utf8').replace(/^import .*\n/gm,'').replace('export function','function')
 function fixture({mode='standard',open=true,callback=()=>{throw Error('renderer')}}={}){
- let sock,seq=0;const timers=new Map(),sent=[],notices=[],closed=[]
- class Socket{constructor(){sock=this;this.readyState=0;this.bufferedAmount=0}send(body){sent.push(JSON.parse(body))}close(){this.readyState=3}}
+ let seq=0;const timers=new Map(),sent=[],notices=[],closed=[],sockets=[]
+ class Socket{constructor(){sockets.push(this);this.readyState=0;this.bufferedAmount=0}send(body){sent.push(JSON.parse(body))}close(){this.readyState=3}}
  const connect=runInNewContext(body+'\nconnectSmartStartRelay',{URL,standardVoiceRelayReason:r=>r,isGeminiLivePcmMessage:()=>true,setTimeout:(fn,ms)=>{const id=++seq;timers.set(id,{fn,ms});return id},clearTimeout:id=>timers.delete(id)})
  const relay=connect({entry:{type:'entry'},mode,location:{href:'https://unit.invalid/'},Socket,onReady:()=>{},onProvider:()=>{},onChoice:()=>{},onClosing:r=>{notices.push(r);callback(r)},onClosed:r=>closed.push(r)})
+ const sock=sockets[0]
  const receive=packet=>sock.onmessage({data:JSON.stringify(packet)})
  if(open){sock.readyState=1;sock.onopen();receive({type:'hh_anti_stress_native_ready',remainingMs:1000})}
  return {relay,sock,timers,sent,notices,closed,receive}
