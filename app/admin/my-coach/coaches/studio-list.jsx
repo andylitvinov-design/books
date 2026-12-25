@@ -16,6 +16,7 @@ export default function CoachStudioList({drafts}){
     <Link href={'/admin/my-coach/coaches/'+draft.id}>{draft.name?.ru||draft.name?.en||draft.name?.es||draft.slug}</Link>
     <p>{state.active?'Карточка опубликована · версия '+state.active:state.reviewed?'Проверен':'Черновик'} · ревизия {state.revision??'—'}</p>
     {state.pending&&<p className={styles.listCount}>{state.reviewed?'Новая ревизия проверена, но пока не опубликована.':'Есть неопубликованные изменения.'}</p>}
+    <p><Link href={'/admin/my-coach/coaches/new?copy='+encodeURIComponent(draft.id)}>Копировать настройки</Link></p>
     <time dateTime={new Date(draft.updated_at).toISOString()}>{formatter.format(new Date(draft.updated_at))} UTC</time>
   </li>)}</ul>}
  </section>

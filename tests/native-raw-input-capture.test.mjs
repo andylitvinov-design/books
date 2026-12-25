@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import {nativeLiveReplyGrace} from '../lib/coaching/native-live-reply-grace.mjs'
+import {parkNativeProviderTurn,observeParkedProviderTurn,waitForParkedProviderTurn} from '../lib/coaching/native-parked-turn.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
 import {createNativeTurnTiming} from '../lib/coaching/native-turn-timing.mjs'
 import {createNativePhaseZeroSpeechGate} from '../lib/coaching/native-phase-zero-speech.mjs'
@@ -69,7 +70,7 @@ function host({personaId='mira',locale='en',expectCompletion=false}={}){
  assert.ok(notification.includes('stopForNativeDraftLimit(r,status)'))
  const tick=source.slice(source.indexOf('   const tick=()=>{'),source.indexOf('   tick();r.interval=setInterval(tick,1000)'))
  assert.ok(tick.includes('nextCorrection'))
- const context={r,nativeLiveReplyGrace,createNativePhaseZeroSpeechGate,resumeChoiceText,chooseResume,resumeContinueQuestion,createResumeAcknowledgement,reuseNativeNavigationAcknowledgement,
+ const context={r,parkNativeProviderTurn,observeParkedProviderTurn,waitForParkedProviderTurn,nativeLiveReplyGrace,createNativePhaseZeroSpeechGate,resumeChoiceText,chooseResume,resumeContinueQuestion,createResumeAcknowledgement,reuseNativeNavigationAcknowledgement,
   nativeSemanticNavigationEnabled,nativeExplicitNavigationFallback,completeNativeNavigation,accountId:r.accountId,Date,Promise,ArrayBuffer,TextDecoder,createAntiStressObservedTranscript,finalizedObservedInputBoundary,markMissingNativeCaption,filterGeminiSessionInput,readGeminiLiveServerMessage,updateNativeResumeCheckpoint,geminiLiveDirectorMessage,nativeBackgroundAccent,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeReviewedPresentation,nativeDraftPresentation,nativeCompletionCheckpoint,isDeepRestSpec,appendObservedCaption,token:{sessionSeconds:180},document:{visibilityState:'visible'},
   viewRef:{current:r.view},boundView:r.view,setDraftSaveStatus:status=>Object.assign(r.presentation,{draftSaveStatus:status}),setSampleProtocol:snapshot=>Object.assign(r.presentation,{sampleProtocol:snapshot}),
   performance:{now:()=>now},queueMicrotask:fn=>microtasks.push(fn),setTimeout:(fn,delay)=>{const token=++nextTimer;timers.set(token,{fn,delay});return token},clearTimeout:token=>timers.delete(token),clearInterval:()=>{},navigator:{},restoreCoachIos27LiveDuplex:()=>{},
@@ -958,4 +959,20 @@ test('an open ordinary Express call keeps its recognized turn during a short rep
  f.advance(1)
  assert.equal(r.presentation.phase,'reconnecting')
  assert.ok(f.events.some(event=>event.rows.some(row=>event.options.inputFinal===true&&row.role==='client'&&row.text==='Мне хочется немного отдохнуть.')))
+})
+
+test('parked provider tails never enter real input, audio or journal reducers',()=>{
+ const f=host()
+ f.ask();f.voiced();f.emit({inputTranscription:{text:'unfinished',finished:false}})
+ f.park(f.r)
+ const counts=[f.events.length,f.played.length,f.r.protocolCapture.snapshot().rows.length]
+ const pending=f.r.parkedProviderTurn
+ assert.equal(pending?.socket,f.r.socket)
+ f.emit({inputTranscription:{text:'discarded stale input',finished:true},modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data:'AAE='}}]},outputTranscription:{text:'discarded stale output'}})
+ assert.equal(pending.pending,true)
+ assert.deepEqual([f.events.length,f.played.length,f.r.protocolCapture.snapshot().rows.length],counts)
+ assert.equal(f.r.inputGate.coachPending,false,'parked provider tail does not arm the new input gate')
+ f.emit({turnComplete:true})
+ assert.equal(pending.pending,false)
+ assert.deepEqual([f.events.length,f.played.length,f.r.protocolCapture.snapshot().rows.length],counts)
 })

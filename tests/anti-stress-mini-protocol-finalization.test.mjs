@@ -5,6 +5,7 @@ import vm from 'node:vm'
 import {nativeCompletionCheckpoint} from '../lib/coaching/native-completion-consent.mjs'
 import {createAntiStressObservedTranscript,finalizedObservedInputBoundary} from '../lib/coaching/anti-stress-observed-transcript.mjs'
 import {createNativeRehearsalCapture,nativeRuntimeScenarioSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {parkNativeProviderTurn} from '../lib/coaching/native-parked-turn.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
 import {createNativeJournalSaver} from '../lib/coaching/native-journal-outbox.mjs'
 import {createNativeReviewedAutosave,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeReviewedPresentation,readNativeCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
@@ -203,7 +204,7 @@ test('pause and reconnect drain only explicitly final microphone input before re
   r.view.active.current=r
   const pause=source.slice(source.indexOf('const elapsedVoice='),source.indexOf('export function nativeVoiceStartNotice'))
   const code=['let nativeWindow=r;',pause,...['publish','clearReplyGrace','reviewedPresentation','saveNeutralProtocol','captureNativeDraftInput','publishCaptions','preserveFinalNativeInput','clearSemanticNavigation','releaseCapture','clearPracticeHold',action].map(named),action+'(r)'].join('\n')
-  vm.runInNewContext(code,{r,Date,Promise,performance,clearTimeout,clearInterval,setTimeout:()=>0,navigator:{},restoreCoachIos27LiveDuplex:()=>{},canResumeNativePractice:()=>true,nativeDraftPresentation,nativeReviewedPresentation,createAntiStressObservedTranscript,finalizedObservedInputBoundary,nativeAutoSaveVerifiedProtocol})
+  vm.runInNewContext(code,{r,parkNativeProviderTurn,Date,Promise,performance,clearTimeout,clearInterval,setTimeout:()=>0,navigator:{},restoreCoachIos27LiveDuplex:()=>{},canResumeNativePractice:()=>true,nativeDraftPresentation,nativeReviewedPresentation,createAntiStressObservedTranscript,finalizedObservedInputBoundary,nativeAutoSaveVerifiedProtocol})
   assert.equal(cap.snapshot().rows.length,final?1:0,action+' '+final)
   assert.equal(saved.length,final?1:0,action+' '+final)
   assert.equal(r.presentation.turns.length,final?1:0)

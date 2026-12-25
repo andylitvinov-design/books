@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import {startTransition, useActionState, useState} from 'react'
 import {submitCoachStudioRelease} from '../actions'
-import {submitStudioForm, studioMutationReceipt} from '@/lib/coaching/studio-submit-lock.mjs'
+import {submitStudioForm, studioMutationReceipt, studioReleaseIntentAllowed} from '@/lib/coaching/studio-submit-lock.mjs'
 import {COACH_MODULE_LOCALES} from '@/lib/coaching/coach-modules/passport-contract.mjs'
 import styles from '../studio.module.css'
 
@@ -23,7 +23,7 @@ const messages = {
 const actionLabels = {publish: 'Публикация', rollback: 'Откат', unpublish: 'Снятие'}
 const timeFormat = new Intl.DateTimeFormat('ru', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC'})
 
-export default function ReleasePanel({draft, releases, enabled, operationId, mutation, busy, onBusy, onDraft}) {
+export default function ReleasePanel({draft, releases, enabled, operationId, mutation, busy, dirty=false, edits, onBusy, onDraft}) {
   const [operation, setOperation] = useState(operationId)
   const [history, setHistory] = useState(releases)
   const [state, submit, pending] = useActionState(async (previous, form) => {
@@ -51,9 +51,12 @@ export default function ReleasePanel({draft, releases, enabled, operationId, mut
   const prior = [...new Set(history.flatMap(entry => [entry.old_version, entry.new_version]).filter(
     version => version && version !== current,
   ))].sort((a, b) => b - a)
-  return <form className={styles.panel} onSubmit={event =>
-    submitStudioForm(event, mutation, busy || pending, submit, startTransition)}>
+  return <form className={styles.panel} onSubmit={event => {
+    if (!studioReleaseIntentAllowed(edits?.current?.dirty() ?? dirty, event.nativeEvent?.submitter?.value)) {event.preventDefault(); return false}
+    return submitStudioForm(event, mutation, busy || pending, submit, startTransition)
+  }}>
     <h2>Публикация карточки</h2>
+    {dirty && <p role="status">Сначала сохраните правки выше. Проверка и публикация доступны только для сохранённой версии.</p>}
     <p>Достаточно фото с подтверждёнными правами; видео не нужно. Этот выпуск не включает живой голос.</p>
     {enabled && current && <p><Link href={'/ru/my-coach/studio/' + encodeURIComponent(draft.slug)} prefetch={false}>Открыть опубликованную карточку</Link></p>}
     <p>{current ? 'Опубликована версия ' + current : 'Карточка сейчас скрыта'}. {reviewed ? 'Ревизия ' + draft.revision + ' проверена.' : 'Текущий черновик ждёт проверки.'}</p>
@@ -77,9 +80,9 @@ export default function ReleasePanel({draft, releases, enabled, operationId, mut
       </select>
     </label>}
     <div className={styles.options}>
-      <button type="submit" name="intent" value="review" disabled={busy || pending}>Проверить сохранённую ревизию</button>
+      <button type="submit" name="intent" value="review" disabled={busy || pending || dirty}>Проверить сохранённую ревизию</button>
       <button type="submit" name="intent" value="publish" className={styles.primary}
-        disabled={busy || pending || !enabled || !reviewed || current === draft.revision}>Опубликовать карточку</button>
+        disabled={busy || pending || dirty || !enabled || !reviewed || current === draft.revision}>Опубликовать карточку</button>
       {prior.length > 0 && <button type="submit" name="intent" value="rollback" disabled={busy || pending || !enabled}>Откатить</button>}
       {current && <button type="submit" name="intent" value="unpublish" disabled={busy || pending}>Снять карточку</button>}
     </div>
