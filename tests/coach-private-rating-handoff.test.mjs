@@ -7,13 +7,13 @@ const start=source.includes(' const cancelLocalVoice=')?source.indexOf(' const c
 const end=source.indexOf(' const ratingInput=',start)
 assert.ok(start>=0&&end>start)
 const binding=source.slice(start,end)
-function fixture({stale=false,busy=false,ready=true,attuned=true,liveCompact=true,after=false}={}){
+function fixture({stale=false,busy=false,ready=true,attuned=true,liveCompact=true,after=false,selectedTopic='general'}={}){
  const events=[],legacyDismissed={},voiceGeneration={current:1},voiceAbort={current:{abort:()=>events.push('abort')}},voiceCleanup={current:()=>events.push('cleanup')}
  const scope={voiceGeneration,voiceAbort,voiceCleanup,
   setVoiceDraft:()=>events.push('clear-draft'),setVoiceState:()=>events.push('idle'),
   legacyDismissed,setLegacyDismissed:update=>{Object.assign(legacyDismissed,update(legacyDismissed));events.push('dismiss')},accountId:'owner',id:'synthetic',navigationBusy:busy,ratingReady:ready,attuned,liveCompact,isAssessmentCurrent:()=>!stale,scopedBefore:!after,scopedAfter:after,
-  spec:{locale:'ru'},snapshot:{id:'synthetic'},assessment:{sequence:1},selectedTopic:'general',controller:{current:{setTension:()=>{events.push('legacy-decision');return true}}},
-  validTensionTopic:()=>true,validTensionRating:n=>Number.isInteger(n)&&n>=0&&n<=10,
+  spec:{locale:'ru'},snapshot:{id:'synthetic'},assessment:{sequence:1},selectedTopic,controller:{current:{setTension:()=>{events.push('legacy-decision');return true}}},
+  validTensionTopic:value=>['general','body','anxiety'].includes(value),validTensionRating:n=>Number.isInteger(n)&&n>=0&&n<=10,
   onAssessmentDecision:()=>{},submitAttunedRating:({skip,value})=>{events.push(skip?'skip':'decision:'+value);return true},
   setInput:()=>events.push('clear-input')}
  const funcs=Function(...Object.keys(scope),binding+'\nreturn {skipRating,submit};')(...Object.values(scope))
@@ -58,3 +58,22 @@ test('legacy live skip closes only the current optional card without writing or 
  const h=fixture({attuned:false,after:true});h.skipRating('after');assert.deepEqual(h.legacyDismissed,{'owner:synthetic:after':true});assert.deepEqual(h.events,['dismiss']);
  assert.ok(source.includes("!attuned&&legacyDismissed[accountId+':'+id+':'+when]"))
  })
+
+test('legacy compact first-screen rating has an explicit valid topic and all 0–10 choices are usable',()=>{
+ const expression=source.match(/const selectedTopic=([^\n]+)/)?.[1]
+ assert.ok(expression)
+ const topic=new Function('state','attuned','assessment','chosenTopic','liveCompact','return '+expression)
+ assert.equal(topic({},false,null,'',true),'general')
+ assert.equal(topic({},false,null,'body',true),'body')
+ assert.equal(topic({tensionTopic:'body'},false,null,'general',true),'body')
+ assert.equal(topic({},false,null,'',false),'')
+ assert.equal(topic({},true,{topic:'anxiety'},'',true),'anxiety')
+ assert.equal(topic({},true,null,'',true),'')
+ const compact=source.slice(source.indexOf('if(liveCompact){\n  const when='),source.indexOf(' const topicSelect='))
+ assert.match(compact,/!attuned&&<label className=\{styles.liveTensionTopic\}/)
+ assert.match(compact,/value=\{selectedTopic\} disabled=\{topicLocked\|\|navigationBusy\}/)
+ assert.match(compact,/setChosenTopic\(e.target.value\)/)
+ assert.match(compact,/Array.from\(\{length:11\}/)
+ assert.match(compact,/!validTensionTopic\(selectedTopic\)/)
+ const f=fixture({attuned:false,selectedTopic:topic({},false,null,'',true)});f.submit('before',0);assert.deepEqual(f.events,['legacy-decision','clear-input'])
+})
