@@ -33,3 +33,12 @@ test('editor marks content changes; only confirmed save clears snapshot; panel p
  assert.match(panel,/disabled=\{busy \|\| pending \|\| dirty \|\| !enabled \|\| !reviewed/)
  assert.match(panel,/value="unpublish" disabled=\{busy \|\| pending\}/)
 })
+
+test('live audition cannot silently test an older saved voice/style while edited or saving',()=>{
+ const editor=readFileSync(new URL('../app/admin/my-coach/coaches/[id]/editor.jsx',import.meta.url),'utf8')
+ assert.match(editor,/const auditionLocked = dirty \|\| busy/)
+ assert.match(editor,/choice && !auditionLocked \? <a href=/)
+ assert.match(editor,/if \(mutation\.current \|\| edits\.current\.dirty\(\) \|\| busy\) event\.preventDefault\(\)/)
+ assert.match(editor,/Сохраните изменения, чтобы проба использовала новый голос и стиль/)
+ assert.match(editor,/new URLSearchParams\(\{draft: lastSaved\.id, revision: String\(lastSaved\.revision\), lang\}\)/)
+})
