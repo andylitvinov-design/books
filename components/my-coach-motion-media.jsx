@@ -130,7 +130,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     if(personaId==='carmen'&&sessionPortrait)return sessionPortrait
     return qualityScreenedPublicPresence(personaId,REACTION_V4_RELEASED,protectedCoachPresence(personaId,REACTION_V4_RELEASED))??sessionPortrait
   },[sessionContext,personaId,cameraGroup,released,sessionPortrait])
-  const sessionPoster=useMemo(()=>sessionContext?protectedCoachPresence(personaId,REACTION_V4_RELEASED)?.poster:null,[sessionContext,personaId])
+  const sessionPoster=useMemo(()=>sessionContext?(carmenSession&&!cameraGroup&&sessionReserve&&sessionReserve===sessionPortrait?sessionPortrait.poster:protectedCoachPresence(personaId,REACTION_V4_RELEASED)?.poster):null,[sessionContext,personaId,carmenSession,cameraGroup,sessionReserve,sessionPortrait])
   function failCamera(group=cameraGroup){setUnavailableCamera(personaId+':'+group)}
   const fallbackScene=state==='greeting'?'welcome':state==='listening'?'attentive':'calm'
   const visualScene=directorActive?normalizeCoachVisualScene(reactionIntent.scene,fallbackScene):
@@ -156,7 +156,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const moduleSource=coachModuleMotionSource(moduleMotion,{sessionContext,presentationActive,openingDone:openingDone===personaId,failed:failedLegacy})
   const src=isModuleMotion?moduleSource:presentationActive?(activePresentation?.src||null):reserveSrc
   const framePoster = presentationActive?null:coachVideoPosterPath(src)
-  const currentPoster=presentationActive?(openingActive?opening?.poster||presentation?.poster||pinnedPresentation?.poster:presentation?.poster||pinnedPresentation?.poster||opening?.poster):sessionContext?(released?.poster||(carmenSession&&!cameraGroup&&sessionReserve?sessionReserve.poster:sessionPoster)):framePoster
+  const currentPoster=presentationActive?(openingActive?opening?.poster||presentation?.poster||pinnedPresentation?.poster:presentation?.poster||pinnedPresentation?.poster||opening?.poster):sessionContext?(released?.poster||sessionPoster):framePoster
   // Keep the initial public poster while a verified video covers it. Error
   // and reduced-motion states still receive the existing camera fallback.
   const preferredPoster=publicHeroPoster({context,deferHiddenHeroMedia,motionAllowed,videoReady,openingPoster:opening?.poster,currentPoster})
