@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {prepareStudioCourseImport} from '../lib/coaching/studio-course-import.mjs'
+import {prepareStudioCourseImport,readStudioCourseImportReceipt} from '../lib/coaching/studio-course-import.mjs'
 import {compileStandardProgram,projectStandardScenarios} from '../lib/coaching/standard-scenario-contract.mjs'
 import {standardScenarioCandidateTemplate} from '../lib/coaching/protocol-template-seed.mjs'
 import {STANDARD_SCENARIO_RUNTIME_ROWS as published} from '../lib/coaching/scenario-modules/runtime-index.mjs'
@@ -61,4 +61,30 @@ test('denied access, bad input, and collisions make no insert; partial readback 
   const {calls,run}=action(options);assert.ok((await run(input)).error);assert.equal(calls.length,count)
  }
  await assert.rejects(action({partial:true}).run(raw),/COURSE_IMPORT_INCOMPLETE/)
+})
+
+test('course editor accepts only a complete exact ordered import receipt and preserves current state otherwise',async()=>{
+ const {run}=action(),result=await run(raw)
+ assert.deepEqual(readStudioCourseImportReceipt(result),result)
+ for(const bad of [
+  null,{}, {...result,error:'unconfirmed'}, {...result,options:undefined},
+  {...result,options:result.options.slice(0,-1)}, {...result,options:[...result.options].reverse()},
+  {...result,options:[{...result.options[0],revision:2},...result.options.slice(1)]},
+  {...result,options:[{...result.options[0],title:''},...result.options.slice(1)]},
+  {...result,course:{...result.course,revision:2}},
+  {...result,course:{...result.course,id:result.options[0].id}},
+  {...result,course:{...result.course,source:{...result.course.source,published:true}}}
+ ])assert.equal(readStudioCourseImportReceipt(bad),null)
+ const editor=readFileSync(new URL('../app/admin/my-coach/scenarios/courses/editor.jsx',import.meta.url),'utf8')
+ const code=editor.slice(editor.indexOf('  async function runCourseImport'),editor.indexOf('  async function refresh'))
+ const previous={id:'previous',dirty:false},scope={saveLock:{current:false},checking:false,refreshing:false,draft:previous,
+   window:{confirm:()=>true},setBusy:()=>{},setStatus:()=>{},setSearch:()=>{},setLang:()=>{},setPreview:()=>{},setPriceInput:()=>{},
+   studioCoursePriceInput:()=>'',readStudioCourseImportReceipt}
+ const edits=[]
+ scope.setCourses=()=>edits.push('courses');scope.setOptions=()=>edits.push('options');scope.setDraft=()=>edits.push('draft')
+ const importCourse=new Function(...Object.keys(scope),code+';return runCourseImport')(...Object.values(scope))
+ await importCourse(async()=>({...result,options:undefined}))
+ assert.deepEqual(edits,[])
+ await importCourse(async()=>result)
+ assert.deepEqual(edits,['courses','options','draft'])
 })

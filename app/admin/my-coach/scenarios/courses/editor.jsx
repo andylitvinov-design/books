@@ -3,7 +3,7 @@ import {useRef,useState} from 'react'
 import Link from 'next/link'
 import {moveStudioCourseScenario,newStudioCourse,normalizeStudioCourse,STUDIO_COURSE_LIMIT,studioCourseSourceKey,suggestStudioCourseSlug} from '@/lib/coaching/studio-course-draft.mjs'
 import {STUDIO_COURSE_DRAFT_CURRENCIES,studioCoursePriceInput,studioCoursePriceMinor} from '@/lib/coaching/studio-course-pricing.mjs'
-import {STUDIO_COURSE_IMPORT_MAX_BYTES} from '@/lib/coaching/studio-course-import.mjs'
+import {STUDIO_COURSE_IMPORT_MAX_BYTES,readStudioCourseImportReceipt} from '@/lib/coaching/studio-course-import.mjs'
 import {checkStudioCourseProgram,importStudioCourse,listSources,saveStudioCourse} from '../actions'
 import styles from '../../coaches/studio.module.css'
 
@@ -66,11 +66,13 @@ export default function Courses({initial,options:initialOptions}){
     saveLock.current=true;setBusy(true);setStatus('')
     try{
       const result=await load()
-      if(!result?.course){setStatus(result?.error||'Не удалось подтвердить импорт.');return}
-      setCourses(old=>[result.course,...old.filter(row=>row.id!==result.course.id)])
-      setOptions(old=>[...result.options,...old.filter(row=>!result.options.some(x=>x.id===row.id))])
-      setDraft(result.course);setSearch('');setLang('ru');setPreview(null);setPriceInput(studioCoursePriceInput(result.course.source.pricing))
-      setStatus('Импортировано сценариев: '+result.options.length+'. Курс сохранён как черновик, не опубликован.')
+      const receipt=readStudioCourseImportReceipt(result)
+      if(!receipt){setStatus(result?.error||'Не удалось подтвердить полный импорт. Откройте список заново перед повтором.');return}
+      const {course,options:choices}=receipt
+      setCourses(old=>[course,...old.filter(row=>row.id!==course.id)])
+      setOptions(old=>[...choices,...old.filter(row=>!choices.some(x=>x.id===row.id))])
+      setDraft(course);setSearch('');setLang('ru');setPreview(null);setPriceInput(studioCoursePriceInput(course.source.pricing))
+      setStatus('Импортировано сценариев: '+choices.length+'. Курс сохранён как черновик, не опубликован.')
     }catch{setStatus('Не удалось подтвердить импорт. Откройте список заново перед повтором.')}
     finally{saveLock.current=false;setBusy(false)}
   }
