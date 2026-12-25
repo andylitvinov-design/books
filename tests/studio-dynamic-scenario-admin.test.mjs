@@ -162,3 +162,39 @@ test('closing pending pointer confirmation reads current history without making 
  assert.equal(h.pointerCalls.length,1);assert.equal(h.status().activeRevision,3);assert.equal(h.refreshes(),0)
  assert.equal(h.button('Повторить подтверждение операции'),undefined);assert.equal(h.button('Снять с регистрации'),undefined)
 })
+
+import * as studioDraft from '../lib/coaching/studio-standard-draft.mjs'
+test('scenario editor retries the previous authorized save and keeps later edits as draft',async()=>{
+ const loc=x=>({ru:'RU '+x,en:'EN '+x,es:'ES '+x})
+ const source={slug:'fresh_receipt_fixture',edition:1,published:false,title:loc('Original'),description:loc('Description'),stages:['situation','method','insight','support','integration'].map(id=>({id,label:loc(id),fields:[{key:id,label:loc(id),question:loc('Question '+id)}]}))}
+ const id=randomUUID(),initial=[{id,revision:1,source}],slots=[],calls=[]
+ let index=0,tree
+ const useState=initial=>{const i=index++;if(!(i in slots))slots[i]=initial;return [slots[i],v=>slots[i]=typeof v==='function'?v(slots[i]):v]}
+ const useRef=initial=>{const i=index++;if(!(i in slots))slots[i]={current:initial};return slots[i]}
+ const jsx=(type,props)=>({type,props:props||{}})
+ const modules={react:{useState,useRef},'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},'@/lib/coaching/studio-standard-draft.mjs':studioDraft,
+ './actions':{saveSource:async(id,revision,source)=>{calls.push({id,revision,source:structuredClone(source)});if(calls.length===1)throw Error('save response lost');return {revision:revision+1}},checkScenarioRelease:async()=>assert.fail('no public review')},
+ './dynamic-release-panel':{default:'dynamic-panel'},'../coaches/studio.module.css':{default:{}}}
+ const compiled=ts.transpileModule(read('app/admin/my-coach/scenarios/editor.jsx'),{fileName:'editor.jsx',compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS}}).outputText
+ const exp={},mod={exports:exp};new Function('require','module','exports','crypto','window',compiled)(name=>modules[name],mod,exp,{randomUUID},{confirm:()=>true})
+ const render=()=>{index=0;tree=mod.exports.default({rows:[],heads:[],initial,coaches:[],dynamicReleaseEnabled:true})}
+ const walk=(node,out=[])=>{if(Array.isArray(node)){for(const child of node)walk(child,out)}else if(node&&typeof node==='object'){out.push(node);walk(node.props?.children,out)}return out}
+ const button=label=>walk(tree).find(x=>x.type==='button'&&x.props.children===label)
+ const title=()=>walk(tree).find(x=>x.type==='input'&&x.props.maxLength===160&&String(x.props.value).startsWith('RU Original')||x.type==='input'&&x.props.maxLength===160&&x.props.value==='RU Later')
+ const status=()=>walk(tree).find(x=>x.type==='p'&&x.props.role==='status')
+ render();walk(tree).find(x=>x.type==='button'&&Array.isArray(x.props.children)&&x.props.children.includes(source.title.ru)).props.onClick();render()
+ await button('Сохранить черновик').props.onClick();await new Promise(r=>setImmediate(r));render()
+ assert.equal(calls.length,1);assert.ok(title())
+ title().props.onChange({target:{value:'RU Later'}});render()
+ assert.equal(button('Сохранить черновик').props.disabled,true)
+ assert.equal(walk(tree).some(x=>x.type==='dynamic-panel'),false)
+ button('Сохранить черновик').props.onClick();await new Promise(r=>setImmediate(r));assert.equal(calls.length,1)
+ button('Повторить предыдущее сохранение').props.onClick();await new Promise(r=>setImmediate(r));render()
+ assert.deepEqual(calls[0],calls[1]);assert.equal(title().props.value,'RU Later')
+ assert.match(status().props.children,/Новые изменения не сохранены/)
+ assert.equal(walk(tree).some(x=>x.type==='dynamic-panel'),false)
+ button('Сохранить черновик').props.onClick();await new Promise(r=>setImmediate(r));render()
+ assert.equal(calls[2].revision,2);assert.equal(calls[2].source.title.ru,'RU Later')
+ assert.match(status().props.children,/Ревизия 3/)
+ assert.equal(walk(tree).some(x=>x.type==='dynamic-panel'),true)
+})

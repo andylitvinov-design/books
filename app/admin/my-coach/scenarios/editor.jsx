@@ -53,13 +53,14 @@ export default function Editor({rows,heads,initial,coaches=[],dynamicReleaseEnab
   const [lang,setLang]=useState('ru')
   const [busy,setBusy]=useState(false)
   const saveLock=useRef(false)
+  const pendingSave=useRef(null)
   const [message,setMessage]=useState('')
   const [preview,setPreview]=useState(null)
   const [readiness,setReadiness]=useState(null)
   const [checkingRelease,setCheckingRelease]=useState(false)
   const source=draft?.source
   const coach=coaches.find(row=>row.id===coachId)
-  const releaseSelection=!busy&&coach&&draft?.revision&&!draft.dirty
+  const releaseSelection=!busy&&!pendingSave.current&&coach&&draft?.revision&&!draft.dirty
     ? {id:draft.id,revision:draft.revision,coachId:coach.id,coachRevision:coach.revision,locale:lang} : null
   const releaseKey=releaseSelection?JSON.stringify(releaseSelection):null
   const auditionUrl=releaseSelection&&['ru','en'].includes(lang)&&!source.interactions?.length
@@ -79,6 +80,7 @@ export default function Editor({rows,heads,initial,coaches=[],dynamicReleaseEnab
     setCheckingRelease(false)
   }
   function open(item,row) {
+    pendingSave.current=null
     setDraft(item ?? {id:crypto.randomUUID(),revision:0,source:studioSource(row)})
     setMessage('')
     setPreview(null)
@@ -134,26 +136,39 @@ export default function Editor({rows,heads,initial,coaches=[],dynamicReleaseEnab
       return false
     }
   }
-  async function save() {
-    if (saveLock.current || !draft || !verify()) return
+  async function save(retry=false) {
+    if (saveLock.current || !draft) return
+    if (retry ? !pendingSave.current : pendingSave.current || !verify()) return
+    // Keep the exact user-authorized save across a missing response; later edits
+    // must not replace the payload that the server can reconcile idempotently.
+    const requested=retry?pendingSave.current:draft
+    if(requested.id!==draft.id||requested.revision!==draft.revision)return
+    pendingSave.current=requested
     saveLock.current=true
     setBusy(true)
     setReadiness(null)
     try {
-      const result=await saveSource(draft.id,draft.revision,source)
-      const saved=studioScenarioSavedDraft(draft,result)
+      const result=await saveSource(requested.id,requested.revision,requested.source)
+      const saved=studioScenarioSavedDraft(requested,result)
       if (!saved) {
         setDraft({...draft,dirty:true})
         return setMessage(result?.error ?? 'Сохранение не подтверждено. Скачайте копию.')
       }
-      setDraft(saved)
+      const laterEdits=JSON.stringify(draft.source)!==JSON.stringify(requested.source)
+      pendingSave.current=null
+      setDraft(laterEdits?{...draft,revision:saved.revision,dirty:true}:saved)
       setDrafts(previous=>[saved,...previous.filter(x=>x.id!==saved.id)])
-      setMessage('Черновик сохранён. Ревизия '+saved.revision)
+      setMessage(laterEdits?'Предыдущее сохранение подтверждено. Новые изменения не сохранены.':'Черновик сохранён. Ревизия '+saved.revision)
     } catch {
       setDraft({...draft,dirty:true})
       setMessage('Сохранение не подтверждено. Скачайте копию.')
     }
     finally {saveLock.current=false;setBusy(false)}
+  }
+  function closePendingSave(){
+    if(saveLock.current||!pendingSave.current)return
+    if(!window.confirm('Закрыть ожидание? Это не отменяет уже выполненное сохранение.'))return
+    pendingSave.current=null;setMessage('Ожидание закрыто. Проверьте актуальную ревизию перед новым сохранением.')
   }
   if (!draft) return <section className={styles.panel}>
     <button className={styles.primary} onClick={()=>open()}>＋ Новый сценарий</button>
@@ -170,7 +185,7 @@ export default function Editor({rows,heads,initial,coaches=[],dynamicReleaseEnab
     </details>)}
   </section>
   return <section className={styles.panel}>
-    <button disabled={busy} onClick={()=>{if(!draft.dirty || window.confirm('Закрыть без сохранения?')) setDraft(null)}}>← К списку</button>
+    <button disabled={busy||Boolean(pendingSave.current)} onClick={()=>{if(!draft.dirty || window.confirm('Закрыть без сохранения?')) setDraft(null)}}>← К списку</button>
     <h2>{source.title.ru || 'Новый сценарий'}</h2>
     <p>Черновик для проверки. Выпуск проходит отдельно. Не вносите данные клиентов.</p>
     <fieldset disabled={busy} style={{border:0,padding:0,minWidth:0}}>
@@ -194,7 +209,11 @@ export default function Editor({rows,heads,initial,coaches=[],dynamicReleaseEnab
           onClick={()=>changeFields(i)}>＋ Добавить поле</button>
       </div>)}
       <button onClick={verify}>Проверить и просмотреть</button>
-      <button className={styles.primary} onClick={save}>Сохранить черновик</button>
+      <button className={styles.primary} disabled={Boolean(pendingSave.current)} onClick={()=>save()}>Сохранить черновик</button>
+      {pendingSave.current&&<div role="group" aria-label="Подтверждение сохранения">
+        <button type="button" onClick={()=>save(true)}>Повторить предыдущее сохранение</button>
+        <button type="button" onClick={closePendingSave}>Закрыть ожидание подтверждения</button>
+      </div>}
       <p><a href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(source,null,2))}
         download={(preview?.slug??'draft')+'-v'+source.edition+'.json'}>Скачать JSON</a></p>
     </fieldset>
@@ -215,7 +234,7 @@ export default function Editor({rows,heads,initial,coaches=[],dynamicReleaseEnab
       (!draft.revision || draft.dirty) ? <p>Сохраните ревизию сценария перед пробой.</p> :
         lang==='es' ? <p>Закрытая голосовая проба доступна на RU и EN.</p> :
           source.interactions?.length ? <p>Для интерактивных полей нужна проверка в полном сценарии.</p> : null}
-    {dynamicReleaseEnabled&&draft.revision>0&&!draft.dirty&&!busy&&<DynamicReleasePanel key={draft.id+':'+draft.revision+':'+source.slug} sourceId={draft.id} revision={draft.revision} slug={source.slug}/>}
+    {dynamicReleaseEnabled&&draft.revision>0&&!draft.dirty&&!busy&&!pendingSave.current&&<DynamicReleasePanel key={draft.id+':'+draft.revision+':'+source.slug} sourceId={draft.id} revision={draft.revision} slug={source.slug}/>}
     {preview?.stages.map(s=><div key={s.id}><strong>{s.label[lang]}</strong>
       {s.fields.map(f=><p key={f.id}>{f.question[lang]}</p>)}</div>)}
   </section>
