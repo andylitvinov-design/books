@@ -30,7 +30,7 @@ test('parked partial remains outside gate, terminal restores immediately, fresh 
  assert.equal(gate.unsolicited,false);assert.equal(gate.coachPending,false)
  gate.beginCoachTurn(200)
  assert.equal(gate.rejectUnsolicited(fresh),false)
- assert.deepEqual(Object.keys(fence),['socket','pending'])
+ assert.deepEqual(Object.keys(fence),['socket','pending','terminalObserved'])
 })
 test('clean park and closed/changed socket add no delay; stale socket cannot clear current fence',async()=>{
  const gate=new NativeCoachInputGate(),socket={readyState:1},other={readyState:1}
@@ -58,7 +58,10 @@ test('unsettled old turn times out paused; retry preserves pending and exact soc
 test('final-caption wait had already received provider boundary; does not block the restored transport',()=>{
  const gate=new NativeCoachInputGate(),socket={readyState:1}
  gate.userSpeech=true;gate.coachPending=true;gate.pendingInputCompletion=100
- assert.equal(parkNativeProviderTurn(null,socket,gate).pending,false)
+ const fence=parkNativeProviderTurn(null,socket,gate)
+ assert.equal(fence.pending,false)
+ observeParkedProviderTurn(fence,socket,{outputTranscription:{text:'late final caption'}})
+ assert.equal(fence.pending,false)
 })
 test('generation change during drain stops the resume, no delayed cross-generation capture',async()=>{
  const gate=new NativeCoachInputGate(),socket={readyState:1}
@@ -75,4 +78,23 @@ test('host orders old packet fence before live reducers and waits before microph
  const resume=source.slice(source.indexOf(' async function resumeParked('),source.indexOf(' function review',source.indexOf(' async function resumeParked(')))
  assert.ok(resume.indexOf('waitForParkedProviderTurn')<resume.indexOf('r.source.connect(r.node)'))
  assert.ok(resume.indexOf('r.source.connect(r.node)')<resume.indexOf('r.parked=false'))
+})
+
+
+test('late output-only caption after observed terminal cannot recreate a pending native turn',async()=>{
+ const gate=new NativeCoachInputGate(),socket={readyState:1}
+ gate.beginCoachTurn(10)
+ const fence=parkNativeProviderTurn(null,socket,gate)
+ observeParkedProviderTurn(fence,socket,staleContent)
+ observeParkedProviderTurn(fence,socket,terminal)
+ observeParkedProviderTurn(fence,socket,{outputTranscription:{text:'late final transcript',finished:true}})
+ assert.equal(fence.pending,false)
+ assert.equal(await waitForParkedProviderTurn(fence,{current:()=>true,socket:()=>socket,sleep:async()=>assert.fail('terminal caption must not delay resume')}),true)
+ // Actual media after the completed boundary must still drain.
+ observeParkedProviderTurn(fence,socket,staleContent)
+ assert.equal(fence.pending,true)
+ observeParkedProviderTurn(fence,socket,{outputTranscription:{text:'next caption'}})
+ assert.equal(fence.pending,true)
+ observeParkedProviderTurn(fence,socket,terminal)
+ assert.equal(fence.pending,false)
 })
