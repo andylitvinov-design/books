@@ -1,0 +1,74 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {randomUUID} from 'node:crypto'
+import ts from 'typescript'
+import * as draftModule from '../lib/coaching/client-coach-draft.mjs'
+import * as methods from '../lib/coaching/coach-modules/passport-contract.mjs'
+import * as skills from '../lib/coaching/coach-skill-catalog.mjs'
+import * as resumeModule from '../lib/coaching/client-coach-resume.mjs'
+const source=readFileSync(new URL('../components/app/client-coach-workspace.jsx',import.meta.url),'utf8')
+const tick=()=>new Promise(resolve=>setImmediate(resolve))
+function harness(){
+ const slots=[],events={},windowEvents={},effects=[]
+ let n=0,tree,started=false,owner='owner-a',saveCount=0,saved=null,pending=null,pendingPayload=null
+ const doc={visibilityState:'visible',addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]}
+ const win={confirm:()=>false,addEventListener:(k,f)=>windowEvents[k]=f,removeEventListener:k=>delete windowEvents[k]}
+ const useState=initial=>{const i=n++;if(!(i in slots))slots[i]=initial;return [slots[i],v=>{slots[i]=typeof v==='function'?v(slots[i]):v}]}
+ const useRef=initial=>{const i=n++;if(!(i in slots))slots[i]={current:initial};return slots[i]}
+ const useEffect=f=>{n++;if(!started)effects.push(f)}
+ const jsx=(type,props)=>({type,props:props||{}})
+ const appFetch=async(path,body,method,opts)=>{
+  if(!owner){const e=Error('SIGN_IN_REQUIRED');e.status=401;throw e}
+  if(path.includes('?view=scope'))return {accountId:owner}
+  if(opts?.accountId!==owner){const e=Error('ACCOUNT_CHANGED');e.code='ACCOUNT_CHANGED';throw e}
+  if(!body)return {accountId:owner,coaches:saved?[{id:saved.id,revision:saved.revision,name:saved.name,locales:[]}]:[]}
+  if(body.action==='save'){
+   saveCount++;pendingPayload=body.draft
+   return new Promise(resolve=>pending=resolve)
+  }
+  if(body.action==='read')return {accountId:owner,coach:saved}
+  throw Error('unexpected request')
+ }
+ const modules={react:{useState,useRef,useEffect},'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},'next/link':{default:'link'},
+  '@/lib/app/client-fetch':{appFetch},'@/lib/coaching/client-coach-draft.mjs':draftModule,'@/lib/coaching/coach-modules/passport-contract.mjs':methods,
+  '@/lib/coaching/coach-skill-catalog.mjs':skills,'@/lib/coaching/client-coach-resume.mjs':resumeModule,'./client-coach-workspace.module.css':{default:{}}}
+ const compiled=ts.transpileModule(source,{fileName:'workspace.jsx',compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS}}).outputText
+ const exports={},mod={exports}
+ new Function('require','module','exports','document','window','crypto',compiled)(id=>modules[id],mod,exports,doc,win,{randomUUID})
+ const component=mod.exports.default
+ const render=()=>{n=0;tree=component({locale:'en'});if(!started){started=true;for(const f of effects)f()}return tree}
+ const walk=(node,out=[])=>{if(Array.isArray(node)){for(const x of node)walk(x,out)}else if(node&&typeof node==='object'){out.push(node);walk(node.props?.children,out)}return out}
+ const find=(type,pred=()=>true)=>walk(tree).find(x=>x.type===type&&pred(x.props))
+ const button=text=>find('button',p=>p.children===text)
+ return {render,find,button,setOwner:x=>owner=x,saveCount:()=>saveCount,settle:async()=>{await tick();await tick();render()},
+  hide:()=>{doc.visibilityState='hidden';events.visibilitychange();render()},
+  show:async()=>{doc.visibilityState='visible';events.visibilitychange();await tick();await tick();render()},
+  showCached:async()=>{windowEvents.pageshow({persisted:true});await tick();await tick();render()},
+  finishSave:()=>{saved={...draftModule.normalizeClientCoachDraft(pendingPayload),revision:pendingPayload.revision+1};pending({accountId:owner,coach:saved})}}
+}
+test('actual editor masks on hide and restores only same verified owner; unsaved switch is guarded',async()=>{
+ const h=harness();h.render();await h.settle()
+ h.button('Create coach').props.onClick();h.render()
+ h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Synthetic private name'}});h.render()
+ assert.equal(h.find('input',p=>p.maxLength===80).props.value,'Synthetic private name')
+ h.hide();assert.equal(h.find('input',p=>p.maxLength===80),undefined)
+ await h.show();assert.equal(h.find('input',p=>p.maxLength===80)?.props.value,'Synthetic private name')
+ await h.showCached();assert.equal(h.find('input',p=>p.maxLength===80)?.props.value,'Synthetic private name')
+ h.button('Create coach').props.onClick();h.render()
+ assert.equal(h.find('input',p=>p.maxLength===80).props.value,'Synthetic private name')
+ h.hide();h.setOwner('owner-b');await h.show();assert.equal(h.find('input',p=>p.maxLength===80),undefined)
+})
+test('interrupted explicit save reconciles exact receipt with no silent second write',async()=>{
+ const h=harness();h.render();await h.settle()
+ h.button('Create coach').props.onClick();h.render()
+ h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Synthetic pending'}});h.render()
+ h.find('form').props.onSubmit({preventDefault(){}});h.render()
+ assert.equal(h.saveCount(),1);h.hide();h.finishSave();await h.settle()
+ assert.equal(h.find('input',p=>p.maxLength===80),undefined)
+ await h.show()
+ assert.equal(h.saveCount(),1)
+ assert.equal(h.find('input',p=>p.maxLength===80)?.props.value,'Synthetic pending')
+ assert.ok(h.find('p',p=>p.role==='status'&&p.children==='Save confirmed.'))
+ h.hide();h.setOwner(null);await h.show();assert.equal(h.find('input',p=>p.maxLength===80),undefined)
+})

@@ -5,6 +5,7 @@ import {appFetch} from '@/lib/app/client-fetch'
 import {clientCoachVoiceOptions,CLIENT_COACH_TONES,CLIENT_COACH_PACES,validClientCoachPhoto} from '@/lib/coaching/client-coach-draft.mjs'
 import {COACH_MODULE_METHODS} from '@/lib/coaching/coach-modules/passport-contract.mjs'
 import {COACH_SKILL_KEYS,COACH_SKILL_CATALOG} from '@/lib/coaching/coach-skill-catalog.mjs'
+import {captureClientCoachEdit,sameOwnerClientCoachEdit,reconcileClientCoachSave} from '@/lib/coaching/client-coach-resume.mjs'
 import styles from './client-coach-workspace.module.css'
 
 const endpoint='my-coach/client-coaches'
@@ -34,48 +35,82 @@ export default function ClientCoachWorkspace({locale='en'}){
  const [busy,setBusy]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[preview,setPreview]=useState(null)
  const [dirty,setDirty]=useState(false)
  const [voiceLocale,setVoiceLocale]=useState(locale),[group,setGroup]=useState('all')
- const guard=useRef({epoch:0,owner:null,controller:null,busy:false})
- function clear(){
-  const g=guard.current;g.epoch++;g.controller?.abort();g.controller=null;g.owner=null;g.busy=false
+ const guard=useRef({epoch:0,owner:null,controller:null,busy:false,suspended:null,pendingSave:null})
+ const editorState=useRef(null)
+ editorState.current={draft,dirty,voiceLocale,group}
+ function clear({preserve=false}={}){
+  const g=guard.current;g.epoch++;g.controller?.abort();g.controller=null;g.owner=null;g.busy=false;g.pendingSave=null
+  if(!preserve)g.suspended=null
   setOwner(null);setCoaches([]);setDraft(null);setDirty(false);setPreview(null);setNotice('');setError('');setBusy(true)
  }
+ function suspend(){
+  const g=guard.current;g.suspended=captureClientCoachEdit(g.suspended,g.owner,editorState.current,g.pendingSave)
+  clear({preserve:true})
+ }
  async function refresh(){
-  clear();const g=guard.current,epoch=g.epoch,controller=new AbortController();g.controller=controller
+  const current=guard.current;current.suspended=captureClientCoachEdit(current.suspended,current.owner,editorState.current,current.pendingSave)
+  clear({preserve:true});const g=guard.current,epoch=g.epoch,controller=new AbortController();g.controller=controller
   try{
    const scope=await appFetch(endpoint+'?view=scope',undefined,'GET',{signal:controller.signal})
-   if(epoch!==g.epoch||!scope?.accountId)return
+   if(epoch!==g.epoch)return
+   if(!scope?.accountId)throw Error('ACCOUNT_CHANGED')
+   // Losing or changing identity permanently destroys the previous edit.
+   const held=sameOwnerClientCoachEdit(g.suspended,scope.accountId);g.suspended=held
    const data=await appFetch(endpoint,undefined,'GET',{accountId:scope.accountId,signal:controller.signal})
    if(epoch!==g.epoch)return
    if(data?.accountId!==scope.accountId||!Array.isArray(data.coaches))throw Error('ACCOUNT_CHANGED')
-   g.owner=scope.accountId;setOwner(g.owner);setCoaches(data.coaches)
-  }catch(e){if(epoch===g.epoch)setError(e.status===401?L('Войдите в Мой дом.','Sign in to My House.'):L('Не удалось загрузить. Повторите.','Unable to load. Try again.'))}
+   let restored=held,confirmed=false
+   if(held?.pendingSave){
+    try{
+     const receipt=await appFetch(endpoint,{action:'read',id:held.pendingSave.id},'POST',{accountId:scope.accountId,signal:controller.signal})
+     if(epoch!==g.epoch)return
+     if(receipt?.accountId!==scope.accountId)throw Error('ACCOUNT_CHANGED')
+     const reconciled=reconcileClientCoachSave(held,receipt.coach)
+     if(reconciled){restored=reconciled;confirmed=true}
+    }catch(e){if(epoch!==g.epoch)return;if(e.status===401||e.status===403||e.code==='ACCOUNT_CHANGED'||e.message==='ACCOUNT_CHANGED')throw e}
+   }
+   if(epoch!==g.epoch)return
+   g.owner=scope.accountId;g.suspended=null;setOwner(g.owner);setCoaches(data.coaches)
+   if(restored){
+    editorState.current={draft:restored.draft,dirty:restored.dirty,voiceLocale:restored.voiceLocale,group:restored.group}
+    setDraft(restored.draft);setDirty(restored.dirty);setVoiceLocale(restored.voiceLocale);setGroup(restored.group)
+    g.pendingSave=restored.pendingSave
+    if(confirmed)setNotice(restored.dirty?L('Предыдущее сохранение подтверждено. Новые изменения остались несохранёнными.','Previous save confirmed. New edits remain unsaved.'):L('Сохранение подтверждено.','Save confirmed.'))
+    else if(restored.pendingSave)setNotice(L('Сохранение не подтверждено. Повторите сохранение тех же изменений.','Save not confirmed. Retry saving the same changes.'))
+   }
+  }catch(e){if(epoch===g.epoch){
+   if(e.status===401||e.status===403||e.code==='ACCOUNT_CHANGED'||e.message==='ACCOUNT_CHANGED')g.suspended=null
+   setError(e.status===401?L('Войдите в Мой дом.','Sign in to My House.'):L('Не удалось загрузить. Повторите.','Unable to load. Try again.'))
+  }}
   finally{if(epoch===g.epoch)setBusy(false)}
  }
  useEffect(()=>{
-  const visibility=()=>document.visibilityState==='hidden'?clear():void refresh()
+  const visibility=()=>document.visibilityState==='hidden'?suspend():void refresh()
+  const hide=e=>{if(e.persisted)suspend();else clear()}
   const resume=e=>{if(e.persisted)void refresh()}
   void refresh();document.addEventListener('visibilitychange',visibility)
-  window.addEventListener('pagehide',clear);window.addEventListener('pageshow',resume)
-  return ()=>{guard.current.epoch++;guard.current.controller?.abort();guard.current.owner=null;document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',clear);window.removeEventListener('pageshow',resume)}
+  window.addEventListener('pagehide',hide);window.addEventListener('pageshow',resume)
+  return ()=>{const g=guard.current;g.epoch++;g.controller?.abort();g.owner=null;g.suspended=null;g.pendingSave=null;document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',hide);window.removeEventListener('pageshow',resume)}
  },[locale])
  async function action(cmd){
   const g=guard.current;if(!g.owner||g.busy)return
   const epoch=g.epoch,accountId=g.owner,controller=new AbortController()
   g.controller=controller;g.busy=true;setBusy(true);setError('');setNotice('');setPreview(null)
+  if(cmd.action==='save')g.pendingSave=cmd.draft
   try{
    const result=await appFetch(endpoint,cmd,'POST',{accountId,signal:controller.signal})
    if(epoch!==g.epoch)return
    if(result.accountId!==accountId)throw Error('ACCOUNT_CHANGED')
    if(cmd.action==='read'||cmd.action==='save'){
     if(result.coach?.id!==(cmd.id??cmd.draft.id)||result.coach?.kind!=='client_coach_v1'||result.coach?.visibility!=='private'||!Number.isSafeInteger(result.coach?.revision)||(cmd.action==='save'&&result.coach.revision!==cmd.draft.revision+1))throw Error('BAD_RECEIPT')
-    setDraft(editor(result.coach));setDirty(false)
+    setDraft(editor(result.coach));setDirty(false);g.pendingSave=null
     if(cmd.action==='save'){
      setCoaches(old=>[{id:result.coach.id,revision:result.coach.revision,name:result.coach.name,locales:Object.keys(result.coach.voices)},...old.filter(x=>x.id!==result.coach.id)])
      setNotice(L('Сохранено.','Saved.'))
     }
    }else if(cmd.action==='discard'){
     if(result.receipt?.id!==cmd.id||result.receipt?.revision!==cmd.revision+1||!result.receipt.discarded)throw Error('BAD_RECEIPT')
-    setCoaches(old=>old.filter(x=>x.id!==cmd.id));setDraft(null);setDirty(false);setNotice(L('Удалено.','Removed.'))
+    setCoaches(old=>old.filter(x=>x.id!==cmd.id));setDraft(null);setDirty(false);g.pendingSave=null;setNotice(L('Удалено.','Removed.'))
    }else if(cmd.action==='preview'){
     const x=result.preview
     if(x?.coachId!==cmd.id||x.revision!==cmd.revision||x.locale!==cmd.locale||x.admitted!==false)throw Error('BAD_RECEIPT')
@@ -84,6 +119,7 @@ export default function ClientCoachWorkspace({locale='en'}){
   }catch(e){if(epoch===g.epoch){if(e.status===401||e.status===403||e.code==='ACCOUNT_CHANGED'||e.message==='ACCOUNT_CHANGED'){clear();setBusy(false);setError(L('Сессия изменилась. Повторите вход.','Session changed. Sign in again.'))}else setError(L('Операция не подтверждена. Повторите или обновите список.','Operation not confirmed. Retry or refresh the list.'))}}
   finally{if(epoch===g.epoch){g.busy=false;setBusy(false)}}
  }
+ const canReplace=()=>!dirty||window.confirm(L('Отменить несохранённые изменения?','Discard unsaved changes?'))
  const change=(key,value)=>{setDraft(old=>({...old,[key]:value}));setDirty(true);setPreview(null)}
  async function choosePhoto(event){
   const file=event.target.files?.[0];event.target.value=''
@@ -102,8 +138,8 @@ export default function ClientCoachWorkspace({locale='en'}){
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   {!owner?<><button disabled={busy} onClick={refresh}>{L('Обновить','Refresh')}</button><Link href={'/'+locale+'/app'}>{L('Мой дом','My House')}</Link></>:<>
    <section className={styles.panel}><h2>{L('Мои коучи','My coaches')}</h2>
-    {coaches.map(c=><button key={c.id} disabled={busy} onClick={()=>action({action:'read',id:c.id})}>{c.name}</button>)}
-    <button disabled={busy} onClick={()=>{setDraft(blank());setDirty(true);setPreview(null)}}>{L('Создать коуча','Create coach')}</button>
+    {coaches.map(c=><button key={c.id} disabled={busy} onClick={()=>{if(canReplace())action({action:'read',id:c.id})}}>{c.name}</button>)}
+    <button disabled={busy} onClick={()=>{if(canReplace()){guard.current.pendingSave=null;setDraft(blank());setDirty(true);setPreview(null)}}}>{L('Создать коуча','Create coach')}</button>
    </section>
    {draft&&<form className={styles.panel} onSubmit={e=>{e.preventDefault();action({action:'save',draft})}}>
     <label>{L('Имя','Name')}<input required maxLength={80} value={draft.name} disabled={busy} onChange={e=>change('name',e.target.value)}/></label>
