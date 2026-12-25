@@ -10,7 +10,7 @@ function navigation({hasRating=true}={}){
  const calls=[],p={current:11}
  const node=target=>({focus:args=>calls.push([target,args])})
  const wave={current:{querySelector:()=>node('dock')}},ratingReturnRef={current:hasRating?node('rating'):null}
- const fn=new Function('cancelAnimationFrame','setChatOpen','requestAnimationFrame','waveRef','chatFrame','ratingReturnRef',source+'\nreturn returnToPortrait')(id=>calls.push(['cancel',id]),value=>calls.push(['open',value]),callback=>{callback();return 12},wave,p,ratingReturnRef)
+ const fn=new Function('cancelAnimationFrame','setChatOpen','requestAnimationFrame','waveRef','chatFrame','ratingReturnRef','endBusyRef','deferredSessionSwitchRef','cancelSessionTypeSwitch',source+'\nreturn returnToPortrait')(id=>calls.push(['cancel',id]),value=>calls.push(['open',value]),callback=>{callback();return 12},wave,p,ratingReturnRef,{current:false},{current:null},()=>assert.fail('no deferred switch'))
  return {fn,calls,p}
 }
 test('only an active rating offers a transcript action, and the form itself stays on the portrait',()=>{
