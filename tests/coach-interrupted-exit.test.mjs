@@ -12,7 +12,7 @@ function fixture({phase='error',activeWindow=null,reviewBlocked=false,saveOK=tru
  const scope={phase,active,viewRef,endBusyRef:{current:busy},pendingCoachSwitchRef:{current:false},nativeWindow:activeWindow,
  locale:'ru',mini:false,spec:{courseSessionId:'module_tarot_session_v1'},personaId:'dion',accountId:'synthetic-account',sampleProtocol:{id:'synthetic-protocol'},nextLessonCoachId:null,
  setReviewPrompt:()=>{},setEndActionsOpen:()=>{},setProtocolOpen:()=>{},showNativeChat:()=>{},setSessionSwitchRetry:()=>{},
- reviewBeforeLeave:()=>{calls.push('review');return reviewBlocked},
+ reviewBeforeLeave:()=>{calls.push('review');return reviewBlocked},cancelSessionTypeSwitch:()=>{},deferredSessionSwitchRef:{current:null},
  setEndSaving:value=>calls.push(['saving',value]),setEndError:value=>calls.push(['error',value]),
  flushNativeReviewedScope:async()=>{calls.push('reviewed-save');return saveOK},
  pendingDraftWriters:new Set(),flushPendingDraftWriter:()=>{throw Error('unexpected writer')},
