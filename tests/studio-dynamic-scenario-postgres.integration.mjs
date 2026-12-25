@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {compileStandardScenario} from '../lib/coaching/standard-scenario-contract.mjs'
 import {standardScenarioCandidateTemplate} from '../lib/coaching/protocol-template-seed.mjs'
-import {reviewStudioScenarioInTransaction,publishStudioScenarioInTransaction,readActiveStudioScenarioInTransaction,changeStudioScenarioPointerInTransaction,readStudioScenarioAdminHistoryInTransaction,listActiveStudioScenarioCatalogInTransaction} from '../lib/app/studio-dynamic-scenario-release-core.mjs'
+import {reviewStudioScenarioInTransaction,publishStudioScenarioInTransaction,readActiveStudioScenarioInTransaction,changeStudioScenarioPointerInTransaction,readStudioScenarioAdminHistoryInTransaction,listActiveStudioScenarioCatalogInTransaction,readRegisteredStudioScenarioRuntimeInTransaction} from '../lib/app/studio-dynamic-scenario-release-core.mjs'
 const connectionString=process.env.HH_STUDIO_SCENARIO_TEST_URL
 test('isolated dynamic studio scenario registry and versioned rollback',{skip:!connectionString},async()=>{
  const url=new URL(connectionString)
@@ -57,6 +57,14 @@ try{
  assert.equal(catalog1.length,1);assert.equal(catalog1[0].sessionId,saved.sessionId);assert.equal(catalog1[0].title.ru,source.title.ru);assert.equal(catalog1[0].admitted,false)
  assert.deepEqual(Object.keys(catalog1[0]).sort(),['slug','releaseId','revision','activeRevision','sessionId','templateVersion','title','description','admitted'].sort())
  assert.deepEqual(await run(other,t=>listActiveStudioScenarioCatalogInTransaction(t,other),false),[])
+ const previewScope={slug:source.slug,releaseId,activeRevision:1,sessionId:saved.sessionId,templateVersion:saved.templateVersion,locale:'ru'}
+ const preview=await run(actor,t=>readRegisteredStudioScenarioRuntimeInTransaction(t,actor,previewScope),false)
+ assert.equal(preview.admitted,false);assert.equal(preview.durationSeconds,1200)
+ assert.equal(preview.stages.flatMap(stage=>stage.questions)[0].question,source.stages[0].fields[0].question.ru)
+ assert.equal((await run(actor,t=>readRegisteredStudioScenarioRuntimeInTransaction(t,actor,{...previewScope,locale:'en'}),false)).stages.flatMap(stage=>stage.questions)[0].question,source.stages[0].fields[0].question.en)
+ await assert.rejects(run(other,t=>readRegisteredStudioScenarioRuntimeInTransaction(t,other,previewScope),false))
+ for(const patch of [{releaseId:randomUUID()},{activeRevision:2},{sessionId:'module_wrong_v1'},{templateVersion:'stale'},{locale:'de'}])
+  await assert.rejects(run(actor,t=>readRegisteredStudioScenarioRuntimeInTransaction(t,actor,{...previewScope,...patch}),false))
  assert.deepEqual(await run(actor,t=>publishStudioScenarioInTransaction(t,actor,publish)),saved)
  assert.equal((await db.query('select count(*)::int n from app_private.protocol_template_heads')).rows[0].n,0)
  assert.equal((await db.query('select count(*)::int n from app_private.studio_scenario_releases')).rows[0].n,1)
@@ -85,6 +93,7 @@ try{
  await assert.rejects(run(actor,t=>publishStudioScenarioInTransaction(t,actor,version2Scope)))
  const next=await run(actor,t=>publishStudioScenarioInTransaction(t,actor,{...version2Scope,expectedActiveReleaseId:releaseId,expectedActiveRevision:1}))
  assert.equal(next.activeRevision,2)
+ await assert.rejects(run(actor,t=>readRegisteredStudioScenarioRuntimeInTransaction(t,actor,previewScope),false))
  assert.equal(next.sessionId,'module_synthetic_studio_fresh_v2')
  assert.equal((await db.query('select active_release_id from app_private.studio_scenario_heads where slug=$1',[source.slug])).rows[0].active_release_id,version2Release)
  assert.equal((await db.query('select count(*)::int n from app_private.studio_scenario_releases where slug=$1',[source.slug])).rows[0].n,2)

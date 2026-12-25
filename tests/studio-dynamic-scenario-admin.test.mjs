@@ -49,3 +49,28 @@ test('actual admin panel review and register preserve scope, retry exact intent,
  assert.equal(button('Опубликовать для посетителей').props.disabled,true)
  assert.equal(button('Зарегистрировать версию').props.disabled,true)
 })
+test('registered runtime preview sends only exact active selection and discards stale language responses',async()=>{
+ const entry={slug:'fresh_fixture',releaseId:randomUUID(),activeRevision:2,sessionId:'module_fresh_fixture_v1',templateVersion:'fixture-v1'}
+ let slots=[],index=0,tree,calls=[],resolvers=[]
+ const useState=initial=>{const i=index++;if(!(i in slots))slots[i]=initial;return [slots[i],v=>slots[i]=typeof v==='function'?v(slots[i]):v]}
+ const useRef=initial=>{const i=index++;if(!(i in slots))slots[i]={current:initial};return slots[i]}
+ const jsx=(type,props)=>({type,props:props||{}})
+ const modules={react:{useRef,useState},'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},'./release-actions':{previewRegisteredStudioScenario:q=>{calls.push(q);return new Promise(resolve=>resolvers.push(resolve))}}}
+ const compiled=ts.transpileModule(read('app/admin/my-coach/scenarios/dynamic-runtime-preview.jsx'),{fileName:'preview.jsx',compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS}}).outputText
+ const exports={},mod={exports};new Function('require','module','exports',compiled)(id=>modules[id],mod,exports)
+ const render=()=>{index=0;tree=mod.exports.default({entry})}
+ const walk=(node,out=[])=>{if(Array.isArray(node)){for(const x of node)walk(x,out)}else if(node&&typeof node==='object'){out.push(node);walk(node.props?.children,out)}return out}
+ const find=type=>walk(tree).find(x=>x.type===type)
+ const result=(input,question)=>({...input,admitted:false,durationSeconds:1200,stages:[{id:'situation',label:'S',questions:[{id:'q',question}]}]})
+ render();const russian=find('button').props.onClick();render()
+ find('select').props.onChange({target:{value:'en'}});render()
+ const english=find('button').props.onClick();render()
+ assert.deepEqual(calls,[{...entry,locale:'ru'},{...entry,locale:'en'}])
+ resolvers[0](result(calls[0],'Old Russian'));await russian;render()
+ assert.equal(find('li'),undefined)
+ resolvers[1](result(calls[1],'English question'));await english;render()
+ assert.equal(find('li').props.children,'English question')
+ const stale=find('button').props.onClick();render()
+ resolvers[2](result({...calls[2],activeRevision:1},'Stale question'));await stale;render()
+ assert.equal(find('li'),undefined)
+})

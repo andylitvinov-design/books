@@ -2,7 +2,7 @@
 import {requireAdminActor} from '@/lib/prescriptions/admin'
 import {getAppConfig} from '@/lib/app/config'
 import {transaction} from '@/lib/app/database'
-import {reviewStudioScenarioInTransaction,publishStudioScenarioInTransaction,changeStudioScenarioPointerInTransaction,readStudioScenarioAdminHistoryInTransaction,listActiveStudioScenarioCatalogInTransaction} from '@/lib/app/studio-dynamic-scenario-release-core.mjs'
+import {reviewStudioScenarioInTransaction,publishStudioScenarioInTransaction,changeStudioScenarioPointerInTransaction,readStudioScenarioAdminHistoryInTransaction,listActiveStudioScenarioCatalogInTransaction,readRegisteredStudioScenarioRuntimeInTransaction} from '@/lib/app/studio-dynamic-scenario-release-core.mjs'
 
 const keys=(x,want)=>x&&Object.getPrototypeOf(x)===Object.prototype&&Object.keys(x).length===want.length&&want.every(k=>Object.hasOwn(x,k))
 async function access(operation,fn){
@@ -36,4 +36,8 @@ export async function changeStudioDynamicScenario(input){
 
 export async function listRegisteredStudioScenarios(){
  return access('read',async(db,actor)=>({entries:await listActiveStudioScenarioCatalogInTransaction(db,actor)}))
+}
+
+export async function previewRegisteredStudioScenario(input){
+ return access('read',(db,actor)=>keys(input,['slug','releaseId','activeRevision','sessionId','templateVersion','locale'])?readRegisteredStudioScenarioRuntimeInTransaction(db,actor,input):{error:'Неверный запрос.'})
 }

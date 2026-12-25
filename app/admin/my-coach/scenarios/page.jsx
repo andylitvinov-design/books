@@ -11,6 +11,7 @@ import {openCoachStudio} from '@/lib/app/my-coach-studio-drafts'
 import {listSources} from './actions'
 import {listRegisteredStudioScenarios} from './release-actions'
 import Editor from './editor'
+import DynamicRuntimePreview from './dynamic-runtime-preview'
 import styles from '../coaches/studio.module.css'
 
 export const dynamic='force-dynamic'
@@ -67,6 +68,7 @@ export default async function Page() {
         {(dynamicCatalog?.entries??[]).map(entry=><details key={entry.releaseId}><summary>{entry.title.ru} · {entry.sessionId}</summary>
           <p>{entry.description.ru}</p><p>EN: {entry.title.en}</p><p>ES: {entry.title.es}</p>
           <p>Ревизия {entry.revision} · версия {entry.templateVersion}</p>
+          <DynamicRuntimePreview key={entry.activeRevision} entry={entry}/>
         </details>)}
       </>}
     </section>}
