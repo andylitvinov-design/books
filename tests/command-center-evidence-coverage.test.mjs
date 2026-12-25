@@ -18,7 +18,11 @@ test('progress counts verified receipts, never an unsupported completed state',(
 test('Command Center snapshot proves receipts rather than taking raw user-edited status as proof',()=>{
  const store=read('lib/command-center/store.mjs');
  assert.match(store,/readCommandSnapshot\(db,\{limit=100\}/);
- assert.match(store,/FROM \$\{EVIDENCE\} e WHERE e\.task_id=t\.id AND e\.verifier='github_api'/);
+ assert.match(store,/function currentAuditReceipt\(alias\)/);
+ assert.match(store,/e\.run_id=\$\{alias\}\.current_run_id/);
+ assert.match(store,/r\.generation=\$\{alias\}\.generation/);
+ assert.match(store,/e\.verifier='github_api'/);
+ assert.match(store,/\$\{currentAuditReceipt\('t'\)\} AS has_evidence/);
  assert.match(store,/AS has_evidence/);
  assert.match(store,/AS missing_proof/);
  assert.match(store,/missingProof:counts\.rows\[0\]\.missing_proof/);
