@@ -40,3 +40,17 @@ test('confirmed release with one stale busy read rechecks rather than presenting
  assert.equal(result,free);assert.equal(reads,2)
  reads=0;assert.equal(await readNativeVoiceAfterRelayClose(async()=>{reads++;return free},Promise.resolve(true),new AbortController().signal,1),free);assert.equal(reads,1)
 })
+
+test('completed call actions and explicit review take precedence over next-window availability',()=>{
+ const src=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const a=src.indexOf(' const firstScreenHint='),b=src.indexOf(' const recoveryPresentation=',a)
+ assert.ok(a>=0&&b>a)
+ function hint(overrides={}){
+  const scope={deferredSessionSwitchRef:{current:null},reviewPrompt:'',switchOpen:false,ongoing:false,unavailable:false,checkingWindow:false,waitSeconds:420,notice:'',safeError:()=> 'busy',t:{},sessionSwitchRetry:null,choice:null,phase:'ended',endActionsOpen:true,...overrides}
+  return new Function(...Object.keys(scope),src.slice(a,b)+';return firstScreenHint')(...Object.values(scope))
+ }
+ assert.equal(hint(),null);assert.equal(hint({checkingWindow:true}),null)
+ assert.equal(hint({endActionsOpen:false}),'window');assert.equal(hint({phase:'idle',endActionsOpen:false}),'window')
+ assert.equal(hint({reviewPrompt:'Review'}),'review');assert.equal(hint({sessionSwitchRetry:{href:'/next'},endActionsOpen:false}),'retry')
+ assert.equal(hint({switchOpen:true}),'switch');assert.equal(hint({ongoing:true,phase:'listening',choice:{id:'choice'}}),'choice')
+})
