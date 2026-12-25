@@ -2121,7 +2121,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    stop(r,'ended',null,null,false,true)
    return
   }
-  if(phase!=='ended'&&action!=='session-type')return
+  // An interrupted connection already stopped locally. Leaving this view is
+  // not completion consent and cannot release an uncertain provider reserve.
+  const leavingInterrupted=phase==='error'&&!active.current&&(action==='switch'||action==='exit')
+  if(phase!=='ended'&&action!=='session-type'&&!leavingInterrupted)return
   if(action==='session-type'&&active.current)return
   if(action==='results'){
    setEndActionsOpen(false);setProtocolOpen(true)
