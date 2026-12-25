@@ -750,6 +750,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    r.stream=stream;r.source=r.context.createMediaStreamSource(stream);r.source.connect(r.node)
    stream.getAudioTracks().forEach(track=>{track.enabled=!r.micMuted})
    activateCoachIos27LiveDuplex(navigator)
+   // Permission can be lost while journal verification or the previous turn settles.
+   // Keep an intentional in-app mute, but never continue with a dead capture graph.
+   if(r.context.state!=='running'||!stream.getAudioTracks().some(track=>
+    track.readyState==='live'&&(r.micMuted||(track.enabled&&!track.muted))))throw Error('NATIVE_PARKED_MIC_UNAVAILABLE')
    const restoredPractice=!explicitEntry&&r.practiceHoldSocket===r.socket&&r.ready&&r.socket?.readyState===1&&!r.goAwayPending&&!r.micMuted&&!r.outputMuted&&r.practicePacer?.resumeAfterPause(Date.now())===true
    if(!restoredPractice){clearPracticeHold(r);r.practicePacer?.reset()}
    r.practiceHoldSocket=null
