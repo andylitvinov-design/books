@@ -60,7 +60,7 @@ test('parking opens a distinct pause dialog and a new attempt clears it',()=>{
  assert.match(park,/phase:'paused'/)
  assert.match(park,/phase:'paused',endActionsOpen:true/)
  assert.match(park,/r\.pauseTimer=setTimeout\(/)
- assert.match(native,/r\.parked=false;clearTimeout\(r\.pauseTimer\)/)
+ assert.match(native,/r\.parked=false;r\.parkedProviderTurn=null;clearTimeout\(r\.pauseTimer\)/)
  const resume=native.match(/onResume=\{(e=>void start\(e\.nativeEvent\.isTrusted,topic,null,false,true\))\}/)
  assert.ok(resume,'resume must explicitly continue the interrupted topic')
  for(const trusted of [true,false]){
