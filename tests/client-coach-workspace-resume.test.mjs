@@ -11,7 +11,8 @@ const source=readFileSync(new URL('../components/app/client-coach-workspace.jsx'
 const tick=()=>new Promise(resolve=>setImmediate(resolve))
 function harness(previewPatch={}){
  const slots=[],events={},windowEvents={},effects=[]
- let n=0,tree,started=false,owner='owner-a',saveCount=0,saved=null,pending=null,pendingPayload=null
+ let n=0,tree,started=false,owner='owner-a',saveCount=0,saved=null,pending=null,pendingReject=null,pendingPayload=null
+ const payloads=[]
  const doc={visibilityState:'visible',addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]}
  const win={confirm:()=>false,addEventListener:(k,f)=>windowEvents[k]=f,removeEventListener:k=>delete windowEvents[k]}
  const useState=initial=>{const i=n++;if(!(i in slots))slots[i]=initial;return [slots[i],v=>{slots[i]=typeof v==='function'?v(slots[i]):v}]}
@@ -24,8 +25,8 @@ function harness(previewPatch={}){
   if(opts?.accountId!==owner){const e=Error('ACCOUNT_CHANGED');e.code='ACCOUNT_CHANGED';throw e}
   if(!body)return {accountId:owner,coaches:saved?[{id:saved.id,revision:saved.revision,name:saved.name,locales:[]}]:[]}
   if(body.action==='save'){
-   saveCount++;pendingPayload=body.draft
-   return new Promise(resolve=>pending=resolve)
+   saveCount++;pendingPayload=body.draft;payloads.push(body.draft)
+   return new Promise((resolve,reject)=>{pending=resolve;pendingReject=reject})
   }
   if(body.action==='read')return {accountId:owner,coach:saved}
   if(body.action==='preview')return {accountId:owner,preview:{...draftModule.clientCoachPreviewCandidate({ownerId:owner,id:saved.id,revision:saved.revision,content:saved},{owner,revision:body.revision,locale:body.locale}),...previewPatch}}
@@ -42,10 +43,11 @@ function harness(previewPatch={}){
  const walk=(node,out=[])=>{if(Array.isArray(node)){for(const x of node)walk(x,out)}else if(node&&typeof node==='object'){out.push(node);walk(node.props?.children,out)}return out}
  const find=(type,pred=()=>true)=>walk(tree).find(x=>x.type===type&&pred(x.props))
  const button=text=>find('button',p=>p.children===text)
- return {render,find,button,setOwner:x=>owner=x,saveCount:()=>saveCount,settle:async()=>{await tick();await tick();render()},
+ return {render,find,button,payloads,setOwner:x=>owner=x,saveCount:()=>saveCount,settle:async()=>{await tick();await tick();render()},
   hide:()=>{doc.visibilityState='hidden';events.visibilitychange();render()},
   show:async()=>{doc.visibilityState='visible';events.visibilitychange();await tick();await tick();render()},
   showCached:async()=>{windowEvents.pageshow({persisted:true});await tick();await tick();render()},
+  loseSave:(committed=false)=>{if(committed)saved={...draftModule.normalizeClientCoachDraft(pendingPayload),revision:pendingPayload.revision+1};pendingReject(Error('lost response'))},
   finishSave:(patch={})=>{saved={...draftModule.normalizeClientCoachDraft(pendingPayload),revision:pendingPayload.revision+1,...patch};pending({accountId:owner,coach:saved})}}
 }
 test('actual editor masks on hide and restores only same verified owner; unsaved switch is guarded',async()=>{
@@ -109,4 +111,34 @@ test('direct save receipt cannot overwrite the draft with different name, voice,
   assert.equal(h.find('p',p=>p.role==='status'),undefined)
   assert.equal(h.saveCount(),1)
  }
+})
+
+test('after uncertain save, new edits cannot overwrite the retry snapshot and remain after confirmation',async()=>{
+ const h=harness();h.render();await h.settle()
+ h.button('Create coach').props.onClick();h.render()
+ h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Original private draft'}});h.render()
+ h.find('form').props.onSubmit({preventDefault(){}});h.render();h.loseSave();await h.settle()
+ h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Later private edit'}});h.render()
+ assert.equal(h.button('Save').props.disabled,true)
+ h.find('form').props.onSubmit({preventDefault(){}});h.render();assert.equal(h.saveCount(),1)
+ h.button('Retry previous save').props.onClick();h.render()
+ assert.equal(h.saveCount(),2);assert.deepEqual(h.payloads[0],h.payloads[1])
+ h.finishSave();await h.settle()
+ assert.equal(h.find('input',p=>p.maxLength===80)?.props.value,'Later private edit')
+ assert.equal(h.button('Save').props.disabled,false)
+ assert.ok(h.find('p',p=>p.role==='status'&&p.children==='Previous save confirmed. New edits remain unsaved.'))
+ h.find('form').props.onSubmit({preventDefault(){}});h.render()
+ assert.equal(h.saveCount(),3);assert.equal(h.payloads[2].revision,1);assert.equal(h.payloads[2].name,'Later private edit')
+ h.finishSave();await h.settle();assert.ok(h.find('p',p=>p.role==='status'&&p.children==='Saved.'))
+})
+test('check saved version resolves the original receipt without submitting later edits',async()=>{
+ const h=harness();h.render();await h.settle()
+ h.button('Create coach').props.onClick();h.render()
+ h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Original saved draft'}});h.render()
+ h.find('form').props.onSubmit({preventDefault(){}});h.render();h.loseSave(true);await h.settle()
+ h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Later unsaved draft'}});h.render()
+ h.button('Check saved version').props.onClick();await h.settle()
+ assert.equal(h.saveCount(),1);assert.equal(h.find('input',p=>p.maxLength===80)?.props.value,'Later unsaved draft')
+ assert.ok(h.find('p',p=>p.role==='status'&&p.children==='Previous save confirmed. New edits remain unsaved.'))
+ assert.equal(h.button('Retry previous save'),undefined)
 })

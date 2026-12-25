@@ -94,6 +94,9 @@ export default function ClientCoachWorkspace({locale='en'}){
  },[locale])
  async function action(cmd){
   const g=guard.current;if(!g.owner||g.busy)return
+  // Do not replace an unconfirmed save with a later edit. Only an explicit
+  // retry may send the original in-memory snapshot until readback resolves it.
+  if(g.pendingSave&&(cmd.action!=='save'||cmd.draft!==g.pendingSave))return
   const epoch=g.epoch,accountId=g.owner,controller=new AbortController()
   g.controller=controller;g.busy=true;setBusy(true);setError('');setNotice('');setPreview(null)
   if(cmd.action==='save')g.pendingSave=cmd.draft
@@ -103,11 +106,14 @@ export default function ClientCoachWorkspace({locale='en'}){
    if(result.accountId!==accountId)throw Error('ACCOUNT_CHANGED')
    if(cmd.action==='read'||cmd.action==='save'){
     if(result.coach?.id!==(cmd.id??cmd.draft.id)||result.coach?.kind!=='client_coach_v1'||result.coach?.visibility!=='private'||!Number.isSafeInteger(result.coach?.revision)||(cmd.action==='save'&&!confirmedClientCoachDirectSave(cmd.draft,result.coach)))throw Error('BAD_RECEIPT')
-    setDraft(editor(result.coach));setDirty(false);g.pendingSave=null
     if(cmd.action==='save'){
+     const held=captureClientCoachEdit(null,accountId,editorState.current,cmd.draft)
+     const restored=reconcileClientCoachSave(held,result.coach,{direct:true})
+     if(!restored)throw Error('BAD_RECEIPT')
+     setDraft(restored.draft);setDirty(restored.dirty);g.pendingSave=null
      setCoaches(old=>[{id:result.coach.id,revision:result.coach.revision,name:result.coach.name,locales:Object.keys(result.coach.voices)},...old.filter(x=>x.id!==result.coach.id)])
-     setNotice(L('Сохранено.','Saved.'))
-    }
+     setNotice(restored.dirty?L('Предыдущее сохранение подтверждено. Новые изменения остались несохранёнными.','Previous save confirmed. New edits remain unsaved.'):L('Сохранено.','Saved.'))
+    }else{setDraft(editor(result.coach));setDirty(false);g.pendingSave=null}
    }else if(cmd.action==='discard'){
     if(result.receipt?.id!==cmd.id||result.receipt?.revision!==cmd.revision+1||!result.receipt.discarded)throw Error('BAD_RECEIPT')
     setCoaches(old=>old.filter(x=>x.id!==cmd.id));setDraft(null);setDirty(false);g.pendingSave=null;setNotice(L('Удалено.','Removed.'))
@@ -119,6 +125,12 @@ export default function ClientCoachWorkspace({locale='en'}){
   }catch(e){if(epoch===g.epoch){if(e.status===401||e.status===403||e.code==='ACCOUNT_CHANGED'||e.message==='ACCOUNT_CHANGED'){clear();setBusy(false);setError(L('Сессия изменилась. Повторите вход.','Session changed. Sign in again.'))}else setError(L('Операция не подтверждена. Повторите или обновите список.','Operation not confirmed. Retry or refresh the list.'))}}
   finally{if(epoch===g.epoch){g.busy=false;setBusy(false)}}
  }
+ function closePendingSave(){
+  const g=guard.current;if(g.busy||!g.pendingSave)return
+  if(!window.confirm(L('Закрыть ожидание? Это не отменяет уже выполненное сохранение.','Close pending confirmation? This does not undo a completed save.')))return
+  g.pendingSave=null;setNotice(L('Ожидание подтверждения закрыто.','Pending confirmation closed.'));setError('')
+ }
+ const pendingSave=guard.current.pendingSave
  const canReplace=()=>!dirty||window.confirm(L('Отменить несохранённые изменения?','Discard unsaved changes?'))
  const change=(key,value)=>{setDraft(old=>({...old,[key]:value}));setDirty(true);setPreview(null)}
  async function choosePhoto(event){
@@ -138,8 +150,8 @@ export default function ClientCoachWorkspace({locale='en'}){
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   {!owner?<><button disabled={busy} onClick={refresh}>{L('Обновить','Refresh')}</button><Link href={'/'+locale+'/app'}>{L('Мой дом','My House')}</Link></>:<>
    <section className={styles.panel}><h2>{L('Мои коучи','My coaches')}</h2>
-    {coaches.map(c=><button key={c.id} disabled={busy} onClick={()=>{if(canReplace())action({action:'read',id:c.id})}}>{c.name}</button>)}
-    <button disabled={busy} onClick={()=>{if(canReplace()){guard.current.pendingSave=null;setDraft(blank());setDirty(true);setPreview(null)}}}>{L('Создать коуча','Create coach')}</button>
+    {coaches.map(c=><button key={c.id} disabled={busy||Boolean(pendingSave)} onClick={()=>{if(canReplace())action({action:'read',id:c.id})}}>{c.name}</button>)}
+    <button disabled={busy||Boolean(pendingSave)} onClick={()=>{if(canReplace()){guard.current.pendingSave=null;setDraft(blank());setDirty(true);setPreview(null)}}}>{L('Создать коуча','Create coach')}</button>
    </section>
    {draft&&<form className={styles.panel} onSubmit={e=>{e.preventDefault();action({action:'save',draft})}}>
     <label>{L('Имя','Name')}<input required maxLength={80} value={draft.name} disabled={busy} onChange={e=>change('name',e.target.value)}/></label>
@@ -157,9 +169,14 @@ export default function ClientCoachWorkspace({locale='en'}){
       <option value="">{L('По умолчанию','Default')}</option>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}
      </select></label>)}
     </details>
-    <button className={styles.primary} type="submit" disabled={busy||!draft.name.trim()}>{L('Сохранить','Save')}</button>
-    {draft.revision>0&&<><button type="button" disabled={busy||dirty||!selectedVoice} onClick={()=>action({action:'preview',id:draft.id,revision:draft.revision,locale:voiceLocale})}>{L('Проверить пробную фразу','Check sample phrase')}</button>
-     <button type="button" disabled={busy} onClick={()=>{if(window.confirm(L('Удалить этого личного коуча?','Remove this personal coach?')))action({action:'discard',id:draft.id,revision:draft.revision,confirmed:true})}}>{L('Удалить','Remove')}</button></>}
+    <button className={styles.primary} type="submit" disabled={busy||Boolean(pendingSave)||!draft.name.trim()}>{L('Сохранить','Save')}</button>
+    {pendingSave&&<div role="group" aria-label={L('Подтверждение сохранения','Pending save confirmation')}>
+     <button type="button" disabled={busy} onClick={()=>action({action:'save',draft:pendingSave})}>{L('Повторить предыдущее сохранение','Retry previous save')}</button>
+     <button type="button" disabled={busy} onClick={refresh}>{L('Проверить сохранение','Check saved version')}</button>
+     <button type="button" disabled={busy} onClick={closePendingSave}>{L('Закрыть ожидание подтверждения','Close pending confirmation')}</button>
+    </div>}
+    {draft.revision>0&&<><button type="button" disabled={busy||Boolean(pendingSave)||dirty||!selectedVoice} onClick={()=>action({action:'preview',id:draft.id,revision:draft.revision,locale:voiceLocale})}>{L('Проверить пробную фразу','Check sample phrase')}</button>
+     <button type="button" disabled={busy||Boolean(pendingSave)} onClick={()=>{if(window.confirm(L('Удалить этого личного коуча?','Remove this personal coach?')))action({action:'discard',id:draft.id,revision:draft.revision,confirmed:true})}}>{L('Удалить','Remove')}</button></>}
     {dirty&&draft.revision>0&&<p>{L('Сохраните изменения перед голосовой пробой.','Save changes before testing the voice.')}</p>}
     {preview&&<p role="status">{preview.voiceName}: {preview.phrase}<br/>{L('Звуковая проба ещё не подключена.','Audio preview is not connected yet.')}</p>}
    </form>}
