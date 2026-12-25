@@ -767,7 +767,8 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     r.hadAudio=false
     r.outputWithoutAudio=false
     r.lastAssistantTurnFinished=true
-    r.player?.setVolume?.(1)
+    // A late terminal boundary cannot reopen the output during a parked turn.
+    r.player?.setVolume?.(r.paused?0:1)
     if(r.resumeAfterDrain){r.resumeAfterDrain=false;scheduleReconnect(r)}
     else if(missingAudio&&!r.paused)recoverStalledReply(r,t.noReplyAudio)
     else if(r.reconnectSoon)maybeReconnectOnGoAway(r)
@@ -958,6 +959,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   }
   function queueLivePart(r,part){
     if(r.outputWithoutAudio)return 'dropped'
+    // A provider packet can arrive after backgrounding. Keep the bounded tail
+    // but leave the gain and local audio route untouched until verified Play.
+    if(r.paused)return holdAudioPart(r,part)
     if(!r.hadAudio&&!r.pendingAudio.length){
       // A new reply needs its own overlap admission. Streaming chunks of the
       // same reply must not reset a microphone probe already in progress.
@@ -965,7 +969,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       r.player?.setVolume?.(1)
       refreshLiveAudioRoute(r,!r.routePrimed)
     }
-    if(r.paused||r.context.state!=='running')return holdAudioPart(r,part)
+    if(r.context.state!=='running')return holdAudioPart(r,part)
     if(r.pendingAudio.length&&!flushPendingAudio(r)){
       if(!r.outputWithoutAudio&&r.context.state!=='running')return holdAudioPart(r,part)
       return 'dropped'
@@ -1164,6 +1168,13 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   }
   function capture(r,chunk){
     if(r.ended||r.paused||!r.ready||!r.introSent||((r.claritySelection||r.nativeAcquaintance||r.expressIntro)?!r.clarityRelay?.snapshot().canSendAudio:r.socket?.readyState!==1))return
+    // An interrupted or revoked hardware source can keep delivering zero
+    // frames. Never forward those frames as fresh microphone input.
+    const tracks=r.stream?.getAudioTracks?.()
+    if(tracks&&!tracks.some(track=>track.readyState==='live'&&track.enabled&&track.muted!==true)){
+      propsRef.current.onMicLevel?.(0)
+      return
+    }
     const audio=chunk instanceof Float32Array?chunk:new Float32Array(chunk)
     if(!audio.length)return
     if(r.nativeAcquaintance?.mode!=='smart-start'&&r.inputEvidence&&
@@ -1490,15 +1501,30 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     return data
   }
   function watchMicrophone(r){
+    const current=()=>!r.ended&&!r.paused&&!r.relayDraining&&r.stream===stream&&runtime.current===r
+    let mutedTimer=null
+    const clearMuted=()=>{if(mutedTimer!==null){clearTimeout(mutedTimer);mutedTimer=null}}
+    const usable=()=>stream.getAudioTracks().some(track=>track.readyState==='live'&&track.enabled&&track.muted!==true)
+    const interrupted=()=>{if(current()){pauseSession();notify(t.micResumeFailed)}}
+    function checkMuted(){
+      if(!current()||usable()){clearMuted();return}
+      // Ignore a brief OS routing mute. A sustained mute is not Listening:
+      // pause the original session and let Play acquire fresh capture.
+      propsRef.current.onMicLevel?.(0)
+      if(mutedTimer===null)mutedTimer=setTimeout(()=>{
+        mutedTimer=null
+        if(current()&&!usable())interrupted()
+      },750)
+    }
     const stream=r.stream
     for(const track of stream.getAudioTracks()){
-      track.addEventListener('ended',()=>{
-        if(!r.ended&&!r.paused&&!r.relayDraining&&r.stream===stream&&runtime.current===r){
-          // Device revocation/interruption is recoverable by Play; not End.
-          pauseSession();notify(t.micResumeFailed)
-        }
-      },{once:true})
+      track.addEventListener('ended',()=>{clearMuted();interrupted()},{once:true})
+      track.addEventListener('mute',checkMuted)
+      track.addEventListener('unmute',checkMuted)
     }
+    r.abort.signal.addEventListener('abort',clearMuted,{once:true})
+    // Do not equate an already-muted browser grant with a working microphone.
+    if(stream.getAudioTracks().some(track=>track.muted===true))checkMuted()
   }
 
   // Retire local media immediately; retain the server stop ACK separately.
@@ -1959,7 +1985,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   useEffect(()=>{
     const r=runtime.current
     r?.duplexCapture?.reset()
-    r?.player?.setVolume?.(1)
+    // User mute changes must not reopen the parked output. The verified
+    // resume path restores it only after fresh capture is confirmed.
+    r?.player?.setVolume?.(r.paused?0:1)
     r?.player?.setMuted(outputMuted)
     if(outputMuted)r?.privateGreeting?.cancel()
   },[outputMuted])

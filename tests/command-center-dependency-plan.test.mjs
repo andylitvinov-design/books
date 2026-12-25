@@ -70,3 +70,13 @@ test('verified intermediate task breaks the dependency impact path, but an alter
  const alternate=plan(snapshot(tasks,[...edges,edge(4,1)]));
  assert.deepEqual(alternate.ready,[{id:id(1),impact:1},{id:id(2),impact:1}]);
 });
+
+test('verified audit with impossible LIVE edge blocks descendants, but preserves unrelated verified edges and incomplete evidence',()=>{
+ const tasks=[row(1,{state:'completed_verified',verifiedEvidence:true}),row(2),row(3),row(4),
+  row(5,{state:'completed_verified',verifiedEvidence:false}),row(6),row(7)];
+ const r=plan(snapshot(tasks,[edge(2,1,'live'),edge(3,2),edge(4,1,'verified'),edge(6,5,'live')]));
+ assert.deepEqual(ids(r),[id(4),id(7)]);
+ assert.deepEqual(r.blocked.map(x=>[x.id,x.reason,x.dependencies]),[
+   [id(2),'FAILED_DEPENDENCY',[id(1)]],[id(3),'FAILED_DEPENDENCY',[id(2)]],
+   [id(6),'WAITING_DEPENDENCY_EVIDENCE',[id(5)]]]);
+});

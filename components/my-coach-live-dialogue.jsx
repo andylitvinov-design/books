@@ -4621,10 +4621,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           onHangup={preparingModule?closeFreshRecovery:openHangupMenu} hangupLabel={hangupLabel}
           media={modulePortrait?<MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={emotionRelease}/>:
             <div className={nativeStyles.nativePortraitOff}><UserRound size={36}/></div>}
-          picker={<NativeSessionTypePicker locale={conversationLang} personaId={personaId} currentName={moduleTitle}
+          picker={<NativeSessionTypePicker key={personaId+'|'+conversationLang+'|'+callModule.id} locale={conversationLang} personaId={personaId} currentName={moduleTitle}
             currentId={callModule.id} live={['listening','speaking'].includes(voiceState.phase)}
             badgeClass={nativeStyles.nativeHeroBadge} disabled={Boolean(preparingModule)||moduleBusy}
-            onConfirm={row=>{if(row.href?.startsWith('/'+lang+'/'))void leaveCoachSession(row.href)}}/>}
+            onConfirm={row=>{if(row.href?.startsWith('/'+conversationLang+'/'))void leaveCoachSession(row.href)}}/>}
           timer={<time className={nativeStyles.nativePortraitStatus} role="timer">{restoredDraft&&sessionTimeUnknown?'—':Math.floor(moduleRemaining/60)+':'+String(moduleRemaining%60).padStart(2,'0')}</time>}
           microphone={preparingModule?<button type="button" disabled className={nativeStyles.nativeCallMic} aria-label={moduleWait}><LoaderCircle size={27}/></button>:voiceControl}
           status={(preparingModule||!liveVoiceReady||voiceState.phase==='idle')&&<p className={nativeStyles.nativeCallStatus} data-module-status role="status">{preparingModule?moduleWait:liveVoiceReady?moduleIdle:liveVoiceSelected?standardEntryVoiceUnavailable:moduleText}</p>}>

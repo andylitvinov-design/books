@@ -750,6 +750,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    r.stream=stream;r.source=r.context.createMediaStreamSource(stream);r.source.connect(r.node)
    stream.getAudioTracks().forEach(track=>{track.enabled=!r.micMuted})
    activateCoachIos27LiveDuplex(navigator)
+   // Permission can be lost while journal verification or the previous turn settles.
+   // Keep an intentional in-app mute, but never continue with a dead capture graph.
+   if(r.context.state!=='running'||!stream.getAudioTracks().some(track=>
+    track.readyState==='live'&&(r.micMuted||(track.enabled&&!track.muted))))throw Error('NATIVE_PARKED_MIC_UNAVAILABLE')
    const restoredPractice=!explicitEntry&&r.practiceHoldSocket===r.socket&&r.ready&&r.socket?.readyState===1&&!r.goAwayPending&&!r.micMuted&&!r.outputMuted&&r.practicePacer?.resumeAfterPause(Date.now())===true
    if(!restoredPractice){clearPracticeHold(r);r.practicePacer?.reset()}
    r.practiceHoldSocket=null
@@ -1244,7 +1248,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     }
     // Setup, resumption and GoAway metadata above still apply. Hidden old
     // PCM/captions/turn completion cannot arm or finish a future live turn.
-    if(r.parked){observeParkedProviderTurn(r.parkedProviderTurn,socket,value.serverContent);return}
+    if(r.parked){observeParkedProviderTurn(r.parkedProviderTurn,socket,packet,Boolean(value.serverContent?.modelTurn));return}
     if(!r.ready)return
     if(!r.entryReady&&!r.pendingRecovery){if(nativeGoAwayReady(r))reconnect(r);return}
     // Final ASR may arrive after model completion. Reconcile before the
@@ -2252,9 +2256,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    focusTarget?.focus({preventScroll:true})
   })
  }
+ // Next-window availability must not cover the completed call's actions or
+ // an explicit protocol review. Actual admission and wait state stay intact.
  const firstScreenHint=deferredSessionSwitchRef.current&&reviewPrompt?'review':switchOpen&&!ongoing?'switch':
-  !ongoing&&(unavailable||checkingWindow||waitSeconds>0||notice===safeError(t,'NATIVE_TOKEN_BUSY'))?'window':
-  reviewPrompt?'review':sessionSwitchRetry&&!ongoing?'retry':choice?'choice':null
+  reviewPrompt?'review':sessionSwitchRetry&&!ongoing?'retry':
+  !ongoing&&!(phase==='ended'&&endActionsOpen)&&(unavailable||checkingWindow||waitSeconds>0||notice===safeError(t,'NATIVE_TOKEN_BUSY'))?'window':
+  choice?'choice':null
  const recoveryPresentation=choice?nativeResumeChoicePresentation({requiresEditionChoice:choice.requiresEditionChoice,phase,micReady,micMuted,outputMuted,stalled:active.current?.phaseZeroStallNotified===true}):null
  const hintCopy=({
   ru:{title:{switch:'Переход к другому коучу',window:nextVoiceLabel,review:'Проверка протокола',retry:'Переход к другой сессии',choice:'Выбор сессии'},switch:'Предыдущий разговор ещё открыт. Завершите его, чтобы начать новый.',end:'Завершить предыдущий разговор',back:'К выбору сессий',checking:'Проверяем доступность…',check:'Проверить доступность',saving:'Сохраняем текущую сессию…',retryNote:'Сохраните или подтвердите ответы, затем повторите переход.',retry:'Повторить переход',voice:'Можно ответить голосом.',waiting:'Коуч подготовит голосовой вопрос.',edition:'Выберите версию сессии.',manual:'Голосовой выбор сейчас недоступен.',paused:'Разговор на паузе.',muted:'Для голосового ответа включите звук и микрофон.',stalled:'Ответ задерживается. Можно выбрать вручную.',options:'Выбрать на экране'},

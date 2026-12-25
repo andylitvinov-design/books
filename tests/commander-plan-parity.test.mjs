@@ -23,8 +23,8 @@ test('both planning views rank the newer free Issue above older PR, but audit ev
  const a=f2(f2Input(),{...options,limit:2}),b=preview(previewInput())
  assert.deepEqual(a.selected,[id(2),id(1)])
  assert.deepEqual(b.ready.map(r=>r.id),a.selected)
- assert.equal(a.decisions.find(r=>r.taskId===id(4)).status,'DEPENDENCY_WAIT')
- assert.equal(b.blocked.find(r=>r.id===id(4)).reason,'WAITING_DEPENDENCY_EVIDENCE')
+ assert.equal(a.decisions.find(r=>r.taskId===id(4)).status,'DEPENDENCY_BLOCKED')
+ assert.equal(b.blocked.find(r=>r.id===id(4)).reason,'FAILED_DEPENDENCY')
 })
 test('both reject impossible dates and explicitly incomplete snapshots; F2 rejects untyped edges',()=>{
  const impossible=[{...rows[0],created:'2026-02-30T00:00:00Z'}]

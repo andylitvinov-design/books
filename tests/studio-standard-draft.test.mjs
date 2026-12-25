@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {studioSource,checkStudioSource,appendStudioField,removeStudioField,firstStudioLanguageIssue} from '../lib/coaching/studio-standard-draft.mjs'
+import fs from 'node:fs'
+import {studioSource,checkStudioSource,appendStudioField,removeStudioField,firstStudioLanguageIssue,studioScenarioSavedDraft} from '../lib/coaching/studio-standard-draft.mjs'
 import {STANDARD_SCENARIO_RUNTIME_ROWS as rows} from '../lib/coaching/scenario-modules/runtime-index.mjs'
 
 for (const row of rows) test('studio clone '+row.id,()=>{
@@ -60,4 +61,26 @@ test('Studio leaves fully localized inputs to the real compiler',()=>{
  d.stages[1].fields[0].question.en='x'.repeat(600);
  assert.equal(firstStudioLanguageIssue(d,'en'),null);
  assert.equal(checkStudioSource(d,rows).published,false);
+});
+
+
+test('only an exact scenario write receipt advances the saved revision',()=>{
+ const draft={id:'synthetic',revision:3,source:{slug:'example'},dirty:true};
+ for(const response of [undefined,null,{}, {revision:3},{revision:5},{revision:'4'},{revision:4,error:'unconfirmed'}])
+  assert.equal(studioScenarioSavedDraft(draft,response),null);
+ assert.deepEqual(studioScenarioSavedDraft(draft,{revision:4}),{...draft,revision:4,dirty:false});
+ assert.equal(draft.revision,3);
+ assert.equal(draft.dirty,true);
+ assert.equal(studioScenarioSavedDraft({...draft,revision:2147483647},{revision:2147483648}),null);
+ assert.equal(studioScenarioSavedDraft({...draft,revision:0},{revision:1}).revision,1);
+});
+test('scenario editor serializes save, preserves uncertain draft, and hides old audition controls',()=>{
+ const editor=fs.readFileSync(new URL('../app/admin/my-coach/scenarios/editor.jsx',import.meta.url),'utf8');
+ assert.match(editor,/const saveLock=useRef\(false\)/);
+ assert.match(editor,/if \(saveLock.current \|\| !draft \|\| !verify\(\)\) return\s+saveLock.current=true/);
+ assert.match(editor,/const releaseSelection=!busy&&coach&&draft\?\.revision&&!draft.dirty/);
+ assert.match(editor,/if \(!saved\) \{\s+setDraft\(\{\.\.\.draft,dirty:true\}\)/);
+ assert.match(editor,/catch \{\s+setDraft\(\{\.\.\.draft,dirty:true\}\)/);
+ assert.match(editor,/finally \{saveLock.current=false;setBusy\(false\)\}/);
+ assert.match(editor,/href=\{auditionUrl\} onClick=\{event=>\{if\(saveLock.current\)event.preventDefault\(\)\}\}/);
 });
