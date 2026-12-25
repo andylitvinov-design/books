@@ -19,9 +19,11 @@ test('admin route composes verified owner transaction, disabled flag, explicit r
  assert.match(page,/entry\.title\.ru/);assert.match(page,/entry\.title\.en/);assert.match(page,/entry\.title\.es/)
  assert.doesNotMatch(page,/entry\.(?:source|blueprints|ownerId|proof)/)
 })
-async function registrationHarness({mode='retry',responsePatch={},historyPatch={},deferHistory=false}={}){
+async function registrationHarness({mode='retry',responsePatch={},historyPatch={},deferHistory=false,pointerMode=null,pointerPatch={}}={}){
  const sourceId=randomUUID(),slug='fresh_fixture',revision=1,sessionId='module_fresh_fixture_v1'
+ const firstRelease=randomUUID(),secondRelease=randomUUID(),pointerCalls=[]
  let slots=[],effects=[],index=0,started=false,tree,status={sourceId,revision,slug,activeReleaseId:null,activeRevision:0,releases:[],active:null},calls=[],reviewId=null,failOnce=true,refreshes=0,historyPending=[]
+ if(pointerMode){status={...status,activeReleaseId:firstRelease,activeRevision:2,active:{sessionId,templateVersion:'fixture-v1',admitted:false},releases:[{releaseId:firstRelease,revision,sessionId,templateVersion:'fixture-v1'},{releaseId:secondRelease,revision,sessionId:'module_fresh_fixture_v2',templateVersion:'fixture-v2'}]}}
  const useState=initial=>{const i=index++;if(!(i in slots))slots[i]=initial;return [slots[i],v=>slots[i]=typeof v==='function'?v(slots[i]):v]}
  const useRef=initial=>{const i=index++;if(!(i in slots))slots[i]={current:initial};return slots[i]}
  const useEffect=f=>{index++;if(!started)effects.push(f)}
@@ -31,7 +33,13 @@ async function registrationHarness({mode='retry',responsePatch={},historyPatch={
   status={...status,activeReleaseId:input.releaseId,activeRevision:1,releases:[{releaseId:input.releaseId,revision,sessionId,templateVersion:'fixture-v1'}],active:{sessionId,templateVersion:'fixture-v1',admitted:false}}
   if(mode==='lost')throw Error('response lost after commit')
   return {releaseId:input.releaseId,sourceId,revision,activeRevision:1,sessionId,templateVersion:'fixture-v1',admitted:false,...responsePatch}},
- changeStudioDynamicScenario:async()=>assert.fail('not requested')}
+ changeStudioDynamicScenario:async input=>{assert.ok(pointerMode);pointerCalls.push(input);if(pointerCalls.length===1){
+  assert.equal(input.expectedActiveReleaseId,firstRelease);assert.equal(input.expectedActiveRevision,2);assert.equal(input.slug,slug)
+  assert.equal(input.targetReleaseId,pointerMode==='rollback'?secondRelease:null)
+  status={...status,activeReleaseId:input.targetReleaseId,activeRevision:3,active:input.targetReleaseId?{sessionId:'module_fresh_fixture_v2',templateVersion:'fixture-v2',admitted:false}:null}
+  throw Error('pointer receipt lost after commit')
+ }
+ assert.deepEqual(input,pointerCalls[0]);return {operationId:input.operationId,slug,activeReleaseId:input.targetReleaseId,activeRevision:3,admitted:false,...(pointerCalls.length===2?pointerPatch:{})}}}
  const modules={'next/navigation':{useRouter:()=>({refresh:()=>{refreshes++}})},react:{useState,useRef,useEffect},'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},'./release-actions':actions,'../coaches/studio.module.css':{default:{}}}
  const compiled=ts.transpileModule(read('app/admin/my-coach/scenarios/dynamic-release-panel.jsx'),{fileName:'panel.jsx',compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS}}).outputText
  const exports={},mod={exports};new Function('require','module','exports','crypto','window',compiled)(id=>modules[id],mod,exports,{randomUUID},{confirm:()=>true})
@@ -40,7 +48,7 @@ async function registrationHarness({mode='retry',responsePatch={},historyPatch={
  const button=t=>walk(tree).find(x=>x.type==='button'&&x.props.children===t)
  const tick=async()=>{await new Promise(r=>setImmediate(r));render()}
  render();if(deferHistory){historyPending.shift()();}await tick()
- return {button,render,calls,refreshes:()=>refreshes,status:()=>status,historyPending,tick,walk:()=>walk(tree),replaceStatus:v=>{status=v}}
+ return {button,render,calls,pointerCalls,firstRelease,secondRelease,refreshes:()=>refreshes,status:()=>status,historyPending,tick,walk:()=>walk(tree),replaceStatus:v=>{status=v}}
 }
 
 test('actual admin panel review and register preserve scope, retry exact intent, and never enable public launch',async()=>{
@@ -120,4 +128,37 @@ test('late refresh cannot restore superseded release history or override a newer
  // The old refresh is obsolete as soon as an explicit operation starts.
  assert.equal(h.button('Зарегистрировать версию').props.disabled,false)
  assert.equal(shown(),true,'refresh started before an explicit operation must not overwrite the operation scope')
+})
+
+test('lost rollback and unpublish receipts retry exactly once after history changed the available actions',async()=>{
+ for(const mode of ['rollback','unpublish']){
+  const h=await registrationHarness({pointerMode:mode})
+  await h.button(mode==='rollback'?'Переключить':'Снять с регистрации').props.onClick();h.render()
+  assert.equal(h.status().activeRevision,3);assert.equal(h.refreshes(),0)
+  await h.button('Обновить состояние').props.onClick();h.render()
+  assert.ok(h.button('Повторить подтверждение операции'));assert.equal(h.button('Подтвердить сохранённую ревизию').props.disabled,true)
+  if(mode==='unpublish')assert.equal(h.button('Снять с регистрации'),undefined)
+  await h.button('Повторить подтверждение операции').props.onClick();h.render()
+  assert.equal(h.pointerCalls.length,2);assert.deepEqual(h.pointerCalls[0],h.pointerCalls[1]);assert.equal(h.refreshes(),1)
+  assert.equal(h.status().activeRevision,3);assert.equal(h.button('Повторить подтверждение операции'),undefined)
+  assert.equal(h.button('Опубликовать для посетителей').props.disabled,true)
+ }
+})
+test('a pointer receipt for another slug or an admitted result cannot close the pending action',async()=>{
+ for(const patch of [{slug:'another_scenario'},{admitted:true},{activeRevision:4}]){
+  const h=await registrationHarness({pointerMode:'rollback',pointerPatch:patch})
+  await h.button('Переключить').props.onClick();h.render()
+  await h.button('Обновить состояние').props.onClick();h.render()
+  await h.button('Повторить подтверждение операции').props.onClick();h.render()
+  assert.equal(h.refreshes(),0);assert.ok(h.button('Повторить подтверждение операции'))
+  await h.button('Повторить подтверждение операции').props.onClick();h.render()
+  assert.equal(h.refreshes(),1);assert.equal(h.pointerCalls.length,3);assert.equal(h.button('Повторить подтверждение операции'),undefined)
+ }
+})
+test('closing pending pointer confirmation reads current history without making a new write',async()=>{
+ const h=await registrationHarness({pointerMode:'unpublish'})
+ await h.button('Снять с регистрации').props.onClick();h.render()
+ await h.button('Закрыть ожидание подтверждения').props.onClick();await h.tick()
+ assert.equal(h.pointerCalls.length,1);assert.equal(h.status().activeRevision,3);assert.equal(h.refreshes(),0)
+ assert.equal(h.button('Повторить подтверждение операции'),undefined);assert.equal(h.button('Снять с регистрации'),undefined)
 })
