@@ -830,8 +830,3 @@
 .cinema[data-expanded='false'][data-coach-greeting-frame-locked]:not([data-coach-portrait-mode='practice']):not(:has([data-coach-smart-start])) .portraitSpace{
   flex:0 0 auto;width:100%;height:auto;min-height:0;aspect-ratio:var(--hh-greeting-portrait-ratio);
 }
-
-/* Match native practice's existing cover and 30% vertical positioning. */
-.nativeRehearsal .nativePracticePortrait :global([data-coach-motion-clip='carmen-listening'][data-coach-motion-context='session']){
- --carmen-frame-width:max(100cqw,75cqh);--carmen-frame-height:max(100cqh,133.333333cqw);--carmen-frame-y:.3;
-}

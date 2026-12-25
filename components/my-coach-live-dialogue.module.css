@@ -2458,8 +2458,3 @@
 .root[data-coach-written-chat="true"] [data-coach-chat-protocol-cards]>details{
  background:#103326;color:var(--written-chat-ink);border-color:var(--written-chat-edge)
 }
-
-/* Match the existing immersive portrait cover (top aligned) for the square listening master. */
-.root[data-my-coach-immersive-session][data-session-visual-v5][data-coach-greeting-stage='session']:not(:has(.textComposer textarea:focus)) .sessionPortrait :global([data-coach-motion-clip='carmen-listening'][data-coach-motion-context='session']){
- --carmen-frame-width:max(100cqw,75cqh);--carmen-frame-height:max(100cqh,133.333333cqw);--carmen-frame-y:0;
-}
