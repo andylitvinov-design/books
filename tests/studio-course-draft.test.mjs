@@ -48,6 +48,15 @@ test('server write and release boundaries keep the owner condition and never con
  assert.match(actions,/actor = await requireAdminActor\(\)/)
  assert.doesNotMatch(sql,/insert into app_private\.protocol_templates|activate|publishCourse/)
 })
+test('saving a scenario cannot overwrite a saved course at the same owner, ID and revision',()=>{
+ const actions=fs.readFileSync(new URL('../app/admin/my-coach/scenarios/actions.js',import.meta.url),'utf8')
+ const save=actions.slice(actions.indexOf('export async function saveSource'),actions.indexOf('export async function listSources'))
+ assert.match(save,/COACH_STUDIO_ID\.test\(id\)/)
+ assert.match(save,/revision>=2147483647/)
+ assert.match(save,/where owner_id=\$1 and id=\$2 and revision=\$4 and \(source->>'kind'\) is distinct from \$5 returning revision/)
+ assert.match(save,/\[owner,id,JSON\.stringify\(source\),revision,STUDIO_COURSE_KIND\]/)
+ assert.match(save,/on conflict do nothing returning revision/)
+})
 import {prepareStudioCourseProgram} from '../lib/coaching/studio-course-draft.mjs'
 import {compileStandardScenario,compileStandardProgram} from '../lib/coaching/standard-scenario-contract.mjs'
 import {studioSource} from '../lib/coaching/studio-standard-draft.mjs'
@@ -68,3 +77,4 @@ test('actual standard program compiler accepts a private course from separately 
  assert.throws(()=>prepareStudioCourseProgram({...course,scenarios:[]},[builtin],[],studioSource,compileStandardProgram),/COURSE_EMPTY/)
  assert.throws(()=>prepareStudioCourseProgram({...course,title:{...course.title,en:''}},[builtin],[{...draft,source:s2}],studioSource,compileStandardProgram),/STANDARD_PROGRAM_INVALID/)
 })
+
