@@ -3506,6 +3506,18 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       sessionRootRef.current?.scrollTo?.({top:0})
     }
   },[freshRecovery])
+  // An explicitly requested voice restore may fail because the saved draft
+  // belongs to text or its voice allowance has expired. Prepare a fresh offer
+  // now, without a microphone, provider or confirmed entry. The visible final
+  // disclosed Start button remains the only action that commits a new session.
+  useEffect(()=>{
+    if(!freshRecovery?.standardVoiceDraftUnavailable||freshRecovery.owner!==protocolOwnerRef.current||
+       !standardVoiceOffer||!protocolOwnerReady||resumeBusy||resumeInFlight.current||freshRecoveryAttempt.current||
+       draftRecovery?.owner===protocolOwnerRef.current||greetingEntered.current||
+       channelEntry||courseRunId||businessRunId||!standardScenarioTopic(freshRecovery.id))return
+    const id=freshRecovery.id
+    offerFreshSession(id,{freshStandardVoice:true,intent:{accountId:freshRecovery.owner,personaId,courseRunId:null,courseSessionId:id,kind:'course',startVoice:true,autoEnterModule:false}})
+  },[freshRecovery,standardVoiceOffer,protocolOwnerReady,resumeBusy,draftRecovery,channelEntry,courseRunId,businessRunId,personaId])
   function prepareStandardOutput(id,owner,scope){
     if(!standardVoiceOffer||!standardScenarioTopic(id)||owner!==protocolOwnerRef.current||
        scope.courseSessionId!==id||scope.personaId!==personaId)return null
@@ -4054,18 +4066,6 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     else if(intent.startVoice===true&&!confirmedFresh)startFreshVoiceRef.current?.(id,intent.liveConsent===true)
     return true
   }
-  // An explicitly requested voice restore may fail because the saved draft
-  // belongs to text or its voice allowance has expired. Prepare a fresh offer
-  // now, without a microphone, provider or confirmed entry. The visible final
-  // disclosed Start button remains the only action that commits a new session.
-  useEffect(()=>{
-    if(!freshRecovery?.standardVoiceDraftUnavailable||freshRecovery.owner!==protocolOwnerRef.current||
-       !standardVoiceOffer||!protocolOwnerReady||resumeBusy||resumeInFlight.current||freshRecoveryAttempt.current||
-       draftRecovery?.owner===protocolOwnerRef.current||greetingEntered.current||
-       channelEntry||courseRunId||businessRunId||!standardScenarioTopic(freshRecovery.id))return
-    const id=freshRecovery.id
-    offerFreshSession(id,{freshStandardVoice:true,intent:{accountId:freshRecovery.owner,personaId,courseRunId:null,courseSessionId:id,kind:'course',startVoice:true,autoEnterModule:false}})
-  },[freshRecovery,standardVoiceOffer,protocolOwnerReady,resumeBusy,draftRecovery,channelEntry,courseRunId,businessRunId,personaId])
   const motionPhase=trainingEntry?(trainingView?.busy===true?(trainingView.playbackPhase==='speaking'?'speaking':'thinking'):'idle'):
     paused||voiceState.phase==='paused'?'idle':voiceState.phase==='speaking'?'speaking':
     voiceState.phase==='listening'?'listening':

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
-const begin=source.indexOf('  // An explicitly requested voice restore may fail'),end=source.indexOf('  const motionPhase=trainingEntry?',begin)
+const begin=source.indexOf('  // An explicitly requested voice restore may fail'),end=source.indexOf('  function prepareStandardOutput',begin)
 assert.ok(begin>=0&&end>begin)
 const effect=source.slice(begin,end)
 const owner='owner-fixture',id='module_tarot_session_v1'
