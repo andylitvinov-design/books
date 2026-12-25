@@ -18,6 +18,7 @@ const empty={state:'idle',revision:0,tension:{before:null,after:null},savedTensi
 export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,afterOpen,finished,compact=false,navigationBusy=false,onContinue,assessment=null,onAssessmentDecision,isAssessmentCurrent,liveCompact=false,localVoiceReady=true}){
  const t=copy[spec.locale]||copy.en,controller=useRef(null),resultRef=useRef(null)
  const [state,setState]=useState(empty),[input,setInput]=useState({before:'',after:''}),[chosenTopic,setChosenTopic]=useState(''),[ready,setReady]=useState(false)
+ const [legacyDismissed,setLegacyDismissed]=useState({})
  const [voiceState,setVoiceState]=useState('idle'),[voiceDraft,setVoiceDraft]=useState(null),[hasLocalVoice,setHasLocalVoice]=useState(false)
  const voiceGeneration=useRef(0),voiceCleanup=useRef(null),voiceAbort=useRef(null)
  const localVoiceReadyRef=useRef(localVoiceReady)
@@ -62,7 +63,11 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
   setVoiceDraft(null);setVoiceState('idle')
  }
  const skipRating=when=>{
-  if(navigationBusy||!ratingReady||!attuned||!isAssessmentCurrent?.()||(when==='before'?!scopedBefore:!scopedAfter))return
+  if(navigationBusy||!['before','after'].includes(when)||(when==='before'?!scopedBefore:!scopedAfter))return
+  // Legacy guided rest has no private Director assessment to advance. This
+  // optional dismissal only retires the current card, never saves a rating.
+  if(!attuned){if(liveCompact)setLegacyDismissed(old=>({...old,[accountId+':'+id+':'+when]:true}));return}
+  if(!ratingReady||!isAssessmentCurrent?.())return
   if(liveCompact)cancelLocalVoice()
   submitAttunedRating({spec,snapshot,assessment,when,skip:true,onDecision:onAssessmentDecision})
  }
@@ -87,7 +92,7 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
  if(!id||!accountId)return null
  if(liveCompact){
   const when=scopedBefore?'before':scopedAfter?'after':null
-  if(!when)return null
+  if(!when||!attuned&&legacyDismissed[accountId+':'+id+':'+when])return null
   const ru=spec.locale==='ru', title=ru?'Измерьте напряжение':'Rate your tension'
   if(assessment?.skipOnly)return <section className={styles.liveTensionCard} data-relax-first-screen-rating={when} aria-label={ru?'Необязательная оценка':'Optional rating'}>
    <small>{ru?'Необязательная оценка приостановлена. Пропустите её, если хотите продолжить без ответа.':'The optional rating is paused. You may skip it to continue without an answer.'}</small>
@@ -115,7 +120,7 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
    {voiceDraft!==null&&voiceState==='confirm'&&<button type="button" onClick={()=>submit(when,voiceDraft)} disabled={!ratingReady||navigationBusy}>{t.confirm} · {voiceDraft}/10</button>}
    {voiceState==='listening'&&<small role="status">{ru?'Назовите одно число от 0 до 10.':'Say one number from 0 to 10.'}</small>}
    {['unavailable','retry'].includes(voiceState)&&<small role="status">{ru?'Локальное распознавание недоступно или не распознало число. Можно выбрать цифру.':'Private speech recognition unavailable or unmatched. You can select a number.'}</small>}
-   <button type="button" className={styles.liveTensionSkip} disabled={!ratingReady||navigationBusy} onClick={()=>skipRating(when)}>{ru?'Пропустить':'Skip'}</button>
+   <button type="button" className={styles.liveTensionSkip} disabled={navigationBusy||attuned&&!ratingReady} onClick={()=>skipRating(when)}>{ru?'Пропустить':'Skip'}</button>
   </section>
  }
 
