@@ -289,8 +289,8 @@ test('successful scoped lookup returns draft and exact capability',async()=>{
  assert.equal(await run(async signal=>{assert.equal(signal.aborted,false);return data},{timeoutMs:1000}),data)
 })
 test('available provider alone is not advertised without the registry',async()=>{
- const script=source('lib/app/standard-module-live.js')
- const body=script.match(/export function standardModuleLiveUnavailableReason\(request,config,actor\)\{([\s\S]+?)\n\}/)[1]
+ const script=source('lib/app/native-coach-admission.js')
+ const body=script.replace(/^import.*$/gm,'').replace(/^export /gm,'')+';return standardModuleLiveUnavailableReason(request,config,actor)'
  const run=new Function('request','config','actor','process','verifiedCoachingQuotaOwner','sharedFreeCoachingAllowanceEnabled','nativeFreeProjectUnavailableReason','acquaintanceCountry',body)
  const check=(env,admitted,allowance=true,projectReason=null)=>run(null,null,null,{env},()=>admitted,()=>allowance,()=>projectReason,()=> 'CA')
  const env={HH_PROTOCOL_REGISTRY_ENABLED:'true'}
