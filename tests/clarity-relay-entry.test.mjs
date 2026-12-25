@@ -741,7 +741,8 @@ test('owner-native relay opens without Cloud OAuth and retains owner, consent/al
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  assert.doesNotMatch(panel,/google-free-proof|google_read_authorization_required|project_reader_unavailable/)
  assert.match(panel,/getUserMedia/)
- const load=new Function('process','requireSameOrigin','createRequestAuth','verifiedCoachingQuotaOwner','acquaintanceCountry','sharedFreeCoachingAllowanceEnabled','createAcquaintanceFreeAllowance','consumeRate','consumeRateBatch','AppError','configuredCoachNativeFreeProject','authorizeNativeOwnerDirectFreeProject','geminiLiveTokenQuota','openGeminiLiveUpstream','attachAntiStressNative','CLARITY_NATIVE_SEGMENT_SECONDS','readClarityNativeProgress','randomUUID',source.replace(/^import[^\n]*\n/gm,'').replace(/^export /gm,'')+'\nreturn prepareCoachNativeRehearsal')
+ const admission=readFileSync(new URL('../lib/app/native-coach-admission.js',import.meta.url),'utf8')
+ const load=new Function('process','requireSameOrigin','createRequestAuth','verifiedCoachingQuotaOwner','acquaintanceCountry','sharedFreeCoachingAllowanceEnabled','createAcquaintanceFreeAllowance','consumeRate','consumeRateBatch','AppError','GEMINI_FREE_LIVE_MODEL','nativeFreeProjectUnavailableReason','authorizeNativeOwnerDirectFreeProject','geminiLiveTokenQuota','openGeminiLiveUpstream','attachAntiStressNative','CLARITY_NATIVE_SEGMENT_SECONDS','readClarityNativeProgress','randomUUID',(admission+'\n'+source).replace(/^import[^\n]*\n/gm,'').replace(/^export /gm,'')+'\nreturn prepareCoachNativeRehearsal')
  class ErrorStub extends Error{}
  const env={HH_GEMINI_FREE_API_KEY:'fixture-only'},config={},programs=['anti-stress','clarity','acquaintance'],model='gemini-3.1-flash-live-preview'
  for(const program of programs){
@@ -750,7 +751,7 @@ test('owner-native relay opens without Cloud OAuth and retains owner, consent/al
    const actor={id:'fixture-owner',claims:{sub:'fixture-owner'}}
    const prepare=load({env},()=>{},()=>({verified:async()=>actor}),()=>ownerAllowed,()=> 'CA',()=>true,
     (_config,actual,options)=>{assert.equal(actual,actor);assert.deepEqual(options,{nativeClarity:program==='clarity',nativeProgram:program});return {reserveConnection:()=>{reserved++},settleConnection:()=>{}}},
-    async()=>{},async()=>{},ErrorStub,()=>({model}),
+    async()=>{},async()=>{},ErrorStub,model,()=>null,
     input=>{assert.deepEqual({owner:input.owner,program:input.program,country:input.country,env:input.env},{owner:actor.id,program,country:'CA',env});admitted++;return {model,apiKey:'fixture-only'}},
     ()=>({attempts:[],successful:[]}),()=>{provider++},(_client,options)=>{attached=options},600,async()=>({activeSessionId:'clarity_day_1'}),()=> 'fixture-uuid')
    const request={headers:{get:key=>key==='upgrade'?'websocket':null}}
