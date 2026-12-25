@@ -430,13 +430,15 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       // until the new graph has delivered an actual frame from an unmuted track.
       await bounded(firstFrame,2500)
       if(!current()){stopStream(freshStream);return false}
-      if(r.context.state!=='running'||!tracks.some(track=>
-        track.readyState==='live'&&track.enabled&&track.muted!==true))
-        throw Error('PAUSED_MIC_UNAVAILABLE')
+      const captureReady=()=>r.context.state==='running'&&tracks.some(track=>
+        track.readyState==='live'&&track.enabled&&track.muted!==true)
+      if(!captureReady())throw Error('PAUSED_MIC_UNAVAILABLE')
       // A clean idle pause must not replay unsolicited parked output. If
       // an old provider turn is still settling, do not overlap a fresh cue.
       if(!await waitForParkedProviderTurn(r.idleParkedTurn,{current,socket:()=>r.socket}))throw Error('PAUSED_IDLE_TURN_PENDING')
       if(!current()){stopStream(freshStream);return false}
+      // The microphone or AudioContext can stop while the old turn drains.
+      if(!captureReady())throw Error('PAUSED_MIC_UNAVAILABLE')
       r.idleParkedTurn=null
       // A quiet, established conversation needs a coach-led bridge; do not
       // talk over a retained or still-pending genuine reply. A cold opening

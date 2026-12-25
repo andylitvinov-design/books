@@ -2019,3 +2019,22 @@ test('idle parked socket ignores actual parsed stale provider audio and captions
  assert.equal(h.events.final.some(x=>x.text==='Stale unsolicited answer'),false)
  h.assertLive()
 })
+
+for(const loss of ['muted','suspended','ended'])test('resume stays paused after '+loss+' during parked turn settlement',async()=>{
+  const h=pausedMicrophoneHarness()
+  h.r.idleParkedTurn={socket:h.socket,pending:true}
+  const result=h.methods.resumePausedSession(h.r)
+  await settleResume()
+  h.frame()
+  await settleResume()
+  assert.equal(h.r.paused,true)
+  if(loss==='muted')h.track.muted=true
+  if(loss==='ended')h.track.stop()
+  if(loss==='suspended')h.r.context.state='suspended'
+  h.r.idleParkedTurn.pending=false
+  assert.equal(await result,false)
+  assert.equal(h.r.paused,true)
+  assert.equal(h.track.readyState,'ended')
+  assert.ok(!h.phases.includes('listening'))
+  assert.equal(h.notices.at(-1),'mic failed')
+})
