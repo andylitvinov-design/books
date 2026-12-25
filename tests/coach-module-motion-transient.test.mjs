@@ -8,7 +8,7 @@ const effect=source.slice(start,source.indexOf('  const finishPresentationOpenin
 function fixture(name,{shouldPlay=true}={}){
  let calls=0,failed=[],openingDone=null,ready=true,cleanup=null
  const video={paused:true,pause(){this.paused=true},play(){calls++;if(name){const e=Object.assign(Error(name),{name});name=null;return Promise.reject(e)}this.paused=false;return Promise.resolve()}}
- const context={isModuleMotion:true,presentationActive:false,sessionContext:true,videoRef:{current:video},shouldPlay,src:'/own-opening.mp4',personaId:'carmen',moduleMotion:{opening:'/own-opening.mp4'},modulePlaybackRetry:'idle:true',
+ const context={isModuleMotion:true,presentationActive:false,sessionContext:true,videoRef:{current:video},modulePlayRef:{current:null},shouldPlay,src:'/own-opening.mp4',personaId:'carmen',moduleMotion:{opening:'/own-opening.mp4'},modulePlaybackRetry:'idle:true',
   useEffect(fn){cleanup=fn()},setVideoReady(v){ready=v},setFailedLegacy(fn){failed=fn(failed)},setOpeningDone(id){openingDone=id}}
  return {video,run(){cleanup?.();runInNewContext(effect,context)},read(){return {calls,failed,openingDone,ready}}}
 }

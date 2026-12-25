@@ -117,7 +117,7 @@ test('closed native Caesar test is confined to a fresh exact synthetic owner run
  assert.match(native,/onScheduledPcm:\(samples,startAt,context\)=>/)
  assert.match(native,/view\.ownerSimliAllowed\(r\)/)
  assert.match(native,/document\.visibilityState==='visible'/)
- assert.match(native,/onPlaybackClear:\(\)=>r\.view\?\.ownerSimliPilot\.current\?\.clear/)
+ assert.match(native,/onPlaybackClear:\(\)=>\{r\.turnTiming\.discard\(\);r\.view\?\.ownerSimliPilot\.current\?\.clear\(\)\}/)
  assert.match(native,/ownerSimliEligible&&ownerSimliPortrait&&<SimliDialoguePilot/)
  assert.match(pilot,/createPortal\(videoElement,portraitTarget\)/)
  assert.match(pilot,/current\.tokenRequested&&!current\.renderer\)current\.cleanupUnconfirmed=true/)
