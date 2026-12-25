@@ -85,7 +85,9 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
     const timer=watchdog?setTimeout(()=>{if(current()&&visibleRef.current!==role)fail(active,target,role)},COACH_VIDEO_STARTUP_MS):null
     let cancelled=false
     const current=()=>!cancelled&&epoch===playbackEpoch.current&&activeRoleRef.current===role
+    const presenceOnly=!publicHero&&role==='presence'&&!opening&&!returnClip
     const play=()=>{
+      if(presenceOnly&&document.visibilityState!=='visible')return
       if(!current()||!coachVideoSourceMatches(target,currentSource)||target.seeking||target.readyState<1)return
       if(!coachPresentationMetadataMatches(active,target)){fail(active,target,role);return}
       if(target.ended&&role!=='presence'){
@@ -110,7 +112,16 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
     // Voice-only module coaches use the same silent, presence-only layer
     // during dialogue. Let the existing Play gesture recover blocked autoplay
     // there as well, without touching a public hero or restarting a running clip.
-    const retryFromGesture=publicGreeting||(!publicHero&&role==='presence'&&!opening&&!returnClip)
+    const retryFromGesture=publicGreeting||presenceOnly
+    const recoverPresence=()=>{
+      if(!current())return
+      if(document.visibilityState!=='visible'){if(!target.paused)target.pause();return}
+      retryOnGesture()
+    }
+    if(presenceOnly){
+      document.addEventListener('visibilitychange',recoverPresence)
+      window.addEventListener('pageshow',recoverPresence)
+    }
     target.addEventListener('loadedmetadata',play)
     target.addEventListener('seeked',play)
     if(retryFromGesture){
@@ -125,6 +136,7 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
       target.removeEventListener('loadedmetadata',play)
       target.removeEventListener('seeked',play)
       if(retryFromGesture){target.removeEventListener('canplay',retryOnGesture);window.removeEventListener('pointerdown',retryOnGesture)}
+      if(presenceOnly){document.removeEventListener('visibilitychange',recoverPresence);window.removeEventListener('pageshow',recoverPresence)}
       target.pause()
     }
   },[enabled,renderLayers,role,active,currentSource,watchdog,failed,fail,onOpeningDone,onReturnDone,publicGreeting,publicHero,opening,returnClip])
