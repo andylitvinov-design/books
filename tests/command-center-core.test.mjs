@@ -5,7 +5,7 @@ import {CC_AGENT_REGISTRY,CC_AUTOMATABLE,CC_TRANSITIONS,
   sanitizeTask,sanitizeProject,sanitizeObjective,parseGithubSource,
   canTransition,admissibleWorker,priorityScore,buildExecutiveBrief} from '../lib/command-center/contracts.mjs';
 import {commandSlotUtc,runPublicGithubRead} from '../lib/command-center/dispatcher.mjs';
-import {createTask,claimNextCommandTask,settleCommandRun} from '../lib/command-center/store.mjs';
+import {createTask,claimNextCommandTask,settleCommandRun,readCommandSnapshot} from '../lib/command-center/store.mjs';
 
 const source='https://github.com/andylitvinov-design/books/pull/3786';
 const validTask={title:'Read PR 3786 status',description:'Inspect read-only GitHub evidence, not a production release.',
@@ -190,6 +190,20 @@ test('mobile dashboard includes fallback for unavailable DB and compact phone la
   const ui=await readFile(new URL('../app/admin/command-center/command-center-mobile.jsx',import.meta.url),'utf8');
   const css=await readFile(new URL('../app/admin/command-center/command-center-mobile.module.css',import.meta.url),'utf8');
   assert.ok(page.includes('requireAdminRequest'));assert.ok(page.includes('snapshot=null'));
-  assert.ok(page.includes('CC_AGENT_REGISTRY'));assert.ok(ui.includes('snapshot?.partial'));
+  assert.ok(page.includes('CC_AGENT_REGISTRY'));assert.ok(ui.includes('snapshot?.partial'));assert.match(ui,/const latestEvidence=verifiedTask&&selectedTask.current_run_id/);
+  assert.match(ui,/e.run_id===selectedTask.current_run_id&&e.verifier==='github_api'/);
   assert.ok(css.includes('@media(max-width:340px)'));assert.ok(css.includes('min-width:0'));
+});
+
+test('dashboard row and aggregate use the same exact-current audit proof as claim admission',async()=>{
+  const queries=[];
+  const db={query:async(q)=>{queries.push(q);return {rows:[]}}};
+  await readCommandSnapshot(db);
+  const rows=queries.find(q=>q.includes('AS has_evidence')&&!q.includes('receipt_status'));
+  const counts=queries.find(q=>q.includes('receipt_status AS MATERIALIZED'));
+  assert.ok(rows&&counts);assert.match(rows,/current_run_id/);
+  for(const q of [rows,counts])for(const proof of ['e.task_id=t.id','e.run_id=t.current_run_id',
+    'r.generation=t.generation',"r.state='succeeded'","e.verifier='github_api'",
+    'e.source_url=t.source_ref',"'verified',true,'live',false"])assert.ok(q.includes(proof),proof);
+  assert.match(counts,/state='completed_verified' AND NOT has_evidence/);
 });
