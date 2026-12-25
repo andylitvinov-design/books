@@ -75,7 +75,7 @@ function VoiceChoice({locale, options, initial}) {
   </div>
 }
 
-export default function Editor({initial, voices = {}, releases = [], cardsApproved, operationId}) {
+export default function Editor({initial, voices = {}, releases = [], cardsApproved, operationId, copiedSettings=false}) {
   // A single synchronous lock protects all three revision-mutating forms.
   const mutation = useRef(false)
   const [lastSaved, setLastSaved] = useState(initial)
@@ -126,6 +126,7 @@ export default function Editor({initial, voices = {}, releases = [], cardsApprov
   return <main className={styles.page} data-hh-design="holistic-light">
     <p><Link href="/admin/my-coach/coaches">My Coach / Коучи</Link></p>
     <h1>{lastSaved.revision ? 'Черновик коуча' : 'Новый коуч'}</h1>
+    {copiedSettings && !lastSaved.revision && <p role="status">Настройки скопированы в новый черновик. Имя, ID, фото, голос и допуски нужно задать заново.</p>}
     <p aria-live="polite">{lastSaved.revision ? 'Сохранена ревизия ' + lastSaved.revision : 'Черновик ещё не сохранён'}</p>
     <form onSubmit={event => submitStudioForm(event, mutation, busy, submit, startTransition)} className={styles.editor}>
       <input type="hidden" name="id" value={lastSaved.id}/>
