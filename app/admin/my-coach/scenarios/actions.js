@@ -23,18 +23,28 @@ async function access(callback) {
   }
 }
 
+// A lost response can leave an exact save committed. A retry may recover
+// only its own immediately-next revision and identical stored payload; never
+// overwrite a newer edit or reinterpret a course row as a scenario.
+async function exactStudioSaveReceipt(db,owner,id,revision,source,course){
+  const condition=course?"source->>'kind'=$5":"(source->>'kind') is distinct from $5"
+  const result=await db.query("select revision from app_private.my_coach_scenario_sources where owner_id=$1 and id=$2 and source=$3::jsonb and revision=$4 and "+condition,
+    [owner,id,JSON.stringify(source),revision+1,STUDIO_COURSE_KIND])
+  return result.rows[0]??null
+}
+
 export async function saveSource(id,revision,source) {
   return access(async (db,owner) => {
-    if (typeof id!=='string'|| !/^[a-f0-9-]{36}$/.test(id) || !Number.isSafeInteger(revision) || revision<0)
+    if (typeof id!=='string'|| !COACH_STUDIO_ID.test(id) || !Number.isSafeInteger(revision) || revision<0 || revision>=2147483647)
       return {error:'Неверная версия.'}
     try { checkStudioSource(source,rows) } catch { return {error:'Проверьте поля и номер версии.'} }
     const result = revision===0
       ? await db.query(`insert into app_private.my_coach_scenario_sources(owner_id,id,source)
           values ($1,$2,$3::jsonb) on conflict do nothing returning revision`,[owner,id,JSON.stringify(source)])
       : await db.query(`update app_private.my_coach_scenario_sources set source=$3::jsonb,
-          revision=revision+1,updated_at=now() where owner_id=$1 and id=$2 and revision=$4 returning revision`,
-          [owner,id,JSON.stringify(source),revision])
-    return result.rows[0] ?? {error:'Версия изменилась. Скачайте свою копию перед обновлением.'}
+          revision=revision+1,updated_at=now() where owner_id=$1 and id=$2 and revision=$4 and (source->>'kind') is distinct from $5 returning revision`,
+          [owner,id,JSON.stringify(source),revision,STUDIO_COURSE_KIND])
+    return result.rows[0] ?? await exactStudioSaveReceipt(db,owner,id,revision,source,false) ?? {error:'Версия изменилась. Скачайте свою копию перед обновлением.'}
   })
 }
 
@@ -86,12 +96,16 @@ export async function saveStudioCourse(id,revision,draft){
     const selected=draftIds.length?(await db.query(
       "select id,revision,source from app_private.my_coach_scenario_sources where owner_id=$1 and id=any($2::uuid[]) and (source->>'kind') is distinct from $3 for share",
       [owner,draftIds,STUDIO_COURSE_KIND])).rows:[]
-    try{assertStudioCourseScenarios(source,rows,selected)}catch{return {error:'Один из сценариев изменился. Откройте актуальную ревизию и выберите её заново.'}}
+    try{assertStudioCourseScenarios(source,rows,selected)}catch{
+      // Recover a previously committed exact draft even if a pinned scenario
+      // has since changed. A new write still requires every current pin.
+      return await exactStudioSaveReceipt(db,owner,id,revision,source,true) ?? {error:'Один из сценариев изменился. Откройте актуальную ревизию и выберите её заново.'}
+    }
     const values=[owner,id,JSON.stringify(source)]
     const result=revision===0
       ? await db.query("insert into app_private.my_coach_scenario_sources(owner_id,id,source) values ($1,$2,$3::jsonb) on conflict do nothing returning revision",values)
       : await db.query("update app_private.my_coach_scenario_sources set source=$3::jsonb,revision=revision+1,updated_at=now() where owner_id=$1 and id=$2 and revision=$4 and source->>'kind'=$5 returning revision",[...values,revision,STUDIO_COURSE_KIND])
-    return result.rows[0]??{error:'Версия курса изменилась. Ваша копия не перезаписана.'}
+    return result.rows[0]??await exactStudioSaveReceipt(db,owner,id,revision,source,true)??{error:'Версия курса изменилась. Ваша копия не перезаписана.'}
   })
 }
 
@@ -115,3 +129,4 @@ export async function checkStudioCourseProgram(id,revision){
     }
   })
 }
+

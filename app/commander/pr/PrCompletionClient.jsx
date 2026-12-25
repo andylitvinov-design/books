@@ -133,7 +133,7 @@ export default function PrCompletionClient(){
   <h1 style={{fontSize:'clamp(27px,6vw,39px)',margin:'12px 0 8px'}}>Довести PR до LIVE</h1>
   <p style={{...styles.small,fontSize:15}}>Введите только номер PR. Director проверит GitHub,
    передаст разрешённое исправление существующему Repair Worker, отследит CI и merge.
-   Статус Production LIVE подтверждается отдельно.</p>
+   Публикация кода и функциональный Production LIVE подтверждаются отдельно.</p>
   <section style={styles.box} aria-label="Команда для PR">
    <form onSubmit={submit}>
     <label htmlFor="pr-number" style={{display:'block',marginBottom:9,fontSize:15,fontWeight:650}}>Номер PR или команда</label>
@@ -173,16 +173,16 @@ export default function PrCompletionClient(){
       target="_blank" rel="noopener noreferrer">PR #{item.prNumber}</a>
     <p style={{fontWeight:600,margin:'6px 0'}}>
      {journeys[item.requestId]?.productionVerified===true?
-       'Production LIVE подтверждён':
+       'Код опубликован · функциональный LIVE не подтверждён':
        journeys[item.requestId]?.stages?.some(step=>step.id==='merge'&&step.state==='done')
-        ?'GitHub смержен · Production LIVE ожидает подтверждения':
+        ?'GitHub смержен · публикация ожидает подтверждения':
          label[item.status]||item.status}
     </p>
     <p style={{...styles.small,margin:'5px 0'}}>HEAD: {(journeys[item.requestId]?.currentHeadSha||item.headSha||'').slice(0,12)} · {item.reasonCode||'Нет подтверждения следующего этапа'}</p>
     {item.mergeSha&&<p style={styles.small}>Merge SHA: {item.mergeSha.slice(0,12)} · {' '}
      {journeys[item.requestId]?.productionVerified===true?
-       'Vercel LIVE · '+journeys[item.requestId].deploymentId:
-       'Production LIVE не подтверждён'}</p>}
+       'Vercel · код опубликован · '+journeys[item.requestId].deploymentId:
+       'Публикация production не подтверждена'}</p>}
     <button className="hh-pr-details-toggle" type="button"
      aria-expanded={expandedId===item.requestId}
      aria-controls={'hh-pr-details-'+item.requestId}
