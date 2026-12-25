@@ -1,0 +1,70 @@
+'use client'
+import {useEffect,useRef,useState} from 'react'
+import {studioScenarioHistory,reviewStudioDynamicScenario,registerStudioDynamicScenario,changeStudioDynamicScenario} from './release-actions'
+import styles from '../coaches/studio.module.css'
+export default function DynamicReleasePanel({sourceId,revision,slug}){
+ const [status,setStatus]=useState(null),[proof,setProof]=useState(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('')
+ const operation=useRef({reviewId:null,releaseId:null,registerIntent:null,pointer:null,epoch:0,busy:false})
+ async function load(){
+  const g=operation.current,epoch=g.epoch
+  try{const result=await studioScenarioHistory({sourceId,revision});if(epoch!==g.epoch)return
+   if(result?.error||result?.sourceId!==sourceId||result?.revision!==revision||result?.slug!==slug){setStatus(null);setMessage(result?.error??'Состояние не подтверждено.');return}
+   setStatus(result)
+   if(g.registerIntent&&result.activeReleaseId===g.registerIntent.releaseId&&result.activeRevision===g.registerIntent.expectedActiveRevision+1&&
+     result.active?.sessionId===g.registerIntent.sessionId){
+    setProof(null);g.reviewId=null;g.releaseId=null;g.registerIntent=null
+    setMessage('Версия зарегистрирована. Публичный запуск пока недоступен.')
+   }
+  }catch{if(epoch===g.epoch){setStatus(null);setMessage('Состояние не подтверждено.')}}
+ }
+ useEffect(()=>{void load();return()=>{operation.current.epoch++}},[sourceId,revision,slug])
+ async function act(kind,target=null){
+  const g=operation.current,epoch=g.epoch;if(g.busy||!status)return
+  if(kind==='register'&&!proof)return
+  if(kind==='rollback'||kind==='unpublish')if(!window.confirm(kind==='rollback'?'Переключить активную версию?':'Снять сценарий с внутренней регистрации?'))return
+  g.busy=true;setBusy(true);setMessage('')
+  try{
+   let result
+   if(kind==='review'){
+    g.reviewId??=crypto.randomUUID()
+    result=await reviewStudioDynamicScenario({sourceId,revision,reviewId:g.reviewId})
+    if(epoch!==g.epoch)return
+    if(!result?.error&&result?.sourceId===sourceId&&result?.revision===revision&&result?.reviewId===g.reviewId){
+     setProof(result);setMessage('Ревизия проверена.');return
+    }
+   }else if(kind==='register'){
+    g.releaseId??=crypto.randomUUID()
+    g.registerIntent??={sourceId,revision,reviewId:proof.reviewId,releaseId:g.releaseId,expectedActiveReleaseId:status.activeReleaseId,expectedActiveRevision:status.activeRevision,sessionId:proof.sessionId}
+    const {sessionId,...request}=g.registerIntent
+    result=await registerStudioDynamicScenario(request)
+    if(epoch!==g.epoch)return
+    if(!result?.error&&result?.releaseId===g.releaseId&&result?.sourceId===sourceId&&result?.revision===revision&&result?.activeRevision===g.registerIntent.expectedActiveRevision+1&&result?.sessionId===g.registerIntent.sessionId&&result?.admitted===false){
+     setMessage('Версия зарегистрирована. Публичный запуск пока недоступен.');setProof(null);g.reviewId=null;g.releaseId=null;g.registerIntent=null;await load();return
+    }
+   }else{
+    const intent={slug,action:kind,expectedActiveReleaseId:status.activeReleaseId,expectedActiveRevision:status.activeRevision,targetReleaseId:target}
+    if(!g.pointer||JSON.stringify(g.pointer.intent)!==JSON.stringify(intent))g.pointer={intent,id:crypto.randomUUID()}
+    result=await changeStudioDynamicScenario({...intent,operationId:g.pointer.id})
+    if(epoch!==g.epoch)return
+    if(!result?.error&&result?.operationId===g.pointer.id&&result?.activeReleaseId===target&&result?.activeRevision===status.activeRevision+1&&result?.admitted===false){
+     g.pointer=null;setMessage(kind==='rollback'?'Версия переключена.':'Сценарий снят с внутренней регистрации.');await load();return
+    }
+   }
+   setMessage(result?.error??'Не удалось подтвердить операцию. Обновите состояние.')
+  }catch{if(epoch===g.epoch)setMessage('Нет подтверждения. Проверьте состояние.')}
+  finally{if(epoch===g.epoch){g.busy=false;setBusy(false)}}
+ }
+ return <section className={styles.panel} aria-label="Внутренний реестр сценариев">
+  <h3>Регистрация и версии сценария</h3>
+  <p>Зарегистрированная версия пока доступна только для внутренней проверки. Публичный живой голос требует отдельного допуска движка.</p>
+  <p><button type="button" disabled={busy} onClick={load}>Обновить состояние</button></p>
+  {status&&<><p>Активная версия: {status.active?.sessionId??'нет'}</p>
+   <button type="button" disabled={busy} onClick={()=>act('review')}>Подтвердить сохранённую ревизию</button>
+   <button type="button" className={styles.primary} disabled={busy||!proof} onClick={()=>act('register')}>Зарегистрировать версию</button>
+   {status.releases.map(r=><p key={r.releaseId}><code>{r.sessionId}</code> · ред. {r.revision} {r.releaseId===status.activeReleaseId?'(активна)':<button type="button" disabled={busy} onClick={()=>act('rollback',r.releaseId)}>Переключить</button>}</p>)}
+   {status.activeReleaseId&&<button type="button" disabled={busy} onClick={()=>act('unpublish')}>Снять с регистрации</button>}
+  </>}
+  <button type="button" disabled>Опубликовать для посетителей</button>
+  <p role="status">{busy?'Проверяем…':message}</p>
+ </section>
+}

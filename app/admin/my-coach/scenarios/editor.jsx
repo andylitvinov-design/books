@@ -3,6 +3,7 @@
 import {useRef,useState} from 'react'
 import {studioSource,checkStudioSource,appendStudioField,removeStudioField,firstStudioLanguageIssue,studioScenarioSavedDraft} from '@/lib/coaching/studio-standard-draft.mjs'
 import {checkScenarioRelease, saveSource} from './actions'
+import DynamicReleasePanel from './dynamic-release-panel'
 import styles from '../coaches/studio.module.css'
 
 const protocolStatus={
@@ -45,7 +46,7 @@ function ReleaseReadiness({result,locale}) {
   return <p role="status">{result.error ?? readinessError[result.status] ?? 'Не удалось проверить выпуск.'}</p>
 }
 
-export default function Editor({rows,heads,initial,coaches=[]}) {
+export default function Editor({rows,heads,initial,coaches=[],dynamicReleaseEnabled=false}) {
   const [drafts,setDrafts]=useState(initial)
   const [draft,setDraft]=useState(null)
   const [coachId,setCoachId]=useState('')
@@ -214,6 +215,7 @@ export default function Editor({rows,heads,initial,coaches=[]}) {
       (!draft.revision || draft.dirty) ? <p>Сохраните ревизию сценария перед пробой.</p> :
         lang==='es' ? <p>Закрытая голосовая проба доступна на RU и EN.</p> :
           source.interactions?.length ? <p>Для интерактивных полей нужна проверка в полном сценарии.</p> : null}
+    {dynamicReleaseEnabled&&draft.revision>0&&!draft.dirty&&!busy&&<DynamicReleasePanel key={draft.id+':'+draft.revision+':'+source.slug} sourceId={draft.id} revision={draft.revision} slug={source.slug}/>}
     {preview?.stages.map(s=><div key={s.id}><strong>{s.label[lang]}</strong>
       {s.fields.map(f=><p key={f.id}>{f.question[lang]}</p>)}</div>)}
   </section>

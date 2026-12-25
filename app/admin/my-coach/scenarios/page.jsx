@@ -57,7 +57,7 @@ export default async function Page() {
         <ul>{registry.ambiguous.map(row=><li key={row.id}>{row.title.ru} · {row.id}</li>)}</ul>
       </details>}
     </section>}
-    <Editor rows={rows} initial={saved.drafts ?? []} heads={heads} coaches={coaches.drafts ?? []}/>
+    <Editor dynamicReleaseEnabled={process.env.HH_STUDIO_DYNAMIC_SCENARIO_ENABLED==='true'} rows={rows} initial={saved.drafts ?? []} heads={heads} coaches={coaches.drafts ?? []}/>
     {heads ? <details className={styles.panel}><summary>Все версии протоколов в работе ({heads.length})</summary>
       {heads.map(h=><p key={JSON.stringify(h)} style={{overflowWrap:'anywhere'}}>{h.session_id} · {h.release_id || 'основная'} · {h.version}</p>)}
     </details> : <p role="alert">Не удалось проверить протоколы.</p>}

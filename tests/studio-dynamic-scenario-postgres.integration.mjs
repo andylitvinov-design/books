@@ -1,0 +1,114 @@
+import pg from 'pg'
+import test from 'node:test'
+import {readFile} from 'node:fs/promises'
+import {randomUUID} from 'node:crypto'
+import assert from 'node:assert/strict'
+import {compileStandardScenario} from '../lib/coaching/standard-scenario-contract.mjs'
+import {standardScenarioCandidateTemplate} from '../lib/coaching/protocol-template-seed.mjs'
+import {reviewStudioScenarioInTransaction,publishStudioScenarioInTransaction,readActiveStudioScenarioInTransaction,changeStudioScenarioPointerInTransaction,readStudioScenarioAdminHistoryInTransaction} from '../lib/app/studio-dynamic-scenario-release-core.mjs'
+const connectionString=process.env.HH_STUDIO_SCENARIO_TEST_URL
+test('isolated dynamic studio scenario registry and versioned rollback',{skip:!connectionString},async()=>{
+ const url=new URL(connectionString)
+ assert.ok(['localhost','127.0.0.1','[::1]'].includes(url.hostname)&&url.pathname==='/hh_studio_scenario_test')
+ const client=new pg.Client({connectionString})
+ await client.connect()
+ const db={query:(...args)=>client.query(...args),exec:sql=>client.query(sql),async transaction(fn){
+  await client.query('savepoint owner_test')
+  try{const value=await fn(db);await client.query('reset role');await client.query('release savepoint owner_test');return value}
+  catch(error){await client.query('rollback to savepoint owner_test');await client.query('release savepoint owner_test');throw error}
+ }}
+ await client.query('begin')
+ const actor={id:randomUUID()},other={id:randomUUID()},sourceId=randomUUID(),reviewId=randomUUID(),releaseId=randomUUID()
+const loc=x=>({ru:'RU '+x,en:'EN '+x,es:'ES '+x})
+const source={slug:'synthetic_studio_fresh',edition:1,published:false,title:loc('Title'),description:loc('Description'),stages:['situation','method','insight','support','integration'].map(id=>({id,label:loc(id),fields:[{key:id,label:loc(id),question:loc('Question '+id)}]}))}
+const read=async name=>readFile(new URL(name,import.meta.url),'utf8')
+try{
+ for(const role of ['anon','authenticated','service_role','hh_app_inbox','hh_crm_backend','hh_app_backend']){
+  if(!(await client.query('select 1 from pg_roles where rolname=$1',[role])).rowCount)
+   await client.query('create role '+role+' nologin nobypassrls')
+ }
+ await db.exec(`create schema app;create schema app_private;create schema auth;create table app.accounts(id uuid primary key,status text);
+ create function auth.uid() returns uuid stable language sql as $$select (current_setting('request.jwt.claims',true)::json->>'sub')::uuid$$;
+ create function app_private.account_active() returns boolean stable language sql as $$select exists(select 1 from app.accounts where id=auth.uid() and status='active')$$;
+ create function app_private.session_active() returns boolean stable language sql as $$select app_private.account_active()$$;
+ grant usage on schema app,app_private,auth to hh_app_backend;grant select on app.accounts to hh_app_backend;`)
+ for(const name of ['../supabase/migrations/20261220141000_hh_studio_scenario_drafts.sql','../supabase/migrations/20261130183359_protocol_template_registry.sql','../docs/operations/studio-dynamic-scenarios/schema-candidate.sql'])await db.exec(await read(name))
+ await db.query("insert into app.accounts values($1,'active'),($2,'active')",[actor.id,other.id])
+ await db.query('insert into app_private.my_coach_scenario_sources(owner_id,id,source) values($1,$2,$3)',[actor.id,sourceId,source])
+ const run=(who,fn,editor=true)=>db.transaction(async t=>{
+  await t.exec('set local role hh_app_backend')
+  await t.query("select set_config('request.jwt.claims',$1,true),set_config('hh.my_coach_studio_access','verified_admin',true),set_config('hh.protocol_editor',$2,true)",[JSON.stringify({sub:who.id}),editor?'1':'0'])
+  return fn(t)
+ })
+ const history0=await run(actor,t=>readStudioScenarioAdminHistoryInTransaction(t,actor,{sourceId,revision:1}))
+ assert.equal(history0.activeReleaseId,null);assert.equal(history0.activeRevision,0);assert.deepEqual(history0.releases,[])
+ await assert.rejects(run(other,t=>readStudioScenarioAdminHistoryInTransaction(t,other,{sourceId,revision:1})))
+ const review={sourceId,revision:1,reviewId},publish={...review,releaseId}
+ await assert.rejects(run(actor,t=>publishStudioScenarioInTransaction(t,actor,publish)))
+ await assert.rejects(run(other,t=>reviewStudioScenarioInTransaction(t,other,review)))
+ const proof=await run(actor,t=>reviewStudioScenarioInTransaction(t,actor,review))
+ assert.deepEqual(await run(actor,t=>reviewStudioScenarioInTransaction(t,actor,review)),proof)
+ await assert.rejects(run(actor,t=>publishStudioScenarioInTransaction(t,actor,publish),false))
+ const saved=await run(actor,t=>publishStudioScenarioInTransaction(t,actor,publish))
+ assert.equal(saved.admitted,false)
+ assert.equal(saved.sessionId,'module_synthetic_studio_fresh_v1')
+ assert.deepEqual(await run(actor,t=>publishStudioScenarioInTransaction(t,actor,publish)),saved)
+ assert.equal((await db.query('select count(*)::int n from app_private.protocol_template_heads')).rows[0].n,0)
+ assert.equal((await db.query('select count(*)::int n from app_private.studio_scenario_releases')).rows[0].n,1)
+ assert.equal((await run(other,t=>t.query('select * from app_private.studio_scenario_releases'))).rows.length,0)
+ await assert.rejects(run(other,t=>publishStudioScenarioInTransaction(t,other,publish)))
+ await assert.rejects(run(actor,t=>publishStudioScenarioInTransaction(t,actor,{...publish,releaseId:randomUUID()})))
+ await db.query('update app_private.my_coach_scenario_sources set revision=2,source=$3 where owner_id=$1 and id=$2',[actor.id,sourceId,{...source,title:loc('Changed')}])
+ await assert.rejects(run(actor,t=>publishStudioScenarioInTransaction(t,actor,publish)))
+ assert.equal((await db.query('select count(*)::int n from app_private.studio_scenario_releases')).rows[0].n,1)
+ await assert.rejects(run(actor,t=>t.query('update app_private.studio_scenario_reviews set source=$1 where review_id=$2',[source,reviewId])))
+ const secondId=randomUUID(),secondReview=randomUUID(),secondRelease=randomUUID(),secondSource={...source,slug:'synthetic_conflict_fixture'}
+ await db.query('insert into app_private.my_coach_scenario_sources(owner_id,id,source) values($1,$2,$3)',[actor.id,secondId,secondSource])
+ const conflictScope={sourceId:secondId,revision:1,reviewId:secondReview,releaseId:secondRelease}
+ await run(actor,t=>reviewStudioScenarioInTransaction(t,actor,conflictScope))
+ const preexisting=standardScenarioCandidateTemplate(compileStandardScenario(secondSource))
+ const wrong={...preexisting,fields:preexisting.fields.map((field,index)=>index===0?{...field,question:loc('Wrong')}:field)}
+ await db.query('insert into app_private.protocol_templates(session_id,release_id,version,payload) values($1,$2,$3,$4)',[preexisting.sessionId,preexisting.releaseId,preexisting.templateVersion,wrong])
+ await assert.rejects(run(actor,t=>publishStudioScenarioInTransaction(t,actor,conflictScope)))
+ assert.equal((await db.query('select count(*)::int n from app_private.studio_scenario_releases')).rows[0].n,1)
+ assert.deepEqual((await db.query('select payload from app_private.protocol_templates where session_id=$1',[preexisting.sessionId])).rows[0].payload,wrong)
+ const version2={...source,edition:2,title:loc('Edition two')},version2Review=randomUUID(),version2Release=randomUUID()
+ await db.query('update app_private.my_coach_scenario_sources set revision=3,source=$3 where owner_id=$1 and id=$2',[actor.id,sourceId,version2])
+ const version2Scope={sourceId,revision:3,reviewId:version2Review,releaseId:version2Release}
+ await run(actor,t=>reviewStudioScenarioInTransaction(t,actor,version2Scope))
+ await assert.rejects(run(actor,t=>publishStudioScenarioInTransaction(t,actor,version2Scope)))
+ const next=await run(actor,t=>publishStudioScenarioInTransaction(t,actor,{...version2Scope,expectedActiveReleaseId:releaseId,expectedActiveRevision:1}))
+ assert.equal(next.activeRevision,2)
+ assert.equal(next.sessionId,'module_synthetic_studio_fresh_v2')
+ assert.equal((await db.query('select active_release_id from app_private.studio_scenario_heads where slug=$1',[source.slug])).rows[0].active_release_id,version2Release)
+ assert.equal((await db.query('select count(*)::int n from app_private.studio_scenario_releases where slug=$1',[source.slug])).rows[0].n,2)
+ assert.equal((await db.query('select count(*)::int n from app_private.protocol_templates where session_id=$1',[saved.sessionId])).rows[0].n,1)
+ assert.deepEqual(await run(actor,t=>publishStudioScenarioInTransaction(t,actor,{...version2Scope,expectedActiveReleaseId:releaseId,expectedActiveRevision:1})),next)
+ const admin=await run(actor,t=>readStudioScenarioAdminHistoryInTransaction(t,actor,{sourceId,revision:3}))
+ assert.equal(admin.activeRevision,2);assert.equal(admin.releases.length,2);assert.equal(admin.active.admitted,false);assert.ok(admin.releases.every(x=>!Object.hasOwn(x,'source')))
+ const current=await run(actor,t=>readActiveStudioScenarioInTransaction(t,actor,source.slug))
+ assert.equal(current.sessionId,next.sessionId);assert.equal(current.activeRevision,2);assert.equal(current.admitted,false)
+ assert.equal(await run(other,t=>readActiveStudioScenarioInTransaction(t,other,source.slug)),null)
+ const rollback={slug:source.slug,action:'rollback',operationId:randomUUID(),expectedActiveReleaseId:version2Release,expectedActiveRevision:2,targetReleaseId:releaseId}
+ await assert.rejects(run(other,t=>changeStudioScenarioPointerInTransaction(t,other,rollback)))
+ const rolled=await run(actor,t=>changeStudioScenarioPointerInTransaction(t,actor,rollback))
+ assert.equal(rolled.activeRevision,3);assert.equal(rolled.activeReleaseId,releaseId)
+ assert.deepEqual(await run(actor,t=>changeStudioScenarioPointerInTransaction(t,actor,rollback)),rolled)
+ const back=await run(actor,t=>readActiveStudioScenarioInTransaction(t,actor,source.slug))
+ assert.equal(back.sessionId,saved.sessionId);assert.equal(back.activeRevision,3)
+ await assert.rejects(run(actor,t=>publishStudioScenarioInTransaction(t,actor,{...version2Scope,expectedActiveReleaseId:releaseId,expectedActiveRevision:1})))
+ const remove={slug:source.slug,action:'unpublish',operationId:randomUUID(),expectedActiveReleaseId:releaseId,expectedActiveRevision:3,targetReleaseId:null}
+ const removed=await run(actor,t=>changeStudioScenarioPointerInTransaction(t,actor,remove))
+ assert.equal(removed.activeRevision,4);assert.equal(removed.activeReleaseId,null)
+ assert.equal(await run(actor,t=>readActiveStudioScenarioInTransaction(t,actor,source.slug)),null)
+ assert.deepEqual(await run(actor,t=>changeStudioScenarioPointerInTransaction(t,actor,remove)),removed)
+ await assert.rejects(run(actor,t=>changeStudioScenarioPointerInTransaction(t,actor,rollback)))
+ assert.equal((await db.query('select count(*)::int n from app_private.studio_scenario_releases where slug=$1',[source.slug])).rows[0].n,2)
+ // Account cascade removes owner authoring and active pointers, but preserves nonpersonal registered definitions.
+ await db.query('delete from app.accounts where id=$1',[actor.id])
+ assert.equal((await db.query('select count(*)::int n from app_private.studio_scenario_heads')).rows[0].n,0)
+ assert.equal((await db.query('select count(*)::int n from app_private.studio_scenario_releases')).rows[0].n,0)
+ assert.equal((await db.query('select count(*)::int n from app_private.protocol_templates where session_id=$1',[saved.sessionId])).rows[0].n,1)
+ console.log('isolated SQL passed: reviewed version advance, active read, rollback/unpublish, idempotency, immutable history, owner RLS, account cascade, no public voice admission')
+}finally{await client.query('rollback').catch(()=>{});await client.end()}
+})

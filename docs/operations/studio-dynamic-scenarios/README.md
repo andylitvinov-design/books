@@ -1,0 +1,13 @@
+# Studio dynamic scenario registry — staged internal authoring (#6867)
+
+This slice compiles a new scenario ID (no source registry edit) using the existing standard 20-minute engine. A verified admin reviews the immutable saved revision, registers the exact canonical protocol in the existing immutable protocol table, advances an owner-bound CAS pointer and can inspect or rollback/unpublish it without overwriting history. New IDs, titles, RU/EN/ES fields and edition all come from the same compiler; source-owned slugs are reserved. Registration does not create a protocol-template head, public catalogue entry, session admission or provider permission.
+
+The feature flag `HH_STUDIO_DYNAMIC_SCENARIO_ENABLED` defaults off; admin actions are separate from the existing course authoring workflow. The admin panel explicitly labels internal registration and disables public publication until a verified safe transport and catalogue activation are implemented.
+
+Release holds:
+1. Generate a proper migration via the approved Supabase workflow from the schema candidate; run independent security/RLS and browser checks. No production data migration or flag activation in this Draft.
+2. Unite dynamic catalogue metadata and exact active/pinned runtime lookup with the existing coach/menu/Smart Start/course entry points. A trusted approval for the exact release and supported voice transport is a prerequisite; never inherit it from a client field, existing card, or registered template.
+3. Preserve historical template pins and rollback/unpublish semantics. Paid course entitlements including the Personal Boundaries 3 free + 5 for USD 20 remain independent; this standard nonclinical registration accepts only the existing scenario compiler and cannot invent pricing or permissions.
+4. Real free two-way microphone and mobile acceptance remain open.
+
+Evidence: 5 focused unit/component checks and 53 local isolated PostgreSQL assertions using existing schema migrations plus this candidate. No actual production, provider, account, or customer data read or modified. Dedicated optional PostgreSQL integration can run only against an empty localhost `hh_studio_scenario_test` database.
