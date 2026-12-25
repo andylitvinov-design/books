@@ -200,6 +200,11 @@ export default function CommandCenterMobile({lang='ru',initialSnapshot=null,regi
    prStatus.state==='open'?t.prOpened:prMatched?t.prStatusUnknown:t.prWaiting;
  const agentActive=Boolean(selectedTask?.state==='running');
  const verifiedTask=selectedTask?.state==='completed_verified'&&selectedTask?.has_evidence===true;
+ // Only the independently confirmed current run supplies this timestamp.
+ // Older receipts remain in execution history, not the current verification.
+ const latestEvidence=verifiedTask&&selectedTask.current_run_id?taskEvidence.find(e=>
+  e.run_id===selectedTask.current_run_id&&e.verifier==='github_api'&&e.source_url===selectedTask.source_ref&&
+  e.evidence_kind===(selectedTask.kind==='repo_pr_audit'?'github_pr_readback':'github_issue_readback')):null;
  const phases=[
   {label:t.accepted,ok:Boolean(selectedTask),current:false},
   {label:t.executor,ok:agentActive||verifiedTask,current:agentActive},

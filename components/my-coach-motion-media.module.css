@@ -82,3 +82,9 @@
 
 /* The existing card background remains visible until its original poster is requested. */
 .media[data-coach-directory-poster='deferred']{background:transparent}
+
+/* Incoming anchor fades over still-moving outgoing media, never a poster. */
+.media .video.carmenLayer{opacity:0;z-index:1;transition:opacity 180ms ease-in-out;will-change:opacity}
+.media .video.carmenLayer[data-carmen-outgoing='true']{opacity:1;z-index:1}
+.media .video.carmenLayer[data-carmen-active='true']{opacity:1;z-index:2}
+@media(prefers-reduced-motion:reduce){.media .video.carmenLayer{display:none!important;transition:none!important}}
