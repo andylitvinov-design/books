@@ -77,7 +77,7 @@ export default function CoachCompanion({accountId,locale='en'}){
    {output&&<div className={styles.bubble} aria-live="polite">{output.map((line,i)=><p key={i}>{line}</p>)}</div>}
    <div className={styles.actions}>
     <Link href={'/'+lang+'/meditations'} prefetch={false}>{t.library}</Link>
-    {PUBLIC_COACH_PERSONA_IDS.includes(coach)&&<Link href={'/'+lang+'/coaching/sessions?coach='+encodeURIComponent(coach)} prefetch={false}>{t.continue}</Link>}
+    {PUBLIC_COACH_PERSONA_IDS.includes(coach)&&<a href={'/'+lang+'/coaching/sessions?coach='+encodeURIComponent(coach)}>{t.continue}</a>}
     {(data||output||busy)&&<button type="button" onClick={clear}>{t.reset}</button>}
    </div>
   </div>}
