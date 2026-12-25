@@ -1,0 +1,132 @@
+'use client'
+import {useEffect,useRef,useState} from 'react'
+import Link from 'next/link'
+import {appFetch} from '@/lib/app/client-fetch'
+import {clientCoachVoiceOptions,CLIENT_COACH_TONES,CLIENT_COACH_PACES,validClientCoachPhoto} from '@/lib/coaching/client-coach-draft.mjs'
+import {COACH_MODULE_METHODS} from '@/lib/coaching/coach-modules/passport-contract.mjs'
+import {COACH_SKILL_KEYS,COACH_SKILL_CATALOG} from '@/lib/coaching/coach-skill-catalog.mjs'
+import styles from './client-coach-workspace.module.css'
+
+const endpoint='my-coach/client-coaches'
+const blank=()=>({id:crypto.randomUUID(),revision:0,name:'',description:'',voices:{},tone:'warm',pace:'balanced',methods:['GROW'],skillScores:{}})
+const editor=({kind,visibility,...value})=>value
+async function localPortrait(file){
+ if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)throw Error('PHOTO')
+ const url=URL.createObjectURL(file)
+ try{
+  const img=new Image();img.src=url;await img.decode()
+  if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>24000000)throw Error('PHOTO')
+  const cv=document.createElement('canvas');cv.width=cv.height=256
+  const ctx=cv.getContext('2d');if(!ctx)throw Error('PHOTO')
+  const size=Math.min(img.naturalWidth,img.naturalHeight)
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,256,256)
+  ctx.drawImage(img,(img.naturalWidth-size)/2,(img.naturalHeight-size)/2,size,size,0,0,256,256)
+  for(const quality of [.75,.55,.4,.25]){
+   const jpeg=cv.toDataURL('image/jpeg',quality).split(',')[1]
+   if(validClientCoachPhoto(jpeg))return jpeg
+  }
+  throw Error('PHOTO')
+ }finally{URL.revokeObjectURL(url)}
+}
+export default function ClientCoachWorkspace({locale='en'}){
+ const ru=locale==='ru',L=(a,b)=>ru?a:b
+ const [owner,setOwner]=useState(null),[coaches,setCoaches]=useState([]),[draft,setDraft]=useState(null)
+ const [busy,setBusy]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[preview,setPreview]=useState(null)
+ const [dirty,setDirty]=useState(false)
+ const [voiceLocale,setVoiceLocale]=useState(locale),[group,setGroup]=useState('all')
+ const guard=useRef({epoch:0,owner:null,controller:null,busy:false})
+ function clear(){
+  const g=guard.current;g.epoch++;g.controller?.abort();g.controller=null;g.owner=null;g.busy=false
+  setOwner(null);setCoaches([]);setDraft(null);setDirty(false);setPreview(null);setNotice('');setError('');setBusy(true)
+ }
+ async function refresh(){
+  clear();const g=guard.current,epoch=g.epoch,controller=new AbortController();g.controller=controller
+  try{
+   const scope=await appFetch(endpoint+'?view=scope',undefined,'GET',{signal:controller.signal})
+   if(epoch!==g.epoch||!scope?.accountId)return
+   const data=await appFetch(endpoint,undefined,'GET',{accountId:scope.accountId,signal:controller.signal})
+   if(epoch!==g.epoch)return
+   if(data?.accountId!==scope.accountId||!Array.isArray(data.coaches))throw Error('ACCOUNT_CHANGED')
+   g.owner=scope.accountId;setOwner(g.owner);setCoaches(data.coaches)
+  }catch(e){if(epoch===g.epoch)setError(e.status===401?L('Войдите в Мой дом.','Sign in to My House.'):L('Не удалось загрузить. Повторите.','Unable to load. Try again.'))}
+  finally{if(epoch===g.epoch)setBusy(false)}
+ }
+ useEffect(()=>{
+  const visibility=()=>document.visibilityState==='hidden'?clear():void refresh()
+  const resume=e=>{if(e.persisted)void refresh()}
+  void refresh();document.addEventListener('visibilitychange',visibility)
+  window.addEventListener('pagehide',clear);window.addEventListener('pageshow',resume)
+  return ()=>{guard.current.epoch++;guard.current.controller?.abort();guard.current.owner=null;document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',clear);window.removeEventListener('pageshow',resume)}
+ },[locale])
+ async function action(cmd){
+  const g=guard.current;if(!g.owner||g.busy)return
+  const epoch=g.epoch,accountId=g.owner,controller=new AbortController()
+  g.controller=controller;g.busy=true;setBusy(true);setError('');setNotice('');setPreview(null)
+  try{
+   const result=await appFetch(endpoint,cmd,'POST',{accountId,signal:controller.signal})
+   if(epoch!==g.epoch)return
+   if(result.accountId!==accountId)throw Error('ACCOUNT_CHANGED')
+   if(cmd.action==='read'||cmd.action==='save'){
+    if(result.coach?.id!==(cmd.id??cmd.draft.id)||result.coach?.kind!=='client_coach_v1'||result.coach?.visibility!=='private'||!Number.isSafeInteger(result.coach?.revision)||(cmd.action==='save'&&result.coach.revision!==cmd.draft.revision+1))throw Error('BAD_RECEIPT')
+    setDraft(editor(result.coach));setDirty(false)
+    if(cmd.action==='save'){
+     setCoaches(old=>[{id:result.coach.id,revision:result.coach.revision,name:result.coach.name,locales:Object.keys(result.coach.voices)},...old.filter(x=>x.id!==result.coach.id)])
+     setNotice(L('Сохранено.','Saved.'))
+    }
+   }else if(cmd.action==='discard'){
+    if(result.receipt?.id!==cmd.id||result.receipt?.revision!==cmd.revision+1||!result.receipt.discarded)throw Error('BAD_RECEIPT')
+    setCoaches(old=>old.filter(x=>x.id!==cmd.id));setDraft(null);setDirty(false);setNotice(L('Удалено.','Removed.'))
+   }else if(cmd.action==='preview'){
+    const x=result.preview
+    if(x?.coachId!==cmd.id||x.revision!==cmd.revision||x.locale!==cmd.locale||x.admitted!==false)throw Error('BAD_RECEIPT')
+    setPreview(x)
+   }
+  }catch(e){if(epoch===g.epoch){if(e.status===401||e.status===403||e.code==='ACCOUNT_CHANGED'||e.message==='ACCOUNT_CHANGED'){clear();setBusy(false);setError(L('Сессия изменилась. Повторите вход.','Session changed. Sign in again.'))}else setError(L('Операция не подтверждена. Повторите или обновите список.','Operation not confirmed. Retry or refresh the list.'))}}
+  finally{if(epoch===g.epoch){g.busy=false;setBusy(false)}}
+ }
+ const change=(key,value)=>{setDraft(old=>({...old,[key]:value}));setDirty(true);setPreview(null)}
+ async function choosePhoto(event){
+  const file=event.target.files?.[0];event.target.value=''
+  const g=guard.current,epoch=g.epoch;if(!file||!g.owner||g.busy)return
+  g.busy=true;setBusy(true);setError('')
+  try{const jpeg=await localPortrait(file);if(epoch===g.epoch)change('photoJpeg',jpeg)}
+  catch{if(epoch===g.epoch)setError(L('Не удалось открыть фото. Используйте JPEG, PNG или WebP до 5 МБ.','Could not open photo. Use JPEG, PNG, or WebP up to 5 MB.'))}
+  finally{if(epoch===g.epoch){g.busy=false;setBusy(false)}}
+ }
+ const voiceOptions=clientCoachVoiceOptions(voiceLocale,group)
+ const selectedVoice=draft?.voices?.[voiceLocale]??''
+ return <main className={styles.root} data-hh-design="holistic-light" lang={locale}>
+  <Link href={'/'+locale+'/my-coach'}>{L('← Все коучи','← All coaches')}</Link>
+  <h1>{L('Мой личный коуч','My personal coach')}</h1>
+  <p>{L('Создайте личный AI-персонаж. Имя и описание остаются в вашем кабинете.','Create a private AI persona. Name and description remain in your account.')}</p>
+  {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+  {!owner?<><button disabled={busy} onClick={refresh}>{L('Обновить','Refresh')}</button><Link href={'/'+locale+'/app'}>{L('Мой дом','My House')}</Link></>:<>
+   <section className={styles.panel}><h2>{L('Мои коучи','My coaches')}</h2>
+    {coaches.map(c=><button key={c.id} disabled={busy} onClick={()=>action({action:'read',id:c.id})}>{c.name}</button>)}
+    <button disabled={busy} onClick={()=>{setDraft(blank());setDirty(true);setPreview(null)}}>{L('Создать коуча','Create coach')}</button>
+   </section>
+   {draft&&<form className={styles.panel} onSubmit={e=>{e.preventDefault();action({action:'save',draft})}}>
+    <label>{L('Имя','Name')}<input required maxLength={80} value={draft.name} disabled={busy} onChange={e=>change('name',e.target.value)}/></label>
+    <label>{L('Стиль и характер (без личных данных)','Style and character (no personal data)')}<textarea maxLength={600} value={draft.description} disabled={busy} onChange={e=>change('description',e.target.value.replace(/[\r\n]/g,' '))}/></label>
+    <label>{L('Фото (необязательно)','Photo (optional)')}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={choosePhoto}/></label>
+    {draft.photoJpeg&&<div><img width="128" height="128" className={styles.portrait} src={'data:image/jpeg;base64,'+draft.photoJpeg} alt={L('Портрет личного коуча','Personal coach portrait')}/><button type="button" disabled={busy} onClick={()=>change('photoJpeg',null)}>{L('Убрать фото','Remove photo')}</button></div>}
+    <label>{L('Язык голоса','Voice language')}<select value={voiceLocale} onChange={e=>{setVoiceLocale(e.target.value);setGroup('all');setPreview(null)}} disabled={busy}><option value="ru">Русский</option><option value="en">English</option></select></label>
+    <label>{L('Тембр','Voice register')}<select value={group} onChange={e=>setGroup(e.target.value)} disabled={busy}><option value="all">{L('Все','All')}</option><option value="feminine">{L('Женский','Feminine')}</option><option value="masculine">{L('Мужской','Masculine')}</option></select></label>
+    <label>{L('Голос Gemini','Gemini voice')}<select value={selectedVoice} onChange={e=>{const next={...draft.voices};if(e.target.value)next[voiceLocale]=e.target.value;else delete next[voiceLocale];change('voices',next)}} disabled={busy}><option value="">{L('Выберите голос','Choose a voice')}</option>{voiceOptions.map(v=><option key={v.name} value={v.name}>{v.name} · {v.register}</option>)}{selectedVoice&&!voiceOptions.some(v=>v.name===selectedVoice)&&<option value={selectedVoice}>{selectedVoice}</option>}</select></label>
+    <label>{L('Тон','Tone')}<select value={draft.tone} onChange={e=>change('tone',e.target.value)} disabled={busy}>{CLIENT_COACH_TONES.map((x,i)=><option key={x} value={x}>{ru?['Тёплый','Спокойный','Прямой','Энергичный'][i]:x}</option>)}</select></label>
+    <label>{L('Темп','Pace')}<select value={draft.pace} onChange={e=>change('pace',e.target.value)} disabled={busy}>{CLIENT_COACH_PACES.map((x,i)=><option key={x} value={x}>{ru?['Медленный','Средний','Быстрый'][i]:x}</option>)}</select></label>
+    <details><summary>{L('Параметры и методики коуча','Coach methods and parameters')}</summary>
+     <fieldset><legend>{L('Методики','Methods')}</legend>{COACH_MODULE_METHODS.map(method=><label className={styles.check} key={method}><input type="checkbox" checked={draft.methods.includes(method)} disabled={busy||draft.methods.length===1&&draft.methods.includes(method)} onChange={e=>change('methods',e.target.checked?[...draft.methods,method]:draft.methods.filter(x=>x!==method))}/>{method}</label>)}</fieldset>
+     {COACH_SKILL_KEYS.map(key=><label key={key}>{COACH_SKILL_CATALOG[key].labels[locale]}<select disabled={busy} value={draft.skillScores[key]??''} onChange={e=>{const values={...draft.skillScores};if(e.target.value)values[key]=Number(e.target.value);else delete values[key];change('skillScores',values)}}>
+      <option value="">{L('По умолчанию','Default')}</option>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}
+     </select></label>)}
+    </details>
+    <button className={styles.primary} type="submit" disabled={busy||!draft.name.trim()}>{L('Сохранить','Save')}</button>
+    {draft.revision>0&&<><button type="button" disabled={busy||dirty||!selectedVoice} onClick={()=>action({action:'preview',id:draft.id,revision:draft.revision,locale:voiceLocale})}>{L('Проверить пробную фразу','Check sample phrase')}</button>
+     <button type="button" disabled={busy} onClick={()=>{if(window.confirm(L('Удалить этого личного коуча?','Remove this personal coach?')))action({action:'discard',id:draft.id,revision:draft.revision,confirmed:true})}}>{L('Удалить','Remove')}</button></>}
+    {dirty&&draft.revision>0&&<p>{L('Сохраните изменения перед голосовой пробой.','Save changes before testing the voice.')}</p>}
+    {preview&&<p role="status">{preview.voiceName}: {preview.phrase}<br/>{L('Звуковая проба ещё не подключена.','Audio preview is not connected yet.')}</p>}
+   </form>}
+  </>}
+ </main>
+}
