@@ -3876,6 +3876,18 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         setFreshRecovery({...prepared,status:'error'})
     }finally{output?.cancel();if(freshRecoveryAttempt.current===prepared)freshRecoveryAttempt.current=null}
   }
+  // An explicitly requested voice restore may fail because the saved draft
+  // belongs to text or its voice allowance has expired. Prepare a fresh offer
+  // now, without a microphone, provider or confirmed entry. The visible final
+  // disclosed Start button remains the only action that commits a new session.
+  useEffect(()=>{
+    if(!freshRecovery?.standardVoiceDraftUnavailable||freshRecovery.owner!==protocolOwnerRef.current||
+       !standardVoiceOffer||!protocolOwnerReady||resumeBusy||resumeInFlight.current||freshRecoveryAttempt.current||
+       draftRecovery?.owner===protocolOwnerRef.current||greetingEntered.current||
+       channelEntry||courseRunId||businessRunId||!standardScenarioTopic(freshRecovery.id))return
+    const id=freshRecovery.id
+    offerFreshSession(id,{freshStandardVoice:true,intent:{accountId:freshRecovery.owner,personaId,courseRunId:null,courseSessionId:id,kind:'course',startVoice:true,autoEnterModule:false}})
+  },[freshRecovery,standardVoiceOffer,protocolOwnerReady,resumeBusy,draftRecovery,channelEntry,courseRunId,businessRunId,personaId])
   async function acceptRelaxIntent(intent){
     if(channelEntry)return false
     if(!draftMountedRef.current||greetingEntered.current||resumeInFlight.current||!protocolOwnerReady||
@@ -4164,13 +4176,16 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               </button>}
           </>}
           {freshRecovery.status==='ready'&&!freshRecovery.native&&<>
+            {freshRecovery.options?.freshStandardVoice===true&&<p role="status">{({ru:'Предыдущий диалог сохранён. Можно начать новый голосовой диалог.',en:'The previous conversation is preserved. You can start a new voice session.',es:'La conversación anterior se conserva. Puedes iniciar una nueva sesión de voz.'})[lang]}</p>}
             {freshRecovery.voiceOutputExpired&&<p role="status">{({ru:'Аудио не успело запуститься. Нажмите «Начать голосом» ещё раз.',en:'Audio did not start in time. Select Start voice session again.',es:'El audio no se inició a tiempo. Selecciona iniciar por voz de nuevo.'})[lang]}</p>}
             <p>{privateCoachEntryText(freshRecovery.preview,conversationLang)||({ru:'Можно начать новую сессию.',en:'You can start a new session.',es:'Puedes comenzar una nueva sesión.'})[lang]}</p>
             {standardVoiceOffer&&standardScenarioTopic(freshRecovery.id)&&<>
               <p id="hh-standard-voice-disclosure">{standardVoiceDisclosure}</p>
               <button type="button" data-coach-standard-voice-start aria-describedby="hh-standard-voice-disclosure"
                 onClick={event=>{if(event.nativeEvent.isTrusted)void confirmFreshSession('standard-voice',true)}}>
-                {['unavailable','disabled'].includes(freshRecovery.preview.kind)?
+                {freshRecovery.options?.freshStandardVoice===true?
+                  (conversationLang==='ru'?'Начать новую голосовую сессию':'Start a new voice session'):
+                  ['unavailable','disabled'].includes(freshRecovery.preview.kind)?
                   (conversationLang==='ru'?'Начать голосом без истории':'Start voice without history'):
                   (conversationLang==='ru'?'Начать голосом':'Start voice session')}
               </button>
@@ -4190,7 +4205,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             {freshRecovery.standardVoiceUnavailable&&standardVoiceOffer&&<p role="status">{({ru:'Голосовая связь снова доступна.',en:'Live voice is available again.',es:'La voz en directo vuelve a estar disponible.'})[lang]}</p>}
             {freshRecovery.standardVoiceDraftUnavailable&&standardVoiceOffer&&standardScenarioTopic(freshRecovery.id)&&!courseRunId&&!businessRunId&&
               <button type="button" data-coach-new-standard-voice onClick={event=>{if(event.nativeEvent.isTrusted)offerFreshSession(freshRecovery.id,{freshStandardVoice:true,intent:{accountId:protocolOwnerRef.current,personaId,courseRunId:null,courseSessionId:freshRecovery.id,kind:'course',startVoice:true,autoEnterModule:false}})}}>
-                {({ru:'Начать новую голосовую сессию (старая сохранится)',en:'Start a new voice session (keep the saved one)',es:'Iniciar una nueva sesión de voz (conservar la anterior)'})[lang]}
+                {({ru:'Перейти к подготовке новой голосовой сессии',en:'Prepare a new voice session',es:'Preparar una nueva sesión de voz'})[lang]}
               </button>}
             {!freshRecovery.standardVoiceDraftUnavailable&&<button type="button" onClick={()=>retryFreshRecovery(freshRecovery)}>{(freshRecovery.standardVoiceUnavailable&&standardVoiceOffer?
               {ru:'К запуску голосом',en:'Continue to voice setup',es:'Continuar a la preparación de voz'}:
