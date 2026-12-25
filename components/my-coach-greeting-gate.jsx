@@ -576,9 +576,19 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      return
    }
    if(businessRunId||courseRunId||goalTopic||clarityDay||sessionProgram!=='clarity')return
-   if(action.id==='clarity')setReadyTopic(null)
-   else if(action.id===INTRODUCTORY_COACH_SESSION_ID)setReadyTopic(action.id)
-   else if(clarityCourseDay(action.id))router.replace(clarityCoachHref(coachSessionHref(action.locale||lang,personaId),clarityCourseDay(action.id)))
+   if(action.id==='clarity'||clarityCourseDay(action.id)){
+     // An OAuth receipt restores intent, not voice consent or a guessed run/day.
+     // Legacy selectors used to return to the portrait-only unbound day URL.
+     // The direct Basic entry rechecks the actual next day on the server.
+     if(lifeEntry){setReadyTopic(null);return}
+     const href=coachSessionHref(action.locale||lang,personaId)
+     if(!href)return
+     const [path,search]=href.split('?')
+     const params=new URLSearchParams(search)
+     params.set('greetingProgram','clarity');params.set('start','life-coaching')
+     for(const key of ['method','warmth','directness','pace','depth'])if(query?.get(key))params.set(key,query.get(key))
+     router.replace(path+'?'+params.toString())
+   }else if(action.id===INTRODUCTORY_COACH_SESSION_ID)setReadyTopic(action.id)
  }})
  const primaryDisabled=entryPending||gate.busy||relaxBusy||(nativeOwnerPending&&sessionProgram==='clarity'&&!courseRunId&&!goalTopic&&!businessRunId)||(!nativeClarityEntry&&checkingSession)||Boolean(courseRunId&&!accountSaving)
  useEffect(()=>{
@@ -903,10 +913,13 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    else void gate.begin({id:COACH_ACQUAINTANCE_ID,locale:lang})
  }
  function authorizeDirectCoaching(){
-   if(!directCoaching||accountSaving||launchIntent.kind!=='authorize'||entryPending||gate.busy||chosen.current||switching.current)return
-   // Restore the same bound route through the existing Google continuation.
+   if(!directCoaching||accountSaving||entryPending||gate.busy||chosen.current||switching.current)return
+   const action=launchIntent.kind==='authorize'?launchIntent.action:
+     launchIntent.kind==='session'&&launchIntent.topic&&modularScenario&&launchIntent.topic===modularScenario.id?modularScenario.id:null
+   if(!action)return
+   // Keep the exact scenario and coach through the existing Google continuation.
    // Signing in does not choose a recovery mode or grant voice consent.
-   void gate.begin({id:launchIntent.action,locale:lang})
+   void gate.begin({id:action,locale:lang})
  }
  // One gesture listener per view: entire public profile or legacy portrait.
  const swipeHandlers={
@@ -1003,9 +1016,10 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
        <h2>{modularScenario?presentation.title:lifeEntry?BASIC_COACHING_TITLE:quickTitle} · {label}</h2>
        <p>{primaryLabel}</p>
        {disclosedModuleId&&<p className={styles.freeNotice} id="hh-direct-module-voice">{standardVoiceNotice}</p>}
+       {modularScenario&&!accountSaving&&<p className={styles.freeNotice} role="status">{({ru:'Голосовая практика пока доступна только подтверждённому владельцу.',en:'Voice practice currently requires the verified owner account.',es:'La práctica de voz requiere la cuenta del propietario verificado.'})[lang]}</p>}
        {modularScenario&&accountSaving&&mainEntry?.kind==='new'&&!disclosedModuleId&&<p id="hh-direct-module-status" role="status" className={styles.freeNotice}>{nativeOwnerPending?checkingLabel:standardVoiceUnavailable||quickUnavailable}</p>}
        {(nativeClarityEntry||readyForLive)&&<p className={styles.freeNotice} id="hh-direct-coaching-voice">{nativeClarityEntry?nativeVoiceStartNotice(lang,personaId):liveNotice}</p>}
-       {launchIntent.kind==='authorize'?<button type="button" className={styles.nativeCallEntry} data-coach-direct-coaching-sign-in disabled={entryPending||gate.busy} onClick={authorizeDirectCoaching}>{({ru:'Войти и продолжить',en:'Sign in to continue',es:'Iniciar sesión para continuar'})[lang]}</button>:
+       {(launchIntent.kind==='authorize'||modularScenario&&!accountSaving)?<button type="button" className={styles.nativeCallEntry} data-coach-direct-coaching-sign-in disabled={entryPending||gate.busy} onClick={authorizeDirectCoaching}>{({ru:'Войти и продолжить',en:'Sign in to continue',es:'Iniciar sesión para continuar'})[lang]}</button>:
        <button type="button" className={styles.nativeCallEntry} data-coach-direct-coaching-start data-coach-greeting-session-id={selectedTopic||undefined} disabled={primaryDisabled||!playerReady} aria-describedby={disclosedModuleId?'hh-direct-module-voice':modularScenario&&accountSaving&&mainEntry?.kind==='new'?'hh-direct-module-status':nativeClarityEntry||readyForLive?'hh-direct-coaching-voice':undefined} onClick={event=>{
         if(modularScenario&&mainEntry?.kind==='new'&&!disclosedModuleId){if(event.nativeEvent.isTrusted&&!nativeOwnerPending)onRetryStandardVoice?.();return}
         choosePrimarySession(event.nativeEvent.isTrusted)
