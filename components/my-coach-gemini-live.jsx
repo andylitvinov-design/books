@@ -3,6 +3,8 @@ import {primeCoachCapture} from '@/lib/coaching/coach-capture-worklet.mjs'
 import {readCoachBackgroundAccent} from '@/lib/coaching/coach-background-director.mjs'
 import {suspectSpokenLanguage} from '@/lib/coaching/coach-speech-evidence.mjs'
 import {isCoachBargeEcho,isCoachPlaybackPhrase} from '@/lib/personal-coaching/coach-barge-in.mjs'
+import {ordinaryIdleParkedTurn,discardOrdinaryIdleParkedFrame} from '@/lib/coaching/ordinary-parked-turn.mjs'
+import {waitForParkedProviderTurn} from '@/lib/coaching/native-parked-turn.mjs'
 import {GeminiLiveSpeakerGuard} from '@/lib/coaching/gemini-live-echo.mjs'
 import {NativeDuplexCapture} from '@/lib/coaching/native-duplex-capture.mjs'
 import {isExplicitReflectionRequest} from '@/lib/coaching/coach-dialogue-clarification.mjs'
@@ -286,6 +288,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       r.routePrimed=false
       r.audioResumeAttempt=null
       r.pausedPhase=r.currentPhase||(r.speaking?'speaking':r.ready?'listening':'loading')
+      r.idleParkedTurn=ordinaryIdleParkedTurn(r)
       r.replyWatch?.clear()
       if(r.greetingTimer){clearTimeout(r.greetingTimer);r.greetingTimer=null}
       if(r.reconnectTimer){
@@ -430,6 +433,11 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       if(r.context.state!=='running'||!tracks.some(track=>
         track.readyState==='live'&&track.enabled&&track.muted!==true))
         throw Error('PAUSED_MIC_UNAVAILABLE')
+      // A clean idle pause must not replay unsolicited parked output. If
+      // an old provider turn is still settling, do not overlap a fresh cue.
+      if(!await waitForParkedProviderTurn(r.idleParkedTurn,{current,socket:()=>r.socket}))throw Error('PAUSED_IDLE_TURN_PENDING')
+      if(!current()){stopStream(freshStream);return false}
+      r.idleParkedTurn=null
       // A quiet, established conversation needs a coach-led bridge; do not
       // talk over a retained or still-pending genuine reply. A cold opening
       // or ordinary automatic reconnect must not acquire this one-shot cue.
@@ -458,14 +466,14 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       if(r.reconnectSoon)maybeReconnectOnGoAway(r)
       flushSideband(r)
       return true
-    }catch{
+    }catch(error){
       stopStream(freshStream)
       if(current()){
         r.paused=true
         releasePausedCapture(r)
         r.player?.setVolume?.(0)
         try{void r.context.suspend?.().catch?.(()=>{})}catch{}
-        phaseChange('paused');notify(t.micResumeFailed)
+        phaseChange('paused');notify(error?.message==='PAUSED_IDLE_TURN_PENDING'?t.resumeRetry:t.micResumeFailed)
       }
       return false
     }finally{if(r.resumeInFlight===attempt)r.resumeInFlight=false}
@@ -1019,6 +1027,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       return
     }
     if(!r.ready)return
+    if(discardOrdinaryIdleParkedFrame(r,frame)){if(frame.goAway)r.reconnectSoon=true;return}
     // Captions can arrive with, before or after the model reply. Only local
     // mic speech that survived the playback echo gate and reached this socket
     // can supply a client turn. Interim ASR is exclusively a preview.
