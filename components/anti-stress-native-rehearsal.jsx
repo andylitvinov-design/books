@@ -1248,7 +1248,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     }
     // Setup, resumption and GoAway metadata above still apply. Hidden old
     // PCM/captions/turn completion cannot arm or finish a future live turn.
-    if(r.parked){observeParkedProviderTurn(r.parkedProviderTurn,socket,value.serverContent);return}
+    if(r.parked){observeParkedProviderTurn(r.parkedProviderTurn,socket,packet,Boolean(value.serverContent?.modelTurn));return}
     if(!r.ready)return
     if(!r.entryReady&&!r.pendingRecovery){if(nativeGoAwayReady(r))reconnect(r);return}
     // Final ASR may arrive after model completion. Reconcile before the
