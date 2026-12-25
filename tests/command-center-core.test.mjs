@@ -108,6 +108,7 @@ test('task claim must use SKIP LOCKED and only whitelist safe built-in workers',
   const result=await claimNextCommandTask(db);
   assert.equal(result.status,'claimed');assert.equal(result.generation,1);
   assert.ok(queries.some(q=>q.includes('SKIP LOCKED')));
+  assert.ok(queries.some(q=>/ORDER BY t\.priority DESC,t\.created_at DESC,t\.id ASC\s+LIMIT 1 FOR UPDATE OF t SKIP LOCKED/.test(q)));
   assert.ok(queries.some(q=>q.includes('max_runs_per_day')));
   assert.ok(queries.some(q=>q.includes("worker_id")));
 });
