@@ -1168,6 +1168,13 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   }
   function capture(r,chunk){
     if(r.ended||r.paused||!r.ready||!r.introSent||((r.claritySelection||r.nativeAcquaintance||r.expressIntro)?!r.clarityRelay?.snapshot().canSendAudio:r.socket?.readyState!==1))return
+    // An interrupted or revoked hardware source can keep delivering zero
+    // frames. Never forward those frames as fresh microphone input.
+    const tracks=r.stream?.getAudioTracks?.()
+    if(tracks&&!tracks.some(track=>track.readyState==='live'&&track.enabled&&track.muted!==true)){
+      propsRef.current.onMicLevel?.(0)
+      return
+    }
     const audio=chunk instanceof Float32Array?chunk:new Float32Array(chunk)
     if(!audio.length)return
     if(r.nativeAcquaintance?.mode!=='smart-start'&&r.inputEvidence&&
@@ -1495,14 +1502,30 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   }
   function watchMicrophone(r){
     const stream=r.stream
-    for(const track of stream.getAudioTracks()){
-      track.addEventListener('ended',()=>{
-        if(!r.ended&&!r.paused&&!r.relayDraining&&r.stream===stream&&runtime.current===r){
-          // Device revocation/interruption is recoverable by Play; not End.
-          pauseSession();notify(t.micResumeFailed)
-        }
-      },{once:true})
+    const current=()=>!r.ended&&!r.paused&&!r.relayDraining&&r.stream===stream&&runtime.current===r
+    const tracks=stream.getAudioTracks()
+    let mutedTimer=null
+    const clearMuted=()=>{if(mutedTimer!==null){clearTimeout(mutedTimer);mutedTimer=null}}
+    const usable=()=>tracks.some(track=>track.readyState==='live'&&track.enabled&&track.muted!==true)
+    const interrupted=()=>{if(current()){pauseSession();notify(t.micResumeFailed)}}
+    function checkMuted(){
+      if(!current()||usable()){clearMuted();return}
+      // Ignore a brief OS routing mute. A sustained mute is not Listening:
+      // pause the original session and let Play acquire fresh capture.
+      propsRef.current.onMicLevel?.(0)
+      if(mutedTimer===null)mutedTimer=setTimeout(()=>{
+        mutedTimer=null
+        if(current()&&!usable())interrupted()
+      },750)
     }
+    for(const track of tracks){
+      track.addEventListener('ended',()=>{clearMuted();interrupted()},{once:true})
+      track.addEventListener('mute',checkMuted)
+      track.addEventListener('unmute',checkMuted)
+    }
+    r.abort.signal.addEventListener('abort',clearMuted,{once:true})
+    // Do not equate an already-muted browser grant with a working microphone.
+    if(tracks.some(track=>track.muted===true))checkMuted()
   }
 
   // Retire local media immediately; retain the server stop ACK separately.
