@@ -60,3 +60,12 @@ test('late caption from already completed ordinary turn cannot re-arm the parked
  discardOrdinaryIdleParkedFrame(r,{interrupted:true})
  assert.equal(r.idleParkedTurn.pending,false)
 })
+
+test('empty PCM placeholder after terminal cannot re-arm ordinary parked playback',async()=>{
+ const r=idle();r.idleParkedTurn=ordinaryIdleParkedTurn(r)
+ discardOrdinaryIdleParkedFrame(r,{audio:['']})
+ assert.equal(r.idleParkedTurn.pending,false)
+ assert.equal(await waitForParkedProviderTurn(r.idleParkedTurn,{current:()=>true,socket:()=>r.socket,sleep:async()=>assert.fail('empty media must not delay resume')}),true)
+ discardOrdinaryIdleParkedFrame(r,{audio:['','actual PCM']})
+ assert.equal(r.idleParkedTurn.pending,true)
+})
