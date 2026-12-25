@@ -353,3 +353,21 @@ test('legacy coverage cannot silently become zero conflicts',()=>{
  assert.equal(data.coverage.archive_duplicate_rows,null);
  assert.equal(data.coverage.archive_historical_rows_superseded,null);
 });
+
+
+test('CSV and detail preserve unknown waits on partial archive and observed zero on complete run',()=>{
+ const {buildStageCsv,stageObservedMs}=require('../ops/pr-monitor/ci-journey-dashboard.js');
+ const historical={...run(101,101,-5,0,[job(501,-2,0)]),source:'VERIFIED_PARTIAL_HISTORICAL_IMPORT',partial_jobs:true};
+ const complete=run(102,102,-5,0,[job(502,-5,0)]);
+ const partial=summarizePR(101,[historical]),full=summarizePR(102,[complete]);
+ const [header,...rows]=buildStageCsv([partial,full]).split('\r\n');
+ const fields=header.split(',');
+ const vals=rows.map(row=>Object.fromEntries(row.slice(1,-1).split('\",\"').map((v,i)=>[fields[i],v])));
+ assert.equal(vals[0].workflow_wait_minutes,'');assert.equal(vals[0].runner_wait_minutes,'');
+ assert.equal(vals[0].checks_minutes,'2');assert.equal(vals[0].other_unknown_minutes,'3');
+ assert.equal(vals[0].stage_minutes_semantics,'partial_attribution');
+ assert.equal(vals[1].workflow_wait_minutes,'0');assert.equal(vals[1].runner_wait_minutes,'0');
+ assert.equal(vals[1].checks_minutes,'5');assert.equal(vals[1].stage_minutes_semantics,'observed_attempts_only');
+ assert.equal(stageObservedMs(partial,'runner_wait'),null);assert.equal(stageObservedMs(full,'runner_wait'),0);
+ assert.equal(Object.values(partial.stages_ms).reduce((s,n)=>s+n,0),partial.elapsed_ms);
+});

@@ -21,6 +21,24 @@
  };
  const csvStageMinutes=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0?
    Math.round(value/60000*100)/100:null;
+ const stageObservedMs=(row,key)=>{
+   const value=row?.stages_ms?.[key];
+   // A zero in the additive partition is not proof of zero observed wait
+   // when job creation or other attempt evidence is incomplete.
+   if(row?.partial!==false&&value===0&&['workflow_wait','runner_wait','checks'].includes(key))return null;
+   return value;
+ };
+ const buildStageCsv=rows=>{
+   const fields=['pr','created_at','merged_at','first_at','last_at','elapsed_minutes',
+      'runs','repeats','failures','partial','history_complete',
+      'first_url','last_url',...STAGES.map(([k])=>k+'_minutes'),'stage_minutes_semantics'];
+   return [fields.join(','),...rows.map(r=>fields.map(k=>{
+     const stage=k.endsWith('_minutes')&&k!=='elapsed_minutes';
+     const value=stage?csvStageMinutes(stageObservedMs(r,k.slice(0,-8))):
+       k==='stage_minutes_semantics'?(r.partial===false?'observed_attempts_only':'partial_attribution') : r[k];
+     return '"'+String(value??'').replaceAll('"','""')+'"';
+   }).join(','))].join('\r\n');
+ };
  const el=(tag,cls,value)=>{const v=document.createElement(tag);if(cls)v.className=cls;
     if(value!==undefined)v.textContent=String(value);return v;};
  const link=raw=>typeof raw==='string'&&
@@ -346,9 +364,11 @@
            detail.append(line);
          }
        }
+       if(r.partial!==false)detail.append(el('p','hh-ci-archive-note',
+         'Неполные данные: — означает, что время этапа не подтверждено; неизвестные интервалы сохранены отдельно.'));
        for(const [key,name] of STAGES){
          const line=el('div','hh-ci-archive-stage');
-         line.append(el('span','',name),el('b','',fmtMs(r.stages_ms?.[key])));detail.append(line);
+         line.append(el('span','',name),el('b','',fmtMs(stageObservedMs(r,key))));detail.append(line);
        }
        const pr=el('a','hh-ci-archive-pr-link','Открыть PR #'+r.pr);
        pr.href='https://github.com/andylitvinov-design/books/pull/'+r.pr;
@@ -421,15 +441,7 @@
  }
  function csv(){
    if(!Array.isArray(current?.rows)||!current.rows.length)return;
-   const fields=['pr','created_at','merged_at','first_at','last_at','elapsed_minutes',
-      'runs','repeats','failures','partial','history_complete',
-      'first_url','last_url',...STAGES.map(([k])=>k+'_minutes')];
-   const lines=[fields.join(','),...current.rows.map(r=>fields.map(k=>{
-     const stage=k.endsWith('_minutes')&&k!=='elapsed_minutes';
-     const value=stage?csvStageMinutes(r.stages_ms?.[k.slice(0,-8)]):r[k];
-     return '"'+String(value??'').replaceAll('"','""')+'"';
-   }).join(','))];
-   const url=URL.createObjectURL(new Blob(['\ufeff',lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+   const url=URL.createObjectURL(new Blob(['\ufeff',buildStageCsv(current.rows)],{type:'text/csv;charset=utf-8'}));
    const anchor=el('a');anchor.href=url;anchor.download='hh-ci-first-last-'+active+'h.csv';
    document.body.append(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
  }
@@ -473,7 +485,7 @@
  }
  if(typeof document==='undefined'){
    if(typeof module!=='undefined'&&module.exports)module.exports={
-     parseGithubBlockerContext,readBrowserBlockerContext,attachBrowserBlockerContext,archiveConflictNote,csvStageMinutes
+     parseGithubBlockerContext,readBrowserBlockerContext,attachBrowserBlockerContext,archiveConflictNote,csvStageMinutes,stageObservedMs,buildStageCsv
    };
    return;
  }
