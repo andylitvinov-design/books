@@ -46,12 +46,21 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
  const selectedTopic=state.tensionTopic||(attuned?assessment?.topic:chosenTopic)||''
  const topicLocked=attuned||state.tension.before!==null||state.tension.after!==null
  const ratingReady=ready&&(!attuned||typeof onAssessmentDecision==='function')
+ // Retire private recognition synchronously before a decision lets the
+ // Director reopen live capture. The render/effect cleanup may run later.
+ const cancelLocalVoice=()=>{
+  voiceGeneration.current++;voiceAbort.current?.abort();voiceCleanup.current?.()
+  voiceAbort.current=null;voiceCleanup.current=null
+  setVoiceDraft(null);setVoiceState('idle')
+ }
  const skipRating=when=>{
   if(navigationBusy||!ratingReady||!attuned||!isAssessmentCurrent?.()||(when==='before'?!scopedBefore:!scopedAfter))return
+  if(liveCompact)cancelLocalVoice()
   submitAttunedRating({spec,snapshot,assessment,when,skip:true,onDecision:onAssessmentDecision})
  }
  const submit=(when,value)=>{
   if(navigationBusy||!ratingReady||attuned&&!isAssessmentCurrent?.()||(when==='before'?!scopedBefore:!scopedAfter)||!validTensionRating(value)||!validTensionTopic(selectedTopic)||!controller.current)return
+  if(attuned&&liveCompact)cancelLocalVoice()
   const accepted=attuned?submitAttunedRating({spec,snapshot,assessment,when,value,controller:controller.current,onDecision:onAssessmentDecision}):controller.current.setTension(snapshot,when,value,selectedTopic)
   if(accepted)setInput(old=>({...old,[when]:''}))
  }
