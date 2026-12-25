@@ -28,3 +28,10 @@ test('a spoken full-scale reply can be recorded only in an active measured field
  const metric=basicGoalMeasurements([row('goal_clarity_score_before','пять из десяти',1),row('goal','synthetic',2),row('goal_clarity_score_after','восемь из десяти',3)],'ru')[0]
  assert.deepEqual([metric.before,metric.after,metric.change],[5,8,3])
 })
+
+test('natural exact rating answer with an explicit grammatical prefix',()=>{
+ for(const [utterance,score] of [['на семь',7],['на 7 баллов из десяти',7],['ну, на восемь',8],['at seven out of ten',7],['a seven',7],['un siete de diez',7]])assert.equal(parseProtocolRating(utterance),score,utterance)
+ for(const utterance of ['на семь или восемь','на пять из семи','на семь?','примерно на семь','не на семь','на семь, но не уверен','a seven or eight','at seven?','un siete aproximadamente','на 07'])assert.equal(parseProtocolRating(utterance),null,utterance)
+ assert.equal(basicGoalScore('goal_clarity_score_before','на семь'),7)
+ assert.equal(basicGoalScore('other_field','на семь'),null)
+})

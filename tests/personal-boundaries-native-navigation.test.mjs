@@ -58,3 +58,24 @@ test('direct paid lesson navigation still requires independent server purchase e
  await requireBoundariesAccess(db,actor,boundariesLessons[3])
  await assert.rejects(requireBoundariesAccess(db,null,boundariesLessons[3]),error=>error.code==='COURSE_ACCESS_UNAVAILABLE')
 })
+
+import {nativeVoicePickerEntry} from '../lib/coaching/meditation-live-entry.mjs'
+import {scenarioModuleMenuEntry} from '../lib/coaching/scenario-module-catalog.mjs'
+test('the session header enters New Year and Tarot directly in RU/EN, without altering catalogue or unavailable entries',()=>{
+ for(const locale of ['ru','en'])for(const coach of ['max','carmen','cleopatra','dion']){
+  const row=scenarioModuleMenuEntry('new-year-dream-session',locale,coach)
+  assert.equal(row.href,'/'+locale+'/my-coach/programs/new-year-dream-session?coach='+coach)
+  const selected=nativeVoicePickerEntry(row,locale,coach)
+  assert.equal(selected.href,'/'+locale+'/coaching/sessions?coach='+coach+'&goalCourse=module_new_year_dream_live_v1')
+  assert.equal(row.href,'/'+locale+'/my-coach/programs/new-year-dream-session?coach='+coach)
+  const tarot={id:'module_tarot_session_v1',href:'/'+locale+'/coaching/sessions?coach='+coach+'&goalCourse=module_tarot_session_v1'}
+  assert.equal(nativeVoicePickerEntry(tarot,locale,coach).href,tarot.href)
+  const blocked={...row,status:'Closed',href:null}
+  assert.equal(nativeVoicePickerEntry(blocked,locale,coach),blocked)
+  assert.equal(nativeVoicePickerEntry(row,locale,'unknown'),row)
+ }
+ const spanish=scenarioModuleMenuEntry('new-year-dream-session','es','carmen')
+ assert.equal(nativeVoicePickerEntry(spanish,'es','carmen'),spanish)
+ const picker=readFileSync(new URL('../components/native-session-type-picker.jsx',import.meta.url),'utf8')
+ assert.match(picker,/nativeVoicePickerEntry\(row,locale,personaId\)/)
+})
