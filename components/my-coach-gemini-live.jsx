@@ -336,7 +336,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     r.source=null;r.processor=null;r.sink=null
     // Keep the ended stream reference until replacement, so pending cold startup
     // is distinguishable from an established session on pause.
-    for(const track of r.stream?.getTracks?.()||[]){try{track.enabled=false}catch{};try{track.stop()}catch{}}
+    for(const track of r.stream?.getTracks?.()||[]){try{track.enabled=false;track.stop()}catch{try{if(track.readyState!=='ended')track.stop()}catch{}}}
   }
   function parkPausedSocket(r,denied=false){
     r.ready=false;r.socket=null;r.reconnectSoon=false
