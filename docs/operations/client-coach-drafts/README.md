@@ -1,6 +1,6 @@
 # Private client coach authoring — staged slice (#7018)
 
-This slice provides owner-only encrypted authoring, a private editor and photo, canonical voice/style/method parameters, exact-revision read/save/discard and a neutral preview **descriptor only**. It grants neither public catalogue access nor Gemini transport admission. The feature flag defaults off, and the route fails closed if the private table is absent. No live data migration or provider requests are made by this PR.
+This slice provides owner-only encrypted authoring, a private editor and photo, canonical voice/style/method parameters, exact-revision read/save/discard and a neutral, saved-tone-specific RU/EN preview **descriptor only**. It grants neither public catalogue access nor Gemini transport admission. The feature flag defaults off, and the route fails closed if the private table is absent. No live data migration or provider requests are made by this PR.
 
 ## Release holds
 

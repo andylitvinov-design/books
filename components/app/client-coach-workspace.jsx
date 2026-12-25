@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
 import {appFetch} from '@/lib/app/client-fetch'
-import {clientCoachVoiceOptions,CLIENT_COACH_TONES,CLIENT_COACH_PACES,validClientCoachPhoto} from '@/lib/coaching/client-coach-draft.mjs'
+import {clientCoachVoiceOptions,CLIENT_COACH_TONES,CLIENT_COACH_PACES,validClientCoachPhoto,clientCoachPreviewMatchesDraft} from '@/lib/coaching/client-coach-draft.mjs'
 import {COACH_MODULE_METHODS} from '@/lib/coaching/coach-modules/passport-contract.mjs'
 import {COACH_SKILL_KEYS,COACH_SKILL_CATALOG} from '@/lib/coaching/coach-skill-catalog.mjs'
 import {captureClientCoachEdit,sameOwnerClientCoachEdit,reconcileClientCoachSave} from '@/lib/coaching/client-coach-resume.mjs'
@@ -113,7 +113,7 @@ export default function ClientCoachWorkspace({locale='en'}){
     setCoaches(old=>old.filter(x=>x.id!==cmd.id));setDraft(null);setDirty(false);g.pendingSave=null;setNotice(L('Удалено.','Removed.'))
    }else if(cmd.action==='preview'){
     const x=result.preview
-    if(x?.coachId!==cmd.id||x.revision!==cmd.revision||x.locale!==cmd.locale||x.admitted!==false)throw Error('BAD_RECEIPT')
+    if(!clientCoachPreviewMatchesDraft(x,draft,cmd.locale))throw Error('BAD_RECEIPT')
     setPreview(x)
    }
   }catch(e){if(epoch===g.epoch){if(e.status===401||e.status===403||e.code==='ACCOUNT_CHANGED'||e.message==='ACCOUNT_CHANGED'){clear();setBusy(false);setError(L('Сессия изменилась. Повторите вход.','Session changed. Sign in again.'))}else setError(L('Операция не подтверждена. Повторите или обновите список.','Operation not confirmed. Retry or refresh the list.'))}}

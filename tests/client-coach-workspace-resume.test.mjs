@@ -9,7 +9,7 @@ import * as skills from '../lib/coaching/coach-skill-catalog.mjs'
 import * as resumeModule from '../lib/coaching/client-coach-resume.mjs'
 const source=readFileSync(new URL('../components/app/client-coach-workspace.jsx',import.meta.url),'utf8')
 const tick=()=>new Promise(resolve=>setImmediate(resolve))
-function harness(){
+function harness(previewPatch={}){
  const slots=[],events={},windowEvents={},effects=[]
  let n=0,tree,started=false,owner='owner-a',saveCount=0,saved=null,pending=null,pendingPayload=null
  const doc={visibilityState:'visible',addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]}
@@ -28,6 +28,7 @@ function harness(){
    return new Promise(resolve=>pending=resolve)
   }
   if(body.action==='read')return {accountId:owner,coach:saved}
+  if(body.action==='preview')return {accountId:owner,preview:{...draftModule.clientCoachPreviewCandidate({ownerId:owner,id:saved.id,revision:saved.revision,content:saved},{owner,revision:body.revision,locale:body.locale}),...previewPatch}}
   throw Error('unexpected request')
  }
  const modules={react:{useState,useRef,useEffect},'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},'next/link':{default:'link'},
@@ -71,4 +72,28 @@ test('interrupted explicit save reconciles exact receipt with no silent second w
  assert.equal(h.find('input',p=>p.maxLength===80)?.props.value,'Synthetic pending')
  assert.ok(h.find('p',p=>p.role==='status'&&p.children==='Save confirmed.'))
  h.hide();h.setOwner(null);await h.show();assert.equal(h.find('input',p=>p.maxLength===80),undefined)
+})
+
+test('sample receipt must match the saved voice and style, not only revision and locale',async()=>{
+ for(const fields of [{voiceName:'DifferentVoice'},{tone:'direct'},{pace:'brisk'},{visibility:'public'},{phrase:'Untrusted sample'}]){
+  const h=harness(fields);h.render();await h.settle()
+  h.button('Create coach').props.onClick();h.render()
+  h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Synthetic sample'}});h.render()
+  h.find('select',p=>p.value==='').props.onChange({target:{value:draftModule.clientCoachVoiceOptions('en')[0].name}});h.render()
+  h.find('form').props.onSubmit({preventDefault(){}});h.render();h.finishSave();await h.settle()
+  h.button('Check sample phrase').props.onClick();await h.settle()
+  assert.ok(h.find('p',p=>p.role==='alert'),JSON.stringify(fields))
+  assert.equal(h.find('p',p=>p.role==='status'),undefined)
+ }
+})
+test('exact saved candidate is displayed as text only, never as playable audio',async()=>{
+ const h=harness();h.render();await h.settle()
+ h.button('Create coach').props.onClick();h.render()
+ h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Synthetic sample'}});h.render()
+ h.find('select',p=>p.value==='').props.onChange({target:{value:draftModule.clientCoachVoiceOptions('en')[0].name}});h.render()
+ h.find('form').props.onSubmit({preventDefault(){}});h.render();h.finishSave();await h.settle()
+ h.button('Check sample phrase').props.onClick();await h.settle()
+ assert.ok(h.find('p',p=>p.role==='status'))
+ assert.equal(h.find('audio'),undefined)
+ assert.equal(h.find('p',p=>p.role==='alert'),undefined)
 })

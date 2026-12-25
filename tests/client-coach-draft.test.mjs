@@ -36,3 +36,18 @@ test('neutral preview is bound to saved owner and exact revision without launch 
  assert.equal(clientCoachPreviewCandidate({...row,content:{...content,voices:{ru:'Zephyr'}}},{owner:'owner-a',revision:1,locale:'ru'}),null)
 })
 
+
+test('sample phrase reflects each saved tone in both languages without disclosing private data',()=>{
+ for(const locale of ['ru','en']){
+  const phrases=new Set()
+  for(const tone of ['warm','calm','direct','energetic']){
+   const content=normalizeClientCoachDraft({...fixture(),tone,description:'Private custom description'})
+   const result=clientCoachPreviewCandidate({ownerId:'owner-a',id,revision:1,content},{owner:'owner-a',revision:1,locale})
+   assert.equal(result.tone,tone)
+   assert.equal(result.admitted,false)
+   assert.doesNotMatch(result.phrase,/Private custom description/)
+   phrases.add(result.phrase)
+  }
+  assert.equal(phrases.size,4)
+ }
+})
