@@ -82,3 +82,18 @@
 
 /* The existing card background remains visible until its original poster is requested. */
 .media[data-coach-directory-poster='deferred']{background:transparent}
+
+/* Carmen's native square listening master uses the existing portrait framing.
+   Responsive CSS only; source pixels, aspect and timing remain untouched. */
+@supports(width:1cqw){
+ .media[data-coach-motion-clip='carmen-listening'][data-coach-motion-context='session']{container-type:size}
+ .media[data-coach-motion-clip='carmen-listening'][data-coach-motion-context='session']{
+  --carmen-frame-width:min(100cqw,75cqh);--carmen-frame-height:min(100cqh,133.333333cqw);--carmen-frame-y:.5;
+ }
+ .media[data-coach-motion-clip='carmen-listening'][data-coach-motion-context='session'] :is(.poster,.video){
+  width:var(--carmen-frame-width)!important;height:var(--carmen-frame-height)!important;inset:auto!important;
+  left:calc((100cqw - var(--carmen-frame-width)) / 2)!important;
+  top:calc((100cqh - var(--carmen-frame-height)) * var(--carmen-frame-y))!important;
+  object-fit:cover!important;object-position:center!important;
+ }
+}

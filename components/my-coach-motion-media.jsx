@@ -60,10 +60,20 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const isGenie=personaId==='genie'
   const isModuleMotion=Boolean(moduleMotion)
   const greetingLoop=coachGreetingLoop(personaId,context)
-  const sessionPortrait=coachSessionPortrait(personaId,context)
-  const hasVideo=VIDEO_PERSONAS.has(personaId)||isModuleMotion||Boolean(greetingLoop||sessionPortrait)
   const sessionContext=context==='session'
   const directorActive=sessionContext&&Boolean(reactionIntent)
+  const phaseState=PHASES.has(phase)?phase:'idle'
+  const state=directorActive&&phaseState==='listening'&&reactionIntent.speaker==='none'?'idle':phaseState
+  // Only change the visible media at the verified shared anchor; voice never waits.
+  const carmenSession=sessionContext&&personaId==='carmen'
+  const [carmenFrameSizing,setCarmenFrameSizing]=useState(false)
+  useEffect(()=>{if(carmenSession)setCarmenFrameSizing(Boolean(globalThis.CSS?.supports?.('width','1cqw')))},[carmenSession])
+  const wantsListening=carmenSession&&carmenFrameSizing&&state==='listening'
+  const [carmenListening,setCarmenListening]=useState(wantsListening)
+  useEffect(()=>{if(!carmenSession||!videoReady)setCarmenListening(wantsListening)},[carmenSession,wantsListening,videoReady])
+  const finishPresenceCycle=useCallback(()=>{if(carmenSession)setCarmenListening(wantsListening)},[carmenSession,wantsListening])
+  const sessionPortrait=coachSessionPortrait(personaId,context,carmenSession?(carmenListening?'listening':'idle'):state)
+  const hasVideo=VIDEO_PERSONAS.has(personaId)||isModuleMotion||Boolean(greetingLoop||sessionPortrait)
   // Warm only the selected coach's call renderer, not the public directory.
   // The actual MP4 is still selected by the verified camera controller.
   useEffect(()=>{if(sessionContext||context==='greeting')void loadReactionDirector().catch(()=>{})},[sessionContext,context])
@@ -119,13 +129,12 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     }
     // With no admitted dialogue camera, a separately approved presence clip
     // is preferable to silently claiming a still portrait is video.
+    if(!cameraGroup&&sessionPortrait?.id==='carmen-listening')return sessionPortrait
     if(cameraGroup)return null
     return qualityScreenedPublicPresence(personaId,REACTION_V4_RELEASED,protectedCoachPresence(personaId,REACTION_V4_RELEASED))??sessionPortrait
   },[sessionContext,personaId,cameraGroup,released,sessionPortrait])
   const sessionPoster=useMemo(()=>sessionContext?protectedCoachPresence(personaId,REACTION_V4_RELEASED)?.poster:null,[sessionContext,personaId])
   function failCamera(group=cameraGroup){setUnavailableCamera(personaId+':'+group)}
-  const phaseState=PHASES.has(phase)?phase:'idle'
-  const state=directorActive&&phaseState==='listening'&&reactionIntent.speaker==='none'?'idle':phaseState
   const fallbackScene=state==='greeting'?'welcome':state==='listening'?'attentive':'calm'
   const visualScene=directorActive?normalizeCoachVisualScene(reactionIntent.scene,fallbackScene):
     state==='speaking'?normalizeCoachVisualScene(scene,'explain'):fallbackScene
@@ -150,7 +159,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const moduleSource=coachModuleMotionSource(moduleMotion,{sessionContext,presentationActive,openingDone:openingDone===personaId,failed:failedLegacy})
   const src=isModuleMotion?moduleSource:presentationActive?(activePresentation?.src||null):reserveSrc
   const framePoster = presentationActive?null:coachVideoPosterPath(src)
-  const currentPoster=presentationActive?(openingActive?opening?.poster||presentation?.poster||pinnedPresentation?.poster:presentation?.poster||pinnedPresentation?.poster||opening?.poster):sessionContext?(released?.poster||sessionPoster):framePoster
+  const currentPoster=presentationActive?(openingActive?opening?.poster||presentation?.poster||pinnedPresentation?.poster:presentation?.poster||pinnedPresentation?.poster||opening?.poster):sessionContext?(released?.poster||(sessionReserve?.id==='carmen-listening'?sessionReserve.poster:sessionPoster)):framePoster
   // Keep the initial public poster while a verified video covers it. Error
   // and reduced-motion states still receive the existing camera fallback.
   const preferredPoster=publicHeroPoster({context,deferHiddenHeroMedia,motionAllowed,videoReady,openingPoster:opening?.poster,currentPoster})
@@ -159,7 +168,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const largeHarryFallback=personaId==='harry'&&(presentationActive||sessionContext)
     ? (preferredPoster===harryOriginalPoster?(pinnedPresentation?.poster||sessionPoster||harryOriginalPoster):harryOriginalPoster):fallbackPoster
   const poster=isModuleMotion?moduleMotion.poster:preferredPoster&&preferredPoster!==missingPoster?preferredPoster:largeHarryFallback
-  const mediaIdentity=isModuleMotion?src:presentationActive?personaId+'-presentation':released?.anchorHash||src
+  const mediaIdentity=isModuleMotion?src:presentationActive?personaId+'-presentation':released?.anchorHash||(carmenSession?sessionReserve?.id||src:src)
 
   useLayoutEffect(()=>{
     if(!requestPoster)return
@@ -262,7 +271,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     data-coach-motion-media={personaId} data-coach-motion-context={context}
     data-coach-directory-poster={deferPoster?(requestPoster?'requested':'deferred'):undefined}
     data-coach-directory-poster-src={deferPoster?poster:undefined}
-    data-coach-motion-state={state} data-coach-motion-clip={isModuleMotion?(src===moduleMotion.opening?personaId+'-greeting':src===moduleMotion.listening?personaId+'-listening':'still'):presentationActive?(activePresentation?.id||'still'):released?'reaction-v4':isGenie?samirTake:hasVideo?(greetingSrc||personaId==='merlin'?'greeting-real-v2':personaId==='harry'?harryClip:clip):'still'}
+    data-coach-motion-state={state} data-coach-motion-clip={isModuleMotion?(src===moduleMotion.opening?personaId+'-greeting':src===moduleMotion.listening?personaId+'-listening':'still'):presentationActive?(activePresentation?.id||'still'):reserveActive&&sessionReserve.id==='carmen-listening'?sessionReserve.id:released?'reaction-v4':isGenie?samirTake:hasVideo?(greetingSrc||personaId==='merlin'?'greeting-real-v2':personaId==='harry'?harryClip:clip):'still'}
     data-coach-reaction-mode={isModuleMotion?(src?personaId+'-silent-presence':'hd-anchor'):presentationActive?(openingActive?'presentation-original':returnActive?'presentation-return':presentation?'presentation-loop':'presentation-still'):sessionContext?(reserveActive?'approved-reserve-loop':released?'v4':'hd-anchor'):undefined}
     data-coach-quality-hold={sessionContext&&unavailableCamera===personaId+':'+cameraGroup?'true':undefined}
     data-coach-presentation-loop={presentation?.id}
@@ -280,7 +289,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     {requestPoster&&!poster&&moduleStatic&&<span style={{position:'absolute',inset:0,display:'grid',placeItems:'center',fontSize:'clamp(32px,8vw,84px)'}}>{moduleStatic.symbol}</span>}
     {deferPoster&&poster&&<noscript><img src={poster} className={styles.poster} alt="" draggable={false} loading="lazy" decoding="async" fetchPriority="low"/></noscript>}
     {isModuleMotion?shouldPlay&&<video key={src} ref={videoRef} className={styles.video} src={src} poster={poster} muted loop={src===moduleMotion.listening} playsInline autoPlay preload={context==='greeting'?'auto':'metadata'} controls={false} disablePictureInPicture onPlaying={()=>setVideoReady(true)} onEnded={()=>{if(src===moduleMotion.opening)finishPresentationOpening()}} onError={()=>{setVideoReady(false);if(src)setFailedLegacy(prev=>prev.includes(src)?prev:[...prev,src]);if(src===moduleMotion.opening)finishPresentationOpening()}} />:presentationActive?<CoachPresentationLayers key={personaId} opening={opening} returnClip={returnClip} presence={presentation}
-        openingActive={openingActive} returnActive={returnActive} enabled={shouldPlay} pilotActivated={pilotActivated} publicHero={context==='hero'&&deferHiddenHeroMedia||context==='greeting'} publicGreeting={context==='greeting'} onOpeningDone={finishPresentationOpening} onReturnDone={finishPresentationReturn} onReady={setVideoReady} />:reserveActive?<CoachPresentationLayers key={personaId+':reserve:'+sessionReserve.id} opening={null} returnClip={null} presence={sessionReserve} openingActive={false} returnActive={false} enabled={shouldPlay} onReady={setVideoReady} />:released?<CoachReactionDirectorMedia key={personaId+':'+released.anchorHash} media={released} intent={reactionIntent} enabled={shouldPlay} onReady={value=>{setVideoReady(value);if(value)setUnavailableCamera(null)}} onUnavailable={failCamera} />:!sessionContext&&shouldPlay&&(isGenie
+        openingActive={openingActive} returnActive={returnActive} enabled={shouldPlay} pilotActivated={pilotActivated} publicHero={context==='hero'&&deferHiddenHeroMedia||context==='greeting'} publicGreeting={context==='greeting'} onOpeningDone={finishPresentationOpening} onReturnDone={finishPresentationReturn} onReady={setVideoReady} />:reserveActive?<CoachPresentationLayers key={personaId+':reserve:'+sessionReserve.id} opening={null} returnClip={null} presence={sessionReserve} openingActive={false} returnActive={false} enabled={shouldPlay} onPresenceLoop={carmenSession?finishPresenceCycle:undefined} onReady={setVideoReady} />:released?<CoachReactionDirectorMedia key={personaId+':'+released.anchorHash} media={released} intent={reactionIntent} enabled={shouldPlay} onReady={value=>{setVideoReady(value);if(value)setUnavailableCamera(null)}} onUnavailable={failCamera} />:!sessionContext&&shouldPlay&&(isGenie
       ? <SamirMotionVideos take={samirTake} cycle={!neutralOnly&&(state==='idle'||state==='greeting')} onReady={setVideoReady} />
       : <video key={src} ref={videoRef} className={styles.video}
           src={src} poster={poster} muted loop playsInline autoPlay preload="metadata"

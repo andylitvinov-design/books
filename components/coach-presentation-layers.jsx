@@ -1,5 +1,6 @@
 'use client'
 import {useCallback,useEffect,useRef,useState} from 'react'
+import {coachPresenceLoopWrapped} from '@/lib/coaching/coach-greeting-loops.mjs'
 import {coachPresentationMetadataMatches} from '@/lib/coaching/coach-reaction-v4-registry.mjs'
 import {coachVideoDocumentOrigin,coachVideoSources,coachVideoSourceMatches,COACH_VIDEO_STARTUP_MS} from '@/lib/coaching/coach-video-sources.mjs'
 import styles from './my-coach-motion-media.module.css'
@@ -7,10 +8,11 @@ import {publicHeroLayerRequested} from '@/lib/public-coach-directory-media.mjs'
 
 // Original welcome, measured same-camera return, then presence.
 // Separate role identity allows two layers to reuse the same immutable MP4.
-export default function CoachPresentationLayers({opening,returnClip,presence,openingActive,returnActive,enabled,pilotActivated=true,publicHero=false,publicGreeting=false,onOpeningDone,onReturnDone,onReady}){
+export default function CoachPresentationLayers({opening,returnClip,presence,openingActive,returnActive,enabled,pilotActivated=true,publicHero=false,publicGreeting=false,onOpeningDone,onReturnDone,onReady,onPresenceLoop}){
   const openingRef=useRef(null)
   const returnRef=useRef(null)
   const presenceRef=useRef(null)
+  const presenceTimeRef=useRef(null)
   const activeRoleRef=useRef(null)
   const visibleRef=useRef(null)
   const visibleSourceRef=useRef(null)
@@ -192,6 +194,11 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
       onPlaying={event=>playing(event.currentTarget,clip,videoRole)}
       onTimeUpdate={event=>{
         const video=event.currentTarget
+        if(videoRole==='presence'&&onPresenceLoop&&visibleRef.current==='presence'&&!video.seeking&&!video.paused){
+          const previous=presenceTimeRef.current
+          presenceTimeRef.current={video,time:video.currentTime}
+          if(previous?.video===video&&coachPresenceLoopWrapped(previous.time,video.currentTime,video.duration))onPresenceLoop()
+        }
         const progress=progressRef.current
         if(progress?.video===video&&video.currentTime-progress.start>=.12)reveal(video,clip,videoRole,progress.epoch)
       }}
