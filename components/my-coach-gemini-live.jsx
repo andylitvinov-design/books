@@ -1533,12 +1533,37 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(runtime.current!==r)return
     starting.current=false
     r.paused=true;r.ready=false
-    preserveUnconfirmedInput(r)
-    if(r.outputText){r.interrupted=true;commitOutput(r)}
+    // Capture/render callbacks are not the hardware or lease owner. A failed
+    // local transcript/UI update must not keep the device or relay running.
+    let localFailure=false
+    const attempt=fn=>{try{fn();return true}catch{localFailure=true;return false}}
+    attempt(()=>preserveUnconfirmedInput(r))
+    if(r.outputText){r.interrupted=true;attempt(()=>commitOutput(r))}
     runtime.current=null
-    teardown(r)
-    setAudioNeedsGesture(false)
-    phaseChange(nextPhase)
+    if(!attempt(()=>teardown(r))){
+      // Teardown can fail before its normal track release (e.g. a review
+      // callback). Invalidate capture and stop actual tracks independently.
+      r.ended=true
+      attempt(()=>r.abort?.abort())
+      attempt(()=>releasePausedCapture(r))
+      for(const track of r.stream?.getTracks?.()||[])if(track.readyState!=='ended'){
+        attempt(()=>{track.enabled=false});attempt(()=>track.stop())
+      }
+      attempt(()=>{if(r.context)r.context.onstatechange=null;void r.context?.close?.().catch?.(()=>{})})
+      r.pendingMic=[]
+      attempt(()=>r.screenWakeLock?.release())
+      attempt(()=>r.replyWatch?.clear())
+      attempt(()=>r.privateGreeting?.cancel())
+      attempt(()=>silence(r))
+      attempt(()=>restoreCoachIos27LiveDuplex(navigator))
+      for(const timer of ['micPermissionTimer','timer','expressClosingTimer','reconnectTimer','greetingTimer','sidebandTimer'])attempt(()=>clearTimeout(r[timer]))
+      attempt(()=>r.cancelAllowanceNotices?.())
+      attempt(()=>r.cancelRelayPlaybackDrain?.())
+    }
+    attempt(()=>setAudioNeedsGesture(false))
+    attempt(()=>phaseChange(nextPhase))
+    // Do not invent a successful local transcript or server acknowledgement.
+    if(localFailure)attempt(()=>notify(t.connection))
   }
   function stopCourseRelay(r,nextPhase='paused',changeCoach=false){
     if(!r||r.ended)return false
@@ -1611,9 +1636,15 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       standardClosing.current=pending
       pending.then(()=>{if(standardClosing.current===pending)standardClosing.current=null})
     }
-    finishCourseMedia(r,nextPhase)
-    if(finish)return relay?.finish()===true
-    relay?.pause();return true
+    // The same terminal request is required even if local presentation
+    // unexpectedly fails. Its real receipt remains the authority.
+    let stopped=false
+    try{finishCourseMedia(r,nextPhase)}
+    finally{
+      if(finish)stopped=relay?.finish()===true
+      else{relay?.pause();stopped=true}
+    }
+    return stopped
   }
 
   function finishStandardSession(){
