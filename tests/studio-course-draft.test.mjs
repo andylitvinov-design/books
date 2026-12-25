@@ -78,3 +78,58 @@ test('actual standard program compiler accepts a private course from separately 
  assert.throws(()=>prepareStudioCourseProgram({...course,title:{...course.title,en:''}},[builtin],[{...draft,source:s2}],studioSource,compileStandardProgram),/STANDARD_PROGRAM_INVALID/)
 })
 
+
+test('lost response recovery returns only the exact next owner revision and same source kind',async()=>{
+ const actions=fs.readFileSync(new URL('../app/admin/my-coach/scenarios/actions.js',import.meta.url),'utf8')
+ const helper=actions.slice(actions.indexOf('async function exactStudioSaveReceipt'),actions.indexOf('export async function saveSource'))
+ const courseAction=actions.slice(actions.indexOf('export async function saveStudioCourse'),actions.indexOf('export async function checkStudioCourseProgram')).replace('export async','async')
+ const scenarioAction=actions.slice(actions.indexOf('export async function saveSource'),actions.indexOf('export async function listSources')).replace('export async','async')
+ const owner='owner-one',other='owner-two',courseId='12f2c794-98b4-4577-bc65-b4228ad21570'
+ const records=new Map();let activeOwner=owner,writeCount=0
+ const key=(owner,id)=>owner+' '+id
+ const db={query:async(sql,p)=>{
+  const [who,id,json,rev,kind]=p
+  const k=key(who,id),existing=records.get(k)
+  if(sql.startsWith('select id,revision,source')){
+   return {rows:id.flatMap(x=>{const item=records.get(key(who,x));return item&&item.source.kind!==json?[{id:x,...item}]:[]})}
+  }
+  if(sql.startsWith('insert')){
+   if(existing)return {rows:[]}
+   records.set(k,{revision:1,source:JSON.parse(json)});writeCount++;return {rows:[{revision:1}]}
+  }
+  const kindMatches=existing&&(sql.includes('is distinct from')?existing.source.kind!==kind:existing.source.kind===kind)
+  if(sql.startsWith('update')){
+   if(!kindMatches||existing.revision!==rev)return {rows:[]}
+   const revision=rev+1;records.set(k,{revision,source:JSON.parse(json)});writeCount++;return {rows:[{revision}]}
+  }
+  assert.match(sql,/where owner_id=\$1 and id=\$2 and source=\$3::jsonb and revision=\$4/)
+  return {rows:kindMatches&&existing.revision===rev&&JSON.stringify(existing.source)===json?[{revision:rev}]:[]}
+ }}
+ const harness=new Function('access','COACH_STUDIO_ID','normalizeStudioCourse','assertStudioCourseScenarios','STUDIO_COURSE_KIND','rows','checkStudioSource',helper+scenarioAction+courseAction+';return {saveSource,saveStudioCourse}')
+ const {saveSource,saveStudioCourse}=harness(fn=>fn(db,activeOwner),/^[a-f0-9-]{36}$/,normalizeStudioCourse,assertStudioCourseScenarios,'studio_course_v1',[builtin],()=>{})
+ const plan=source([draft]),scenario={published:false,slug:'source_one'}
+ records.set(key(owner,draft.id),{revision:3,source:scenario})
+ assert.deepEqual(await saveStudioCourse(courseId,0,plan),{revision:1})
+ assert.deepEqual(await saveStudioCourse(courseId,0,plan),{revision:1})
+ assert.equal(writeCount,1)
+ records.set(key(owner,draft.id),{revision:4,source:scenario})
+ assert.deepEqual(await saveStudioCourse(courseId,0,plan),{revision:1})
+ assert.match((await saveStudioCourse(courseId,0,{...plan,title:{...plan.title,ru:'Different'}})).error,/изменился/)
+ assert.match((await saveStudioCourse(courseId,1,plan)).error,/изменился/)
+ assert.equal(writeCount,1)
+ activeOwner=other
+ assert.match((await saveStudioCourse(courseId,0,plan)).error,/изменился/)
+ activeOwner=owner
+ assert.match((await saveSource(courseId,0,normalizeStudioCourse(plan))).error,/Версия/)
+ assert.equal(writeCount,1)
+ const updated={...plan,scenarios:[{...draft,revision:4}]}
+ assert.deepEqual(await saveStudioCourse(courseId,1,updated),{revision:2})
+ assert.deepEqual(await saveStudioCourse(courseId,1,updated),{revision:2})
+ assert.match((await saveStudioCourse(courseId,0,plan)).error,/изменился/)
+ assert.equal(writeCount,2)
+ const scenarioId='12f2c794-98b4-4577-bc65-b4228ad21572'
+ assert.deepEqual(await saveSource(scenarioId,0,scenario),{revision:1})
+ assert.deepEqual(await saveSource(scenarioId,0,scenario),{revision:1})
+ assert.match((await saveSource(scenarioId,0,{...scenario,slug:'other'})).error,/Версия/)
+ assert.equal(writeCount,3)
+})
