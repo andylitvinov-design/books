@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import SessionLink from './course-session-entry-link'
 import {ArrowLeft,ArrowRight,CalendarDays,Clock3,Gift,Tag,ClipboardCheck,Flower2,ChartNoAxesColumn,Heart,Zap,Play} from 'lucide-react'
 import CoachPromotionalPrice from './coach-promotional-price'
 import {coachPromotionalPricing} from '@/lib/coaching/course-promotional-pricing.mjs'
@@ -30,8 +31,7 @@ export default function CourseLanding({lang='en',id,title,tagline,description,ba
  // Express Live and the Love coach portrait feed need the destination document's
  // route-scoped CSP. Keep other course navigation client-side; never widen cabinet CSP.
  const portraitFeed=id==='erotic-fantasies'
- const SessionLink=editorial||portraitFeed?'a':Link
- const sessionLinkProps=editorial?{'data-express-live-document-entry':true}:portraitFeed?{}:{prefetch:false}
+ const sessionLinkProps={forceDocument:editorial||portraitFeed,...(editorial?{'data-express-live-document-entry':true}:{})}
  const editorialCopy=expressEditorial[lang]||expressEditorial.en
  const Benefits=[Flower2,Zap,Heart]
  const facts= <div className={styles.facts}>

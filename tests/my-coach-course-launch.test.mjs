@@ -69,7 +69,7 @@ test('course entry, selector, details below rail and private Daybook handoff are
  assert.match(view,/data-course-coach-choice=\{id\}/)
  assert.match(view,/course\.available&&course\.id==='clarity'/)
  assert.match(view,/coachCourseEntryHref\(lang,course.id,selected.id\)/)
- assert.match(view,/<Link href=\{startHref\} data-course-greeting-start/)
+ assert.match(view,/<CourseSessionEntryLink href=\{startHref\} data-course-greeting-start/)
  assert.match(view,/data-course-greeting-start data-course-selected-coach=\{selected\.id\}/)
  assert.doesNotMatch(view,/<ClarityStartLink/)
  const greeting=read('components/my-coach-greeting-gate.jsx')
