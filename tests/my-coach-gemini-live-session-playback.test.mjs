@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {setImmediate as settleResume,setTimeout as nextTimer} from 'node:timers/promises'
 import {runInNewContext} from 'node:vm'
+import {ordinaryIdleParkedTurn,discardOrdinaryIdleParkedFrame} from '../lib/coaching/ordinary-parked-turn.mjs'
+import {waitForParkedProviderTurn} from '../lib/coaching/native-parked-turn.mjs'
 import {coachCapturedClientTurns,coachEvidenceMarks,openingCapturedAnswers} from '../lib/coaching/coach-session-stage-view.mjs'
 import {suspectSpokenLanguage} from '../lib/coaching/coach-speech-evidence.mjs'
 import {GeminiLiveSpeakerGuard} from '../lib/coaching/gemini-live-echo.mjs'
@@ -127,7 +129,7 @@ function session(sampleRate=48000,environment={}, {allowAcousticBargeIn=acoustic
   }}
   const methods=runInNewContext(limits+'\n'+helpers+'\n'+playerFactory+
     '\n({handleAudio,capture,sendText,recoverStalledReply,preserveUnconfirmedInput,retainFinalizedInput,flushPendingAudio,discardAudioTurn,interrupt,makePlayer,handleAudioContextState,watch:()=>watchLiveAudioSession(runtime.current)})',{
-    GeminiLivePcmPlayer,GeminiLiveBargeGate,GeminiLiveBargeDetector,GeminiLivePcmResampler,NativeDuplexCapture,readGeminiLiveServerMessage,assembleGeminiInputCaption,appendGeminiLiveTranscript,geminiLiveCanResumeStalledReply,isCoachBargeEcho,isCoachPlaybackPhrase,suspectSpokenLanguage,...privateRecall,
+    discardOrdinaryIdleParkedFrame,GeminiLivePcmPlayer,GeminiLiveBargeGate,GeminiLiveBargeDetector,GeminiLivePcmResampler,NativeDuplexCapture,readGeminiLiveServerMessage,assembleGeminiInputCaption,appendGeminiLiveTranscript,geminiLiveCanResumeStalledReply,isCoachBargeEcho,isCoachPlaybackPhrase,suspectSpokenLanguage,...privateRecall,
     geminiLiveAudioRms,geminiLivePcmMessage,geminiLiveTextMessage,Float32Array,Uint8Array,coachCharacterObservedIds,
     Date:class extends Date{static now(){return 100000+clock.context.currentTime*1000}},
     performance:{now:()=>clock.context.currentTime*1000},
@@ -459,7 +461,7 @@ test('transport boundaries archive actual final client words without a model rep
       boundary==='park'?section('  function parkPausedSocket(','  function failPausedResume('):
       section('  function connect(','  function scheduleReconnect(')
     const result=runInNewContext(source+'\n'+(boundary==='stop'?'stop':boundary==='pause'?'pauseSession':boundary==='park'?'parkPausedSocket':'connect'),{
-      runtime:h.runtime,generation:{current:0},starting:{current:false},propsRef:h.propsRef,
+      ordinaryIdleParkedTurn,runtime:h.runtime,generation:{current:0},starting:{current:false},propsRef:h.propsRef,
       retainFinalizedInput:h.retainFinalizedInput,commitOutput(){assert.fail('no coach reply exists')},
       teardown:state=>{state.ended=true},setAudioNeedsGesture(){},phaseChange(){},notify(){},
       clearTimeout(){},releasePausedCapture(){},GeminiLiveBargeDetector,sendSocket:()=>true,
@@ -1188,7 +1190,7 @@ test('visibility pause parks microphone and preserves same socket, token and his
   r.duplexCapture.sample({samples:new Float32Array([.2]),level:.2,frameMs:32,blocked:true,audible:true})
   const methods=runInNewContext(section('  function pauseSession(','  function interrupt(){')+
     '\n({pauseSession,parkPausedSocket})',{
-    runtime:{current:r},propsRef:{current:{}},GeminiLiveBargeDetector,Date,
+    ordinaryIdleParkedTurn,runtime:{current:r},propsRef:{current:{}},GeminiLiveBargeDetector,Date,
     phaseChange:value=>phases.push(value),notify:value=>notices.push(value),
     t:{resumeUnavailable:'unavailable'},sendSocket:(_r,p)=>sent.push(p),
     preserveUnconfirmedInput(){},retainFinalizedInput(){},setAudioNeedsGesture(){},clearTimeout(){},
@@ -1237,7 +1239,7 @@ function pausedMicrophoneHarness({muted=false,frames=true,pending=false}={}){
   const document={visibilityState:'visible'}
   const methods=runInNewContext(section('  function pauseSession(','  function interrupt(){')+
     '\n({resumePausedSession,pauseSession})',{
-    runtime:{current:r},propsRef:{current:{enabled:true,canStart:true}},document,
+    ordinaryIdleParkedTurn,waitForParkedProviderTurn,runtime:{current:r},propsRef:{current:{enabled:true,canStart:true}},document,
     navigator:{mediaDevices:{getUserMedia(){
       calls++
       return pending?new Promise(resolve=>{releaseMic=()=>resolve(stream)}):Promise.resolve(stream)
@@ -1990,4 +1992,30 @@ test('an isolated transmitted noise frame cannot postpone a stalled reply; real 
  const watchdog=section('    r.replyWatch=new GeminiLiveReplyWatchdog({','    const canMirrorAudio=')
  assert.match(watchdog,/!r\.bargeDetector\.userActive&&Date\.now\(\)-\(r\.lastAdmittedVoiceAt\|\|0\)>900/)
  assert.doesNotMatch(watchdog,/lastHumanAudioAt/)
+})
+
+test('idle parked socket ignores actual parsed stale provider audio and captions; next human reply is audible normally',()=>{
+ const h=session(),r=h.r
+ h.receive({audio:[pcm(.25)],output:'Completed original greeting',turnComplete:true})
+ h.clock.advanceTo(2)
+ assert.equal(r.lastAssistantTurnFinished,true)
+ r.paused=true;r.pausedPhase='listening';r.idleParkedTurn=ordinaryIdleParkedTurn(r)
+ assert.ok(r.idleParkedTurn)
+ const prior=h.events.final.length,heard=h.clock.heardSamples
+ h.receive({audio:[pcm(.8)],output:'Stale unsolicited answer'})
+ assert.equal(r.idleParkedTurn.pending,true)
+ assert.equal(r.pendingAudio.length,0)
+ assert.equal(r.outputText,'')
+ assert.equal(h.events.final.length,prior)
+ h.receive({turnComplete:true})
+ assert.equal(r.idleParkedTurn.pending,false)
+ r.paused=false;r.idleParkedTurn=null
+ humanTurn(h)
+ h.receive({input:'Fresh synthetic reply',inputFinished:true})
+ h.receive({audio:[pcm(.35)],output:'Fresh coach answer',turnComplete:true})
+ h.clock.advanceTo(5)
+ assert.ok(h.clock.heardSamples>heard)
+ assert.equal(h.events.final.at(-1).text,'Fresh coach answer')
+ assert.equal(h.events.final.some(x=>x.text==='Stale unsolicited answer'),false)
+ h.assertLive()
 })
