@@ -5,7 +5,7 @@ import {appFetch} from '@/lib/app/client-fetch'
 import {clientCoachVoiceOptions,CLIENT_COACH_TONES,CLIENT_COACH_PACES,validClientCoachPhoto,clientCoachPreviewMatchesDraft} from '@/lib/coaching/client-coach-draft.mjs'
 import {COACH_MODULE_METHODS} from '@/lib/coaching/coach-modules/passport-contract.mjs'
 import {COACH_SKILL_KEYS,COACH_SKILL_CATALOG} from '@/lib/coaching/coach-skill-catalog.mjs'
-import {captureClientCoachEdit,sameOwnerClientCoachEdit,reconcileClientCoachSave} from '@/lib/coaching/client-coach-resume.mjs'
+import {captureClientCoachEdit,sameOwnerClientCoachEdit,reconcileClientCoachSave,confirmedClientCoachDirectSave} from '@/lib/coaching/client-coach-resume.mjs'
 import styles from './client-coach-workspace.module.css'
 
 const endpoint='my-coach/client-coaches'
@@ -102,7 +102,7 @@ export default function ClientCoachWorkspace({locale='en'}){
    if(epoch!==g.epoch)return
    if(result.accountId!==accountId)throw Error('ACCOUNT_CHANGED')
    if(cmd.action==='read'||cmd.action==='save'){
-    if(result.coach?.id!==(cmd.id??cmd.draft.id)||result.coach?.kind!=='client_coach_v1'||result.coach?.visibility!=='private'||!Number.isSafeInteger(result.coach?.revision)||(cmd.action==='save'&&result.coach.revision!==cmd.draft.revision+1))throw Error('BAD_RECEIPT')
+    if(result.coach?.id!==(cmd.id??cmd.draft.id)||result.coach?.kind!=='client_coach_v1'||result.coach?.visibility!=='private'||!Number.isSafeInteger(result.coach?.revision)||(cmd.action==='save'&&!confirmedClientCoachDirectSave(cmd.draft,result.coach)))throw Error('BAD_RECEIPT')
     setDraft(editor(result.coach));setDirty(false);g.pendingSave=null
     if(cmd.action==='save'){
      setCoaches(old=>[{id:result.coach.id,revision:result.coach.revision,name:result.coach.name,locales:Object.keys(result.coach.voices)},...old.filter(x=>x.id!==result.coach.id)])

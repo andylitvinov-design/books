@@ -46,7 +46,7 @@ function harness(previewPatch={}){
   hide:()=>{doc.visibilityState='hidden';events.visibilitychange();render()},
   show:async()=>{doc.visibilityState='visible';events.visibilitychange();await tick();await tick();render()},
   showCached:async()=>{windowEvents.pageshow({persisted:true});await tick();await tick();render()},
-  finishSave:()=>{saved={...draftModule.normalizeClientCoachDraft(pendingPayload),revision:pendingPayload.revision+1};pending({accountId:owner,coach:saved})}}
+  finishSave:(patch={})=>{saved={...draftModule.normalizeClientCoachDraft(pendingPayload),revision:pendingPayload.revision+1,...patch};pending({accountId:owner,coach:saved})}}
 }
 test('actual editor masks on hide and restores only same verified owner; unsaved switch is guarded',async()=>{
  const h=harness();h.render();await h.settle()
@@ -96,4 +96,17 @@ test('exact saved candidate is displayed as text only, never as playable audio',
  assert.ok(h.find('p',p=>p.role==='status'))
  assert.equal(h.find('audio'),undefined)
  assert.equal(h.find('p',p=>p.role==='alert'),undefined)
+})
+
+test('direct save receipt cannot overwrite the draft with different name, voice, or style',async()=>{
+ for(const fields of [{name:'Other'},{description:'Other'},{voices:{en:draftModule.clientCoachVoiceOptions('en')[0].name}},{tone:'direct'},{pace:'brisk'},{photoJpeg:'/9j/AAAAAAAB'}]){
+  const h=harness();h.render();await h.settle()
+  h.button('Create coach').props.onClick();h.render()
+  h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Synthetic intended draft'}});h.render()
+  h.find('form').props.onSubmit({preventDefault(){}});h.render();h.finishSave(fields);await h.settle()
+  assert.ok(h.find('p',p=>p.role==='alert'),JSON.stringify(fields))
+  assert.equal(h.find('input',p=>p.maxLength===80).props.value,'Synthetic intended draft')
+  assert.equal(h.find('p',p=>p.role==='status'),undefined)
+  assert.equal(h.saveCount(),1)
+ }
 })

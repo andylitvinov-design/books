@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {captureClientCoachEdit,sameOwnerClientCoachEdit,confirmedClientCoachSave,reconcileClientCoachSave} from '../lib/coaching/client-coach-resume.mjs'
+import {captureClientCoachEdit,sameOwnerClientCoachEdit,confirmedClientCoachSave,reconcileClientCoachSave,confirmedClientCoachDirectSave} from '../lib/coaching/client-coach-resume.mjs'
 import {normalizeClientCoachDraft} from '../lib/coaching/client-coach-draft.mjs'
 const owner='owner-fixture',id='12f2c794-98b4-4577-bc65-b4228ad21570'
 const draft={id,revision:0,name:'My private coach',description:'Synthetic edit',voices:{},tone:'warm',pace:'balanced',methods:['GROW'],skillScores:{}}
@@ -25,4 +25,17 @@ test('interrupted save requires complete exact next revision and never discards 
   assert.equal(confirmedClientCoachSave(draft,candidate),false)
   assert.equal(reconcileClientCoachSave(held,candidate),null)
  }
+})
+
+test('direct receipt allows only server sanitation of an explicitly supplied JPEG, not other fields',()=>{
+ const input={...draft,photoJpeg:'/9j/AAAAAAAABBBB'}
+ const saved={...normalizeClientCoachDraft(input),revision:1,photoJpeg:'/9j/CCCCCCCCDDDD'}
+ assert.ok(confirmedClientCoachDirectSave(input,saved))
+ assert.equal(confirmedClientCoachSave(input,saved),false)
+ for(const receipt of [{...saved,photoJpeg:null},{...saved,photoJpeg:'not-jpeg'},{...saved,tone:'direct'},{...saved,revision:2},{...saved,unknown:true}]){
+  assert.equal(confirmedClientCoachDirectSave(input,receipt),false)
+ }
+ assert.equal(confirmedClientCoachDirectSave(draft,saved),false)
+ assert.equal(confirmedClientCoachDirectSave({...draft,photoJpeg:null},saved),false)
+ assert.ok(confirmedClientCoachDirectSave({...draft,photoJpeg:null},{...normalizeClientCoachDraft({...draft,photoJpeg:null}),revision:1}))
 })
