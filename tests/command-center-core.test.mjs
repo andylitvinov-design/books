@@ -109,6 +109,12 @@ test('task claim must use SKIP LOCKED and only whitelist safe built-in workers',
   assert.equal(result.status,'claimed');assert.equal(result.generation,1);
   assert.ok(queries.some(q=>q.includes('SKIP LOCKED')));
   assert.ok(queries.some(q=>/ORDER BY t\.priority DESC,t\.created_at DESC,t\.id ASC\s+LIMIT 1 FOR UPDATE OF t SKIP LOCKED/.test(q)));
+  const selection=queries.find(q=>q.includes('FOR UPDATE OF t SKIP LOCKED'));
+  for(const exact of ['e.task_id=blocked.id','e.run_id=blocked.current_run_id',
+    'r.generation=blocked.generation',"r.state='succeeded'","e.verifier='github_api'",
+    'e.source_url=blocked.source_ref',"e.evidence_kind='github_pr_readback'",
+    "e.evidence_kind='github_issue_readback'","'verified',true,'live',false"])
+    assert.ok(selection.includes(exact),exact);
   assert.ok(queries.some(q=>q.includes('max_runs_per_day')));
   assert.ok(queries.some(q=>q.includes("worker_id")));
 });
