@@ -1,6 +1,7 @@
 'use server'
 
 import {randomUUID} from 'node:crypto'
+import {canonicalJSON} from '@/lib/assessments/contracts.js'
 import {prepareStudioCourseImport} from '@/lib/coaching/studio-course-import.mjs'
 import {requireAdminActor} from '@/lib/prescriptions/admin'
 import {transaction} from '@/lib/app/database'
@@ -127,9 +128,13 @@ async function importCourseDraft(raw,pricing){
       [owner,slugs])
     if(existing.rows.length)return {error:'Курс или один из его сценариев уже сохранён. Импорт не перезаписал данные.'}
     const payload=[...drafts,course].map(row=>({id:row.id,source:row.source}))
-    const result=await db.query("insert into app_private.my_coach_scenario_sources(owner_id,id,source) select $1,b.id,b.source from jsonb_to_recordset($2::jsonb) as b(id uuid,source jsonb) returning id,revision",
+    const result=await db.query("insert into app_private.my_coach_scenario_sources(owner_id,id,source) select $1,b.id,b.source from jsonb_to_recordset($2::jsonb) as b(id uuid,source jsonb) returning id,revision,source",
       [owner,JSON.stringify(payload)])
-    if(result.rows.length!==payload.length||result.rows.some(row=>row.revision!==1||!payload.some(item=>item.id===row.id)))
+    const received=new Map(result.rows.map(row=>[row.id,row]))
+    if(result.rows.length!==payload.length||received.size!==payload.length||payload.some(item=>{
+      const row=received.get(item.id)
+      return !row||row.revision!==1||canonicalJSON(row.source)!==canonicalJSON(item.source)
+    }))
       throw Error('COURSE_IMPORT_INCOMPLETE')
     return {course,options:drafts.map(row=>({kind:'draft',id:row.id,revision:row.revision,title:row.source.title.ru}))}
   })

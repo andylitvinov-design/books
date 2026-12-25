@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {canonicalJSON} from '../lib/assessments/contracts.js'
 import {prepareStudioCourseImport,readStudioCourseImportReceipt} from '../lib/coaching/studio-course-import.mjs'
 import {compileStandardProgram,projectStandardScenarios} from '../lib/coaching/standard-scenario-contract.mjs'
 import {standardScenarioCandidateTemplate} from '../lib/coaching/protocol-template-seed.mjs'
@@ -36,17 +37,17 @@ test('rejects public release claims, unknown format, duplicate/out-of-range refe
 const server=readFileSync(new URL('../app/admin/my-coach/scenarios/actions.js',import.meta.url),'utf8')
 const start=server.indexOf('export async function importStudioCourse'),end=server.indexOf('export async function checkStudioCourseProgram',start)
 const owner='owner-fixture'
-function action({exists=false,partial=false,denied=false}={}){
+function action({exists=false,partial=false,denied=false,duplicate=false,altered=false}={}){
  const calls=[]
  const db={query:async(sql,args)=>{
   calls.push({sql,args})
   if(sql.startsWith('select pg_advisory'))return {rows:[]}
   if(sql.startsWith('select 1'))return {rows:exists?[{}]:[]}
-  if(sql.startsWith('insert'))return {rows:JSON.parse(args[1]).slice(0,partial?1:9).map(x=>({id:x.id,revision:1}))}
+  if(sql.startsWith('insert')){const rows=JSON.parse(args[1]).slice(0,partial?1:9).map(x=>({id:x.id,revision:1,source:x.source}));if(duplicate)rows[1]=rows[0];if(altered)rows[8]={...rows[8],source:{...rows[8].source,pricing:{mode:'paid',currency:'USD',amountMinor:2000,freeLessons:1}}};return {rows}}
   throw Error('unrecognized')
  }}
  const access=async run=>denied?{error:'admin required'}:run(db,owner)
- return {calls,run:new Function('access','prepareStudioCourseImport','rows','randomUUID',server.slice(start,end).replace('export ','')+';return importStudioCourse')(access,prepareStudioCourseImport,published,serial())}
+ return {calls,run:new Function('access','prepareStudioCourseImport','rows','randomUUID','canonicalJSON',server.slice(start,end).replace('export ','')+';return importStudioCourse')(access,prepareStudioCourseImport,published,serial(),canonicalJSON)}
 }
 test('valid signed-in action inserts all nine rows as one owner-scoped batch and returns no credentials',async()=>{
  const {calls,run}=action(),r=await run(raw)
@@ -87,4 +88,8 @@ test('course editor accepts only a complete exact ordered import receipt and pre
  assert.deepEqual(edits,[])
  await importCourse(async()=>result)
  assert.deepEqual(edits,['courses','options','draft'])
+})
+
+test('import must receive exactly one matching stored source per authored scenario and course',async()=>{
+ for(const opts of [{duplicate:true},{altered:true}])await assert.rejects(action(opts).run(raw),/COURSE_IMPORT_INCOMPLETE/)
 })
