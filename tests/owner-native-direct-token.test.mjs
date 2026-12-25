@@ -584,7 +584,7 @@ test('private tension is outside dialogue/protocol and Deep Rest may rate before
  const portraitClose=panel.indexOf('</CoachCallPortrait>')
  assert.ok(portraitOpen>=0&&portraitClose>portraitOpen&&portraitClose<transcriptStart)
  assert.match(panel.slice(portraitOpen,portraitClose),/liveRating&&!chatOpen&&[^\n]+renderLiveRating\('portrait',true\)/)
- assert.doesNotMatch(panel.slice(portraitClose),/renderLiveRating\(/)
+ assert.match(panel.slice(portraitClose),/liveRating&&[^\n]+renderLiveRating\('chat',true\)/)
  const deepSpec={releaseId:DEEP_REST_RELEASE,coachId:'mira'}
  const guided={releaseId:GUIDED_IMMERSION_RELEASE,coachId:'mira',locale:'ru'}
  const shot={...guided,id:'window'}
