@@ -35,3 +35,14 @@ test('document-scoped WebSocket CSP stays on the session route',()=>{
  assert.match(scope,/HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED === 'true'/)
  assert.doesNotMatch(scope,/my-coach\/programs|app\/daybook/)
 })
+
+test('all-program comparison and in-session Courses sheet use the same entry rule, and unavailable lessons remain visible',()=>{
+ const comparison=read('components/my-coach-program-comparison.jsx')
+ assert.match(comparison,/<CourseSessionEntryLink href=\{coachCourseLaunchHref\(lang,p.id,coach\)\}/)
+ assert.match(comparison,/<Link href=\{'\/'\+lang\+'\/my-coach'\}/)
+ const sheet=read('components/my-coach-course-sheet.jsx')
+ assert.match(sheet,/<CourseSessionEntryLink className=\{styles.catalogChoose\} href=\{entry.href\}/)
+ assert.match(sheet,/session.href\?<CourseSessionEntryLink href=\{session.href\}[\s\S]*?:<span aria-disabled="true">\{session.title\} · \{labels.unavailable\}/)
+ assert.match(sheet,/<CourseSessionEntryLink className=\{styles.primary\} href=\{clarityCoachHref/)
+ assert.match(sheet,/<Link href=\{daybook\}/)
+});
