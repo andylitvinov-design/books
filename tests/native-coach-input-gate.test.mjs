@@ -573,3 +573,22 @@ test('audible late-ASR grace never applies to silence, held model audio, a drain
  assert.equal(capped.audibleInputCompletionGrace(2100),0)
  assert.deepEqual(capped.expireInputCompletion(2100),{turnComplete:true,inputRejected:true})
 })
+
+
+test('short coach clause is not a new client answer after a settled turn',()=>{
+ for(const [locale,first,echo] of [['en','I prefer a slower pace.','No rush.'],['ru','Мне удобен медленный темп.','Не спешите.'],['es','Prefiero hablar despacio.','Sin prisa.']]){
+  const gate=new NativeCoachInputGate();gate.noteSentFrame(.02,64,100)
+  const final={inputTranscription:{text:first,finished:true}}
+  gate.reconcileInputCompletion(final,150);assert.equal(gate.completionEvidence.explicitFinalInput(),first)
+  gate.beginCoachTurn(200);gate.playbackStart()
+  const packet={inputTranscription:{text:echo,finished:true},outputTranscription:{text:echo}}
+  assert.equal(gate.observedContent(packet,echo).inputTranscription,undefined,locale+' stale flag cannot attribute coach speech to the client')
+  gate.reconcileInputCompletion(packet,250,echo)
+  assert.equal(gate.completionEvidence.explicitFinalInput(),first,locale+' real client answer remains unchanged')
+  assert.equal(gate.observedContent(final,echo).inputTranscription.text,first,'duplicate final remains available to the existing deduper')
+  const untouched=new NativeCoachInputGate();untouched.noteSentFrame(.02,64,100);untouched.beginCoachTurn(200);untouched.playbackStart()
+  assert.equal(untouched.observedContent(packet,echo).inputTranscription.text,echo,'late first short client answer is not vetoed')
+  gate.beginHumanInterruption(300,echo);gate.noteSentFrame(.02,64,350)
+  assert.equal(gate.observedContent(packet,echo).inputTranscription.text,echo,'fresh microphone-proven barge-in may repeat short words')
+ }
+})

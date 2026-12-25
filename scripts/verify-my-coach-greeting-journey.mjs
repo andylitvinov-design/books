@@ -862,6 +862,20 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     await assertCleanPortrait()
     assert.equal(await meet.isVisible(),false,'A Play tap while audio is loading cannot reveal actions')
     await assertStableGreetingGeometry()
+    // The real visible-height variable can change when iOS browser chrome
+    // hides during playback. Keep the frame and spacer dimensions at the
+    // captured preview size; explicit expand remains a separate action.
+    const lockedCard=gate.locator('[data-coach-greeting-cinema]')
+    assert.equal(await lockedCard.getAttribute('data-coach-greeting-frame-locked'),'true')
+    const priorVisibleHeight=await lockedCard.evaluate((card,height)=>{
+      const prior={value:card.style.getPropertyValue('--hh-coach-visible-height'),priority:card.style.getPropertyPriority('--hh-coach-visible-height')}
+      card.style.setProperty('--hh-coach-visible-height',(height+90)+'px')
+      return prior
+    },previewGeometry[0][3])
+    const changedChromeGeometry=await greetingGeometry()
+    for(let i=0;i<changedChromeGeometry.length;i++)for(const j of [2,3])assert.ok(Math.abs(changedChromeGeometry[i][j]-previewGeometry[i][j])<=1.5,'Browser chrome change must not resize the locked portrait '+JSON.stringify({preview:previewGeometry,actual:changedChromeGeometry}))
+    await lockedCard.evaluate((card,prior)=>{if(prior.value)card.style.setProperty('--hh-coach-visible-height',prior.value,prior.priority);else card.style.removeProperty('--hh-coach-visible-height')},priorVisibleHeight)
+    await assertStableGreetingGeometry()
     releaseRecording()
     await page.waitForFunction(()=>Number(document.querySelector('[data-coach-greeting-player] input')?.value)>=2)
     assert.equal(await meet.isVisible(),false,'Actions stay hidden during the first eight seconds')

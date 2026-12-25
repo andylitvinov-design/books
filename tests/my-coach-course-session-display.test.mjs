@@ -44,7 +44,10 @@ test('localized server projection preserves every visible and validated legacy c
   assert.deepEqual(plain.legacyOptions,[])
   assert.deepEqual(plain.courseOptions.map(p=>p.id),expected.map(p=>p.id))
   const check=(row,original)=>{
-   assert.deepEqual(Object.keys(row).sort(),['id','title','description','price','available','artId','publicFormat','previewOnly','promotion','sessionSummary','variants','href','coachHrefs',...(original.standardSession===true?['selectable']:[])].sort())
+   const compact=Array.isArray(row.coachRouteIds)
+   assert.deepEqual(Object.keys(row).sort(),['id','title','description','price','available','artId','publicFormat','previewOnly','promotion','sessionSummary','variants','href',compact?'coachRouteIds':'coachHrefs',...(original.standardSession===true?['selectable']:[])].sort())
+   if(compact){assert.deepEqual(row.coachRouteIds,[...PUBLIC_COACH_PERSONA_IDS]);assert.ok(row.coachRouteIds.every(coach=>coachCourseLaunchHref(lang,original.id,coach)===row.href+'?coach='+encodeURIComponent(coach)), 'compact only exact canonical routes')}
+   else assert.deepEqual(Object.keys(row.coachHrefs),[...PUBLIC_COACH_PERSONA_IDS])
    if(original.standardSession===true)assert.equal(row.selectable,false)
    assert.equal(row.title,original.title)
    assert.equal(row.description,original.description??'')

@@ -1,0 +1,56 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {declarativeCoachMenuEntries} from '../lib/coaching/my-coach-course-menu.mjs'
+import {BOUNDARIES_VOICE_PROGRAM_ID,boundariesSessionPickerChoices,standardVoicePracticeEntry} from '../lib/coaching/meditation-live-entry.mjs'
+import {portraitCoachChatHref,smartStartNavigationOptions} from '../lib/coaching/scenario-modules/smart-start.mjs'
+import {boundariesLessons} from '../lib/commerce/personal-boundaries-offer.mjs'
+
+test('Native session picker exposes all eight registered Boundaries lessons in canonical order, with exact coach URLs and price note',()=>{
+ for(const locale of ['ru','en'])for(const coachId of ['max','carmen','cleopatra','dion']){
+  const entry=declarativeCoachMenuEntries(locale,coachId).find(row=>row.id===BOUNDARIES_VOICE_PROGRAM_ID)
+  const rows=boundariesSessionPickerChoices(entry,locale,coachId)
+  assert.deepEqual(rows.map(row=>row.id),boundariesLessons)
+  for(const [i,row] of rows.entries()){
+   const url='/'+locale+'/coaching/sessions?coach='+coachId+'&goalCourse='+row.id
+   assert.equal(row.href,url)
+   assert.equal(standardVoicePracticeEntry(row.id,locale,coachId).href,url)
+   assert.match(row.status,i<3?/Free trial|Бесплатно/:/purchase required|подтверждённая покупка/)
+   const session=entry.sessions.find(item=>item.id===row.id)
+   assert.equal(portraitCoachChatHref({locale,coachId,entry,session}),url)
+   assert.equal(portraitCoachChatHref({locale,coachId,entry,session:{...session,href:'/en/malicious'}}),null)
+  }
+  const options=smartStartNavigationOptions({locale,coachId,entries:[entry]})
+  assert.deepEqual(options.filter(row=>row.href).map(row=>row.sessionId).sort(),boundariesLessons.slice(0,3).slice().sort())
+  assert.equal(boundariesSessionPickerChoices({...entry,status:'Closed'},locale,coachId),null)
+  assert.equal(standardVoicePracticeEntry('module_personal_boundaries_unknown_v1',locale,coachId),null)
+ }
+})
+test('Spanish stays visibly unadmitted, never an implied live launch',()=>{
+ const entry=declarativeCoachMenuEntries('es','carmen').find(row=>row.id===BOUNDARIES_VOICE_PROGRAM_ID)
+ assert.ok(boundariesSessionPickerChoices(entry,'es','carmen').every(row=>row.href===null))
+ assert.equal(portraitCoachChatHref({locale:'es',coachId:'carmen',entry,session:entry.sessions[0]}),null)
+})
+test('native course dialog uses explicit lesson selection and existing switch handshake',()=>{
+ const src=readFileSync(new URL('../components/native-session-type-picker.jsx',import.meta.url),'utf8')
+ assert.match(src,/boundariesSessionPickerChoices\(row,locale,personaId\)/)
+ assert.match(src,/onClick=\{\(\)=>grouped\?setExpandedGroup/)
+ assert.match(src,/onClick=\{\(\)=>select\(lesson\)\}/)
+ assert.match(src,/onConfirm\(selected,event\)/)
+})
+
+import {requireBoundariesAccess} from '../lib/commerce/personal-boundaries-access.mjs'
+test('direct paid lesson navigation still requires independent server purchase evidence',async()=>{
+ const actor={id:'owner-fixture'}
+ let calls=[]
+ const db={query:async(sql,args)=>{calls.push({sql,args});return {rows:sql.includes('to_regclass')?[{installed:true}]:[]}}}
+ for(const id of boundariesLessons.slice(0,3))await requireBoundariesAccess(db,actor,id)
+ assert.equal(calls.length,0)
+ for(const id of boundariesLessons.slice(3))await assert.rejects(requireBoundariesAccess(db,actor,id),error=>error.code==='COURSE_PURCHASE_REQUIRED')
+ assert.equal(calls.length,10)
+ assert.match(calls[1].sql,/status='paid' and currency='USD'/)
+ assert.deepEqual(calls[1].args,[actor.id,2000,JSON.stringify([{id:'personal-boundaries-v1',amountMinor:2000}])])
+ db.query=async(sql)=>({rows:sql.includes('to_regclass')?[{installed:true}]:[{entitled:1}]})
+ await requireBoundariesAccess(db,actor,boundariesLessons[3])
+ await assert.rejects(requireBoundariesAccess(db,null,boundariesLessons[3]),error=>error.code==='COURSE_ACCESS_UNAVAILABLE')
+})

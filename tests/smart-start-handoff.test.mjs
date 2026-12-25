@@ -278,7 +278,7 @@ test('selecting a live suggestion waits for verified closure and cannot finish t
   const scope={voice:true,directVoice:()=>false,closing:false,closure:{current:null},review:{current:null},deadlineAt:1000,
    speech:{current:{hasLiveSession:()=>true,finishAcquaintance:()=>{calls.push('finish');return true}}},
    alive:{current:true},admission:{current:true},setClosing:noop,setSpeaking:noop,setConsent:noop,
-   setDeadlineAt:noop,onVoicePhase:noop,setProblem:noop,setSuggestion:noop,w:{},onPick:row=>calls.push(row)}
+   setDeadlineAt:noop,onVoicePhase:noop,setProblem:noop,setSuggestion:noop,clearPreview:noop,liveChoiceKey:{current:null},phaseRef:{current:'listening'},w:{},onPick:row=>calls.push(row)}
   const review=runInNewContext(part(guide,' function reviewChoice(choice,event)',' const describes=')+'\nreviewChoice',scope)
   const close=runInNewContext('('+part(guide,'  onClose:receipt=>','\n }\n // A recommendation').split('onClose:')[1]+')',scope)
   review(choice);review({id:'other'})

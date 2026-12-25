@@ -100,3 +100,23 @@
   height: auto;
   border-radius: 12px;
 }
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.filters button {
+  min-height: 44px;
+  padding: .5rem .85rem;
+  border: 1px solid #067a67;
+  border-radius: 12px;
+  background: #fffcf7;
+  color: #143d3a;
+  font: inherit;
+}
+.filters button[aria-pressed="true"] {
+  color: #fff;
+  background: #067a67;
+}
+.listCount { color: #365c55; }

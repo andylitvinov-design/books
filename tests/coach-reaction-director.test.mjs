@@ -350,7 +350,8 @@ test('presentation contexts use a stable source independent of greeting audio an
  assert.ok(motion.includes('!presentationActive&&!sessionContext&&!released&&!protectedHold'))
  assert.ok(motion.includes('presentationActive?(openingActive?opening?.poster||presentation?.poster||pinnedPresentation?.poster:presentation?.poster||pinnedPresentation?.poster||opening?.poster)'))
  assert.ok(motion.includes("presentationActive?personaId+'-presentation'"))
- assert.ok(motion.includes('},[shouldPlay,src,presentationActive,sessionContext,isModuleMotion,personaId])'))
+ assert.ok(motion.includes("const modulePlaybackRetry=isModuleMotion?phaseState+':'+Boolean(pilotActivated):null"))
+ assert.ok(motion.includes('},[shouldPlay,src,presentationActive,sessionContext,isModuleMotion,personaId,modulePlaybackRetry])'))
 })
 
 test('shared personality empathy veto prevents cheerful reaction to explicit shame, anger, exhaustion or mixed progress',()=>{

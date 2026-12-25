@@ -1547,8 +1547,25 @@ try{
  await page.goto(origin+reikiBase,{waitUntil:"domcontentloaded",timeout:75000});
  await page.locator('[data-academy-primary="myvideo"]').click();
  await expect(page.locator('[data-academy-video]')).toBeVisible();
- await expect(page.locator('[data-academy-secondary]')).toHaveCount(0);
- await expect(page.locator('[data-mytube-format-tabs]')).toBeVisible();
+ assert.deepEqual(await page.locator('[data-academy-video-topic]').evaluateAll(nodes=>nodes.map(node=>node.dataset.academyVideoTopic)),['energy','money','egypt','greek']);
+ await expect(page.locator('[data-academy-video-mode="practices"]')).toHaveAttribute('aria-current','page');
+ await expect(page.locator('[data-mytube-format-tabs]')).toHaveCount(0);
+ await expect(page.locator('[data-mytube-category-rail]')).toHaveCount(0);
+ await page.locator('[data-academy-video-mode="courses"]').click();
+ await expect(page.locator('[data-academy-video-courses]')).toBeVisible();
+ for(const topic of ['energy','money','egypt','greek']){
+   await page.locator('[data-academy-video-topic="'+topic+'"]').click();
+   await expect(page.locator('[data-academy-video-mode="courses"]')).toHaveAttribute('aria-current','page');
+   const cards=page.locator('[data-academy-video-course]');
+   await expect(cards.first()).toBeVisible();
+   const ids=await cards.evaluateAll(nodes=>nodes.map(node=>node.dataset.academyVideoCourse));
+   assert.equal(ids.length,new Set(ids).size,'one card per whole course: '+topic);
+   assert.equal(await cards.locator('img').count(),ids.length);
+   assert.equal(await cards.locator('h2').count(),ids.length);
+ }
+ await page.locator('[data-academy-video-mode="practices"]').click();
+ await expect(page.locator('[data-academy-video-courses]')).toHaveCount(0);
+ await expect(page.locator('[data-academy-video-topic="greek"]')).toHaveAttribute('aria-current','page');
  await page.goto(origin+'/ru/shamanica',{waitUntil:'domcontentloaded',timeout:75000});
  await expect(shamanicaHome.locator('[data-academy-primary="diagnostics"]')).toBeVisible();
  await shamanicaHome.locator('[data-shamanic-business-link]').click();

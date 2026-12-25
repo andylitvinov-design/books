@@ -1,0 +1,53 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {choosePrivateTensionVoice} from '../lib/coaching/private-local-tension-voice.mjs'
+const source=readFileSync(new URL('../components/express-relax-tension.jsx',import.meta.url),'utf8')
+const start=source.includes(' const cancelLocalVoice=')?source.indexOf(' const cancelLocalVoice='):source.indexOf(' const skipRating=')
+const end=source.indexOf(' const ratingInput=',start)
+assert.ok(start>=0&&end>start)
+const binding=source.slice(start,end)
+function fixture({stale=false,busy=false,ready=true,attuned=true,liveCompact=true}={}){
+ const events=[],voiceGeneration={current:1},voiceAbort={current:{abort:()=>events.push('abort')}},voiceCleanup={current:()=>events.push('cleanup')}
+ const scope={voiceGeneration,voiceAbort,voiceCleanup,
+  setVoiceDraft:()=>events.push('clear-draft'),setVoiceState:()=>events.push('idle'),
+  navigationBusy:busy,ratingReady:ready,attuned,liveCompact,isAssessmentCurrent:()=>!stale,scopedBefore:true,scopedAfter:false,
+  spec:{locale:'ru'},snapshot:{id:'synthetic'},assessment:{sequence:1},selectedTopic:'general',controller:{current:{setTension:()=>{events.push('legacy-decision');return true}}},
+  validTensionTopic:()=>true,validTensionRating:n=>Number.isInteger(n)&&n>=0&&n<=10,
+  onAssessmentDecision:()=>{},submitAttunedRating:({skip,value})=>{events.push(skip?'skip':'decision:'+value);return true},
+  setInput:()=>events.push('clear-input')}
+ const funcs=Function(...Object.keys(scope),binding+'\nreturn {skipRating,submit};')(...Object.values(scope))
+ return {events,voiceGeneration,voiceAbort,voiceCleanup,...funcs}
+}
+test('manual zero and ten abort local ASR before opening the next Director step',()=>{
+ for(const n of [0,10]){
+  const f=fixture();f.submit('before',n)
+  assert.deepEqual(f.events,['abort','cleanup','clear-draft','idle','decision:'+n,'clear-input'])
+  assert.equal(f.voiceGeneration.current,2);assert.equal(f.voiceAbort.current,null);assert.equal(f.voiceCleanup.current,null)
+ }
+})
+test('skip aborts active private recognition before advancing assessment',()=>{
+ const f=fixture();f.skipRating('before')
+ assert.deepEqual(f.events,['abort','cleanup','clear-draft','idle','skip'])
+})
+test('stale, busy, unavailable or wrong checkpoint never aborts or advances another rating',()=>{
+ for(const options of [{stale:true},{busy:true},{ready:false}]){
+  const f=fixture(options);f.submit('before',5);f.skipRating('before');assert.deepEqual(f.events,[])
+ }
+ const f=fixture();f.submit('after',5);f.skipRating('after');f.submit('before',11);assert.deepEqual(f.events,[])
+})
+test('legacy/manual non-live forms retain the existing decision without local ASR',()=>{
+ const f=fixture({attuned:false});f.submit('before',5);assert.deepEqual(f.events,['legacy-decision','clear-input'])
+ const g=fixture({liveCompact:false});g.skipRating('before');assert.deepEqual(g.events,['skip'])
+})
+test('lost local recognition capability leaves checking with unavailable, zero remote fallback',async()=>{
+ const states=[];const result=await choosePrivateTensionVoice({Speech:null,locale:'ru',current:()=>true,onState:s=>states.push(s),onDraft:()=>assert.fail('no capture')})
+ assert.equal(result,null);assert.deepEqual(states,['unavailable'])
+})
+test('aborted or stale assessment does not update a replacement rating',async()=>{
+ const states=[];const controller=new AbortController();controller.abort()
+ for(const options of [{signal:controller.signal,current:()=>true},{current:()=>false}]){
+  await choosePrivateTensionVoice({Speech:null,locale:'ru',onState:s=>states.push(s),...options})
+ }
+ assert.deepEqual(states,[])
+})

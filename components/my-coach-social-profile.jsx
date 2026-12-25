@@ -1,15 +1,16 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import {coachPracticeVideos} from '@/lib/coaching/coach-practice-videos.mjs'
+import {createProfilePracticePlayback} from '@/lib/coaching/profile-practice-playback.mjs'
 import {ArrowLeft,Heart,MessageCircle,Mic,Image as ImageIcon,Video,BookOpen,Quote,Play,ChevronLeft,ChevronRight,X,Leaf,Headphones} from 'lucide-react'
 import TemplePractice from './my-coach-temple-practice'
 import MyCoachExpressStart from './my-coach-express-start'
 import styles from './my-coach-social-profile.module.css'
 
 const words={
- ru:{back:'Все коучи',ai:'AI-персонаж',talk:'Начать общение',chat:'Чат',favorite:'В избранное',saved:'В избранном',photos:'Фото',videos:'Видео',legend:'Легенда',quotes:'Афоризмы',presentation:'Знакомство',presence:'Минута рядом',parable:'Притча',reflection:'Мысль дня',photo:'Фото коуча',play:'Смотреть видео',error:'Не удалось загрузить медиа.',empty:'Новые материалы появятся после публикации.',style:'Стиль общения',work:'Как я работаю',suitable:'Подходит для',stories:'Истории',meditations:'Медитации',videoStories:'Видеоистории',otherVideos:'Знакомство с коучем',videoPending:'Видеоистории с голосом коуча ещё не опубликованы.',listen:'Слушать медитацию',audioPending:'Запись утверждённым голосом пока недоступна.',audioError:'Не удалось загрузить запись. Попробуйте ещё раз.',read:'Текст медитации',retry:'Повторить',fiction:'Вымышленный AI-персонаж. Легенда и афоризмы — авторский образ, а не исторические сведения. Коучинг не заменяет профессиональную помощь.',staged:'Знакомство доступно. Общение с этим коучем пока не открыто.',silent:'Без звука',narrated:'С озвучкой',more:'Подробнее',close:'Закрыть',prev:'Предыдущий',next:'Следующий',intro:'Презентация',listenIntro:'Послушать приветствие',watchIntro:'Смотреть презентацию',introPending:'Видео-презентация пока не опубликована.',introAudio:'Аудиоприветствие'},
- en:{back:'All coaches',ai:'AI persona',talk:'Start a conversation',chat:'Chat',favorite:'Favorite',saved:'Favorited',photos:'Photos',videos:'Videos',legend:'Legend',quotes:'Quotes',presentation:'Meet your coach',presence:'A quiet moment',parable:'Parable',reflection:'Thought of the day',photo:'Coach photo',play:'Play video',error:'Media could not load.',empty:'New materials will appear after publication.',style:'Conversation style',work:'How I work',suitable:'Good for',stories:'Stories',meditations:'Meditations',videoStories:'Video stories',otherVideos:'Meet your coach',videoPending:'Narrated video stories are not published yet.',listen:'Listen to meditation',audioPending:'A recording in the approved voice is not available yet.',audioError:'Could not load the recording. Please try again.',read:'Meditation text',retry:'Try again',fiction:'Fictional AI persona. The legend and quotes are original character writing, not historical facts. Coaching does not replace professional care.',staged:'Explore the introduction. Conversations with this coach are not yet available.',silent:'Silent',narrated:'Narrated',more:'Read more',close:'Close',prev:'Previous',next:'Next',intro:'Presentation',listenIntro:'Hear my greeting',watchIntro:'Watch presentation',introPending:'The presentation video has not been published yet.',introAudio:'Audio greeting'},
- es:{back:'Todos los coaches',ai:'Personaje IA',talk:'Iniciar conversación',chat:'Chat',favorite:'Favorito',saved:'En favoritos',photos:'Fotos',videos:'Vídeos',legend:'Leyenda',quotes:'Frases',presentation:'Conoce al coach',presence:'Un momento de calma',parable:'Parábola',reflection:'Reflexión del día',photo:'Foto del coach',play:'Ver vídeo',error:'No se pudo cargar el contenido.',empty:'Los nuevos materiales aparecerán tras su publicación.',style:'Estilo de conversación',work:'Cómo trabajo',suitable:'Adecuado para',stories:'Historias',meditations:'Meditaciones',videoStories:'Historias en vídeo',otherVideos:'Conoce al coach',videoPending:'Las historias narradas en vídeo aún no se han publicado.',listen:'Escuchar meditación',audioPending:'La grabación con la voz aprobada aún no está disponible.',audioError:'No se pudo cargar la grabación. Inténtalo de nuevo.',read:'Texto de meditación',retry:'Reintentar',fiction:'Personaje ficticio de IA. La leyenda y las frases son originales, no hechos históricos. El coaching no sustituye la atención profesional.',staged:'Explora la presentación. Las conversaciones con este coach aún no están disponibles.',silent:'Sin sonido',narrated:'Narrado',more:'Leer más',close:'Cerrar',prev:'Anterior',next:'Siguiente',intro:'Presentación',listenIntro:'Escuchar la bienvenida',watchIntro:'Ver presentación',introPending:'El vídeo de presentación aún no se ha publicado.',introAudio:'Bienvenida en audio'}
+ ru:{back:'Все коучи',ai:'AI-персонаж',talk:'Начать общение',chat:'Чат',favorite:'В избранное',saved:'В избранном',photos:'Фото',videos:'Видео',legend:'Легенда',quotes:'Афоризмы',presentation:'Знакомство',presence:'Минута рядом',parable:'Притча',reflection:'Мысль дня',photo:'Фото коуча',play:'Смотреть видео',error:'Не удалось загрузить медиа.',empty:'Новые материалы появятся после публикации.',style:'Стиль общения',work:'Как я работаю',suitable:'Подходит для',stories:'Истории',meditations:'Медитации',videoMeditations:'Видеомедитации',videoStories:'Видеоистории',otherVideos:'Знакомство с коучем',videoPending:'Видеоистории с голосом коуча ещё не опубликованы.',listen:'Слушать медитацию',audioPending:'Запись утверждённым голосом пока недоступна.',audioError:'Не удалось загрузить запись. Попробуйте ещё раз.',read:'Текст медитации',retry:'Повторить',fiction:'Вымышленный AI-персонаж. Легенда и афоризмы — авторский образ, а не исторические сведения. Коучинг не заменяет профессиональную помощь.',staged:'Знакомство доступно. Общение с этим коучем пока не открыто.',silent:'Без звука',narrated:'С озвучкой',more:'Подробнее',close:'Закрыть',prev:'Предыдущий',next:'Следующий',intro:'Презентация',listenIntro:'Послушать приветствие',watchIntro:'Смотреть презентацию',introPending:'Видео-презентация пока не опубликована.',introAudio:'Аудиоприветствие'},
+ en:{back:'All coaches',ai:'AI persona',talk:'Start a conversation',chat:'Chat',favorite:'Favorite',saved:'Favorited',photos:'Photos',videos:'Videos',legend:'Legend',quotes:'Quotes',presentation:'Meet your coach',presence:'A quiet moment',parable:'Parable',reflection:'Thought of the day',photo:'Coach photo',play:'Play video',error:'Media could not load.',empty:'New materials will appear after publication.',style:'Conversation style',work:'How I work',suitable:'Good for',stories:'Stories',meditations:'Meditations',videoMeditations:'Video meditations',videoStories:'Video stories',otherVideos:'Meet your coach',videoPending:'Narrated video stories are not published yet.',listen:'Listen to meditation',audioPending:'A recording in the approved voice is not available yet.',audioError:'Could not load the recording. Please try again.',read:'Meditation text',retry:'Try again',fiction:'Fictional AI persona. The legend and quotes are original character writing, not historical facts. Coaching does not replace professional care.',staged:'Explore the introduction. Conversations with this coach are not yet available.',silent:'Silent',narrated:'Narrated',more:'Read more',close:'Close',prev:'Previous',next:'Next',intro:'Presentation',listenIntro:'Hear my greeting',watchIntro:'Watch presentation',introPending:'The presentation video has not been published yet.',introAudio:'Audio greeting'},
+ es:{back:'Todos los coaches',ai:'Personaje IA',talk:'Iniciar conversación',chat:'Chat',favorite:'Favorito',saved:'En favoritos',photos:'Fotos',videos:'Vídeos',legend:'Leyenda',quotes:'Frases',presentation:'Conoce al coach',presence:'Un momento de calma',parable:'Parábola',reflection:'Reflexión del día',photo:'Foto del coach',play:'Ver vídeo',error:'No se pudo cargar el contenido.',empty:'Los nuevos materiales aparecerán tras su publicación.',style:'Estilo de conversación',work:'Cómo trabajo',suitable:'Adecuado para',stories:'Historias',meditations:'Meditaciones',videoMeditations:'Meditaciones en vídeo',videoStories:'Historias en vídeo',otherVideos:'Conoce al coach',videoPending:'Las historias narradas en vídeo aún no se han publicado.',listen:'Escuchar meditación',audioPending:'La grabación con la voz aprobada aún no está disponible.',audioError:'No se pudo cargar la grabación. Inténtalo de nuevo.',read:'Texto de meditación',retry:'Reintentar',fiction:'Personaje ficticio de IA. La leyenda y las frases son originales, no hechos históricos. El coaching no sustituye la atención profesional.',staged:'Explora la presentación. Las conversaciones con este coach aún no están disponibles.',silent:'Sin sonido',narrated:'Narrado',more:'Leer más',close:'Cerrar',prev:'Anterior',next:'Siguiente',intro:'Presentación',listenIntro:'Escuchar la bienvenida',watchIntro:'Ver presentación',introPending:'El vídeo de presentación aún no se ha publicado.',introAudio:'Bienvenida en audio'}
 }
 const tabs=[['photos',ImageIcon],['videos',Video],['stories',BookOpen],['meditations',Headphones]]
 const archivedMeditationLabel={ru:'Короткая медитация',en:'Short meditation',es:'Meditación breve'}
@@ -74,32 +75,31 @@ function ProfileAudioPlayer({item,label,c,playing,setPlaying}){
 function ProfilePracticeTile({item,c,playing,setPlaying,symbol}){
  const video=useRef(null)
  const [error,setError]=useState(false)
+ const controller=useRef(null)
+ if(!controller.current)controller.current=createProfilePracticePlayback({onError:setError})
  const open=playing===item.id
  useEffect(()=>{
-  const el=video.current
-  if(!open&&el?.hasAttribute('src')){el.pause();el.removeAttribute('src');el.load()}
- },[open])
+  if(!open){controller.current.stop();setError(false)}
+ },[open,item.src])
  useEffect(()=>{
-  const el=video.current
-  const stop=()=>el?.pause()
+  const player=controller.current
+  const stop=()=>{player.stop();setPlaying(active=>active===item.id?null:active)}
   const hidden=()=>{if(document.visibilityState==='hidden')stop()}
   window.addEventListener('pagehide',stop)
   document.addEventListener('visibilitychange',hidden)
-  return()=>{window.removeEventListener('pagehide',stop);document.removeEventListener('visibilitychange',hidden);stop()}
- },[])
+  return()=>{window.removeEventListener('pagehide',stop);document.removeEventListener('visibilitychange',hidden);player.stop()}
+ },[item.id,item.src,setPlaying])
  function start(){
-  const el=video.current
-  if(!el)return
-  setError(false);setPlaying(item.id)
-  if(!el.hasAttribute('src')||el.error)el.src=item.src
-  el.muted=false
-  try{void el.play()?.catch(()=>setError(true))}
-  catch{setError(true)}
+  if(document.visibilityState==='hidden')return
+  if(controller.current.start(video.current,item.src))setPlaying(item.id)
+ }
+ function finish(event){
+  if(controller.current.ended(event.currentTarget))setPlaying(active=>active===item.id?null:active)
  }
  return <article className={styles.tile} data-coach-profile-practice={item.id}>
-   <video ref={video} controls={open} style={open?undefined:{display:"none"}} playsInline preload="none" poster={item.poster} aria-label={item.title} onError={()=>setError(true)}/>
+   <video ref={video} controls={open} style={open?undefined:{display:"none"}} playsInline preload="none" poster={item.poster} aria-label={item.title} onPlaying={event=>controller.current.playing(event.currentTarget)} onError={event=>controller.current.mediaError(event.currentTarget)} onEnded={finish}/>
    {!open&&<><Poster src={item.poster} symbol={symbol}/><span className={styles.tileLabel}>{item.title}</span></>}
-   {(!open||error)&&<button type="button" className={styles.play} onClick={start} aria-label={c.play+': '+item.title}><Play size={24} fill="currentColor"/></button>}
+   {(!open||error)&&<button type="button" className={styles.play} onClick={start} aria-label={(error?c.retry:c.play)+': '+item.title}><Play size={24} fill="currentColor"/></button>}
    {error&&<span role="status">{c.error}</span>}
  </article>
 }
@@ -122,23 +122,29 @@ export default function MyCoachSocialProfile({locale,profile:p}){
   setFavorite(!favorite)
  }
  function selectTab(id,scroll=false){setPlaying(null);setTab(id);if(scroll)content.current?.scrollIntoView({block:'start',behavior:'instant'})}
- const narrated=[...coachPracticeVideos(locale,p.id),...p.videos.filter(item=>item.spoken&&(item.kind==='episode'||p.stories.some(story=>story.id===item.id)))]
+ const practiceVideos=coachPracticeVideos(locale,p.id)
+ const narrated=[...practiceVideos,...p.videos.filter(item=>item.spoken&&(item.kind==='episode'||p.stories.some(story=>story.id===item.id)))]
  const presentationVideo=p.videos.find(item=>item.kind==='presentation'&&!narrated.includes(item))
  const previews=p.videos.filter(item=>!narrated.includes(item)&&item!==presentationVideo)
- const counts={photos:p.photos.length,videos:narrated.length,stories:p.stories.length,meditations:p.meditations.length+Number(Boolean(p.archivedMeditation))}
+ const counts={photos:p.photos.length,videos:narrated.length,stories:p.stories.length,meditations:practiceVideos.length+p.meditations.length+Number(Boolean(p.archivedMeditation))}
+ // A clip failure is local to that exact item; keep an explicit same-source retry.
+ function playGalleryVideo(id){setFailed(list=>list.filter(failedId=>failedId!==id));setPlaying(id)}
+ function finishGalleryVideo(id){setPlaying(current=>current===id?null:current)}
+ function failGalleryVideo(id){setFailed(list=>list.includes(id)?list:[...list,id]);finishGalleryVideo(id)}
  function videoGallery(items,featured=false){return <div className={featured?styles.presentationVideo:styles.gallery}>{items.map(item=>{
   if(item.kind==='practice')return <ProfilePracticeTile key={item.id} item={item} c={c} playing={playing} setPlaying={setPlaying} symbol={p.symbol}/>
   const title=item.title||p.stories.find(story=>story.id===item.id)?.title||c[item.kind]
   return <article key={item.id} className={styles.tile}>
-     {playing===item.id&&!failed.includes(item.id)?<video src={item.src} poster={item.poster||undefined} controls autoPlay playsInline muted={!item.spoken} preload="none" aria-label={title} onEnded={()=>setPlaying(null)} onError={()=>{setFailed(list=>[...list,item.id]);setPlaying(null)}}>{item.captions&&<track kind="captions" src={item.captions} srcLang={locale} label={locale.toUpperCase()} default/>}</video>:<><Poster src={item.poster} symbol={p.symbol}/>{!failed.includes(item.id)&&<button type="button" className={styles.play} onClick={()=>setPlaying(item.id)} aria-label={(featured?c.watchIntro:c.play)+': '+title}><Play size={24} fill="currentColor"/></button>}<span className={styles.tileLabel}>{title}<small>{failed.includes(item.id)?c.error:item.spoken?c.narrated:c.silent}</small></span></>}
+     {playing===item.id&&!failed.includes(item.id)?<video src={item.src} poster={item.poster||undefined} controls autoPlay playsInline muted={!item.spoken} preload="none" aria-label={title} onEnded={()=>finishGalleryVideo(item.id)} onError={()=>failGalleryVideo(item.id)}>{item.captions&&<track kind="captions" src={item.captions} srcLang={locale} label={locale.toUpperCase()} default/>}</video>:<><Poster src={item.poster} symbol={p.symbol}/><button type="button" className={styles.play} onClick={()=>playGalleryVideo(item.id)} aria-label={(featured?c.watchIntro:c.play)+': '+title}><Play size={24} fill="currentColor"/></button><span className={styles.tileLabel}>{title}<small>{failed.includes(item.id)?c.error:item.spoken?c.narrated:c.silent}</small></span></>}
     </article>})}</div>}
  function audioPlayer(item,label){
   return <ProfileAudioPlayer item={item} label={label} c={c} playing={playing} setPlaying={setPlaying}/>
  }
  function meditationLibrary(){
-  if(!p.meditations.length)return <p className={styles.empty}>{c.empty}</p>
+  if(!practiceVideos.length&&!p.meditations.length&&!p.archivedMeditation)return <p className={styles.empty}>{c.empty}</p>
   const duration=locale==='ru'?'2–3 мин':'2–3 min'
   return <div className={styles.reading}>
+   {practiceVideos.length>0&&<><h2 className={styles.sectionTitle}>{c.videoMeditations}</h2>{videoGallery(practiceVideos)}</>}
    {templeTracks.length>0&&<TemplePractice locale={locale} items={templeTracks} playing={playing} select={setPlaying}/>}
    {p.meditations.filter(item=>!templeTracks.includes(item)).map(item=><article key={item.id} className={styles.textCard}>
     <h3>{item.title}</h3>

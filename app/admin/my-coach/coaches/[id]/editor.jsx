@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import {startTransition, useActionState, useState} from 'react'
+import {startTransition, useActionState, useRef, useState} from 'react'
 import {COACH_SKILL_CATALOG, COACH_SKILL_GROUPS, COACH_SKILL_KEYS, coachSkillMeaning} from '@/lib/coaching/coach-skill-catalog.mjs'
 import {
   COACH_CHARACTER_V4_FIELDS, COACH_MODULE_COMPACT_LISTS, COACH_MODULE_LOCALES,
@@ -10,6 +10,7 @@ import {
 import {submitCoachStudioDraft, submitCoachStudioPhoto} from '../actions'
 import styles from '../studio.module.css'
 import ReleasePanel from './release-panel'
+import {submitStudioForm, studioMutationReceipt} from '@/lib/coaching/studio-submit-lock.mjs'
 
 const titles = {
   name: 'Имя', role: 'Роль', description: 'Описание', approach: 'Подход', suitable: 'Кому подходит',
@@ -35,6 +36,7 @@ const inputErrors = {
   INVALID_IDENTITY: 'Проверьте ID. Допустимы строчные латинские буквы, цифры и дефис.',
   INVALID_FIELD: 'Проверьте длину и формат текста.',
   INVALID_SCORE: 'Для параметров характера выберите целое число от 1 до 10.',
+  INVALID_VOICE: 'Сохранённый голос сейчас недоступен. Выберите доступный голос или явно очистите выбор; без этого черновик не изменён.',
   TOO_LARGE: 'Черновик превышает допустимый объём.',
 }
 
@@ -46,18 +48,24 @@ function TextFields({keys, prefix, locale, draft, previewChange}) {
   </label>)
 }
 
+function studioVoiceChoiceView(name,options) {
+  const selected=options.find(item=>item.name===name)
+  return {selected,unavailable:Boolean(name&&!selected),disabled:!name&&!options.length}
+}
 function VoiceChoice({locale, options, initial}) {
   const [name,setName] = useState(initial || '')
   const [failed,setFailed] = useState(false)
-  const selected = options.find(item=>item.name===name)
+  const {selected,unavailable,disabled}=studioVoiceChoiceView(name,options)
   return <div>
     <label>Голос для пробы · {locale.toUpperCase()}
-      <select name={'candidate.'+locale} value={name} disabled={!options.length}
+      <select name={'candidate.'+locale} value={name} disabled={disabled}
         onChange={event=>{setName(event.target.value); setFailed(false)}}>
-        <option value="">{options.length ? 'Выберите голос' : 'Нет доступных голосов'}</option>
+        <option value="">{unavailable ? 'Очистить выбор' : options.length ? 'Выберите голос' : 'Нет доступных голосов'}</option>
+        {unavailable && <option value={name}>{name} · Сейчас недоступен</option>}
         {options.map(item=><option key={item.name} value={item.name}>{item.name} · {item.reference}</option>)}
       </select>
     </label>
+    {unavailable && <p role="status">Прежний выбор сохранён на форме, но не допущен к пробе. Для сохранения выберите доступный голос или явно очистите выбор.</p>}
     {selected && <>
       <p>{selected.register} · Запись приветствия {selected.reference}</p>
       <audio key={selected.sample} aria-label={'Пример '+name} controls preload="none"
@@ -67,29 +75,45 @@ function VoiceChoice({locale, options, initial}) {
   </div>
 }
 
-export default function Editor({initial, voices = {}, releases = [], cardsApproved, operationId}) {
+export default function Editor({initial, voices = {}, releases = [], cardsApproved, operationId, copiedSettings=false}) {
+  // A single synchronous lock protects all three revision-mutating forms.
+  const mutation = useRef(false)
   const [lastSaved, setLastSaved] = useState(initial)
   const [locale, setLocale] = useState('ru')
   const [width, setWidth] = useState(390)
   const [filter, setFilter] = useState('')
   const [preview, setPreview] = useState({})
   const [state, submit, pending] = useActionState(async (previous, form) => {
-    let result
     try {
-      result = await submitCoachStudioDraft(previous, form)
-    } catch {
-      return {status: form.get('intent') === 'check' ? 'check_unconfirmed' : 'save_unconfirmed'}
+      let result
+      try {
+        result = await submitCoachStudioDraft(previous, form)
+      } catch {
+        return {status: form.get('intent') === 'check' ? 'check_unconfirmed' : 'save_unconfirmed'}
+      }
+      if (!result?.status || result.status === 'saved' && !studioMutationReceipt(result, form, 'draft')) return {status: form.get('intent') === 'check' ? 'check_unconfirmed' : 'save_unconfirmed'}
+      if (result.status === 'saved') {
+        setLastSaved(result.draft)
+        if (initial.revision === 0) window.history.replaceState(null, '', '/admin/my-coach/coaches/' + result.draft.id)
+      }
+      return result
+    } finally {
+      mutation.current = false
     }
-    if (result.status === 'saved') {
-      setLastSaved(result.draft)
-      if (initial.revision === 0) window.history.replaceState(null, '', '/admin/my-coach/coaches/' + result.draft.id)
-    }
-    return result
   }, null)
   const [photoState, upload, uploading] = useActionState(async (previous, form) => {
-    const result = await submitCoachStudioPhoto(previous, form)
-    if (result.status === 'photo_saved') setLastSaved(result.draft)
-    return result
+    try {
+      const result = await submitCoachStudioPhoto(previous, form)
+      if (!result?.status || result.status === 'photo_saved' && !studioMutationReceipt(result, form, 'photo')) return {status:'photo_unconfirmed'}
+      if (result.status === 'photo_saved') setLastSaved(result.draft)
+      return result
+    } catch {
+      // A transport error may follow a committed upload. Do not retry or
+      // advance the local revision; let the owner inspect the saved draft.
+      return {status:'photo_unconfirmed'}
+    } finally {
+      mutation.current = false
+    }
   }, null)
   const [releasing, setReleasing] = useState(false)
   const busy = pending || uploading || releasing
@@ -102,13 +126,9 @@ export default function Editor({initial, voices = {}, releases = [], cardsApprov
   return <main className={styles.page} data-hh-design="holistic-light">
     <p><Link href="/admin/my-coach/coaches">My Coach / Коучи</Link></p>
     <h1>{lastSaved.revision ? 'Черновик коуча' : 'Новый коуч'}</h1>
+    {copiedSettings && !lastSaved.revision && <p role="status">Настройки скопированы в новый черновик. Имя, ID, фото, голос и допуски нужно задать заново.</p>}
     <p aria-live="polite">{lastSaved.revision ? 'Сохранена ревизия ' + lastSaved.revision : 'Черновик ещё не сохранён'}</p>
-    <form onSubmit={event => {
-      event.preventDefault()
-      if (busy) return
-      const form = new FormData(event.currentTarget, event.nativeEvent.submitter)
-      startTransition(() => submit(form))
-    }} className={styles.editor}>
+    <form onSubmit={event => submitStudioForm(event, mutation, busy, submit, startTransition)} className={styles.editor}>
       <input type="hidden" name="id" value={lastSaved.id}/>
       <input type="hidden" name="revision" value={lastSaved.revision}/>
       <div className={styles.sections}>
@@ -228,7 +248,7 @@ export default function Editor({initial, voices = {}, releases = [], cardsApprov
         </div>
       </section>
     </form>
-    {lastSaved.revision > 0 && <form action={upload} className={styles.panel}>
+    {lastSaved.revision > 0 && <form action={upload} onSubmit={event => submitStudioForm(event, mutation, busy, upload, startTransition)} className={styles.panel}>
       <h2>Фото коуча</h2>
       <input type="hidden" name="id" value={lastSaved.id}/>
       <input type="hidden" name="revision" value={lastSaved.revision}/>
@@ -260,6 +280,7 @@ export default function Editor({initial, voices = {}, releases = [], cardsApprov
         {photoState?.status === 'photo_saved' && <p>Фото сохранено. Оба кадра доступны в превью.</p>}
         {photoState?.status === 'conflict' && <p>Черновик уже изменился. <Link
           href={'/admin/my-coach/coaches/' + lastSaved.id} target="_blank" rel="noopener">Открыть ревизию {photoState.revision}</Link></p>}
+        {photoState?.status === 'photo_unconfirmed' && <p role="alert">Результат загрузки фото не подтверждён. Текущие правки сохранены на экране. Перед повторной загрузкой <Link href={'/admin/my-coach/coaches/' + lastSaved.id} target="_blank" rel="noopener">проверьте сохранённый черновик в другой вкладке</Link>.</p>}
         {errors[photoState?.status] && <p>{errors[photoState.status]}</p>}
       </div>
     </form>}
@@ -277,6 +298,6 @@ export default function Editor({initial, voices = {}, releases = [], cardsApprov
       </li>)}</ul>
     </section>}
     {lastSaved.revision > 0 && <ReleasePanel draft={lastSaved} releases={releases} enabled={cardsApproved}
-      operationId={operationId} busy={pending || uploading} onBusy={setReleasing} onDraft={setLastSaved}/>}
+      operationId={operationId} mutation={mutation} busy={pending || uploading} onBusy={setReleasing} onDraft={setLastSaved}/>}
   </main>
 }

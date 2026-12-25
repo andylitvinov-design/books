@@ -145,7 +145,7 @@ test('only playback-bound PCM renews native reply progress; deliberate quiet rem
  const src=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  assert.doesNotMatch(src,/if\(packet\.audio\.length&&!packet\.interrupted\)r\.inputGate\.noteReplyProgress/)
  assert.doesNotMatch(src,/if\(human&&rawAudio\.length\)r\.inputGate\.notePhaseZeroProgress/)
- assert.match(src,/if\(!packet\.interrupted&&!r\.parked&&!suppressed\)for\(const data of reply\.audio\)\{\s*if\(!r\.player\.append\(data\)\)throw Error\(\)\s*if\(!r\.outputMuted\)r\.inputGate\.noteReplyProgress/)
+ assert.match(src,/if\(!packet\.interrupted&&!r\.parked&&!suppressed\)for\(const data of reply\.audio\)\{\s*if\(r\.entryReady&&!r\.pendingRecovery&&!r\.outputMuted\)r\.turnTiming\.gateRelease\(performance\.now\(\)\)\s*if\(!r\.player\.append\(data\)\)throw Error\(\)\s*if\(!r\.outputMuted\)r\.inputGate\.noteReplyProgress/)
 })
 
 test('Express Relax does not re-offer Smart Start, while Smart Start hints do not require an extra screen',()=>{
@@ -153,8 +153,15 @@ test('Express Relax does not re-offer Smart Start, while Smart Start hints do no
  const guide=readFileSync(new URL('../components/my-coach-smart-guide.jsx',import.meta.url),'utf8')
  assert.match(gate,/showSmartStartTeaser=smartStartAllowed&&!smartStartSelected&&!\['express-relax','advanced-anti-stress'\]\.includes\(quickEntry\?\.id\)/)
  assert.match(gate,/if\(quickEntry\?\.id==='express-relax'\)\{void openRelax\(trusted,true\);return\}/)
- assert.match(guide,/showSuggestions=!hidden&&Boolean\(row\|\|quick\.length\)/)
- assert.match(guide,/\{!message\.trim\(\)&&quick\.length>0&&<div data-coach-first-screen-suggestions>/)
+ assert.match(guide,/visibleQuick=!message\.trim\(\)&&\(!speaking\|\|chat\|\|row\|\|activeContext\)\?quick:\[\]/)
+ assert.match(guide,/showSuggestions=!hidden&&Boolean\(previewRow\|\|row\|\|visibleQuick\.length\)/)
+ assert.match(guide,/\{visibleQuick\.length>0&&<div data-coach-first-screen-suggestions>/)
+ const visibility=guide.match(/const visibleQuick=([^\n]+)/)?.[1]
+ const visible=new Function('message','speaking','chat','row','activeContext','quick','return '+visibility)
+ assert.deepEqual(visible('',true,false,null,false,[1]),[])
+ assert.deepEqual(visible('',true,false,{id:'recommended'},false,[1]),[1])
+ assert.deepEqual(visible('',true,false,null,true,[1]),[1])
+ assert.deepEqual(visible('typed',false,false,null,false,[1]),[])
  assert.match(guide,/\{!speaking&&<p id=\{notice\} className=\{styles\.callVoiceDisclosure\}>\{w\.voiceNotice\}/)
 })
 

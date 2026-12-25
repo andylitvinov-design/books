@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {prepareSmartStartPlayback} from '../lib/coaching/smart-start-playback-grant.mjs'
+import {makeSmartStartReview,confirmSmartStartReview,resolveSmartStartReview} from '../lib/coaching/smart-start-local-review.mjs'
 class Audio {
  static instances=0
  state='running'
@@ -41,7 +42,7 @@ function harness({live=true,allow=true}={}){
     onPick:c=>calls.push('review '+c.id),onStartChoice:(row,event,hand)=>{calls.push(['start',row.id,event?.isTrusted??false,hand===playback]);return allow},
     review,prepareSmartStartPlayback:ev=>ev.isTrusted?playback:null,window:{AudioContext:Audio},setProblem:p=>calls.push(p),
     w:{failed:'failed',unverified:'unverified'},alive:{current:true},admission:{current:true},setClosing(){},setSpeaking(){},
-    setConsent(){},setDeadlineAt(){},onVoicePhase(){},setSuggestion(){}}
+    setConsent(){},setDeadlineAt(){},onVoicePhase(){},setSuggestion(){},clearPreview(){},liveChoiceKey:{current:null},phaseRef:{current:'listening'}}
  const choiceFn=part(source,' function reviewChoice(',' const describes=')
  const closeFn=part(source,'  onClose:receipt=>{','\n }\n // A recommendation')
  assert.ok(closeFn.includes('terminalVerified'))
@@ -65,4 +66,39 @@ test('idle guide starts Express on same tap but model-only suggestions or other 
  const second=harness({live:false});second.reviewChoice(express)
  second.reviewChoice({id:'other'},click)
  assert.deepEqual(second.calls,['review express-relax','review other'])
+})
+
+test('local preview preserves exact canonical choice and rejects stale or untrusted confirmation',()=>{
+ const row={id:'goal',sessionId:'goal1',href:'/ru/goal',credits:0,title:'Goal'}
+ const opts=[row]
+ const state={trusted:true,phase:'listening',deadlineAt:2000,revision:3,scope:'attempt1',now:1000}
+ const snapshot=makeSmartStartReview(opts,row,state)
+ assert.ok(snapshot)
+ assert.equal(confirmSmartStartReview(opts,snapshot,snapshot,state),row)
+ for(const invalid of [{trusted:false},{phase:'paused'},{phase:'reconnecting'},{deadlineAt:2010},{revision:4},{now:2000},{scope:'another'},{blocked:true}]){
+  assert.equal(confirmSmartStartReview(opts,snapshot,snapshot,{...state,...invalid}),null)
+ }
+ assert.equal(confirmSmartStartReview(opts,snapshot,{...snapshot},state),null)
+ assert.equal(confirmSmartStartReview([{...row,credits:1}],snapshot,snapshot,state),null)
+ assert.equal(makeSmartStartReview([row,row],row,state),null)
+ assert.equal(resolveSmartStartReview(opts,{...row,href:'/ru/other'}),null)
+})
+test('actual preview action never ends the live session; explicit confirmed choice does once',()=>{
+ const row={id:'goal',sessionId:'goal1',href:'/ru/goal',credits:0,title:'Goal'}
+ const actions=[],previewRef={current:null},previewRevision={current:1},phaseRef={current:'listening'}
+ const context={voice:true,directVoice:()=>false,speech:{current:{hasLiveSession:()=>true}},options:[row],deadlineAt:2000,previewScope:'attempt1',
+  closing:false,review:{current:null},closure:{current:null},consent:true,previewRef,previewRevision,phaseRef,localPreview:null,
+  makeSmartStartReview,confirmSmartStartReview,Date:{now:()=>1000},
+  reviewChoice:choice=>actions.push(choice.id),
+  setLocalPreview:snapshot=>{context.localPreview=snapshot},
+  clearPreview:()=>{previewRevision.current++;previewRef.current=null;context.localPreview=null}}
+ const f=runInNewContext(part(source,' function previewChoice(',' const describes=')+'\n({previewChoice,confirmPreview})',context)
+ f.previewChoice(row,{nativeEvent:{isTrusted:false}});assert.equal(context.localPreview,null)
+ f.previewChoice(row,click);assert.ok(context.localPreview);assert.deepEqual(actions,[])
+ const stale=context.localPreview;previewRevision.current++
+ f.confirmPreview(click);assert.deepEqual(actions,[])
+ f.previewChoice(row,click);assert.notEqual(context.localPreview,stale)
+ f.confirmPreview(click);f.confirmPreview(click);assert.deepEqual(actions,['goal'])
+ assert.match(source,/onSelect:reviewChoice/)
+ assert.match(source,/onClick=\{event=>previewChoice\(row,event\)\}/)
 })

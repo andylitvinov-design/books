@@ -32,6 +32,7 @@ const MEDIA_ROOT='/images/holistic-house/my-coach-motion/'
 export default function MyCoachMotionMedia({personaId,phase='idle',context='card',className='',scene,reactionIntent,emotionRelease=null,presentationLoop=false,pilotActivated=true,deferDirectoryPoster=false,deferHiddenHeroMedia=false}){
   const containerRef=useRef(null)
   const videoRef=useRef(null)
+  const modulePlayRef=useRef(null)
   const moduleMotion=coachModuleMotionMedia(personaId)
   const moduleStatic=coachModuleStaticMedia(personaId)
   // A symbol is already renderable without a network request or an observer.
@@ -206,19 +207,54 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const shouldPlay=requestPoster&&supported&&hasVideo&&motionAllowed&&(sessionContext||inViewport)&&pageVisible&&
     (!deferPassiveHero||publicHeroPaintReady)&&
     (isModuleMotion?Boolean(src):presentationActive?Boolean(opening||presentation):sessionContext?Boolean(released||reserveActive):(!protectedHold&&(isGenie||Boolean(src))))
+  const modulePlaybackRetry=isModuleMotion?phaseState+':'+Boolean(pilotActivated):null
   useEffect(()=>{
     if(!isModuleMotion&&(presentationActive||sessionContext))return
     const video=videoRef.current
-    if(!video)return
-    if(!shouldPlay){video.pause();setVideoReady(false);return}
+    if(!video){modulePlayRef.current=null;return}
+    if(!shouldPlay){modulePlayRef.current=null;video.pause();setVideoReady(false);return}
+    // Keep a pending play attempt across phase changes on this exact module
+    // element. A later transient rejection may consume one already-requested
+    // phase retry, but may never create a perpetual retry loop.
+    if(isModuleMotion){
+      const prior=modulePlayRef.current
+      if(prior?.video===video&&prior.src===src&&prior.personaId===personaId){
+        prior.active=true
+        if(prior.phase!==modulePlaybackRetry){prior.phase=modulePlaybackRetry;prior.retry=true}
+        return()=>{prior.active=false}
+      }
+      modulePlayRef.current=null
+      if(!video.paused)return
+      const pending={video,src,personaId,phase:modulePlaybackRetry,retry:false,active:true}
+      modulePlayRef.current=pending
+      const current=()=>modulePlayRef.current===pending&&pending.active&&videoRef.current===video
+      function start(){
+        const attempt=video.play()
+        if(!attempt?.then){if(modulePlayRef.current===pending)modulePlayRef.current=null;return}
+        void attempt.then(()=>{if(modulePlayRef.current===pending)modulePlayRef.current=null},error=>{
+          if(!current()){if(modulePlayRef.current===pending)modulePlayRef.current=null;return}
+          if(['NotAllowedError','AbortError'].includes(error?.name)){
+            if(video.paused){setVideoReady(false);if(pending.retry){pending.retry=false;start();return}}
+            modulePlayRef.current=null;return
+          }
+          modulePlayRef.current=null;setVideoReady(false)
+          if(src)setFailedLegacy(previous=>previous.includes(src)?previous:[...previous,src])
+          if(src===moduleMotion.opening)setOpeningDone(personaId)
+        })
+      }
+      start()
+      return()=>{pending.active=false}
+    }
+    modulePlayRef.current=null
+    let obsolete=false
     const attempt=video.play()
-    if(attempt?.catch)void attempt.catch(()=>{
-      if(videoRef.current!==video)return
+    if(attempt?.catch)void attempt.catch(error=>{
+      if(obsolete||videoRef.current!==video)return
       setVideoReady(false)
-      if((isModuleMotion||!presentationActive)&&src)setFailedLegacy(previous=>previous.includes(src)?previous:[...previous,src])
-      if(isModuleMotion&&src===moduleMotion.opening)setOpeningDone(personaId)
+      if(!presentationActive&&src)setFailedLegacy(previous=>previous.includes(src)?previous:[...previous,src])
     })
-  },[shouldPlay,src,presentationActive,sessionContext,isModuleMotion,personaId])
+    return()=>{obsolete=true}
+  },[shouldPlay,src,presentationActive,sessionContext,isModuleMotion,personaId,modulePlaybackRetry])
   const finishPresentationOpening=useCallback(()=>setOpeningDone(personaId),[personaId])
   const finishPresentationReturn=useCallback(()=>setReturnDone(personaId),[personaId])
   if(!supported)return null

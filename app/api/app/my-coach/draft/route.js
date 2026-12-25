@@ -33,10 +33,10 @@ async function handle(request,write){
    }else if(input.action==='clarity-recovery'&&Object.keys(input).every(k=>['action','confirmed','runId','day','personaId','dialogueRelease','expectedTemplateVersion'].includes(k))){
     await consumeRate(config,{op:'my-coach-clarity-recovery',actor:actor.id},24,3600)
     result=await clarityRelayRecovery(config,actor,input)
-   }else if(input.action==='prepare-resume'&&Object.keys(input).every(k=>['action','id','revision','courseRunId','coachId'].includes(k))){
+   }else if(input.action==='prepare-resume'&&Object.keys(input).every(k=>['action','id','revision','courseRunId','coachId','requireStandardVoice'].includes(k))){
     await consumeRate(config,{op:'my-coach-draft-prepare-resume',actor:actor.id},60,3600)
     result=await resumeCoachDraft(config,actor,input)
-   }else if(input.action==='resume'&&Object.keys(input).every(k=>['action','confirmed','id','revision','courseRunId','coachId','recoveryMode','recoveryProof'].includes(k))){
+   }else if(input.action==='resume'&&Object.keys(input).every(k=>['action','confirmed','id','revision','courseRunId','coachId','recoveryMode','recoveryProof','requireStandardVoice'].includes(k))){
     await consumeRate(config,{op:'my-coach-draft-resume',actor:actor.id},30,3600)
     result={...await resumeCoachDraft(config,actor,input),profileV3Enabled:process.env.HH_MY_COACH_PROFILE_V3_ENABLED==='true',courseGateEnabled:process.env.HH_MY_COACH_COURSE_GATE_ENABLED==='true',courseGateRecallEnabled:coachMemorySelectionEnabled()}
    }else if(input.action==='discard'&&Object.keys(input).every(k=>['action','confirmed','id'].includes(k))){
