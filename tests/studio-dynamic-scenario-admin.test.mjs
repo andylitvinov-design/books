@@ -19,17 +19,18 @@ test('admin route composes verified owner transaction, disabled flag, explicit r
  assert.match(page,/entry\.title\.ru/);assert.match(page,/entry\.title\.en/);assert.match(page,/entry\.title\.es/)
  assert.doesNotMatch(page,/entry\.(?:source|blueprints|ownerId|proof)/)
 })
-test('actual admin panel review and register preserve scope, retry exact intent, and never enable public launch',async()=>{
+async function registrationHarness({mode='retry',responsePatch={},historyPatch={}}={}){
  const sourceId=randomUUID(),slug='fresh_fixture',revision=1,sessionId='module_fresh_fixture_v1'
  let slots=[],effects=[],index=0,started=false,tree,status={sourceId,revision,slug,activeReleaseId:null,activeRevision:0,releases:[],active:null},calls=[],reviewId=null,failOnce=true,refreshes=0
  const useState=initial=>{const i=index++;if(!(i in slots))slots[i]=initial;return [slots[i],v=>slots[i]=typeof v==='function'?v(slots[i]):v]}
  const useRef=initial=>{const i=index++;if(!(i in slots))slots[i]={current:initial};return slots[i]}
  const useEffect=f=>{index++;if(!started)effects.push(f)}
  const jsx=(type,props)=>({type,props:props||{}})
- const actions={studioScenarioHistory:async input=>status,reviewStudioDynamicScenario:async input=>{reviewId=input.reviewId;return {...input,sessionId,templateVersion:'fixture-v1'}},
- registerStudioDynamicScenario:async input=>{calls.push(input);assert.equal(input.reviewId,reviewId);if(failOnce){failOnce=false;throw Error('interrupted')}
+ const actions={studioScenarioHistory:async input=>status.active?{...status,active:{...status.active,...historyPatch}}:status,reviewStudioDynamicScenario:async input=>{reviewId=input.reviewId;return {...input,sessionId,templateVersion:'fixture-v1'}},
+ registerStudioDynamicScenario:async input=>{calls.push(input);assert.equal(input.reviewId,reviewId);if(mode==='retry'&&failOnce){failOnce=false;throw Error('interrupted')}
   status={...status,activeReleaseId:input.releaseId,activeRevision:1,releases:[{releaseId:input.releaseId,revision,sessionId,templateVersion:'fixture-v1'}],active:{sessionId,templateVersion:'fixture-v1',admitted:false}}
-  return {releaseId:input.releaseId,sourceId,revision,activeRevision:1,sessionId,admitted:false}},
+  if(mode==='lost')throw Error('response lost after commit')
+  return {releaseId:input.releaseId,sourceId,revision,activeRevision:1,sessionId,templateVersion:'fixture-v1',admitted:false,...responsePatch}},
  changeStudioDynamicScenario:async()=>assert.fail('not requested')}
  const modules={'next/navigation':{useRouter:()=>({refresh:()=>{refreshes++}})},react:{useState,useRef,useEffect},'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},'./release-actions':actions,'../coaches/studio.module.css':{default:{}}}
  const compiled=ts.transpileModule(read('app/admin/my-coach/scenarios/dynamic-release-panel.jsx'),{fileName:'panel.jsx',compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS}}).outputText
@@ -39,15 +40,40 @@ test('actual admin panel review and register preserve scope, retry exact intent,
  const button=t=>walk(tree).find(x=>x.type==='button'&&x.props.children===t)
  const tick=async()=>{await new Promise(r=>setImmediate(r));render()}
  render();await tick()
+ return {button,render,calls,refreshes:()=>refreshes,status:()=>status}
+}
+
+test('actual admin panel review and register preserve scope, retry exact intent, and never enable public launch',async()=>{
+ const {button,render,calls,refreshes,status}=await registrationHarness()
  assert.equal(button('Зарегистрировать версию').props.disabled,true);assert.equal(button('Опубликовать для посетителей').props.disabled,true)
  await button('Подтвердить сохранённую ревизию').props.onClick();render()
  assert.equal(button('Зарегистрировать версию').props.disabled,false)
  await button('Зарегистрировать версию').props.onClick();render()
- assert.equal(refreshes,0)
+ assert.equal(refreshes(),0)
  await button('Зарегистрировать версию').props.onClick();render()
- assert.deepEqual(calls[0],calls[1]);assert.equal(status.activeRevision,1);assert.equal(refreshes,1)
+ assert.deepEqual(calls[0],calls[1]);assert.equal(status().activeRevision,1);assert.equal(refreshes(),1)
  assert.equal(button('Опубликовать для посетителей').props.disabled,true)
  assert.equal(button('Зарегистрировать версию').props.disabled,true)
+})
+test('register receipt must match the exact reviewed template version',async()=>{
+ const {button,render,refreshes}=await registrationHarness({mode:'direct',responsePatch:{templateVersion:'incorrect'}})
+ await button('Подтвердить сохранённую ревизию').props.onClick();render()
+ await button('Зарегистрировать версию').props.onClick();render()
+ assert.equal(refreshes(),0)
+ assert.equal(button('Зарегистрировать версию').props.disabled,false)
+})
+test('a lost register response is confirmed only by matching template and non-admission from history',async()=>{
+ for(const historyPatch of [{templateVersion:'incorrect'},{admitted:true},{}]){
+  const {button,render,refreshes,calls}=await registrationHarness({mode:'lost',historyPatch})
+  await button('Подтвердить сохранённую ревизию').props.onClick();render()
+  await button('Зарегистрировать версию').props.onClick();render()
+  assert.equal(refreshes(),0)
+  await button('Обновить состояние').props.onClick();render()
+  const exact=Object.keys(historyPatch).length===0
+  assert.equal(refreshes(),exact?1:0)
+  assert.equal(button('Зарегистрировать версию').props.disabled,exact)
+  assert.equal(calls.length,1)
+ }
 })
 test('registered runtime preview sends only exact active selection and discards stale language responses',async()=>{
  const entry={slug:'fresh_fixture',releaseId:randomUUID(),activeRevision:2,sessionId:'module_fresh_fixture_v1',templateVersion:'fixture-v1'}

@@ -13,7 +13,9 @@ export default function DynamicReleasePanel({sourceId,revision,slug}){
    if(result?.error||result?.sourceId!==sourceId||result?.revision!==revision||result?.slug!==slug){setStatus(null);setMessage(result?.error??'Состояние не подтверждено.');return}
    setStatus(result)
    if(g.registerIntent&&result.activeReleaseId===g.registerIntent.releaseId&&result.activeRevision===g.registerIntent.expectedActiveRevision+1&&
-     result.active?.sessionId===g.registerIntent.sessionId){
+     result.active?.sessionId===g.registerIntent.sessionId&&result.active?.templateVersion===g.registerIntent.templateVersion&&result.active?.admitted===false&&
+     Array.isArray(result.releases)&&result.releases.some(r=>r.releaseId===g.registerIntent.releaseId&&r.revision===g.registerIntent.revision&&
+       r.sessionId===g.registerIntent.sessionId&&r.templateVersion===g.registerIntent.templateVersion)){
     setProof(null);g.reviewId=null;g.releaseId=null;g.registerIntent=null
     setMessage('Версия зарегистрирована. Публичный запуск пока недоступен.');router.refresh()
    }
@@ -31,16 +33,16 @@ export default function DynamicReleasePanel({sourceId,revision,slug}){
     g.reviewId??=crypto.randomUUID()
     result=await reviewStudioDynamicScenario({sourceId,revision,reviewId:g.reviewId})
     if(epoch!==g.epoch)return
-    if(!result?.error&&result?.sourceId===sourceId&&result?.revision===revision&&result?.reviewId===g.reviewId){
+    if(!result?.error&&result?.sourceId===sourceId&&result?.revision===revision&&result?.reviewId===g.reviewId&&typeof result.sessionId==='string'&&Boolean(result.sessionId)&&typeof result.templateVersion==='string'&&Boolean(result.templateVersion)){
      setProof(result);setMessage('Ревизия проверена.');return
     }
    }else if(kind==='register'){
     g.releaseId??=crypto.randomUUID()
-    g.registerIntent??={sourceId,revision,reviewId:proof.reviewId,releaseId:g.releaseId,expectedActiveReleaseId:status.activeReleaseId,expectedActiveRevision:status.activeRevision,sessionId:proof.sessionId}
-    const {sessionId,...request}=g.registerIntent
+    g.registerIntent??={sourceId,revision,reviewId:proof.reviewId,releaseId:g.releaseId,expectedActiveReleaseId:status.activeReleaseId,expectedActiveRevision:status.activeRevision,sessionId:proof.sessionId,templateVersion:proof.templateVersion}
+    const {sessionId,templateVersion,...request}=g.registerIntent
     result=await registerStudioDynamicScenario(request)
     if(epoch!==g.epoch)return
-    if(!result?.error&&result?.releaseId===g.releaseId&&result?.sourceId===sourceId&&result?.revision===revision&&result?.activeRevision===g.registerIntent.expectedActiveRevision+1&&result?.sessionId===g.registerIntent.sessionId&&result?.admitted===false){
+    if(!result?.error&&result?.releaseId===g.releaseId&&result?.sourceId===sourceId&&result?.revision===revision&&result?.activeRevision===g.registerIntent.expectedActiveRevision+1&&result?.sessionId===sessionId&&result?.templateVersion===templateVersion&&result?.admitted===false){
      setMessage('Версия зарегистрирована. Публичный запуск пока недоступен.');setProof(null);g.reviewId=null;g.releaseId=null;g.registerIntent=null;await load();router.refresh();return
     }
    }else{
