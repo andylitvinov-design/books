@@ -13,10 +13,11 @@ function navigation({hasRating=true}={}){
  const fn=new Function('cancelAnimationFrame','setChatOpen','requestAnimationFrame','waveRef','chatFrame','ratingReturnRef','endBusyRef','deferredSessionSwitchRef','cancelSessionTypeSwitch',source+'\nreturn returnToPortrait')(id=>calls.push(['cancel',id]),value=>calls.push(['open',value]),callback=>{callback();return 12},wave,p,ratingReturnRef,{current:false},{current:null},()=>assert.fail('no deferred switch'))
  return {fn,calls,p}
 }
-test('only an active rating offers a transcript action, and the form itself stays on the portrait',()=>{
+test('only an active rating offers a transcript action, with one mounted form in the visible surface',()=>{
  assert.match(file,/\{liveRating\?<button[^>]*data-native-chat-rate onClick=\{\(\)=>returnToPortrait\(true\)\}/u)
  assert.match(file,/\{liveRating&&!chatOpen&&<div[^>]*data-native-rating-return-target tabIndex=\{-1\}[^>]*>\{renderLiveRating\('portrait',true\)\}/u)
- assert.equal([...file.matchAll(/renderLiveRating\('/g)].length,1)
+ assert.match(file,/\{chatOpen&&createPortal\(<dialog[\s\S]*?\{liveRating&&[^\n]+renderLiveRating\('chat',true\)\}/u)
+ assert.equal([...file.matchAll(/renderLiveRating\('/g)].length,2)
  assert.match(css,/\.nativeChatScreen \.nativeChatRatingAction\{[^}]*min-height:44px/u)
 })
 for(const [label,arg,hasRating,target] of [['rating action',true,true,'rating'],['checkpoint ended',true,false,'dock'],['Back button event',{},true,'dock'],['Escape',undefined,true,'dock']])test(label+' restores focus without scrolling',()=>{

@@ -206,7 +206,7 @@ for(const [label,suffix,quoted,accept] of [
  ['е/ё substitution','Если видна кнопка для голосового ввода, нажмите ее и назовите число.',false,true],
  ['quoted example','Если видна кнопка для голосового ввода, нажмите ее и назовите число.',true,false],
  ['not exact','Если видна кнопка для голосового ввода, нажмите её и назовите результат.',false,false],
-])test('rating card opens only after the valid audible prompt: '+label,()=>{
+])test('audible rating checkpoint still requires the valid prompt: '+label,()=>{
  const coachId='max',locale='ru',releaseId=GUIDED_IMMERSION_RELEASE
  const spec={coachId,locale,releaseId,program:'anti-stress',courseSessionId:'anti_stress_mini',protocolCourseId:'express-relax',protocolSessionId:'express_relax_max',compactExpress:true,mode:'relax-preferences'}
  spec.fields=nativeAttunedRelaxProtocolFields(spec)
@@ -225,4 +225,78 @@ for(const [label,suffix,quoted,accept] of [
  assert.equal(c.assessmentCheckpoint(),null)
  speak(quoted?'«'+prompt+'»':prompt)
  assert.equal(Boolean(c.assessmentCheckpoint()),accept)
+})
+
+for(const locale of ['ru','en'])for(const coachId of ['cleopatra','carmen','dion','max'])test('private 0–10 form is stage-bound even when audible rating caption is paraphrased: '+coachId+' '+locale,()=>{
+ const releaseId=GUIDED_IMMERSION_RELEASE
+ const spec={coachId,locale,releaseId,program:'anti-stress',courseSessionId:'anti_stress_mini',protocolCourseId:'express-relax',protocolSessionId:'express_relax_'+coachId,compactExpress:true,mode:'relax-preferences'}
+ spec.fields=nativeAttunedRelaxProtocolFields(spec)
+ const c=createNativeAttunedRelaxCapture('session',spec,{attunedScope:{coachId,locale,releaseId,sessionId:'session',attemptId:'attempt',revision:1,readinessVerified:true}})
+ const {opening,choices}=nativeAttunedRelaxScenario(spec)
+ let time=0
+ const speak=text=>{c.noteAudio();c.playbackStart();c.observe({outputTranscription:{text},turnComplete:true},time+=10);c.playbackEnd()}
+ const reply=text=>c.observe({inputTranscription:{text,finished:true},turnComplete:true},time+=10,{humanSpeech:true})
+ c.startCue()
+ const focus=choices.find(x=>x.id!=='rest')||choices[0]
+ const answers=[locale==='ru'?'в стрессе':'stressed',locale==='ru'?'да':'yes',locale==='ru'?'да':'yes',focus.label]
+ for(let i=0;i<4;i++){
+  assert.equal(c.privateAssessmentOffer(),null);assert.equal(c.privateAssessmentStage(),null)
+  const q=opening[i];speak([q.lead,q.question].filter(Boolean).join(' '));reply(answers[i])
+ }
+ assert.equal(c.currentCheckpoint(),'baseline_tension')
+ assert.equal(c.assessmentCheckpoint(),null)
+ const offer=c.privateAssessmentOffer()
+ assert.ok(offer);assert.equal(offer.when,'before');assert.equal(offer.target,focus.id==='rest'?'general':'focus:'+focus.id)
+ assert.equal(c.privateAssessmentStage().scope.attemptId,'attempt')
+ // An altered optional coach caption cannot unlock consent or hide the explicit UI.
+ speak(locale==='ru'?'Выберите число от нуля до десяти на экране.':'Choose a number between zero and ten on the screen.')
+ assert.equal(c.assessmentCheckpoint(),null)
+ assert.deepEqual(c.privateAssessmentOffer(),offer)
+ const row={...offer.scope,fieldId:'baseline_tension',sequence:offer.sequence,source:'private-ui',finalInput:true,verified:true,outcome:'rated',ratingValue:7,ratingTarget:offer.target}
+ assert.equal(c.submitAssessmentDecision({...row,ratingTarget:'focus:wrong'}),false)
+ assert.equal(c.submitAssessmentDecision({...row,source:'provider'}),false)
+ assert.equal(c.submitAssessmentDecision({...row,attemptId:'other'}),false)
+ assert.equal(c.canPractice(),false)
+ assert.equal(c.submitAssessmentDecision(row),true)
+ assert.equal(c.privateAssessmentOffer(),null)
+ assert.equal(c.privateAssessmentStage(),null)
+ assert.equal(c.submitAssessmentDecision(row),false)
+ assert.equal(c.snapshot().rows.find(x=>x.fieldId==='baseline_tension').value,locale==='ru'?'Оценка отмечена':'Rating marked')
+})
+test('private microphone gate precedes sending PCM and both views offer exactly one local form',()=>{
+ const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const rating=readFileSync(new URL('../components/express-relax-tension.jsx',import.meta.url),'utf8')
+ const capture=host.slice(host.indexOf('   const capture=chunk=>{'),host.indexOf('    if(captureGeneration!==r.pauseGeneration'))
+ assert.match(capture,/if\(r.attunedRelax&&r.protocolCapture\?\.privateAssessmentStage\?\.\(\)\)\{[\s\S]*?return/)
+ assert.doesNotMatch(capture,/socket\.send/)
+ assert.match(host,/liveRating&&!chatOpen&&[^\n]+renderLiveRating\('portrait',true\)/)
+ assert.match(host,/liveRating&&[^\n]+renderLiveRating\('chat',true\)/)
+ assert.match(rating,/choosePrivateTensionVoice\(\{Speech:localTensionRecognition\(window\)/)
+ assert.match(rating,/voiceDraft!==null&&voiceState==='confirm'/)
+ assert.match(rating,/Array\.from\(\{length:11\}/)
+})
+
+for(const locale of ['ru','en'])test('late listening boundary at private rating keeps PCM blocked and only explicit skip can proceed '+locale,()=>{
+ const coachId='cleopatra',releaseId=GUIDED_IMMERSION_RELEASE
+ const spec={coachId,locale,releaseId,program:'anti-stress',courseSessionId:'anti_stress_mini',protocolCourseId:'express-relax',protocolSessionId:'express_relax_cleopatra',compactExpress:true,mode:'relax-preferences'}
+ spec.fields=nativeAttunedRelaxProtocolFields(spec)
+ const c=createNativeAttunedRelaxCapture('session',spec,{attunedScope:{coachId,locale,releaseId,sessionId:'session',attemptId:'attempt',revision:1,readinessVerified:true}})
+ const {opening,choices}=nativeAttunedRelaxScenario(spec)
+ let time=0
+ const speak=text=>{c.noteAudio();c.playbackStart();c.observe({outputTranscription:{text},turnComplete:true},time+=10);c.playbackEnd()}
+ const reply=text=>c.observe({inputTranscription:{text,finished:true},turnComplete:true},time+=10,{humanSpeech:true})
+ c.startCue()
+ const answers=[locale==='ru'?'в стрессе':'stressed',locale==='ru'?'да':'yes',locale==='ru'?'да':'yes',choices.find(x=>x.id!=='rest').label]
+ for(let i=0;i<4;i++){const q=opening[i];speak([q.lead,q.question].filter(Boolean).join(' '));reply(answers[i])}
+ const offer=c.privateAssessmentOffer()
+ // A finalized packet can arrive after focus acceptance. It is only a
+ // boundary preference, not a rating or renewed consent.
+ reply(locale==='ru'?'Просто выслушайте меня.':'Just listen to me.')
+ assert.ok(c.privateAssessmentStage())
+ assert.deepEqual(c.privateAssessmentOffer(),{...offer,skipOnly:true})
+ const row={...offer.scope,fieldId:'baseline_tension',sequence:offer.sequence,source:'private-ui',finalInput:true,verified:true}
+ assert.equal(c.submitAssessmentDecision({...row,outcome:'rated',ratingValue:7,ratingTarget:offer.target}),false)
+ assert.equal(c.submitAssessmentDecision({...row,outcome:'skipped'}),true)
+ assert.equal(c.privateAssessmentStage(),null)
+ assert.equal(c.snapshot().rows.find(x=>x.fieldId==='baseline_tension').status,'skipped')
 })

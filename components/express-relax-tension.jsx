@@ -15,11 +15,19 @@ const copy={
  en:{title:'Private tension rating',before:'Before practice',after:'After session',hint:'0 means no tension; 10 means maximum tension. Enter a number or a number word.',private:'Optional. This rating is saved to your private Daybook, not sent to the voice model.',placeholder:'For example, seven',confirm:'Confirm and save',proposal:'Suggested rating — change if needed',invalid:'Enter one number from 0 to 10.',saving:'Saving…',saved:'Saved',retry:'Retry save',error:'Save not confirmed. Retry; do not clear site data until confirmed.',result:'Before and after',archive:'Open my results'}
 }
 const empty={state:'idle',revision:0,tension:{before:null,after:null},savedTension:{before:null,after:null},tensionTopic:null,savedTopic:null,coachRating:null,savedCoachRating:null}
-export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,afterOpen,finished,compact=false,navigationBusy=false,onContinue,assessment=null,onAssessmentDecision,isAssessmentCurrent,liveCompact=false}){
+export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,afterOpen,finished,compact=false,navigationBusy=false,onContinue,assessment=null,onAssessmentDecision,isAssessmentCurrent,liveCompact=false,localVoiceReady=true}){
  const t=copy[spec.locale]||copy.en,controller=useRef(null),resultRef=useRef(null)
  const [state,setState]=useState(empty),[input,setInput]=useState({before:'',after:''}),[chosenTopic,setChosenTopic]=useState(''),[ready,setReady]=useState(false)
  const [voiceState,setVoiceState]=useState('idle'),[voiceDraft,setVoiceDraft]=useState(null),[hasLocalVoice,setHasLocalVoice]=useState(false)
  const voiceGeneration=useRef(0),voiceCleanup=useRef(null),voiceAbort=useRef(null)
+ const localVoiceReadyRef=useRef(localVoiceReady)
+ localVoiceReadyRef.current=localVoiceReady
+ useEffect(()=>{
+  if(!localVoiceReady&&['listening','checking'].includes(voiceState)){
+   voiceGeneration.current++;voiceAbort.current?.abort();voiceCleanup.current?.()
+   setVoiceState('idle');setVoiceDraft(null)
+  }
+ },[localVoiceReady,voiceState])
  useEffect(()=>{
   setHasLocalVoice(liveCompact&&Boolean(localTensionRecognition(window)))
   return ()=>{voiceGeneration.current++;voiceAbort.current?.abort();voiceCleanup.current?.()}
@@ -59,7 +67,7 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
   submitAttunedRating({spec,snapshot,assessment,when,skip:true,onDecision:onAssessmentDecision})
  }
  const submit=(when,value)=>{
-  if(navigationBusy||!ratingReady||attuned&&!isAssessmentCurrent?.()||(when==='before'?!scopedBefore:!scopedAfter)||!validTensionRating(value)||!validTensionTopic(selectedTopic)||!controller.current)return
+  if(navigationBusy||!ratingReady||assessment?.skipOnly||attuned&&!isAssessmentCurrent?.()||(when==='before'?!scopedBefore:!scopedAfter)||!validTensionRating(value)||!validTensionTopic(selectedTopic)||!controller.current)return
   if(attuned&&liveCompact)cancelLocalVoice()
   const accepted=attuned?submitAttunedRating({spec,snapshot,assessment,when,value,controller:controller.current,onDecision:onAssessmentDecision}):controller.current.setTension(snapshot,when,value,selectedTopic)
   if(accepted)setInput(old=>({...old,[when]:''}))
@@ -81,6 +89,10 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
   const when=scopedBefore?'before':scopedAfter?'after':null
   if(!when)return null
   const ru=spec.locale==='ru', title=ru?'Измерьте напряжение':'Rate your tension'
+  if(assessment?.skipOnly)return <section className={styles.liveTensionCard} data-relax-first-screen-rating={when} aria-label={ru?'Необязательная оценка':'Optional rating'}>
+   <small>{ru?'Необязательная оценка приостановлена. Пропустите её, если хотите продолжить без ответа.':'The optional rating is paused. You may skip it to continue without an answer.'}</small>
+   <button type="button" className={styles.liveTensionSkip} disabled={!ratingReady||navigationBusy} onClick={()=>skipRating(when)}>{ru?'Пропустить оценку':'Skip rating'}</button>
+  </section>
   return <section className={styles.liveTensionCard} data-relax-first-screen-rating={when} aria-label={title}>
    <strong>{title} · {t[when]}</strong>
    <small>{ru?'0 — нет напряжения, 10 — максимальное. Выберите цифру или пропустите.':'0 means no tension; 10 means maximum. Select a number or skip.'}</small>
@@ -88,13 +100,13 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
    <div className={styles.liveTensionChoices} role="group" aria-label={title}>
     {Array.from({length:11},(_,n)=><button key={n} type="button" aria-label={n+'/10'} aria-pressed={state.tension[when]===n} disabled={!ratingReady||navigationBusy||!validTensionTopic(selectedTopic)} onClick={()=>submit(when,n)}>{n}</button>)}
    </div>
-   {attuned&&hasLocalVoice&&<button type="button" disabled={!ratingReady||navigationBusy||voiceState==='listening'||voiceState==='checking'}
+   {attuned&&hasLocalVoice&&<button type="button" disabled={!ratingReady||navigationBusy||!localVoiceReady||voiceState==='listening'||voiceState==='checking'}
     onClick={async()=>{
-      if(!isAssessmentCurrent?.())return
+      if(!localVoiceReady||!isAssessmentCurrent?.())return
       const generation=++voiceGeneration.current
       voiceAbort.current?.abort()
       const abort=new AbortController();voiceAbort.current=abort
-      const current=()=>voiceGeneration.current===generation&&isAssessmentCurrent?.()===true
+      const current=()=>voiceGeneration.current===generation&&localVoiceReadyRef.current&&isAssessmentCurrent?.()===true
       setVoiceDraft(null);setVoiceState('checking')
       const cleanup=await choosePrivateTensionVoice({Speech:localTensionRecognition(window),locale:spec.locale,current,signal:abort.signal,
         onDraft:setVoiceDraft,onState:state=>{if(current())setVoiceState(state)}})

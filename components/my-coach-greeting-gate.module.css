@@ -800,13 +800,15 @@
 @media(max-width:699px){.screen > [data-coach-native-entry-panel] .callHints{max-height:max(158px,calc(65dvh - 260px))}}
 
 
-.nativePortraitRating{position:absolute;z-index:4;top:76px;inset-inline:10px;min-width:0}
+.nativePortraitRating{position:absolute;z-index:4;top:76px;inset-inline:10px;min-width:0;max-height:calc(100% - 152px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+.nativeRehearsal[data-native-immersive-call] .nativePracticePortrait:has([data-relax-first-screen-rating]){min-height:430px}
+.nativeChatPrivateRating{flex:none;min-width:0;max-height:50dvh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 .nativeChatScreen[data-native-chat-screen] [data-relax-first-screen-rating]{margin:0 0 4px}
 
 /* Only take the vertical gesture on the live portrait. The transcript can scroll normally. */
 .nativePracticePortrait[data-coach-swipe-transcript=true]{touch-action:pan-x pinch-zoom}
 
-/* Transcript navigation only: the private rating form stays on the portrait. */
+/* Private rating in the currently visible surface; never mount two recognizers. */
 .nativeChatScreen .nativeChatRatingAction{flex:0 0 auto;min-width:52px;min-height:44px;padding:0 9px;border:1px solid #5b997a;border-radius:12px;background:#1d4938;color:#edfbf1;font:700 13px/1 system-ui;white-space:nowrap}
 .nativeChatScreen .nativeChatRatingAction:focus-visible,.nativePortraitRating:focus-visible{outline:2px solid #a4e8bf;outline-offset:2px}
 /* Only shown when the same coach has multiple released tracks for this locale/category. */
