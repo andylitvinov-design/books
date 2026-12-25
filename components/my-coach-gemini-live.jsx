@@ -274,14 +274,16 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   function pauseSession({disconnect=false}={}){
     const r=runtime.current
     if(!r||r.ended)return false
-    r.screenWakeLock?.release()
+    try{r.screenWakeLock?.release()}catch{}
     if(r.nativeAcquaintance)return stopAcquaintanceMedia(r,'paused')
     if(r.expressIntro){stop();return true}
     if(r.claritySelection)return stopCourseRelay(r,'paused')
     // Parent and transport both observe lifecycle events. A duplicate pause
     // must not repeatedly release hardware or invalidate a stable parked socket.
     if(r.paused&&!r.resumeInFlight&&!disconnect)return true
-    r.speechReviewBuffer?.clear();r.speechReviewQueue?.cancel();r.speechReviewQueue=null
+    let localFailure=false
+    const attempt=action=>{try{action()}catch{localFailure=true}}
+    attempt(()=>r.speechReviewBuffer?.clear());attempt(()=>r.speechReviewQueue?.cancel());r.speechReviewQueue=null
     r.pauseEpoch=(r.pauseEpoch||0)+1
     r.parkedWelcomePending=false
     r.turnTiming?.discard()
@@ -289,72 +291,77 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     r.resumeInFlight=false
     if(!r.paused){
       r.paused=true
-      r.privateGreeting?.cancel()
+      attempt(()=>r.privateGreeting?.cancel())
       r.routePrimed=false
       r.audioResumeAttempt=null
       r.pausedPhase=r.currentPhase||(r.speaking?'speaking':r.ready?'listening':'loading')
       r.idleParkedTurn=ordinaryIdleParkedTurn(r)
-      r.replyWatch?.clear()
+      attempt(()=>r.replyWatch?.clear())
       if(r.greetingTimer){clearTimeout(r.greetingTimer);r.greetingTimer=null}
       if(r.reconnectTimer){
         clearTimeout(r.reconnectTimer);r.reconnectTimer=null
         r.reconnects=Math.max(0,r.reconnects-1);r.resumePending=true
       }
       // Stop sending captured audio synchronously, including buffered onsets.
-      for(const track of r.stream?.getAudioTracks?.()||[])track.enabled=false
+      attempt(()=>{for(const track of r.stream?.getAudioTracks?.()||[])attempt(()=>{track.enabled=false})})
       r.pendingMic=[]
-      retainFinalizedInput(r)
+      // A presentation callback must not keep the previous microphone or socket alive.
+      attempt(()=>retainFinalizedInput(r))
       r.bargeDetector=new GeminiLiveBargeDetector()
       // Automatic VAD: flush the already-sent input, not a fabricated turn.
-      if(r.ready&&r.introSent)sendSocket(r,{realtimeInput:{audioStreamEnd:true}})
+      if(r.ready&&r.introSent)attempt(()=>sendSocket(r,{realtimeInput:{audioStreamEnd:true}}))
     }
     // iOS can leave a formally live track permanently silent after backgrounding.
     // Release capture on every pause; Play will open a fresh local microphone.
     releasePausedCapture(r)
-    r.player?.setVolume?.(0)
+    attempt(()=>r.player?.setVolume?.(0))
     try{void r.context?.suspend?.().catch?.(()=>{})}catch{}
-    propsRef.current.onMicLevel?.(0)
-    setAudioNeedsGesture(false)
+    attempt(()=>propsRef.current.onMicLevel?.(0))
+    attempt(()=>setAudioNeedsGesture(false))
     if(disconnect){
       // pagehide may place this same document in the back/forward cache.
       // Hardware is already released; park only transport and retain checkpoint.
       if(r.socket){
         const socket=r.socket
-        parkPausedSocket(r)
-        try{socket.close(1000,'coach-page-pause')}catch{}
+        try{if(parkPausedSocket(r)===false)localFailure=true}
+        finally{try{socket.close(1000,'coach-page-pause')}catch{}}
       }
     }
-    phaseChange('paused')
-    notify(r.resumeUnavailable?t.resumeUnavailable:'')
+    attempt(()=>phaseChange('paused'))
+    attempt(()=>notify(r.resumeUnavailable?t.resumeUnavailable:localFailure?t.resumeRetry:''))
     return true
   }
   function releasePausedCapture(r){
-    r.duplexCapture?.reset()
+    // Invalidate the graph before touching hardware; stop each track even if another node fails.
     r.captureEpoch=(r.captureEpoch||0)+1
-    if(r.processor?.port)r.processor.port.onmessage=null
-    if(r.processor?.onaudioprocess)r.processor.onaudioprocess=null
+    try{r.duplexCapture?.reset()}catch{}
+    try{if(r.processor?.port)r.processor.port.onmessage=null}catch{}
+    try{if(r.processor?.onaudioprocess)r.processor.onaudioprocess=null}catch{}
     for(const node of [r.source,r.processor,r.sink])try{node?.disconnect()}catch{}
     r.source=null;r.processor=null;r.sink=null
     // Keep the ended stream reference until replacement, so pending cold startup
     // is distinguishable from an established session on pause.
-    for(const track of r.stream?.getTracks?.()||[])try{track.enabled=false;track.stop()}catch{}
+    for(const track of r.stream?.getTracks?.()||[]){try{track.enabled=false;track.stop()}catch{try{if(track.readyState!=='ended')track.stop()}catch{}}}
   }
   function parkPausedSocket(r,denied=false){
     r.ready=false;r.socket=null;r.reconnectSoon=false
     r.deferredSetupPacket=null
-    r.replyWatch?.clear()
-    retainFinalizedInput(r)
+    let localFailure=false
+    const attempt=action=>{try{action()}catch{localFailure=true}}
+    attempt(()=>r.replyWatch?.clear())
+    attempt(()=>retainFinalizedInput(r))
     // A complete network reply can still be played from its bounded local
     // queue on return. Never call an incomplete or discarded reply heard.
     if(!r.modelTurnComplete){
-      if(r.player?.playing||r.speaking||r.pendingAudio?.length)interrupt()
-      else if(r.outputText){r.interrupted=true;commitOutput(r)}
-      r.player?.setVolume?.(0)
+      if(r.player?.playing||r.speaking||r.pendingAudio?.length)attempt(()=>interrupt())
+      else if(r.outputText){r.interrupted=true;attempt(()=>commitOutput(r))}
+      attempt(()=>r.player?.setVolume?.(0))
     }
     r.resumeAfterDrain=false
     r.resumePending=true
     r.resumeUnavailable=denied||!r.resumeHandle||r.reconnects>=3||
       !(Date.parse(r.liveToken?.expiresAt)>Date.now())
+    return !localFailure
   }
   function failPausedResume(r,{denied=false}={}){
     if(r.ended)return
