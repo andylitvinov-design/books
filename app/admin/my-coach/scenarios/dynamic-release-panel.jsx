@@ -6,10 +6,11 @@ import styles from '../coaches/studio.module.css'
 export default function DynamicReleasePanel({sourceId,revision,slug}){
  const router=useRouter()
  const [status,setStatus]=useState(null),[proof,setProof]=useState(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('')
- const operation=useRef({reviewId:null,releaseId:null,registerIntent:null,pointer:null,epoch:0,busy:false})
+ const operation=useRef({reviewId:null,releaseId:null,registerIntent:null,pointer:null,epoch:0,historySequence:0,busy:false})
  async function load(){
-  const g=operation.current,epoch=g.epoch
-  try{const result=await studioScenarioHistory({sourceId,revision});if(epoch!==g.epoch)return
+  const g=operation.current,epoch=g.epoch,sequence=++g.historySequence
+  const current=()=>epoch===g.epoch&&sequence===g.historySequence
+  try{const result=await studioScenarioHistory({sourceId,revision});if(!current())return
    if(result?.error||result?.sourceId!==sourceId||result?.revision!==revision||result?.slug!==slug){setStatus(null);setMessage(result?.error??'Состояние не подтверждено.');return}
    setStatus(result)
    if(g.registerIntent&&result.activeReleaseId===g.registerIntent.releaseId&&result.activeRevision===g.registerIntent.expectedActiveRevision+1&&
@@ -19,14 +20,14 @@ export default function DynamicReleasePanel({sourceId,revision,slug}){
     setProof(null);g.reviewId=null;g.releaseId=null;g.registerIntent=null
     setMessage('Версия зарегистрирована. Публичный запуск пока недоступен.');router.refresh()
    }
-  }catch{if(epoch===g.epoch){setStatus(null);setMessage('Состояние не подтверждено.')}}
+  }catch{if(current()){setStatus(null);setMessage('Состояние не подтверждено.')}}
  }
  useEffect(()=>{void load();return()=>{operation.current.epoch++}},[sourceId,revision,slug])
  async function act(kind,target=null){
   const g=operation.current,epoch=g.epoch;if(g.busy||!status)return
   if(kind==='register'&&!proof)return
   if(kind==='rollback'||kind==='unpublish')if(!window.confirm(kind==='rollback'?'Переключить активную версию?':'Снять сценарий с внутренней регистрации?'))return
-  g.busy=true;setBusy(true);setMessage('')
+  g.historySequence++;g.busy=true;setBusy(true);setMessage('')
   try{
    let result
    if(kind==='review'){

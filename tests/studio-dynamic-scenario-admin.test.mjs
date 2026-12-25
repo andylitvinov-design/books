@@ -19,14 +19,14 @@ test('admin route composes verified owner transaction, disabled flag, explicit r
  assert.match(page,/entry\.title\.ru/);assert.match(page,/entry\.title\.en/);assert.match(page,/entry\.title\.es/)
  assert.doesNotMatch(page,/entry\.(?:source|blueprints|ownerId|proof)/)
 })
-async function registrationHarness({mode='retry',responsePatch={},historyPatch={}}={}){
+async function registrationHarness({mode='retry',responsePatch={},historyPatch={},deferHistory=false}={}){
  const sourceId=randomUUID(),slug='fresh_fixture',revision=1,sessionId='module_fresh_fixture_v1'
- let slots=[],effects=[],index=0,started=false,tree,status={sourceId,revision,slug,activeReleaseId:null,activeRevision:0,releases:[],active:null},calls=[],reviewId=null,failOnce=true,refreshes=0
+ let slots=[],effects=[],index=0,started=false,tree,status={sourceId,revision,slug,activeReleaseId:null,activeRevision:0,releases:[],active:null},calls=[],reviewId=null,failOnce=true,refreshes=0,historyPending=[]
  const useState=initial=>{const i=index++;if(!(i in slots))slots[i]=initial;return [slots[i],v=>slots[i]=typeof v==='function'?v(slots[i]):v]}
  const useRef=initial=>{const i=index++;if(!(i in slots))slots[i]={current:initial};return slots[i]}
  const useEffect=f=>{index++;if(!started)effects.push(f)}
  const jsx=(type,props)=>({type,props:props||{}})
- const actions={studioScenarioHistory:async input=>status.active?{...status,active:{...status.active,...historyPatch}}:status,reviewStudioDynamicScenario:async input=>{reviewId=input.reviewId;return {...input,sessionId,templateVersion:'fixture-v1'}},
+ const actions={studioScenarioHistory:async input=>{const snapshot=status.active?{...status,active:{...status.active,...historyPatch}}:status;if(deferHistory&&started)return new Promise(resolve=>historyPending.push(()=>resolve(snapshot)));return snapshot},reviewStudioDynamicScenario:async input=>{reviewId=input.reviewId;return {...input,sessionId,templateVersion:'fixture-v1'}},
  registerStudioDynamicScenario:async input=>{calls.push(input);assert.equal(input.reviewId,reviewId);if(mode==='retry'&&failOnce){failOnce=false;throw Error('interrupted')}
   status={...status,activeReleaseId:input.releaseId,activeRevision:1,releases:[{releaseId:input.releaseId,revision,sessionId,templateVersion:'fixture-v1'}],active:{sessionId,templateVersion:'fixture-v1',admitted:false}}
   if(mode==='lost')throw Error('response lost after commit')
@@ -39,8 +39,8 @@ async function registrationHarness({mode='retry',responsePatch={},historyPatch={
  const walk=(node,out=[])=>{if(Array.isArray(node)){for(const x of node)walk(x,out)}else if(node&&typeof node==='object'){out.push(node);walk(node.props?.children,out)}return out}
  const button=t=>walk(tree).find(x=>x.type==='button'&&x.props.children===t)
  const tick=async()=>{await new Promise(r=>setImmediate(r));render()}
- render();await tick()
- return {button,render,calls,refreshes:()=>refreshes,status:()=>status}
+ render();if(deferHistory){historyPending.shift()();}await tick()
+ return {button,render,calls,refreshes:()=>refreshes,status:()=>status,historyPending,tick,walk:()=>walk(tree),replaceStatus:v=>{status=v}}
 }
 
 test('actual admin panel review and register preserve scope, retry exact intent, and never enable public launch',async()=>{
@@ -99,4 +99,25 @@ test('registered runtime preview sends only exact active selection and discards 
  const stale=find('button').props.onClick();render()
  resolvers[2](result({...calls[2],activeRevision:1},'Stale question'));await stale;render()
  assert.equal(find('li'),undefined)
+})
+
+test('late refresh cannot restore superseded release history or override a newer action',async()=>{
+ const h=await registrationHarness({mode:'direct',deferHistory:true})
+ const older=h.button('Обновить состояние').props.onClick()
+ const prior=h.status()
+ const active={...prior,activeRevision:2,activeReleaseId:randomUUID(),active:{sessionId:'module_current_v2',templateVersion:'fixture-v2',admitted:false}}
+ h.replaceStatus(active)
+ const newer=h.button('Обновить состояние').props.onClick()
+ h.historyPending.pop()();await newer;h.render()
+ const shown=()=>h.walk().some(x=>x.type==='p'&&JSON.stringify(x.props.children).includes('module_current_v2'))
+ assert.equal(shown(),true)
+ h.historyPending.shift()();await older;h.render()
+ assert.equal(shown(),true,'old refresh must not displace a newer active pointer')
+ h.replaceStatus({...active,activeRevision:3,active:{...active.active,sessionId:'module_current_v3'}})
+ const beforeAction=h.button('Обновить состояние').props.onClick()
+ await h.button('Подтвердить сохранённую ревизию').props.onClick();h.render()
+ h.historyPending.shift()();await beforeAction;h.render()
+ // The old refresh is obsolete as soon as an explicit operation starts.
+ assert.equal(h.button('Зарегистрировать версию').props.disabled,false)
+ assert.equal(shown(),true,'refresh started before an explicit operation must not overwrite the operation scope')
 })
