@@ -108,6 +108,12 @@ export async function saveStudioCourse(id,revision,draft){
       // has since changed. A new write still requires every current pin.
       return await exactStudioSaveReceipt(db,owner,id,revision,source,true) ?? {error:'Один из сценариев изменился. Откройте актуальную ревизию и выберите её заново.'}
     }
+    // A legacy pinned lesson can be owner-scoped and current, yet fail the
+    // shared schema. Reject new writes before creating an unusable course.
+    // An exact lost-response receipt proves only an already committed write.
+    try{checkStudioCourseDraft(source,selected)}catch{
+      return await exactStudioSaveReceipt(db,owner,id,revision,source,true) ?? {error:'Проверьте поля выбранных сценариев и сохраните исправленные версии.'}
+    }
     const values=[owner,id,JSON.stringify(source)]
     const result=revision===0
       ? await db.query("insert into app_private.my_coach_scenario_sources(owner_id,id,source) values ($1,$2,$3::jsonb) on conflict do nothing returning revision",values)

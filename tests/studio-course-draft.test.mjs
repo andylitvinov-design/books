@@ -111,15 +111,26 @@ test('lost response recovery returns only the exact next owner revision and same
  }}
  const harness=new Function('access','COACH_STUDIO_ID','normalizeStudioCourse','assertStudioCourseScenarios','STUDIO_COURSE_KIND','rows','checkStudioSource','checkStudioCourseDraft',helper+scenarioAction+courseAction+';return {saveSource,saveStudioCourse}')
  const {saveSource,saveStudioCourse}=harness(fn=>fn(db,activeOwner),/^[a-f0-9-]{36}$/,normalizeStudioCourse,assertStudioCourseScenarios,'studio_course_v1',[builtin],()=>{},checkStudioCourseDraft)
- const plan=source([draft]),scenario={published:false,slug:'source_one'}
+ const plan=source([draft]),scenario={...s2,slug:'source_one'}
  records.set(key(owner,draft.id),{revision:3,source:scenario})
  for(const field of ['title','description']){
   const unsafe={...plan,[field]:{...plan[field],en:'<b>Test</b>'}}
   assert.ok((await saveStudioCourse(courseId,0,unsafe)).error)
   assert.equal(writeCount,0)
  }
+ const rejectedLegacy={...scenario,description:{...scenario.description,en:'<b>legacy</b>'}}
+ records.set(key(owner,draft.id),{revision:3,source:rejectedLegacy})
+ assert.match((await saveStudioCourse(courseId,0,plan)).error,/поля|сценар/)
+ assert.equal(writeCount,0)
+ records.set(key(owner,draft.id),{revision:3,source:scenario})
  assert.deepEqual(await saveStudioCourse(courseId,0,plan),{revision:1})
  assert.deepEqual(await saveStudioCourse(courseId,0,plan),{revision:1})
+ assert.equal(writeCount,1)
+ // Recover the exact previously committed revision, but disallow a new
+ // course save linked to a legacy scenario rejected by the shared schema.
+ records.set(key(owner,draft.id),{revision:3,source:rejectedLegacy})
+ assert.deepEqual(await saveStudioCourse(courseId,0,plan),{revision:1})
+ assert.match((await saveStudioCourse(courseId,1,plan)).error,/поля|сценар/)
  assert.equal(writeCount,1)
  records.set(key(owner,draft.id),{revision:4,source:scenario})
  assert.deepEqual(await saveStudioCourse(courseId,0,plan),{revision:1})
