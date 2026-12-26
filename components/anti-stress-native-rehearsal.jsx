@@ -2281,15 +2281,15 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   <div data-native-chat-bubble><strong>{role==='user'?t.you:name}</strong><p>{text}</p></div>
  </div>
  return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program} data-native-session-topic={topic} data-owner-direct-audio="true" data-coach-call-dock-restored data-native-immersive-call data-caesar-opening-result={active.current?.ownerSimliOpeningResult} data-caesar-opening-ms={active.current?.ownerSimliOpeningMs}>
-  <CoachCallPortrait locale={locale} name={name} sessionName={sessionName} seconds={seconds} unit={unit}
+  <CoachCallPortrait locale={locale} personaId={personaId} name={name} sessionName={sessionName} seconds={seconds} unit={unit}
    expanded={expanded} setExpanded={setExpanded} portraitVisible={portraitVisible} setPortraitVisible={setPortraitVisible}
    onBack={onBack?backFromNative:null} openNativeChat={openNativeChat} swipeTranscript chatOpen={chatOpen} waveRef={waveRef}
    showLiveVideo={showLiveVideo} hideVideo={controls.hideVideo}
    hangupDisabled={!ongoing&&!switchOpen} onHangup={()=>{if(active.current)stop(active.current);else if(switchOpen)endPrevious()}}
    hangupLabel={switchOpen&&!ongoing?(ru?'Завершить предыдущий разговор':'End previous conversation'):t.stop}
    wideStatus={!firstScreenHint&&(attunedLiveRating||notice||paused||unavailable||phase==='thinking'||phase==='ended')}
-   media={<>
-   {portraitVisible?showLiveVideo?null:<MyCoachMotionMedia personaId={personaId} phase={phase==='speaking'||phase==='listening'||phase==='thinking'?phase:'idle'} reactionIntent={reactionIntent} context="session"/>:<div className={styles.nativePortraitOff}><VideoOff size={36} aria-hidden="true"/><span>{controls.video}</span></div>}
+   media={dionVideoStyle=><>
+   {portraitVisible?showLiveVideo?null:<MyCoachMotionMedia personaId={personaId} phase={phase==='speaking'||phase==='listening'||phase==='thinking'?phase:'idle'} reactionIntent={reactionIntent} context="session" dionVideoStyle={dionVideoStyle}/>:<div className={styles.nativePortraitOff}><VideoOff size={36} aria-hidden="true"/><span>{controls.video}</span></div>}
    {personaId==='caesar'&&process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT==='true'&&<div ref={setOwnerSimliPortrait} style={{position:'absolute',inset:0,zIndex:0,pointerEvents:'none'}}/>}
     {ownerSimliUnavailable&&<small role="status" data-caesar-video-status="voice-only" style={{position:'absolute',top:66,left:12,right:12,zIndex:2,color:'white',textShadow:'0 1px 4px #000',fontSize:12}}>{active.current?.ownerSimliOpeningResult==='timeout'?({ru:'Видео не успело подключиться · продолжаем голосом',en:'Video did not become ready · continuing with voice',es:'El vídeo no está listo · seguimos con voz'})[locale]:({ru:'Только голос · живое видео недоступно для этого режима.',en:'Voice only · live video is unavailable for this session mode.',es:'Solo voz · vídeo en directo no disponible en este modo.'})[locale]||'Voice only · live video unavailable.'}</small>}
    </>}
