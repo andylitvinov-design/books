@@ -78,12 +78,16 @@ test('course editor accepts only a complete exact ordered import receipt and pre
  ])assert.equal(readStudioCourseImportReceipt(bad),null)
  const editor=readFileSync(new URL('../app/admin/my-coach/scenarios/courses/editor.jsx',import.meta.url),'utf8')
  const code=editor.slice(editor.indexOf('  async function runCourseImport'),editor.indexOf('  async function refresh'))
- const previous={id:'previous',dirty:false},scope={saveLock:{current:false},checking:false,refreshing:false,draft:previous,
+ const previous={id:'previous',dirty:false},scope={saveLock:{current:false},pendingSave:{current:null},checking:false,refreshing:false,draft:previous,
    window:{confirm:()=>true},setBusy:()=>{},setStatus:()=>{},setSearch:()=>{},setLang:()=>{},setPreview:()=>{},setPriceInput:()=>{},
    studioCoursePriceInput:()=>'',readStudioCourseImportReceipt}
  const edits=[]
  scope.setCourses=()=>edits.push('courses');scope.setOptions=()=>edits.push('options');scope.setDraft=()=>edits.push('draft')
  const importCourse=new Function(...Object.keys(scope),code+';return runCourseImport')(...Object.values(scope))
+ scope.pendingSave.current={id:'pending'}
+ let pendingImportCalls=0
+ await importCourse(async()=>{pendingImportCalls++;return result})
+ assert.equal(pendingImportCalls,0);assert.deepEqual(edits,[]);scope.pendingSave.current=null
  await importCourse(async()=>({...result,options:undefined}))
  assert.deepEqual(edits,[])
  await importCourse(async()=>result)
