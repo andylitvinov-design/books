@@ -8,6 +8,7 @@ import MyCoachMotionMedia from './my-coach-motion-media'
 import {SMART_START_DESCRIPTOR,smartStartCopy,smartStartHistory,smartStartRankedOptions,smartStartTextSelection} from '@/lib/coaching/scenario-modules/smart-start.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry-public.mjs'
 import {smartStartIntroduction} from '@/lib/coaching/smart-start-guide.mjs'
+import {smartStartScopedProgramTree} from '@/lib/coaching/scenario-modules/smart-start-program-tree.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
 import {expressRelaxSessionHref,expressRelaxExercisesHref} from '@/lib/coaching/express-relax-completion.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID} from '@/lib/coaching/anti-stress-course.mjs'
@@ -48,7 +49,7 @@ const words={
   switchCoach:'Elegir otro coach para descansar',failed:'No se pudo abrir la sesión. Inténtalo de nuevo.'
  }
 }
-export default function MyCoachSmartStart({lang='en',personaId,name,history,options=[],programTree=[],contextScenarioId,accountId=null,textAvailable=false,voiceStartNotice=null,canStartVoice,onDismiss,onNavigate,ref}){
+export default function MyCoachSmartStart({lang='en',personaId,name,history,options=[],programTree=[],contextScenarioId,accountId=null,textAvailable=false,voiceStartNotice=null,canStartVoice,standardVoiceNoticeFor,onDismiss,onNavigate,ref}){
  const w=words[lang]||words.en,c=smartStartCopy(lang),heading=useId()
  const voiceAvailable=Boolean(accountId&&voiceStartNotice)
  const [expanded,setExpanded]=useState(voiceAvailable),[portrait,setPortrait]=useState(true)
@@ -56,7 +57,7 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
  useImperativeHandle(ref,()=>({start:trusted=>guideVoice.current?.start(trusted)===true}),[])
  const [guide,setGuide]=useState(()=>voiceAvailable?'voice':null)
  const [manualOpen,setManualOpen]=useState(false),[voicePhase,setVoicePhase]=useState('idle')
- const fallback=({ru:{unavailable:'Голосовая сессия сейчас недоступна.',manual:'Выбрать без голоса',back:'К коучу'},en:{unavailable:'The voice session is not available right now.',manual:'Choose without voice',back:'Back to coach'},es:{unavailable:'La sesión de voz no está disponible en este momento.',manual:'Elegir sin voz',back:'Volver al coach'}})[lang]
+ const fallback=({ru:{unavailable:'Голосовая сессия сейчас недоступна.',manual:'Список сессий',back:'К коучу'},en:{unavailable:'The voice session is not available right now.',manual:'Browse sessions',back:'Back to coach'},es:{unavailable:'La sesión de voz no está disponible en este momento.',manual:'Ver sesiones',back:'Volver al coach'}})[lang]
  const guideLabels=smartGuideLabels(lang)
  const actions={
   ru:{voice:'Начать новую голосовую сессию',start:'Начать новую сессию',clock:'У новой сессии свой таймер. Время выбора в неё не входит.',other:'Открыть без запуска микрофона'},
@@ -75,12 +76,11 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
  const practiceOnly=options.some(row=>row.kind==='practice')
  const chosen=picked?options.find(row=>row.id===picked.id&&row.sessionId===picked.sessionId&&row.kind===picked.kind&&row.href===picked.href&&row.duration===picked.duration):null
  const suggestion=direction!=='all'?rows.find(row=>row.credits===0&&row.href):null
- const visibleGroups=programTree.map(group=>({...group,programs:group.programs.filter(program=>
-   direction==='all'||program.options.some(row=>rows.includes(row)&&row.href&&row!==suggestion)
- )})).filter(group=>group.programs.length)
+ const visibleGroups=smartStartScopedProgramTree(programTree,rows,direction,suggestion)
  const summary=row=>[row.duration,row.kind==='written-analysis'?w.written:row.kind!=='session'?w.self:null,row.price.detail,!row.href?row.status||w.unavailable:null].filter(Boolean).join(' · ')
  const directVoice=row=>Boolean(row?.id==='express-relax'&&row.kind==='session'&&row.href&&row.credits===0&&voiceStartNotice&&canStartVoice?.(row))
- const voiceLaunch=chosen&&voiceStartNotice&&canStartVoice?.(chosen)
+ const standardNotice=chosen?standardVoiceNoticeFor?.(chosen):null
+ const voiceLaunch=Boolean(standardNotice||chosen&&voiceStartNotice&&canStartVoice?.(chosen))
  const primary=chosen?.kind==='written-analysis'?w.analysis:['practice','guided-meditation'].includes(chosen?.kind)?w.practice:chosen?.kind==='self-guided'?w.study:voiceLaunch?actions.other:chosen?.sessionId?actions.start:w.start
  const step=chosen?'confirm':direction==='both'?'clarify':direction?'choose':'intent'
  const title=useRef(null),submitting=useRef(false)
@@ -92,7 +92,7 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
  function confirm(event,startVoice=false){
    if(startVoice&&!voiceLaunch||!event.nativeEvent.isTrusted||submitting.current||!chosen?.href||chosen.credits!==0)return
    submitting.current=true
-   if(!onNavigate(chosen.id,chosen.sessionId,event.nativeEvent.isTrusted,startVoice)){submitting.current=false;setFailed(true)}
+   if(!onNavigate(chosen.id,chosen.sessionId,event.nativeEvent.isTrusted,startVoice,null,standardNotice?event.nativeEvent:null)){submitting.current=false;setFailed(true)}
  }
  const typedCopy=({ru:{label:'Или напишите название сессии',send:'Выбрать',unknown:'Не удалось однозначно определить формат. Выберите его из списка.',preview:'Это переход к программе; отдельные условия доступа сохраняются.'},en:{label:'Or enter a session name',send:'Choose',unknown:'The format was not recognized unambiguously. Choose from the list.',preview:'This opens the program; its independent access conditions still apply.'},es:{label:'O escribe el nombre de una sesión',send:'Elegir',unknown:'No se ha reconocido el formato de forma inequívoca. Elígelo de la lista.',preview:'Esto abre el programa; se mantienen sus condiciones de acceso.'}})[lang]||{label:'Enter a session name',send:'Choose',unknown:'Choose from the list.',preview:'The program retains its access conditions.'}
  const change=()=>{setPicked(null);setFailed(false);setTypeNotice(false);setTyped('');if(voiceAvailable&&!manualOpen){setExpanded(true);setVoicePhase('idle');setGuide('voice')}}
@@ -118,13 +118,13 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
    submitting.current=false;setFailed(true);return false
  }
  function selectChoice(row,event){if(!directVoice(row)){pick(row);return} if(!launchChoice(row,event.nativeEvent))pick(row)}
- const actionTitle=row=>directVoice(row)?actions.voice+' · '+row.title:row.title
+ const actionTitle=row=>directVoice(row)?({ru:'Голосом',en:'Voice',es:'Voz'})[lang]+' · '+row.title:row.title
  const directNotice=heading+'-direct-voice'
  function focusChoices(){
    title.current?.focus();title.current?.scrollIntoView({block:'start'})
  }
  // Keep the transport mounted in its dock while the user opens hints.
- function renderSession({microphone,timer,overlay,content,closing=false,connecting=false,onSelect=selectChoice,onChat=focusChoices}){
+ function renderSession({microphone,timer,overlay,terms,content,closing=false,connecting=false,onSelect=selectChoice,onChat=focusChoices}){
    const exit=()=>{if(!closing)onDismiss()}
    return <CoachCallPanel className={styles.smartStartSession} data-coach-smart-start-session
      data-smart-guide={guide||undefined} aria-label="Smart Start">
@@ -138,7 +138,7 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
         onConfirm={(item,event)=>{const current=entries.find(entry=>entry.id===item.id&&entry.href===item.href);if(current)onSelect(current.choice,event)}}
         voiceNotice={voiceStartNotice} startsVoice={item=>directVoice(entries.find(entry=>entry.id===item.id&&entry.href===item.href)?.choice)}/>}
       onBack={exit} onHangup={exit} hangupDisabled={closing} hangupLabel={guideLabels.stop}
-      openNativeChat={onChat} pending={closing||connecting} waveRef={wave} timer={timer}
+      openNativeChat={onChat} pending={closing||connecting} waveRef={wave} timer={timer} status={terms}
       microphone={microphone||<button type="button" className={styles.nativeCallMic} aria-label={w.chooseProgram} onClick={focusChoices}><ListChecks size={24}/></button>}>
       {overlay}
     </CoachCallPortrait>
@@ -148,7 +148,7 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
     </div>}
    </CoachCallPanel>
  }
- return guide?<MyCoachSmartGuide ref={guideVoice} key={guide} lang={lang} accountId={accountId} personaId={personaId} options={options} mode={guide} onVoicePhase={setVoicePhase}
+ return guide?<MyCoachSmartGuide ref={guideVoice} key={guide} lang={lang} accountId={accountId} personaId={personaId} options={options} contextScenarioId={contextScenarioId} mode={guide} onVoicePhase={setVoicePhase}
    renderSession={renderSession} wave={wave} onPick={pick} directVoice={directVoice} actionTitle={actionTitle} destinationVoiceNotice={voiceStartNotice} onStartChoice={launchChoice}
    onBack={()=>{setExpanded(false);setVoicePhase('idle');setManualOpen(true);setGuide(null)}}/>:
    renderSession({content:!manualOpen&&!chosen?<div className={styles.smartGuide}>
@@ -170,7 +170,7 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
     {step==='intent'&&<form onSubmit={submitSelection} style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',gap:6}}><label style={{gridColumn:'1/-1'}} htmlFor={heading+'-selection'}>{typedCopy.label}</label><input id={heading+'-selection'} data-smart-start-text value={typed} onChange={event=>{setTyped(event.target.value);setTypeNotice(false)}} autoComplete="off" maxLength={160} style={{minWidth:0,minHeight:44,borderRadius:10,padding:'6px 9px',fontSize:16}}/><button type="submit" className={styles.topicChoice} data-smart-start-text-choose disabled={!typed.trim()}>{typedCopy.send}</button>{typeNotice&&<small role="status" style={{gridColumn:'1/-1'}}>{typedCopy.unknown}</small>}</form>}
     {step==='clarify'&&<button type="button" className={styles.topicChoice} onClick={()=>setDirection(null)}>{w.back}</button>}
     {step==='choose'&&<>
-      {options.some(directVoice)&&<p id={directNotice} className={styles.entryVoiceNotice}>{voiceStartNotice}</p>}
+      {rows.some(directVoice)&&<p id={directNotice} className={styles.entryVoiceNotice}>{voiceStartNotice}</p>}
       {suggestion&&<button type="button" className={styles.topicChoice} data-smart-start-recommendation aria-describedby={directVoice(suggestion)?directNotice:undefined} onClick={event=>selectChoice(suggestion,event)}>
        <span>{w.recommend} · {actionTitle(suggestion)}<br/><small>{summary(suggestion)}</small></span><ChevronRight size={18} aria-hidden="true"/></button>}
       {direction==='relax'&&!suggestion&&<section><strong>{w.switchCoach}</strong>{PUBLIC_COACH_PERSONA_IDS.filter(id=>id!==personaId).map(id=>{
@@ -192,7 +192,9 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
     </>}
     {chosen&&<>
       {chosen.credits===0&&chosen.href&&<>
-        {voiceLaunch&&<><small id={heading+'-voice'}>{voiceStartNotice}</small>
+        {standardNotice?<div data-smart-start-standard-confirm="true">
+         <small id={heading+'-voice'} data-smart-start-standard-notice={chosen.sessionId}>{standardNotice}</small>
+         <button type="button" className={styles.smartStartPrimary} data-smart-start-voice-confirm data-smart-start-standard-voice={chosen.sessionId} aria-describedby={heading+'-voice'} onClick={event=>confirm(event,true)}>{actions.voice}</button></div>:voiceLaunch&&<><small id={heading+'-voice'}>{voiceStartNotice}</small>
          <button type="button" className={styles.smartStartPrimary} data-smart-start-voice-confirm aria-describedby={heading+'-voice'} onClick={event=>confirm(event,true)}>{actions.voice}</button></>}
         <button type="button" className={voiceLaunch?styles.topicChoice:styles.smartStartPrimary} data-smart-start-confirm onClick={confirm}>{primary}<ChevronRight size={18} aria-hidden="true"/></button>{!voiceLaunch&&chosen.kind==='session'&&<small>{w.next}</small>}</>}
       {failed&&<p role="alert">{w.failed}</p>}

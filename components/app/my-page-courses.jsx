@@ -3,6 +3,7 @@ import {expressRelaxCatalogIds} from '@/lib/coaching/express-relax-catalog.mjs'
 import {useEffect,useMemo,useState} from 'react'
 import {COACH_COURSE_IDS,coachCourseDefinition,coachCourseTitle,coachCourseDetailsHref,coachCourseEntryHref} from '@/lib/coaching/course-catalog.mjs'
 import Link from 'next/link'
+import CoachSessionDocumentLink from './coach-session-document-link'
 import {ArrowRight,BookOpen,Briefcase,ChevronRight,Flower2,MessageCircle,Target} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {programDaybookPath} from '@/lib/app/program-daybook-entry.mjs'
@@ -152,7 +153,7 @@ export default function MyPageCourses({locale='en',accountId,onSummary}){
    <h3>{labels.explore}</h3>
    <Link className={styles.secondary} href={localRoot+'/app/daybook?start=vector&goalVersion=2'} prefetch={false}>{labels.newGoal}<ArrowRight size={16}/></Link>
    <div className={styles.list}>{available.map(item=>{
-    const content=<><Link className={styles.resume} href={item.href} prefetch={false}>{item.action||labels.start}<ArrowRight size={18}/></Link>{item.details&&item.details!==item.href&&<Link className={styles.secondary} href={item.details} prefetch={false}>{labels.details}<ArrowRight size={16}/></Link>}</>
+    const content=<><CoachSessionDocumentLink className={styles.resume} href={item.href}>{item.action||labels.start}<ArrowRight size={18}/></CoachSessionDocumentLink>{item.details&&item.details!==item.href&&<Link className={styles.secondary} href={item.details} prefetch={false}>{labels.details}<ArrowRight size={16}/></Link>}</>
     return expand(item.key,item,null,'','',content,'available')
    })}</div>
    <Link href={root+'/course?view=courses'} prefetch={false} className={profileStyles.more}>{t.all}<ArrowRight size={16} aria-hidden="true"/></Link>

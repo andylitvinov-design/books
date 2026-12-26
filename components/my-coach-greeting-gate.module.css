@@ -772,7 +772,8 @@
 }
 
 /* Keep existing voice admission close to the first-screen controls. */
-.callHints .callVoiceDisclosure{min-width:0;color:#e7fff2;font-size:11px;line-height:1.22;margin:0}
+.callTerms{grid-column:1/-1;grid-row:3;min-width:0;background:#092e27ed;border-radius:12px;padding:6px 9px;overflow-wrap:anywhere}
+.callTerms .callVoiceDisclosure{min-width:0;color:#e7fff2;font-size:11px;line-height:1.22;margin:0}
 .nativeRehearsal .callHints [data-coach-first-screen-suggestions]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .nativeRehearsal .callHints [data-coach-first-screen-suggestions]>button{width:100%;min-width:0;overflow-wrap:anywhere;background:#0c664e;border-color:#91d8b8}
 .phaseZeroHints{
@@ -782,12 +783,16 @@
  background:#103d2ef2;color:#f8f5e9
 }
 .phaseZeroHints>p{grid-column:1/-1;margin:0;font:500 12px/1.25 system-ui}
-.nativeRehearsal .phaseZeroHints>button{
+.phaseZeroManualChoice{grid-column:1/-1;min-width:0}
+.phaseZeroManualChoice summary{min-height:44px;padding:10px 8px;box-sizing:border-box;cursor:pointer;font:600 13px/1.35 system-ui;color:inherit}
+.phaseZeroManualChoice summary:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.phaseZeroManualChoice>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.nativeRehearsal .phaseZeroHints>button,.nativeRehearsal .phaseZeroManualChoice button{
  width:100%;min-width:0;min-height:44px;margin:0;padding:5px 8px;border:1px solid #91d8b8;
  border-radius:13px;background:#186449;color:white;overflow-wrap:anywhere;font:650 13px/1.18 system-ui
 }
-.nativeRehearsal .phaseZeroHints>button:disabled{opacity:.65;cursor:default}
-.nativeRehearsal .phaseZeroHints>button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.nativeRehearsal .phaseZeroHints>button:disabled,.nativeRehearsal .phaseZeroManualChoice button:disabled{opacity:.65;cursor:default}
+.nativeRehearsal .phaseZeroHints>button:focus-visible,.nativeRehearsal .phaseZeroManualChoice button:focus-visible{outline:2px solid #fff;outline-offset:1px}
 @media(max-width:699px){
  .screen > [data-coach-native-entry-panel] .phaseZeroHints{position:relative;inset:auto;grid-area:2/1/3/-1;align-self:start;margin:0}
 }
@@ -795,12 +800,35 @@
 @media(max-width:699px){.screen > [data-coach-native-entry-panel] .callHints{max-height:max(158px,calc(65dvh - 260px))}}
 
 
-.nativePortraitRating{position:absolute;z-index:4;top:76px;inset-inline:10px;min-width:0}
+.nativePortraitRating{position:absolute;z-index:4;top:76px;inset-inline:10px;min-width:0;max-height:calc(100% - 152px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+.nativeRehearsal[data-native-immersive-call] .nativePracticePortrait:has([data-relax-first-screen-rating]){min-height:430px}
+.nativeChatPrivateRating{flex:none;min-width:0;max-height:50dvh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 .nativeChatScreen[data-native-chat-screen] [data-relax-first-screen-rating]{margin:0 0 4px}
 
 /* Only take the vertical gesture on the live portrait. The transcript can scroll normally. */
 .nativePracticePortrait[data-coach-swipe-transcript=true]{touch-action:pan-x pinch-zoom}
 
-/* Transcript navigation only: the private rating form stays on the portrait. */
+/* Private rating in the currently visible surface; never mount two recognizers. */
 .nativeChatScreen .nativeChatRatingAction{flex:0 0 auto;min-width:52px;min-height:44px;padding:0 9px;border:1px solid #5b997a;border-radius:12px;background:#1d4938;color:#edfbf1;font:700 13px/1 system-ui;white-space:nowrap}
 .nativeChatScreen .nativeChatRatingAction:focus-visible,.nativePortraitRating:focus-visible{outline:2px solid #a4e8bf;outline-offset:2px}
+/* Only shown when the same coach has multiple released tracks for this locale/category. */
+.practiceClipNav{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;color:inherit}
+.practiceClipNav button{display:grid;place-items:center;width:44px;height:44px;min-width:44px;border:1px solid currentColor;border-radius:50%;background:#173e2d;color:#f7efdb;font:600 24px/1 system-ui;cursor:pointer}
+.practiceClipNav button:disabled{opacity:.45;cursor:default}
+.practiceClipNav span{font:600 13px/1.2 system-ui;min-width:44px;text-align:center}
+
+/* The existing optional voice hints panel owns local review; no new modal or dock. */
+.callHints [data-smart-live-review]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}
+.callHints [data-smart-live-review]>:is(strong,p,small){grid-column:1/-1;margin:0}
+.callHints [data-smart-live-review]>button{min-width:0;overflow-wrap:anywhere}
+.nativeRehearsal .callHints button[data-smart-confirm-review]{background:#0b745c;border-color:#87ffdd}
+
+/* Keep the measured preview frame after Play. The profile's approved immersive
+   layout remains the initial reference; browser chrome or revealed actions
+   must not resize the media. Explicit expansion and practice mode are separate. */
+.cinema[data-expanded='false'][data-coach-greeting-frame-locked]:not([data-coach-portrait-mode='practice']):not(:has([data-coach-smart-start])) :is(.cinemaMedia,.cinemaShade){
+  width:100%;height:auto;aspect-ratio:var(--hh-greeting-media-ratio);
+}
+.cinema[data-expanded='false'][data-coach-greeting-frame-locked]:not([data-coach-portrait-mode='practice']):not(:has([data-coach-smart-start])) .portraitSpace{
+  flex:0 0 auto;width:100%;height:auto;min-height:0;aspect-ratio:var(--hh-greeting-portrait-ratio);
+}

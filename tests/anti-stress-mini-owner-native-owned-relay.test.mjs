@@ -123,7 +123,8 @@ test('invalid server grant metadata retires only the exact unused token without 
 test('relay admission excludes semantic navigation tools while direct token route keeps negotiation',()=>{
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
- assert.match(server,/navigationMode:!serverOwned&&!stagedAudition&&process\.env\.HH_OWNER_NATIVE_SEMANTIC_NAVIGATION_ENABLED==='true'/)
+ assert.match(server,/const audition=stagedAudition\|\|studioAudition/)
+ assert.match(server,/navigationMode:!serverOwned&&!audition&&process\.env\.HH_OWNER_NATIVE_SEMANTIC_NAVIGATION_ENABLED==='true'/)
  assert.match(panel,/\[NATIVE_NAVIGATION_HEADER\]:NATIVE_SEMANTIC_NAVIGATION/)
  assert.match(panel,/r\.ownedRelay\?\{type:'hh_native_relay_begin'\}:geminiOwnerPracticeSetup\([^\n]+r\.token\.navigationMode\?\?null,r\.token\.transcriptionVocabularyProfile\?\?null,r\.token\.scenarioReleaseId\)/)
 })
@@ -179,9 +180,9 @@ test('red hangup keeps ended status and waits for the owned receipt before leavi
  const r={accountId:'owner'},task=finish(r,socket)
  assert.equal(finish(r,socket),task)
  assert.deepEqual(sent,[{type:'hh_native_relay_stop'}])
- const navigate=new Function('currentView','viewRef','active','window','href','action','setSessionSwitchRetry','return (async()=>{'+panel.slice(panel.indexOf('   if(currentView?.relayClosing)'),panel.indexOf('  }catch{if(viewRef.current===currentView)setEndError'))+'})()')
- const events=[]
- const leaving=navigate(r,{current:r},{current:null},{location:{assign:path=>events.push(path)}},'/en/my-coach','switch',()=>assert.fail('unrelated retry reset'))
+ const navigate=new Function('currentView','viewRef','active','window','href','action','setSessionSwitchRetry','deferredSessionSwitchRef','return (async()=>{'+panel.slice(panel.indexOf('   if(currentView?.relayClosing)'),panel.indexOf('  }catch{if(viewRef.current===currentView)setEndError'))+'})()')
+ const events=[],deferredSessionSwitchRef={current:{href:'/en/coaching/sessions'}}
+ const leaving=navigate(r,{current:r},{current:null},{location:{assign:path=>events.push(path)}},'/en/my-coach','switch',()=>assert.fail('unrelated retry reset'),deferredSessionSwitchRef)
  await Promise.resolve()
  assert.deepEqual(events,[])
  socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'hh_native_relay_end',released:true})}))
@@ -190,9 +191,10 @@ test('red hangup keeps ended status and waits for the owned receipt before leavi
  assert.deepEqual(events,['/en/my-coach'])
  const sessionEvents=[]
  const win={location:{assign:path=>sessionEvents.push(path)}}
- await navigate(r,{current:r},{current:null},win,'/en/coaching/sessions','session-type',value=>sessionEvents.push(value))
+ await navigate(r,{current:r},{current:null},win,'/en/coaching/sessions','session-type',value=>sessionEvents.push(value),deferredSessionSwitchRef)
+ assert.equal(deferredSessionSwitchRef.current,null)
  assert.deepEqual(sessionEvents,[null,'/en/coaching/sessions'])
- await navigate(r,{current:r},{current:{}},win,'/en/coaching/sessions','session-type',()=>assert.fail('stale navigation'))
+ await navigate(r,{current:r},{current:{}},win,'/en/coaching/sessions','session-type',()=>assert.fail('stale navigation'),deferredSessionSwitchRef)
  assert.deepEqual(sessionEvents,[null,'/en/coaching/sessions'])
 })
 
@@ -233,6 +235,6 @@ test('short relay uses approved ASR negotiation and holds runtime through settle
  const relay=readFileSync(new URL('../lib/coaching/owner-native-owned-relay.mjs',import.meta.url),'utf8')
  assert.ok(route.includes('waitUntil(controller.completed())'))
  assert.ok(route.includes('headers.set(NATIVE_ASR_VOCABULARY_HEADER,NATIVE_ASR_VOCABULARY_V1)'))
- assert.ok(server.includes('transcriptionVocabularyProfile:stagedAudition?null:selectNativeAsrVocabulary'))
+ assert.ok(server.includes('transcriptionVocabularyProfile:audition?null:selectNativeAsrVocabulary'))
  assert.ok(relay.includes('grant.personaId,null,t.transcriptionVocabularyProfile??null'))
 })

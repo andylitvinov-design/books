@@ -142,14 +142,12 @@ test('Services: optional booking-style search lives in the dedicated directory f
     readFile(new URL('../app/api/marketplace/intent-match/route.ts',import.meta.url),'utf8'),
   ])
   for(const page of [main,es]){
-    // The approved Services experience now uses a compact panel catalogue:
-    // consultation first; service choices precede browse, testimonials and directory.
-    const panels=['consultation','homeopathy','services','business','reiki','courses',
-      'video','browse','reading','coach','magical','about','testimonials','mytube','directory']
-    const positions=panels.map(id=>page.indexOf('<ServicesCompactPanel id="'+id+'">'))
-    assert.ok(positions.every(position=>position>=0),'every approved panel must exist')
-    assert.ok(positions.every((position,index)=>index===0||position>positions[index-1]),
-      'compact Services panels must preserve their reviewed order in EN/RU/ES')
+    // Mysteries now live in Academy and Artifacts have their own Resources view.
+    const panels=['consultation','homeopathy','services','business','browse','courses',
+      'video','coach','reiki','reading','about','testimonials','mytube','directory']
+    const actualPanels=Array.from(page.matchAll(/<ServicesCompactPanel id="([^"]+)"/g), match=>match[1])
+    assert.deepEqual(actualPanels,panels,
+      'compact Services must contain exactly the approved panels in order in EN/RU/ES')
     const panel=(id)=>{
       const start=page.indexOf('<ServicesCompactPanel id="'+id+'">')
       return page.slice(start,page.indexOf('</ServicesCompactPanel>',start))

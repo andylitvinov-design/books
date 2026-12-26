@@ -10,6 +10,7 @@ import {
   coachVocalDelivery,
   coachLiveVocalDelivery,
   CAESAR_LIVE_VOCAL_CONTINUITY,
+  MAX_RU_ALNILAM_LIVE_COACHING,
 } from '../lib/coaching/gemini-voice-catalog.mjs'
 
 const expected = {
@@ -101,4 +102,24 @@ test('every approved public coach keeps the localized presentation identity in e
    assert.ok(!coachLiveVocalDelivery(id,locale,'InvalidVoice',mode).includes('PRESENTATION VOICE CONTINUITY'))
   }
  }
+})
+
+
+test('Max RU ordinary Live adds firm energetic delivery without changing locked identity or therapy',async()=>{
+ const {antiStressNativeSetup,ACQUAINTANCE_NATIVE_TOPICS,ANTI_STRESS_NATIVE_TOPICS}=await import('../lib/coaching/anti-stress-free-native.mjs')
+ const mode='coaching'
+ const ru=coachLiveVocalDelivery('max','ru','Alnilam',mode)
+ assert.ok(ru.includes(MAX_RU_ALNILAM_LIVE_COACHING))
+ assert.match(ru,/athletic, grounded masculine energy/)
+ assert.match(ru,/existing numeric voice profile/)
+ assert.match(ru,/Never shout, growl, bark commands or pressure/)
+ assert.doesNotMatch(coachVocalDelivery('max','ru','Alnilam',mode),/MAX RUSSIAN LIVE COACHING DIRECTION/)
+ for(const [id,locale,voice,context] of [['max','en','Charon','coaching'],['max','ru','Alnilam','therapy'],['max','ru','Alnilam','meditation'],['max','ru','Charon','coaching'],['max','es','Alnilam','coaching'],['alex','ru','Enceladus','coaching']])assert.ok(!coachLiveVocalDelivery(id,locale,voice,context).includes(MAX_RU_ALNILAM_LIVE_COACHING),[id,locale,voice,context].join('/'))
+ const setup=(locale,program,courseSessionId)=>JSON.stringify(antiStressNativeSetup({personaId:'max',locale,courseSessionId},program))
+ const ordinary=setup('ru','acquaintance',ACQUAINTANCE_NATIVE_TOPICS[0])
+ assert.ok(ordinary.includes('Alnilam'));assert.ok(ordinary.includes(MAX_RU_ALNILAM_LIVE_COACHING))
+ const english=setup('en','acquaintance',ACQUAINTANCE_NATIVE_TOPICS[0])
+ assert.ok(english.includes('Charon'));assert.ok(!english.includes(MAX_RU_ALNILAM_LIVE_COACHING))
+ const relax=setup('ru','anti-stress',ANTI_STRESS_NATIVE_TOPICS[0])
+ assert.ok(relax.includes('Alnilam'));assert.ok(!relax.includes(MAX_RU_ALNILAM_LIVE_COACHING))
 })

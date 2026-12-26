@@ -63,3 +63,23 @@ test('untrusted or outdated triage does not claim current-HEAD handoff',()=>{
  assert.equal(stage(j,'handoff').state,'waiting');
  assert.equal(j.stalled,false);
 });
+
+test('green exact HEAD plus manual/worker hold is a merge blocker, not pending checks or old queue wait',()=>{
+ for(const label of ['hh:repair-manual','hh:merge-stage:manual','hh:worker-claimed','hh:direction-override:invalid']){
+  const j=buildPrCompletionJourney({item:{...item,status:'QUEUED',firstAttemptAt:null,checkedCount:0},github:{...source,pr:{...pr,labels:[{name:label}]},checks:[build,gate]},observedAt:'2026-11-18T00:30:00Z'})
+  assert.equal(j.coreStatus.conclusion,'success');assert.equal(j.currentStage,'handoff');assert.equal(j.stalled,true);assert.ok(j.attention.includes(label));assert.match(stage(j,'merge').detail,/Core CI и hh-merge-check прошли/);assert.ok(stage(j,'merge').detail.includes(label));assert.equal(stage(j,'merge').state,'attention')
+ }
+})
+
+test('GitHub Draft remains unready for merge even with green checks and stale queued status',()=>{
+ for(const labels of [[],[{name:'hh:repair-manual'}]]){
+  const j=buildPrCompletionJourney({item:{...item,status:'QUEUED',firstAttemptAt:null,checkedCount:0},github:{...source,pr:{...pr,draft:true,labels},checks:[build,gate]},observedAt:'2026-11-18T00:30:00Z'})
+  assert.equal(j.coreStatus.conclusion,'success')
+  assert.equal(j.currentStage,'merge')
+  assert.equal(stage(j,'merge').state,'attention')
+  assert.match(stage(j,'merge').detail,/Draft/)
+  assert.match(j.attention,/Draft/)
+  assert.equal(j.stalled,true)
+ }
+ const ready=journey([build,gate]);assert.equal(stage(ready,'merge').state,'waiting');assert.equal(ready.stalled,false)
+})

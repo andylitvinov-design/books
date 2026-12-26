@@ -117,7 +117,7 @@ test('closed native Caesar test is confined to a fresh exact synthetic owner run
  assert.match(native,/onScheduledPcm:\(samples,startAt,context\)=>/)
  assert.match(native,/view\.ownerSimliAllowed\(r\)/)
  assert.match(native,/document\.visibilityState==='visible'/)
- assert.match(native,/onPlaybackClear:\(\)=>r\.view\?\.ownerSimliPilot\.current\?\.clear/)
+ assert.match(native,/onPlaybackClear:\(\)=>\{r\.turnTiming\.discard\(\);r\.view\?\.ownerSimliPilot\.current\?\.clear\(\)\}/)
  assert.match(native,/ownerSimliEligible&&ownerSimliPortrait&&<SimliDialoguePilot/)
  assert.match(pilot,/createPortal\(videoElement,portraitTarget\)/)
  assert.match(pilot,/current\.tokenRequested&&!current\.renderer\)current\.cleanupUnconfirmed=true/)
@@ -528,17 +528,23 @@ test('owner Caesar provider mint and channel read respect cancellation before fe
  assert.match(route,/mint:\(body,signal\)=>startOwnerNativeCaesarDialogue\(body,\{signal\}\)/)
 })
 
+import {GUIDED_IMMERSION_RELEASE} from '../lib/coaching/express-relax-guided-immersion.mjs'
+import {geminiOwnerPracticeWindow,geminiOwnerTransportWindow} from '../lib/coaching/gemini-live-transport.mjs'
 import {issueCaesarVideoGrant,verifyCaesarVideoGrant} from '../lib/coaching/caesar-owner-video-grant.mjs'
 test('fresh Caesar Mini and shared Express voice windows bind exact account, release, duration and both DB reads',async()=>{
  const env={VERCEL_ENV:'production',NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true',SIMLI_API_KEY:'synthetic'}
  const body={action:'start-dialogue',provider:'simli',target:'coach',freeOnly:true,nonSensitiveTest:true,privacyConsent:true}
- for(const [locale,voiceName] of [['ru','Algenib'],['en','Alnilam']])for(const seconds of [180,300]){
+ for(const [locale,voiceName] of [['ru','Algenib'],['en','Alnilam']])for(const seconds of [180,300,geminiOwnerPracticeWindow('anti-stress','anti_stress_mini','caesar',GUIDED_IMMERSION_RELEASE)]){
   const key=Buffer.alloc(32,1),owner='synthetic',courseSessionId='anti_stress_mini',program='anti-stress'
-  const scenarioReleaseId=seconds===300?'express-antistress-20261212-guided-immersion':'legacy'
+  const scenarioReleaseId=seconds===180?'legacy':GUIDED_IMMERSION_RELEASE
   const selection={personaId:'caesar',courseSessionId,locale,scenarioReleaseId}
   const token={schema:'HH_OWNER_NATIVE_DIRECT_V1',courseSessionId,voiceName,scenarioReleaseId,sessionSeconds:seconds,transportSeconds:seconds+90}
   const grant={expiresAtMs:1000000+(seconds+90)*1000,reservedSeconds:seconds+90}
   const input={key,owner,program,selection,token,grant}
+  if(seconds>300){
+   assert.equal(grant.reservedSeconds,geminiOwnerTransportWindow(program,courseSessionId,'caesar',scenarioReleaseId))
+   assert.equal(issueCaesarVideoGrant({...input,selection:{...selection,scenarioReleaseId:'other'},token:{...token,scenarioReleaseId:'other'}}),null)
+  }
   const proof=issueCaesarVideoGrant(input)
   assert.match(proof,/^[\w-]{43}$/)
   for(const delta of [{program:'clarity'},{selection:{...selection,personaId:'mira'}},{token:{...token,voiceName:'Puck'}},{token:{...token,turnDirector:'yes'}},{token:{...token,scenarioReleaseId:'other'}},{grant:{...grant,reservedSeconds:600}}])assert.equal(issueCaesarVideoGrant({...input,...delta}),null)

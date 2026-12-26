@@ -87,9 +87,9 @@ export default function CoachChatProtocolCards({accountId,coachId,locale='en',re
  const cards=current.cards.filter(row=>row.id!==currentDraftId||!inSession&&row.state!=='draft')
  if(inSession&&current.phase==='locked')return <p role="alert">{h.locked}</p>
  if(current.phase==='locked'||!inSession&&current.phase==='ready'&&!cards.length&&!current.partial)return null
- // The newest reviewed/closed session is surfaced in the chat itself.
- // Live/draft/partial records retain their existing labels in the archive.
- const featured=!inSession&&cards.find(row=>row.state==='reviewed'||row.state==='closed')
+ // The newest saved session is surfaced even when it ended early.
+ // Its existing partial label is retained; drafts stay in the archive.
+ const featured=!inSession&&cards.find(row=>row.state==='reviewed'||row.state==='closed'||row.state==='partial')
  const archive=featured?cards.filter(row=>row.id!==featured.id):cards
  const renderCard=row=><article className={styles.card} key={row.id} data-coach-chat-protocol-card={row.state}>
    <FileText size={25} aria-hidden="true"/><div><strong>{t.title}</strong><time dateTime={row.at}>{new Intl.DateTimeFormat(lang,{dateStyle:'medium',timeStyle:'short'}).format(new Date(row.at))}</time><small>{t[row.state]}</small>

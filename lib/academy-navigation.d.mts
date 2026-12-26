@@ -5,9 +5,18 @@ export type AcademyChild = MysteryView | "tao-advice" | "free-reading" | "deep-a
 export type AcademySectionView = MysteryView | "free-reading" | "deep-analyses" | "egyptian" | "taoist" | "special" | "myvideo";
 export type AcademySelection = { group: AcademyGroup; child?: AcademyChild };
 export const academyGroups: readonly { id: AcademyGroup; label: string; children: readonly {id: AcademyChild; label: string}[] }[];
-export function academyHref(locale: PublicLocale, tab: AcademyChild | "myvideo" | "artifacts"): string;
+export function academyHref(locale: PublicLocale, tab: AcademyChild | "myvideo" | "artifacts", video?: string): string;
 export function resolveAcademySection(raw?: string | string[]): AcademySectionView | undefined;
 export function academySelection(program?: string, section?: string): AcademySelection;
 export const mysteryViews: readonly MysteryView[];
 export function resolveMysterySection(raw?: string | string[]): MysteryView | undefined;
 export function resourcesArtifactsHref(locale: PublicLocale, tradition?: string, view?: "grid" | "video"): string;
+export type AcademyVideoTopic = "energy" | "money" | "egypt" | "greek";
+export type AcademyVideoFeed = "practices" | "courses";
+export type AcademyVideoSelection = {topic:AcademyVideoTopic;feed:AcademyVideoFeed;legacy:boolean};
+export const academyVideoTopics:readonly {id:AcademyVideoTopic;label:string}[];
+export function academyVideoSelection(topic?:unknown,feed?:unknown):AcademyVideoSelection;
+export function academyVideoHref(locale:PublicLocale,selection:Pick<AcademyVideoSelection,"topic"|"feed">,video?:string):string;
+export function academyVideoLocaleHref(locale:PublicLocale,selection:AcademyVideoSelection,video?:string):string;
+
+export function academyVideoInitialAudioLanguage(scoped:boolean,featured:boolean,audioLanguage?:string):PublicLocale|"all"|undefined;

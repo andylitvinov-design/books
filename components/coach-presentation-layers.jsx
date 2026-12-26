@@ -3,6 +3,7 @@ import {useCallback,useEffect,useRef,useState} from 'react'
 import {coachPresentationMetadataMatches} from '@/lib/coaching/coach-reaction-v4-registry.mjs'
 import {coachVideoDocumentOrigin,coachVideoSources,coachVideoSourceMatches,COACH_VIDEO_STARTUP_MS} from '@/lib/coaching/coach-video-sources.mjs'
 import styles from './my-coach-motion-media.module.css'
+import {createCoachPresenceNetworkRecovery} from '@/lib/coaching/coach-presence-network-recovery.mjs'
 import {publicHeroLayerRequested} from '@/lib/public-coach-directory-media.mjs'
 
 // Original welcome, measured same-camera return, then presence.
@@ -20,6 +21,9 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
   const returnStarted=useRef(false)
   const [localRetries,setLocalRetries]=useState({})
   const retryByClip=useRef(new Set())
+  const presenceNetworkRecovery=useRef(null)
+  if(!presenceNetworkRecovery.current)presenceNetworkRecovery.current=createCoachPresenceNetworkRecovery()
+  const [presenceRetryGeneration,setPresenceRetryGeneration]=useState(0)
   const [mounted,setMounted]=useState(false)
   const [failed,setFailed]=useState({})
   const [visibleRole,setVisibleRole]=useState(null)
@@ -39,6 +43,7 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
     return {src:remote&&!useLocal?remote:local,external:Boolean(remote&&!useLocal)}
   }
   const currentSource=sourceFor(active,role).src
+  const presenceSrc=presence?.src
   const watchdog=Boolean(currentSource&&coachVideoSources(active,origin).remote)
   useEffect(()=>{if(enabled)setMounted(true)},[enabled])
 
@@ -53,6 +58,8 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
       setLocalRetries(previous=>({...previous,[failedRole]:true,[clip.src]:true}))
       return
     }
+    presenceNetworkRecovery.current.failed({src:clip.src,video,code:video.error?.code,
+      presenceOnly:failedRole==='presence'&&!publicHero&&!opening&&!returnClip})
     video.pause()
     failedRef.current={...failedRef.current,[failedRole]:true}
     setFailed(previous=>previous[failedRole]?previous:{...previous,[failedRole]:true})
@@ -70,7 +77,27 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
     }
     // A failed optional bridge must not freeze the public coach on the last opening frame.
     if(publicGreeting&&failedRole==='return'&&activeRoleRef.current==='return')onReturnDone()
-  },[enabled,onOpeningDone,onReturnDone,onReady,publicGreeting])
+  },[enabled,onOpeningDone,onReturnDone,onReady,publicGreeting,publicHero,opening,returnClip])
+
+  // A network failure removes the active playback target, so its normal
+  // visibility/gesture listeners no longer exist. Recover the exact same
+  // presence once after a real visible/online return, not a timer or loop.
+  useEffect(()=>{
+    if(!enabled||publicHero||opening||returnClip||!presenceSrc)return
+    const recoverFailedPresence=()=>{
+      if(!presenceNetworkRecovery.current.recover({src:presenceSrc,video:presenceRef.current,
+        enabled,visible:document.visibilityState==='visible',online:navigator.onLine}))return
+      failedRef.current={...failedRef.current,presence:false}
+      setFailed(previous=>({...previous,presence:false}))
+      setPresenceRetryGeneration(previous=>previous+1)
+    }
+    document.addEventListener('visibilitychange',recoverFailedPresence)
+    window.addEventListener('online',recoverFailedPresence)
+    window.addEventListener('pageshow',recoverFailedPresence)
+    // Also handle an enabled transition after the document's visibility event.
+    recoverFailedPresence()
+    return()=>{document.removeEventListener('visibilitychange',recoverFailedPresence);window.removeEventListener('online',recoverFailedPresence);window.removeEventListener('pageshow',recoverFailedPresence)}
+  },[enabled,publicHero,opening,returnClip,presenceSrc])
 
   useEffect(()=>{
     const videos={opening:openingRef.current,return:returnRef.current,presence:presenceRef.current}
@@ -85,7 +112,9 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
     const timer=watchdog?setTimeout(()=>{if(current()&&visibleRef.current!==role)fail(active,target,role)},COACH_VIDEO_STARTUP_MS):null
     let cancelled=false
     const current=()=>!cancelled&&epoch===playbackEpoch.current&&activeRoleRef.current===role
+    const presenceOnly=!publicHero&&role==='presence'&&!opening&&!returnClip
     const play=()=>{
+      if(presenceOnly&&document.visibilityState!=='visible')return
       if(!current()||!coachVideoSourceMatches(target,currentSource)||target.seeking||target.readyState<1)return
       if(!coachPresentationMetadataMatches(active,target)){fail(active,target,role);return}
       if(target.ended&&role!=='presence'){
@@ -107,9 +136,22 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
       })
     }
     const retryOnGesture=()=>{if(target.paused)play()}
+    // Voice-only module coaches use the same silent, presence-only layer
+    // during dialogue. Let the existing Play gesture recover blocked autoplay
+    // there as well, without touching a public hero or restarting a running clip.
+    const retryFromGesture=publicGreeting||presenceOnly
+    const recoverPresence=()=>{
+      if(!current())return
+      if(document.visibilityState!=='visible'){if(!target.paused)target.pause();return}
+      retryOnGesture()
+    }
+    if(presenceOnly){
+      document.addEventListener('visibilitychange',recoverPresence)
+      window.addEventListener('pageshow',recoverPresence)
+    }
     target.addEventListener('loadedmetadata',play)
     target.addEventListener('seeked',play)
-    if(publicGreeting){
+    if(retryFromGesture){
       target.addEventListener('canplay',retryOnGesture)
       // iOS Low Power Mode can reject muted autoplay until a real gesture.
       window.addEventListener('pointerdown',retryOnGesture,{passive:true})
@@ -120,10 +162,11 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
       cancelled=true;playbackEpoch.current++;activeRoleRef.current=null;progressRef.current=null
       target.removeEventListener('loadedmetadata',play)
       target.removeEventListener('seeked',play)
-      if(publicGreeting){target.removeEventListener('canplay',retryOnGesture);window.removeEventListener('pointerdown',retryOnGesture)}
+      if(retryFromGesture){target.removeEventListener('canplay',retryOnGesture);window.removeEventListener('pointerdown',retryOnGesture)}
+      if(presenceOnly){document.removeEventListener('visibilitychange',recoverPresence);window.removeEventListener('pageshow',recoverPresence)}
       target.pause()
     }
-  },[enabled,renderLayers,role,active,currentSource,watchdog,failed,fail,onOpeningDone,onReturnDone,publicGreeting])
+  },[enabled,renderLayers,role,active,currentSource,watchdog,failed,fail,onOpeningDone,onReturnDone,publicGreeting,publicHero,opening,returnClip,presenceRetryGeneration])
 
   function valid(video,clip,videoRole){
     if(!coachVideoSourceMatches(video,video.getAttribute('src')))return false
@@ -167,7 +210,7 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
     const {src,external}=sourceFor(clip,videoRole)
     // Public hero video layers are transparent until a verified frame. Its
     // original outer img is the fallback; avoid redundant HD poster requests.
-    return <video key={videoRole+':'+(src||clip.src)} ref={ref} className={[styles.video,styles.presentationLayer].join(' ')}
+    return <video key={videoRole+':'+(src||clip.src)+(videoRole==='presence'?':'+presenceRetryGeneration:'')} ref={ref} className={[styles.video,styles.presentationLayer].join(' ')}
       data-coach-presentation-video={visibleRole===videoRole?'true':undefined}
       data-presentation-layer={videoRole} data-presentation-visible={visibleRole===videoRole?'true':'false'}
       crossOrigin={external?'anonymous':undefined} src={src||undefined} poster={publicHero?undefined:clip.poster} muted loop={videoRole==='presence'} playsInline preload={!src?'none':(videoRole==='opening'||publicGreeting&&videoRole===role)?'auto':'metadata'}

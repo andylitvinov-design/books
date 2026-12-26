@@ -862,6 +862,20 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     await assertCleanPortrait()
     assert.equal(await meet.isVisible(),false,'A Play tap while audio is loading cannot reveal actions')
     await assertStableGreetingGeometry()
+    // The real visible-height variable can change when iOS browser chrome
+    // hides during playback. Keep the frame and spacer dimensions at the
+    // captured preview size; explicit expand remains a separate action.
+    const lockedCard=gate.locator('[data-coach-greeting-cinema]')
+    assert.equal(await lockedCard.getAttribute('data-coach-greeting-frame-locked'),'true')
+    const priorVisibleHeight=await lockedCard.evaluate((card,height)=>{
+      const prior={value:card.style.getPropertyValue('--hh-coach-visible-height'),priority:card.style.getPropertyPriority('--hh-coach-visible-height')}
+      card.style.setProperty('--hh-coach-visible-height',(height+90)+'px')
+      return prior
+    },previewGeometry[0][3])
+    const changedChromeGeometry=await greetingGeometry()
+    for(let i=0;i<changedChromeGeometry.length;i++)for(const j of [2,3])assert.ok(Math.abs(changedChromeGeometry[i][j]-previewGeometry[i][j])<=1.5,'Browser chrome change must not resize the locked portrait '+JSON.stringify({preview:previewGeometry,actual:changedChromeGeometry}))
+    await lockedCard.evaluate((card,prior)=>{if(prior.value)card.style.setProperty('--hh-coach-visible-height',prior.value,prior.priority);else card.style.removeProperty('--hh-coach-visible-height')},priorVisibleHeight)
+    await assertStableGreetingGeometry()
     releaseRecording()
     await page.waitForFunction(()=>Number(document.querySelector('[data-coach-greeting-player] input')?.value)>=2)
     assert.equal(await meet.isVisible(),false,'Actions stay hidden during the first eight seconds')
@@ -1191,8 +1205,18 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await page.goto(origin+'/en/coaching/sessions?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
       const smartChat=page.locator('[data-coach-profile-chat][data-coach-smart-start="true"]')
       await smartChat.waitFor()
-      assert.equal(await page.locator('#hh-profile-smart-start-voice').count(),0,'No duplicate age/provider disclosure on the portrait')
-      assert.equal(await smartChat.getAttribute('aria-describedby'),null)
+      const profileDisclosure=page.locator('#hh-profile-smart-start-voice')
+      await profileDisclosure.waitFor({state:'visible'})
+      assert.equal(await smartChat.getAttribute('aria-describedby'),'hh-profile-smart-start-voice')
+      assert.match(await profileDisclosure.innerText(),/microphone audio to Google Gemini Free/)
+      await smartChat.scrollIntoViewIfNeeded()
+      assert.ok(await profileDisclosure.evaluate(element=>{
+        const {top,bottom,left,right,width,height}=element.getBoundingClientRect()
+        const viewport=document.documentElement
+        const x=left+width/2
+        return width>0&&height>0&&top>=0&&left>=0&&bottom<=viewport.clientHeight&&right<=viewport.clientWidth&&
+          [top+1,bottom-1].every(y=>element.contains(document.elementFromPoint(x,y)))
+      }),'The original Chat voice disclosure is fully visible and not clipped')
       assert.equal(readinessChecks,0,'Mount does not request voice readiness')
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
       await smartChat.evaluate(button=>button.click())
@@ -1208,30 +1232,47 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       for(const marker of ['data-native-hero-back','data-native-session-type-trigger','data-native-hero-expand','data-coach-dock-chat','data-coach-dock-video','data-coach-native-hangup']){
         assert.ok(await smartGuide.locator('['+marker+']').isVisible(),marker)
       }
-      assert.equal(readinessChecks,0,'Opening Chat does not start a voice connection')
-      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+      await smartGuide.getByRole('alert').filter({hasText:'Gemini is unavailable'}).waitFor()
+      assert.equal(readinessChecks,1,'One fully disclosed trusted Chat tap starts voice preflight, without a second Play')
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0,'Busy voice window blocks capture')
+      assert.equal(await smartGuide.locator('[data-coach-first-screen-suggestions]').count(),0,'No premature suggestions before a recommendation or manual chat')
       const smartPlay=smartGuide.getByRole('button',{name:'Start live conversation',exact:true})
       await smartPlay.waitFor({state:'visible'})
       const disclosureId=await smartPlay.getAttribute('aria-describedby')
-      assert.ok(disclosureId,'Voice activation names its disclosure')
+      assert.ok(disclosureId,'Voice retry names its disclosure')
       const disclosure=smartGuide.locator('[id='+JSON.stringify(disclosureId)+']')
-      assert.ok(await disclosure.isVisible(),'Consent disclosure is visible next to voice activation')
+      assert.ok(await disclosure.isVisible(),'Consent disclosure is visible next to voice retry')
       assert.match(await disclosure.innerText(),/microphone audio to Google Gemini Free/)
       await smartPlay.evaluate(button=>button.click())
-      assert.equal(readinessChecks,0,'Synthetic microphone click cannot consent')
+      assert.equal(readinessChecks,1,'Synthetic microphone click cannot consent')
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
       assert.equal(await smartGuide.getByRole('checkbox').count(),0)
-      assert.ok(await smartPlay.isEnabled())
-      await smartPlay.click()
-      await smartGuide.getByRole('alert').filter({hasText:'Gemini is unavailable'}).waitFor()
-      assert.equal(readinessChecks,1,'The first disclosed microphone tap checks voice readiness')
-      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0,'Busy voice window blocks capture')
-      await smartPlay.waitFor({state:'visible'})
       assert.ok(await smartPlay.isEnabled())
       await smartPlay.click()
       await page.waitForFunction(()=>window.__hhCaptureAttempts===1)
       assert.equal(readinessChecks,2)
       assert.deepEqual(voice,[],'Denied capture cannot open the provider relay')
+
+      // Simulate an actually clipped/hidden notice. A Chat tap must still
+      // open the guide, but may not grant voice until the guide discloses it.
+      await page.goto(origin+'/en/coaching/sessions?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
+      await profileDisclosure.waitFor({state:'visible'})
+      await profileDisclosure.evaluate(element=>{element.style.visibility='hidden'})
+      const beforeHidden=readinessChecks
+      await smartChat.click()
+      await dock.waitFor()
+      const fallbackPlay=smartGuide.getByRole('button',{name:'Start live conversation',exact:true})
+      await fallbackPlay.waitFor({state:'visible'})
+      assert.equal(readinessChecks,beforeHidden,'Hidden portrait disclosure cannot authorize a voice connection')
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+      assert.equal(await smartGuide.locator('[data-coach-first-screen-suggestions]').count(),0,'Idle fallback does not show premature hints')
+      const fallbackId=await fallbackPlay.getAttribute('aria-describedby')
+      assert.ok(fallbackId)
+      assert.ok(await smartGuide.locator('[id='+JSON.stringify(fallbackId)+']').isVisible())
+      await fallbackPlay.click()
+      await page.waitForFunction(()=>window.__hhCaptureAttempts===1)
+      assert.equal(readinessChecks,beforeHidden+1,'Explicit disclosed fallback Play authorizes exactly one preflight')
+      assert.deepEqual(voice,[],'Denied fallback capture cannot open the provider relay')
     }
     if(routeLocale===locale&&!explicit){
       await verifyDirectCoachingGuestEntry(browser,origin,locale)

@@ -43,6 +43,7 @@ import {geminiCoachTextConfigForBrain} from '@/lib/coaching/gemini-coach-text.mj
 import {COACH_SESSION_COOKIE,COACH_SESSION_TTL_SECONDS,sealCoachSession} from '@/lib/coaching/session-authority.mjs'
 import {startCoachMethodSession,prepareCoachMethodTurn,prepareCoachMethodRequest} from '@/lib/coaching/method-session-transport.mjs'
 import {directCoachRecoveryScope,prepareDirectCoachRecovery,confirmDirectCoachRecovery,requireDirectCoachRecovery} from '@/lib/coaching/coach-session-recovery.mjs'
+import {isBoundariesSession} from '@/lib/commerce/personal-boundaries-access.mjs'
 import {bindCourseProtocolTemplate,thematicRegistrySession,historicalThematicSchemaVersion} from '@/lib/app/course-protocol-run-template'
 import {readDirectCoachDraftDecision,readDirectThematicDraftSchema,readDirectThematicDecisionIds,readDirectCoachDraftTime} from '@/lib/app/my-coach-protocol-drafts'
 import {geminiCoachTtsConfig} from '@/lib/coaching/gemini-coach-tts.mjs'
@@ -1217,7 +1218,7 @@ async function handle(request, { params }) {
       const thematic=thematicRegistrySession(scope.courseSessionId)
       const protocolId=scope.mode==='continue'?scope.draftId:scope.protocolId
       if(!protocolId){
-        if(thematic&&process.env.HH_PROTOCOL_REGISTRY_ENABLED==='true')throw new AppError('PROTOCOL_TEMPLATE_BINDING_REQUIRED',409)
+        if(isBoundariesSession(scope.courseSessionId)||thematic&&process.env.HH_PROTOCOL_REGISTRY_ENABLED==='true')throw new AppError('PROTOCOL_TEMPLATE_BINDING_REQUIRED',409)
         return confirm?confirm(null):null
       }
       requireUUID(protocolId)

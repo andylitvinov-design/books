@@ -54,3 +54,68 @@ for(const reply of [' семь? ',' семь или восемь. ',' «семь
  await choosePrivateTensionVoice({Speech:f.Speech,locale:'ru',current:()=>true,onDraft:()=>assert.fail('draft from uncertain/nonrating text'),onState:s=>states.push(s)});
  assert.deepEqual(states,['listening','retry']);
 });
+
+test('leaving a rating releases the local microphone check before availability resolves',async()=>{
+ let resolve
+ const first=setup(), second=setup(), old=new AbortController(), fresh=new AbortController()
+ first.Speech.available=()=>new Promise(done=>{resolve=done})
+ const pending=choosePrivateTensionVoice({Speech:first.Speech,locale:'ru',signal:old.signal,current:()=>!old.signal.aborted,onDraft:()=>assert.fail('stale draft')})
+ const seen=[], drafts=[]
+ old.abort()
+ try{
+  await choosePrivateTensionVoice({Speech:second.Speech,locale:'ru',signal:fresh.signal,current:()=>!fresh.signal.aborted,onState:s=>seen.push(s),onDraft:v=>drafts.push(v)})
+ }finally{resolve('available');await pending}
+ assert.deepEqual(seen,['listening','confirm'])
+ assert.deepEqual(drafts,[7])
+ assert.deepEqual(first.stats(),[0,0])
+})
+test('a cancelled active recognizer cannot publish a late score',async()=>{
+ let sendResult,aborted=0
+ class Speech{
+  static async available({processLocally}){assert.equal(processLocally,true);return 'available'}
+  start(){sendResult=event=>this.onresult(event)}
+  abort(){aborted++;this.onend?.()}
+ }
+ const stop=new AbortController(),seen=[],drafts=[]
+ const cleanup=await choosePrivateTensionVoice({Speech,locale:'en',signal:stop.signal,current:()=>!stop.signal.aborted,onState:s=>seen.push(s),onDraft:v=>drafts.push(v)})
+ stop.abort()
+ sendResult({results:[{isFinal:true,0:{transcript:'seven'}}]})
+ cleanup?.()
+ assert.deepEqual(seen,['listening','idle'])
+ assert.equal(aborted,1)
+ assert.deepEqual(drafts,[])
+})
+test('an already cancelled request does not ask for a local recognition capability',async()=>{
+ const gone=new AbortController();gone.abort()
+ const fallback=setup();let reads=0
+ fallback.Speech.available=async()=>{reads++;return 'available'}
+ const stop=await choosePrivateTensionVoice({Speech:fallback.Speech,locale:'ru',signal:gone.signal,current:()=>true,onDraft:()=>assert.fail()})
+ stop?.()
+ assert.equal(stop,null)
+ assert.equal(reads,0)
+ assert.deepEqual(fallback.stats(),[0,0])
+})
+
+
+for(const [locale,reply,expected] of [
+ ['ru','Ну, я бы сказал, примерно на семь баллов из десяти.',7],
+ ['ru','Я оцениваю напряжение на пять баллов.',5],
+ ['ru','Наверное, на шесть из десяти.',6],
+ ['en','Well, I’d say about seven out of ten.',7],
+ ['en','I would rate it at five points out of ten.',5],
+ ['en','I rate my tension at zero.',0],
+])test('natural explicit locally recognized rating remains confirmable: '+reply,async()=>{
+ const f=setup('available',reply),drafts=[],states=[]
+ await choosePrivateTensionVoice({Speech:f.Speech,locale,current:()=>true,onDraft:n=>drafts.push(n),onState:s=>states.push(s)})
+ assert.deepEqual(drafts,[expected]);assert.deepEqual(states,['listening','confirm'])
+})
+for(const [locale,reply] of [
+ ['ru','Я бы сказал, не на семь.'],['ru','Я оцениваю напряжение на семь или восемь.'],
+ ['ru','Я бы сказал, примерно на пять из семи.'],['ru','Наверное, на семь?'],
+ ['en','I would rate it at five or six.'],['en','I would rate it at five out of seven.'],
+ ['en','I’d say not seven.'],['en','I rate my tension at five, yesterday it was eight.'],
+])test('compound phrasing never accepts a negation, multiple values or wrong scale: '+reply,async()=>{
+ const f=setup('available',reply),states=[]
+ await choosePrivateTensionVoice({Speech:f.Speech,locale,current:()=>true,onDraft:()=>assert.fail('nonrating'),onState:s=>states.push(s)})
+ assert.deepEqual(states,['listening','retry'])
+})

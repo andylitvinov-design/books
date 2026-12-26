@@ -172,6 +172,29 @@ test('a revoked HTTP writer still stages subsequent words in a new protected chu
  assert.deepEqual(history.flatMap(entry=>entry.nativeDraft.events.map(event=>event.client)),['First words','Still retained final words'])
 })
 
+
+for(const properties of [{status:401,code:'AUTH_REQUIRED'},{status:403,code:'ACCESS_DENIED'},{status:409,code:'ACCOUNT_CHANGED'},{code:'ACCOUNT_REVOKED'}]){
+ test('native recovery stops all chunk replay on '+properties.code+' and retains the outbox',async()=>{
+  const remote=server(),outbox=memoryOutbox()
+  remote.setBlocked(true)
+  for(const attempt of [sessionId,'00000000-0000-4000-8000-000000000002']){
+   const {writer}=recorder({fetcher:remote.fetcher,outbox,sessionId:attempt})
+   writer.append(client('Synthetic raw words'))
+   await writer.settleLocal();await writer.flush();writer.close()
+  }
+  assert.equal(outbox.ops.size,2)
+  const error=Object.assign(Error(properties.code),properties),calls=[]
+  await assert.rejects(recoverNativeDraftOutbox({fetcher:async(path,body,method,options)=>{
+   assert.equal(options.accountId,accountId);calls.push([method,body?.id]);throw error
+  },accountId,outbox}),value=>value===error)
+  assert.equal(calls.length,1);assert.equal(outbox.ops.size,2)
+  // A later independently authorized recovery may resume exact operations.
+  remote.setBlocked(false)
+  assert.deepEqual(await recoverNativeDraftOutbox({fetcher:remote.fetcher,accountId,outbox}),{recovered:2,blocked:[]})
+  assert.equal(outbox.ops.size,0)
+ })
+}
+
 test('a capacity failure can never be transferred or presented as fully saved after auth expiry',async()=>{
  const {writer}=recorder({fetcher:async()=>{throw Object.assign(Error('AUTH_REQUIRED'),{status:401,code:'AUTH_REQUIRED'})}})
  for(let index=0;index<64;index++){

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {getDiscoverableCoachPrograms} from "../lib/coach-program-comparison.mjs";
 import {coachCourseLaunchHref} from "../lib/coach-course-launch.mjs";
+import {COACH_PRACTICE_VIDEO_CSP} from "../lib/coaching/coach-practice-videos.mjs";
 import {mkdirSync,writeFileSync} from "node:fs";
 import {createRequire} from "node:module";
 const require=createRequire(import.meta.url);
@@ -125,6 +126,21 @@ async function assertCompactGoal(page,locale,id,exerciseStages=false){
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),id+" no horizontal document overflow");
   const hero=main.locator("[data-goal-program-landing]");
   await expect(hero.locator("[data-program-request-trigger]")).toHaveCount(1);
+  const brochureLocale=locale==="ru"?"ru":"en";
+  const brochure=hero.locator("[data-personal-goal-report-pdf]");
+  await expect(brochure).toHaveCount(1);
+  await expect(brochure).toBeVisible();
+  await expect(brochure).toHaveAttribute("href","/reports/egyptian-goal-program/"+brochureLocale+"-a4-20261225.pdf");
+  await expect(brochure).toHaveAttribute("download","egyptian-coaching-program-"+brochureLocale+"-20261225.pdf");
+  await expect(brochure).toHaveAttribute("hreflang",brochureLocale);
+  if(locale==="es")await expect(brochure).toContainText("EN");
+  await page.evaluate(()=>document.fonts.ready);
+  const ctaGeometry=await hero.evaluate(root=>{
+    const a=root.querySelector("[data-program-request-trigger]").getBoundingClientRect();
+    const b=root.querySelector("[data-personal-goal-report-pdf]").getBoundingClientRect();
+    return {fits:a.left>=0&&b.right<=innerWidth+1&&a.height>=44&&b.height>=44,row:Math.abs(a.top-b.top)<=2&&a.right<=b.left+1&&a.width>b.width};
+  });
+  assert.ok(ctaGeometry.fits&&ctaGeometry.row,id+" compact personal goal CTA with adjacent brochure "+JSON.stringify(ctaGeometry));
   await expect(main.locator("[data-goal-register],[data-goal-vector-entry],[data-goal-final-start]")).toHaveCount(0);
   await hero.locator("[data-program-request-trigger]").click();
   await expect(hero.locator("[data-messenger-only-channel=telegram]")).toBeVisible();
@@ -716,22 +732,40 @@ async function inspect(browserType,locale,width){
       const link=document.querySelector('[data-unified-dock-item="business"]');
       return link && Object.keys(link).some(key=>key.startsWith("__reactProps$"));
     },null,{timeout:15000});
-    const initialDocument=await page.evaluate(()=>performance.timeOrigin);
+    await expect(page.locator("body")).toHaveAttribute("data-csp-class","public-video");
+    const coachMedia=COACH_PRACTICE_VIDEO_CSP.split(" ");
     let popups=0;
     page.on("popup",()=>{popups++});
-    for(const [tab,path] of [
-      ["business","/ru/business"],
-      ["coach","/ru/my-coach"],
-      ["services","/ru/services"],
-      ["practice","/ru/shamanica"],
+    for(const [tab,path,cspClass,crossesPolicy] of [
+      ["business","/ru/business","public-video",false],
+      ["coach","/ru/my-coach","coach-practice-media",true],
+      ["services","/ru/services","public-video",true],
+      ["practice","/ru/shamanica","public-video",false],
     ]){
-      await page.locator('[data-unified-dock-item="'+tab+'"]').click();
+      const before=await page.evaluate(()=>performance.timeOrigin);
+      const navigation=crossesPolicy? page.waitForResponse(response=>
+        response.request().isNavigationRequest() && response.frame()===page.mainFrame() &&
+        new URL(response.url()).pathname.replace(/\/$/,"")===path,{timeout:45000}) : null;
+      const [,response]=await Promise.all([page.locator('[data-unified-dock-item="'+tab+'"]').click(),navigation]);
       await page.waitForURL(url=>url.pathname===path||url.pathname===path+"/",{timeout:45000});
-      assert.equal(await page.evaluate(()=>performance.timeOrigin),initialDocument,
-        tab+" standalone public navigation must stay in the same document");
+      await expect(page.locator("body")).toHaveAttribute("data-csp-class",cspClass);
+      const after=await page.evaluate(()=>performance.timeOrigin);
+      if(!crossesPolicy){
+        assert.equal(after,before,tab+" standalone navigation within one CSP must retain the document");
+        continue;
+      }
+      assert.notEqual(after,before,tab+" must receive a fresh document when its CSP changes");
+      assert.equal(response.status(),200);
+      const media=(response.headers()["content-security-policy"]||"").split(";")
+        .map(directive=>directive.trim().split(/\s+/u)).find(([name])=>name==="media-src");
+      assert.ok(media?.includes("'self'"),tab+" needs an explicit media policy");
+      for(const source of coachMedia){
+        assert.equal(media.includes(source),tab==="coach",tab+" coach media permission for "+source);
+      }
     }
     assert.equal(popups,0,"standalone public tabs must not open another page");
-    results.push({journey:"Simulated iOS standalone Practice → Business → My Coach → Services → Practice",sameDocument:true});
+    results.push({journey:"Simulated iOS standalone Practice → Business → My Coach → Services → Practice",
+      sameDocumentWithinPolicy:true,freshDocumentAcrossPolicy:true});
   }
  }finally{
   // WebKit may dispose a context as part of a crash/teardown race after the
@@ -762,12 +796,15 @@ try{
  await expect(page.locator('[data-unified-dock-item="business"]')).toHaveAttribute("aria-current","page");
  await expect(page.locator("[data-business-landing] [data-profile-business]")).toBeVisible({timeout:30000});
  await expect(page.locator("[data-business-view-tabs] a")).toHaveText(["Кратко","Подробно","Записаться"]);
- await expect(page.locator("[data-business-report-pdf]")).toHaveCount(0);
+ await expect(page.locator("[data-business-report-pdf]")).toHaveCount(1);
+ await expect(page.locator("[data-business-report-pdf]")).toBeVisible();
+ await expect(page.locator("[data-business-report-pdf]")).toHaveAttribute("href","/reports/business-program/ru-a4-20261215.pdf");
  await page.locator('[data-business-view-tab="details"]').click();
  await expect(page.locator("[data-business-report-pdf]")).toBeVisible();
  await page.locator('[data-business-view-tab="summary"]').click();
  await expect(page.locator("[data-business-benefits]")).toBeVisible();
  await expect(page.locator("[data-business-book-consultation]")).toBeVisible();
+ await expect(page.locator("[data-business-report-pdf]")).toBeVisible();
  await expect(page.locator("[data-business-top-tabs] a")).toHaveText(["Бизнес-цель","Личная цель"]);
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
  await page.locator('[data-business-format-tab="advanced"]').click();
@@ -1528,8 +1565,33 @@ try{
  await page.goto(origin+reikiBase,{waitUntil:"domcontentloaded",timeout:75000});
  await page.locator('[data-academy-primary="myvideo"]').click();
  await expect(page.locator('[data-academy-video]')).toBeVisible();
- await expect(page.locator('[data-academy-secondary]')).toHaveCount(0);
- await expect(page.locator('[data-mytube-format-tabs]')).toBeVisible();
+ assert.deepEqual(await page.locator('[data-academy-video-topic]').evaluateAll(nodes=>nodes.map(node=>node.dataset.academyVideoTopic)),['energy','money','egypt','greek']);
+ await expect(page.locator('[data-academy-video-mode="practices"]')).toHaveAttribute('aria-current','page');
+ await expect(page.locator('[data-mytube-format-tabs]')).toHaveCount(0);
+ await expect(page.locator('[data-mytube-category-rail]')).toHaveCount(0);
+ await page.locator('[data-academy-video-mode="courses"]').click();
+ await expect(page.locator('[data-academy-video-courses]')).toBeVisible();
+ for(const topic of ['energy','money','egypt','greek']){
+   const topicLink=page.locator('[data-academy-video-topic="'+topic+'"]');
+   await topicLink.click();
+   // The feed mode is already active during a soft topic navigation. Wait
+   // for the *selected topic* and URL, not merely the unchanged courses tab.
+   await page.waitForURL(url=>url.searchParams.get('topic')===topic&&url.searchParams.get('feed')==='courses');
+   await expect(topicLink).toHaveAttribute('aria-current','page');
+   await expect(page.locator('[data-academy-video-mode="courses"]')).toHaveAttribute('aria-current','page');
+   const cards=page.locator('[data-academy-video-course]');
+   await expect(cards.first()).toBeVisible();
+   // Observe one committed DOM snapshot: separate queries can compare IDs
+   // from the old topic with images from the new topic.
+   const snapshot=await cards.evaluateAll(nodes=>nodes.map(node=>({id:node.dataset.academyVideoCourse,images:node.querySelectorAll('img').length,headings:node.querySelectorAll('h2').length})));
+   const ids=snapshot.map(card=>card.id);
+   assert.ok(ids.length>0&&ids.every(Boolean),'nonempty course cards: '+topic);
+   assert.equal(ids.length,new Set(ids).size,'one card per whole course: '+topic);
+   for(const card of snapshot){assert.equal(card.images,1,'one image per course: '+topic+'/'+card.id);assert.equal(card.headings,1,'one heading per course: '+topic+'/'+card.id);}
+ }
+ await page.locator('[data-academy-video-mode="practices"]').click();
+ await expect(page.locator('[data-academy-video-courses]')).toHaveCount(0);
+ await expect(page.locator('[data-academy-video-topic="greek"]')).toHaveAttribute('aria-current','page');
  await page.goto(origin+'/ru/shamanica',{waitUntil:'domcontentloaded',timeout:75000});
  await expect(shamanicaHome.locator('[data-academy-primary="diagnostics"]')).toBeVisible();
  await shamanicaHome.locator('[data-shamanic-business-link]').click();

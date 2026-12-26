@@ -95,7 +95,9 @@ export default function MessagesSimpleInbox({
   websiteLoading=false,websiteUnavailable=false,onReload,initialDirectThreadId='',embedded=false,crmEnabled=true,onClientsCount,onDetailChange,
 }){
   const t=COPY[locale]||COPY.en
-  const routeRequestId=normalizeMessagesRequestId(useSearchParams().get('requestId'))
+  const routeParams=useSearchParams()
+  const routeRequestId=normalizeMessagesRequestId(routeParams.get('requestId'))
+  const routeTab=normalizeMessagesTab(routeParams.get('tab'))
   const previousRequestIdRef=useRef('')
   const [crmState,setCrmState]=useState({loading:crmEnabled,error:false,threads:[],partial:false})
   const [directThreads,setDirectThreads]=useState([])
@@ -121,10 +123,11 @@ export default function MessagesSimpleInbox({
       window.removeEventListener('offline',syncNetwork)
     }
   },[])
+  // The query string is the canonical folder when the browser returns to
+  // the list. A specific request resolves its own folder from authorized rows.
   useEffect(()=>{
-    const query=new URLSearchParams(window.location.search)
-    setTab(normalizeMessagesTab(query.get('tab')))
-  },[accountId])
+    if(!routeRequestId)setTab(routeTab)
+  },[accountId,routeTab,routeRequestId])
   const onCrmThreads=useCallback(result=>setCrmState(result),[])
   const onDirectThreads=useCallback(result=>setDirectThreads(Array.isArray(result)?result:[]),[])
   const onPortraitFound=useCallback(({threadId,messageId})=>{
@@ -212,7 +215,14 @@ export default function MessagesSimpleInbox({
       return
     }
     const row=findMessagesRequestRow(rows,routeRequestId)
-    if(!row||!accountId)return
+    if(!row||!accountId){
+      // A different URL must never leave the previous person's card visible.
+      // A transient refresh of the same selected ID can retain its draft.
+      if(!accountId||selectedKey!=='request:'+routeRequestId){
+        setSelectedKey('');setShowCard(false);setOpenDetail(Boolean(accountId))
+      }
+      return
+    }
     if(selectedKey!==row.key)setSelectedKey(row.key)
     // Reopening the same UUID via browser Forward must restore its detail.
     // Do not reset its draft for unrelated row refreshes.
@@ -443,12 +453,12 @@ export default function MessagesSimpleInbox({
         {showCard&&selected&&<MessagesContactCard key={accountId+':'+selected.key}
           item={selected} accountId={accountId} locale={locale} onBack={()=>setShowCard(false)}/>}
         <div className={styles.chatHolder} hidden={showCard||selected?.kind!=='crm'||!crmEnabled}>
-          {crmEnabled&&<CrmMessengerPanel key={accountId+':'+refreshNonce} accountId={accountId}
+          {crmEnabled&&<CrmMessengerPanel key={accountId} accountId={accountId} refreshNonce={refreshNonce}
             locale={locale} conversationOnly onThreadsLoaded={onCrmThreads} onPortraitFound={onPortraitFound}
             initialThreadId={crmThreadId}/>}
         </div>
         <div className={styles.chatHolder} hidden={showCard||selected?.kind!=='direct'}>
-          <DirectMessageInbox key={accountId+':direct:'+refreshNonce} locale={locale}
+          <DirectMessageInbox key={accountId+':direct'} locale={locale} refreshNonce={refreshNonce}
             simpleDetail expectedAccountId={accountId} initialThreadId={directThreadId} onThreadsLoaded={onDirectThreads}/>
         </div>
         {selected?.kind==='request'&&<div className={styles.requestPane} hidden={showCard}>

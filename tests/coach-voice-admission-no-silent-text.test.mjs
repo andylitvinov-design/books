@@ -51,11 +51,13 @@ test('unsupported locale, fabricated module, and unknown coach do not claim voic
  assert.match(page,/standardScenarioTopic\(program\)\|\|hasVoicePracticeEntry\(program\)/)
  assert.match(page,/query\?\.view!=='archive'/)
 })
-test('the portrait no longer renders or auto-accepts the long Smart Start disclosure',()=>{
- assert.doesNotMatch(source,/hh-profile-smart-start-voice|smartStartVoice\.current/)
+test('the portrait only starts disclosed Smart Start voice on an admitted trusted tap',()=>{
+ assert.doesNotMatch(source,/smartStartVoice\.current/)
  const open=source.slice(source.indexOf(' function openSmartStart('),source.indexOf(' function dismissSmartStart('))
- assert.match(open,/setSmartStartScope\(visit\)/)
- assert.doesNotMatch(open,/\.start\(|standardVoiceTap|liveConsent/)
+ assert.match(open,/if\(trusted!==true\|\|!smartStartAllowed/)
+ assert.match(open,/if\(smartStartVoiceAllowed&&standardVoiceNoticeVisible\(document.getElementById\('hh-profile-smart-start-voice'\)\)\)\{\s*flushSync\(\(\)=>setSmartStartScope\(visit\)\)\s*smartStartRef\.current\?\.start\(true\)\s*\}else setSmartStartScope\(visit\)/)
+ assert.equal(open.match(/\.start\(/g)?.length,1)
+ assert.doesNotMatch(open,/standardVoiceTap|liveConsent/)
 })
 test('Basic Interview keeps voice and storage consent, and written entry is explicit',()=>{
  const s=readFileSync(new URL('../components/express-analysis-voice-panel.jsx',import.meta.url),'utf8')
@@ -63,4 +65,23 @@ test('Basic Interview keeps voice and storage consent, and written entry is expl
  assert.match(s,/data-express-analysis-recheck-voice/)
  assert.match(s,/<details data-express-analysis-written-alternative>/)
  assert.match(s,/onClick=\{onTextFallback\}/)
+})
+
+test('every admitted coach keeps each published standard voice route through Smart Start without a text hop',()=>{
+ const coaches=PUBLIC_COACH_PERSONA_IDS
+ assert.ok(['dion','carmen','cleopatra'].every(id=>coaches.includes(id)))
+ const ids=[NEW_YEAR_DREAM_LIVE_ID,TAROT_SESSION_ID,...DREAMS_PROGRAM.sessions.map(session=>session.id)]
+ for(const lang of ['ru','en'])for(const coach of coaches)for(const id of ids){
+  const href='/'+lang+'/coaching/sessions?coach='+coach+'&goalCourse='+id
+  const value=api.standardVoicePracticeEntry(id,lang,coach)
+  assert.equal(value?.href,href,lang+' '+coach+' '+id)
+  const scope={key:'fixture-scope'},effects=[]
+  const context={lang,personaId:coach,resumeBusy:false,smartStartAllowed:true,smartStartScope:scope,smartStartKey:scope.key,smartStartVisit:{current:scope},entryPending:false,entryRecoveryVisible:false,gate:{busy:false},chosen:{current:false},switching:{current:false},relaxBusy:false,accountSaving:true,accountId:'fixture',resumeLookupReady:true,resumeError:false,
+   smartStartChoices:[{id,sessionId:id,href,credits:0}],standardVoicePracticeEntry:api.standardVoicePracticeEntry,usableSmartStartPlayback,
+   dismissSmartStart:()=>effects.push('closed'),router:{push:href=>effects.push(href)},onStart:()=>assert.fail('Voice-first handoff must not open a text session')}
+  const launch=runInNewContext(body+'\nnavigateSmartStart',context)
+  assert.equal(launch(id,id,false),false)
+  assert.equal(launch(id,id,true),true)
+  assert.deepEqual(effects,['closed',href])
+ }
 })

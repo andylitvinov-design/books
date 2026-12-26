@@ -22,7 +22,7 @@ test('all registered scenarios use the same launch intent without granting voice
     for(const kind of ['unavailable','topic','correction_pending','unfinished','next_step','summary'])assert.equal(canAutoEnterStandardScenario(id,intent,{kind,hasPreviousProtocol:false}),false)
     assert.equal(canAutoEnterStandardScenario(id,intent,{kind:'none',hasPreviousProtocol:true}),false)
   }
-  assert.match(gate,/chooseSession\(selectedTopic,\{autoEnterModule:true,startVoice:true\},mainEntry\)/)
+  assert.match(gate,/chooseSession\(selectedTopic,\{autoEnterModule:true,startVoice:true,fromStandardDialog\},mainEntry\)/)
   assert.match(gate,/chooseSession\(session\.id,\{autoEnterModule:true,startVoice:true\}\)/)
   assert.match(gate,/liveConsent:options\?\.startVoice===true&&readyForLive&&id===selectedTopic/)
 })
@@ -49,7 +49,9 @@ test('standard module host uses the native call portrait and the existing protoc
 test('published standard module has distinct owner relay admission and a trusted voice control',()=>{
   const status=readFileSync(new URL('../app/api/app/my-coach/engines/route.js',import.meta.url),'utf8')
   const relay=readFileSync(new URL('../app/api/app/my-coach/live-relay/route.js',import.meta.url),'utf8')
-  assert.match(status,/standard_module_live:standardModuleLiveAvailable/)
+  assert.match(status,/standard_module_live:standardModuleLiveReason===null/)
+  assert.match(status,/standard_module_live_reason:standardModuleLiveReason/)
+  assert.match(host,/const standardEntryVoiceUnavailable=standardVoiceDenial/)
   assert.match(status,/gemini_live_free:false/)
   assert.match(relay,/standard-native/)
   assert.match(host,/standardModuleLive=\{standardModuleVoiceAdmitted/)
@@ -133,7 +135,7 @@ test('a disclosed standard tap survives only its own fresh confirmation, never a
      resumeList:{owner,items:[]},draftRecovery:null,draftMountedRef:{current:true},resumeInFlight:{current:false},
      standardVoiceOffer:true,resolveEntry:()=>({scenarioVersion:'v1'}),setTrainingPreview(){},
      setFreshRecovery:value=>{ctx.freshRecovery=value},
-     prepareStandardOutput:()=>{events.push('prime');return {cancel:()=>events.push('release')}},
+     prepareStandardOutput:()=>{events.push('prime');return {isAvailable:()=>true,cancel:()=>events.push('release')}},
      directRecovery:{current:{prepare:async()=>({kind,hasPreviousProtocol:kind==='topic'}),
        confirm:async()=>events.push('confirm'),template:()=>({sessionId:id})}},
      setGreetingIdentity(){},setAllowOpeningPrior(){},setEntryMemoryGrant(){},setStagedMemory(){},setContextPaused(){},
@@ -287,13 +289,16 @@ test('successful scoped lookup returns draft and exact capability',async()=>{
  assert.equal(await run(async signal=>{assert.equal(signal.aborted,false);return data},{timeoutMs:1000}),data)
 })
 test('available provider alone is not advertised without the registry',async()=>{
- const script=source('lib/app/standard-module-live.js')
- const body=script.match(/export function standardModuleLiveAvailable\(request,config,actor\)\{([\s\S]+?)\n\}/)[1]
- const run=new Function('request','config','actor','process','verifiedCoachingQuotaOwner','sharedFreeCoachingAllowanceEnabled','configuredCoachNativeFreeProject','acquaintanceCountry',body)
- const check=(env,admitted)=>run(null,null,null,{env},()=>admitted,()=>true,()=>({}),()=> 'CA')
- assert.equal(check({},true),false)
- assert.equal(check({HH_PROTOCOL_REGISTRY_ENABLED:'true'},false),false)
- assert.equal(check({HH_PROTOCOL_REGISTRY_ENABLED:'true'},true),true)
+ const script=source('lib/app/native-coach-admission.js')
+ const body=script.replace(/^import.*$/gm,'').replace(/^export /gm,'')+';return standardModuleLiveUnavailableReason(request,config,actor)'
+ const run=new Function('request','config','actor','process','verifiedCoachingQuotaOwner','sharedFreeCoachingAllowanceEnabled','nativeFreeProjectUnavailableReason','acquaintanceCountry',body)
+ const check=(env,admitted,allowance=true,projectReason=null)=>run(null,null,null,{env},()=>admitted,()=>allowance,()=>projectReason,()=> 'CA')
+ const env={HH_PROTOCOL_REGISTRY_ENABLED:'true'}
+ assert.equal(check({},true),'protocol_registry_unavailable')
+ assert.equal(check(env,false),'owner_required')
+ assert.equal(check(env,true,false),'allowance_unavailable')
+ assert.equal(check(env,true,true,'audio_processing_unapproved'),'audio_processing_unapproved')
+ assert.equal(check(env,true),null)
 })
 test('all standard scenarios share the explicit no-voice preflight before protocol allocation',()=>{
  for(const {id} of STANDARD_SCENARIO_TOPICS)assert.ok(standardScenarioTopic(id))
@@ -333,4 +338,37 @@ test('signed-out or switched owner and in-flight recovery do nothing',()=>{
 test('ordinary recovery retry keeps its original path',()=>{
  const x=scope();x.retry({...x.recovery,standardVoiceUnavailable:false})
  assert.deepEqual(x.observed,[['offer','tarot',x.recovery.options]])
+})
+
+test('direct and topic-dialog launch require the exact visible voice notice and never start text',()=>{
+ const start=gate.indexOf(' function choosePrimarySession(')
+ const end=gate.indexOf('\n  function showTopics',start)
+ assert.ok(start>=0&&end>start)
+ const run=new Function('f',`
+  const calls=[],greetingStarted=true,directCoaching=true,chosen={current:false},switching={current:false},
+    primaryDisabled=false,nativeClarityEntry=false,clarityPreparationFailed=false,launchIntent={kind:'session'},
+    modularScenario={id:f.id},selectedTopic=f.id,mainEntry={kind:f.resume?'resume':'new'},lang=f.lang,
+    nativeOwnerPending=f.pending,checkingLabel='Checking',disclosedModuleId=f.offered?f.id:null,
+    standardVoiceUnavailable='Not admitted',quickUnavailable='Unavailable',
+    document={getElementById:id=>{calls.push(['notice',id]);return f.visible}},standardVoiceNoticeVisible=v=>v,
+    setPrimaryNotice=t=>{if(t)calls.push(['status',t])},chooseSession=(...args)=>calls.push(['start',...args]);
+  ${gate.slice(start,end)}
+  choosePrimarySession(f.trusted,f.dialog);return calls
+ `)
+ const ids=['module_tarot_session_v1',...STANDARD_SCENARIO_TOPICS.map(t=>t.id).filter(id=>id.includes('new_year'))]
+ assert.equal(ids.length,2)
+ for(const id of ids)for(const lang of ['ru','en'])for(const dialog of [false,true]){
+   const common={id,lang,dialog,trusted:true,offered:true,visible:true}
+   for(const [args,allowed] of [[{},true],[{trusted:false},false],[{visible:false},false],
+      [{offered:false},false],[{pending:true},false],[{resume:true,offered:false},true]]){
+    const seen=run({...common,...args})
+    const voice=seen.find(e=>e[0]==='start')
+    assert.equal(Boolean(voice),allowed)
+    if(voice)assert.deepEqual(voice.slice(1,3),[id,{autoEnterModule:true,startVoice:true,fromStandardDialog:dialog}])
+    if(seen.some(e=>e[0]==='notice'))
+      assert.ok(seen.some(e=>e[1]===(dialog?'hh-topic-direct-module-voice':'hh-direct-module-voice')))
+   }
+ }
+ assert.match(gate,/data-coach-greeting-start[^\n]+choosePrimarySession\(true,true\)/)
+ assert.match(gate,/hh-direct-module-status/)
 })

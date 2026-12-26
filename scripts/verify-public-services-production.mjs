@@ -3,6 +3,7 @@ import { assertAlchemyPaymentsExpanded } from './helpers/alchemy-payment-disclos
 import { assertMessengerOnlyCapture } from './helpers/messenger-only-contract.mjs';
 import { captureAlchemyPanelOverflow } from './helpers/alchemy-panel-overflow-diagnostics.mjs';
 import { createRequire } from "node:module";
+import { createHash } from "node:crypto";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.HH_PLAYWRIGHT_PACKAGE || "playwright");
 const { expect } = require((process.env.HH_PLAYWRIGHT_PACKAGE || "playwright") + "/test");
@@ -882,7 +883,22 @@ try {
       await expect(business.locator("[data-business-goal-top-nav]")).toBeVisible();
       await expect(business.locator("[data-business-program-screen] [data-business-top-tabs]")).toHaveCount(0);
       await expect(business.locator("[data-business-benefits] article")).toHaveCount(4);
-      await expect(business.locator("[data-business-session],[data-business-day-detail],[data-business-report-pdf]")).toHaveCount(0);
+      // The overview remains short; the owner has restored its approved print download.
+      await expect(business.locator("[data-business-session],[data-business-day-detail]")).toHaveCount(0);
+      const summaryPdf=business.locator("[data-business-format-hero] [data-business-report-pdf]");
+      const brochureLocale=locale==="ru"?"ru":"en";
+      await expect(business.locator("[data-business-report-pdf]")).toHaveCount(1);
+      await expect(summaryPdf).toBeVisible();
+      await expect(summaryPdf).toHaveAttribute("href","/reports/business-program/"+brochureLocale+"-a4-20261215.pdf");
+      await expect(summaryPdf).toHaveAttribute("hreflang",brochureLocale);
+      await expect(summaryPdf).toHaveAttribute("download","");
+      await page.evaluate(()=>document.fonts.ready);
+      const summaryCtas=await business.locator("[data-business-format-hero]").evaluate(root=>{
+        const a=root.querySelector("[data-business-book-consultation]").getBoundingClientRect();
+        const b=root.querySelector("[data-business-report-pdf]").getBoundingClientRect();
+        return {fits:a.left>=0&&b.right<=innerWidth+1&&a.height>=44&&b.height>=44,row:Math.abs(a.top-b.top)<=2&&a.right<=b.left+1&&a.width>b.width};
+      });
+      assert.ok(summaryCtas.fits&&summaryCtas.row,"Business overview must show Request Details and a smaller adjacent PDF: "+JSON.stringify(summaryCtas));
       await expect(business.locator("[data-business-custom-path]")).toHaveCount(0);
       await expect(business.locator("[data-business-topic]")).toHaveCount(0);
       const businessPaper = business.locator("[data-business-program-screen]");
@@ -1015,6 +1031,27 @@ try {
       await expect(business.locator("[data-goal-register],[data-goal-vector-entry],[data-goal-final-start]")).toHaveCount(0);
       const goalRequest=business.locator("[data-goal-program-landing] [data-program-request-trigger]");
       await expect(goalRequest).toHaveCount(1);
+      const personalPdf=business.locator("[data-goal-program-landing] [data-personal-goal-report-pdf]");
+      const personalPdfHref="/reports/egyptian-goal-program/"+brochureLocale+"-a4-20261225.pdf";
+      await expect(personalPdf).toHaveCount(1);
+      await expect(personalPdf).toBeVisible();
+      await expect(personalPdf).toHaveAttribute("href",personalPdfHref);
+      await expect(personalPdf).toHaveAttribute("hreflang",brochureLocale);
+      await expect(personalPdf).toHaveAttribute("download","egyptian-coaching-program-"+brochureLocale+"-20261225.pdf");
+      if(locale==="es")await expect(personalPdf).toContainText("EN");
+      await page.evaluate(()=>document.fonts.ready);
+      const goalCtas=await business.locator("[data-goal-program-landing]").evaluate(root=>{
+        const a=root.querySelector("[data-program-request-trigger]").getBoundingClientRect();
+        const b=root.querySelector("[data-personal-goal-report-pdf]").getBoundingClientRect();
+        return {fits:a.left>=0&&b.right<=innerWidth+1&&a.height>=44&&b.height>=44,row:Math.abs(a.top-b.top)<=2&&a.right<=b.left+1&&a.width>b.width};
+      });
+      assert.ok(goalCtas.fits&&goalCtas.row,"Personal goal hero must show Request Details and a smaller adjacent PDF: "+JSON.stringify(goalCtas));
+      if(width===390){
+        const exactHashes={ru:"40adea1079a02127202761c5f1b63e6deebc995af20aacc3683da5e3ad83e34f",en:"10eec5ff54c3bced3869f632abee0c6273106e1da36877be8c4d4249edd35443"};
+        const response=await page.request.get(origin+personalPdfHref);
+        assert.ok(response.ok(),"Approved personal goal PDF must be served by the isolated build");
+        assert.equal(createHash("sha256").update(await response.body()).digest("hex"),exactHashes[brochureLocale]);
+      }
       await goalRequest.click();
       await expect(business.locator("[data-goal-program-landing] [data-messenger-only-channel=telegram]")).toBeVisible();
       await expect(business.locator("[data-goal-program-landing] [data-messenger-only-channel=whatsapp]")).toBeVisible();
@@ -1045,6 +1082,7 @@ try {
         await expect(business.locator("[data-goal-step],[data-goal-compact-session]")).toHaveCount(0);
         await expect(overview.locator("[data-goal-session-channel]")).toHaveCount(tradition==="talisman"?0:8);
         const egyptian = tradition === "egyptian" ? EGYPTIAN_GOAL_PROGRAM[locale] : null;
+        if(!egyptian)await expect(business.locator("[data-personal-goal-report-pdf]")).toHaveCount(0);
         await expect(overview.locator("[data-goal-channel-description]")).toHaveCount(tradition==="greek"?8:0);
         if (egyptian) {
           const phases=overview.locator("[data-egyptian-goal-phase]");
@@ -1054,13 +1092,14 @@ try {
             await expect(phases.nth(i)).toBeVisible();
           }
           await expect(overview.locator("[data-egyptian-goal-session-support]")).toHaveCount(8);
+          await expect(business.locator("[data-goal-program-landing] [data-personal-goal-report-pdf]")).toHaveAttribute("href",personalPdfHref);
           const pdf=overview.locator("[data-egyptian-program-downloads]");
           await expect(pdf).toBeVisible();
           await expect(pdf.getByRole("link")).toHaveCount(2);
           for(const lang of ["ru","en"]) {
             const link=pdf.locator('a[hreflang="'+lang+'"]');
-            await expect(link).toHaveAttribute("href","/reports/egyptian-goal-program/"+lang+".pdf");
-            await expect(link).toHaveAttribute("download","egyptian-coaching-program-"+lang+".pdf");
+            await expect(link).toHaveAttribute("href","/reports/egyptian-goal-program/"+lang+"-a4-20261225.pdf");
+            await expect(link).toHaveAttribute("download","egyptian-coaching-program-"+lang+"-20261225.pdf");
           }
         }
         await expect(overview.locator("[data-goal-session-support]")).toHaveCount(tradition==="talisman"?8:0);

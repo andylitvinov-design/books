@@ -7,6 +7,7 @@ import './coach-audio-profiles.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
+import {discardOrdinaryIdleParkedFrame} from '../lib/coaching/ordinary-parked-turn.mjs'
 import {createHmac} from 'node:crypto'
 import {createClarityRun,advanceClarityRun,clarityRunCredentialWindow} from '../lib/coaching/clarity-course-runs.mjs'
 import {GEMINI_FREE_LIVE_MODEL,GEMINI_FREE_LIVE_MAX_SECONDS,geminiFreeLiveConfig,
@@ -276,6 +277,7 @@ test('discarded speaker frames cannot repopulate captions or create a completed 
   audioGate:new GeminiLiveBargeGate(),bargeDetector:{userActive:false},
   player:{playing:false,append:value=>{pcm.push(value);return true}}}
  const wrapper=runInNewContext(src+'\nhandleAudio',{
+  discardOrdinaryIdleParkedFrame,
   readGeminiLiveServerMessage:frame=>frame,phaseChange:()=>{},deliverReviewedMemory:()=>{},
   suspectSpokenLanguage,assembleGeminiInputCaption,appendGeminiLiveTranscript,MAX_INPUT_CAPTION_DELAY_MS:8000,
   queueLivePart:(_r,value)=>{pcm.push(value);return 'queued'},
@@ -486,6 +488,7 @@ test('Free Live emits only the public start cue when stale private input is supp
  const r={ended:false,ready:false,introSent:false,sessionStarted:false,inputText:'',outputText:'',
   context:{state:'running'},socket:{send:packet=>traffic.push(packet)},audioGate:{accept:()=>true},player:{playing:false}}
  const wrapper=runInNewContext(src+'\nhandleAudio',{
+  discardOrdinaryIdleParkedFrame,
   readGeminiLiveServerMessage:frame=>frame,phaseChange:phase=>phases.push(phase),
   finishAudibleTurn:state=>{
     if(!state.player?.playing){outputs.push('complete');phases.push('listening')}

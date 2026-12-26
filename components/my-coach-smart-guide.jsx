@@ -6,6 +6,8 @@ import {createCoachDirectRecoveryClient} from '@/lib/coaching/coach-direct-recov
 import {coachRequestSignal} from '@/lib/coaching/coach-stream-client.mjs'
 import {SMART_START_DESCRIPTOR as scenario,smartStartCopy,smartStartTextSelection,smartStartRankedOptions} from '@/lib/coaching/scenario-modules/smart-start.mjs'
 import {prepareSmartStartPlayback} from '@/lib/coaching/smart-start-playback-grant.mjs'
+import {smartStartQuickSuggestions} from '@/lib/coaching/smart-start-suggestions.mjs'
+import {makeSmartStartReview,confirmSmartStartReview,resolveSmartStartReview} from '@/lib/coaching/smart-start-local-review.mjs'
 import {smartStartIntroduction,smartStartSuggestion} from '@/lib/coaching/smart-start-guide.mjs'
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {readNativeVoiceReadiness} from '@/lib/coaching/native-voice-window.mjs'
@@ -13,22 +15,32 @@ import MyCoachGeminiLive from './my-coach-gemini-live'
 import styles from './my-coach-greeting-gate.module.css'
 
 const labels={
- ru:{ask:'Спросить коуча',voice:'Подобрать голосом',message:'Что вы хотите сделать сегодня?',send:'Отправить',review:'Проверить выбор',back:'К списку программ',stop:'Завершить подбор',closing:'Завершаем голосовой подбор…',waiting:'Коуч отвечает…',failed:'Подбор через Gemini сейчас недоступен. Можно выбрать программу вручную.',unverified:'Закрытие голосового канала не подтверждено. Перед новым звонком нужно проверить доступ.',voiceNotice:'Старт голоса: вы подтверждаете 18+ и разрешаете передать аудио с микрофона в Google Gemini Free (возможно обучение). Не сообщайте личных данных.',textNotice:'Отправляя вопрос, вы подтверждаете, что вам есть 18 лет, и разрешаете передать этот вопрос и до двух последних обменов в Google Gemini Free. Данные могут использоваться для обучения. Не сообщайте личных данных.'},
- en:{ask:'Ask the coach',voice:'Choose by voice',message:'What would you like to do today?',send:'Send',review:'Review choice',back:'Back to programs',stop:'End selection',closing:'Closing the voice conversation…',waiting:'The coach is replying…',failed:'Gemini is unavailable. You can still choose a program manually.',unverified:'Voice closure was not confirmed. Check availability before another call.',voiceNotice:'Starting voice confirms you’re 18+ and allows sending microphone audio to Google Gemini Free, which may use it for training. Omit personal details.',textNotice:'By sending, you confirm you’re 18+ and agree to share this message and up to two recent exchanges with Google Gemini Free. They may be used for training. Please omit personal information.'},
- es:{ask:'Preguntar al coach',voice:'Elegir por voz',message:'¿Qué te gustaría hacer hoy?',send:'Enviar',review:'Revisar elección',back:'Volver a los programas',stop:'Terminar la selección',closing:'Cerrando la conversación de voz…',waiting:'El coach está respondiendo…',failed:'Gemini no está disponible. Puedes elegir el programa manualmente.',unverified:'No se ha confirmado el cierre de voz. Comprueba la disponibilidad antes de otra llamada.',voiceNotice:'Al activar la voz, confirmas que tienes 18+ y permites enviar audio del micrófono a Google Gemini Free (posible entrenamiento). Omite datos personales.',textNotice:'Al enviar, confirmas que tienes 18 años o más y aceptas compartir este mensaje y hasta dos intercambios recientes con Google Gemini Free. Pueden usarse para entrenamiento. Omite los datos personales.'}
+ ru:{ask:'Спросить коуча',voice:'Подобрать голосом',message:'Что вы хотите сделать сегодня?',send:'Отправить',review:'Проверить выбор',back:'К списку программ',stop:'Завершить подбор',closing:'Завершаем голосовой подбор…',waiting:'Коуч отвечает…',failed:'Подбор через Gemini сейчас недоступен. Можно выбрать программу вручную.',unverified:'Закрытие голосового канала не подтверждено. Перед новым звонком нужно проверить доступ.',voiceNotice:'Включая голос, вы подтверждаете совершеннолетие. Аудио с микрофона передаётся в Google Gemini Free и может использоваться для обучения. Без личных данных.',textNotice:'Отправляя вопрос, вы подтверждаете, что вам есть 18 лет, и разрешаете передать этот вопрос и до двух последних обменов в Google Gemini Free. Данные могут использоваться для обучения. Не сообщайте личных данных.'},
+ en:{ask:'Ask the coach',voice:'Choose by voice',message:'What would you like to do today?',send:'Send',review:'Review choice',back:'Back to programs',stop:'End selection',closing:'Closing the voice conversation…',waiting:'The coach is replying…',failed:'Gemini is unavailable. You can still choose a program manually.',unverified:'Voice closure was not confirmed. Check availability before another call.',voiceNotice:'Starting voice confirms you’re an adult and sends microphone audio to Google Gemini Free (may be used for training). No personal details.',textNotice:'By sending, you confirm you’re 18+ and agree to share this message and up to two recent exchanges with Google Gemini Free. They may be used for training. Please omit personal information.'},
+ es:{ask:'Preguntar al coach',voice:'Elegir por voz',message:'¿Qué te gustaría hacer hoy?',send:'Enviar',review:'Revisar elección',back:'Volver a los programas',stop:'Terminar la selección',closing:'Cerrando la conversación de voz…',waiting:'El coach está respondiendo…',failed:'Gemini no está disponible. Puedes elegir el programa manualmente.',unverified:'No se ha confirmado el cierre de voz. Comprueba la disponibilidad antes de otra llamada.',voiceNotice:'Al iniciar la voz, confirmas que eres adulto. Google Gemini Free recibe el audio del micrófono y puede usarlo para entrenamiento. Sin datos personales.',textNotice:'Al enviar, confirmas que tienes 18 años o más y aceptas compartir este mensaje y hasta dos intercambios recientes con Google Gemini Free. Pueden usarse para entrenamiento. Omite los datos personales.'}
 }
 export const smartGuideLabels=lang=>labels[lang]||labels.en
 
-export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options,onPick,onBack,onVoicePhase,renderSession,wave,ref,directVoice,actionTitle,destinationVoiceNotice,onStartChoice}){
+export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options,contextScenarioId,onPick,onBack,onVoicePhase,renderSession,wave,ref,directVoice,actionTitle,destinationVoiceNotice,onStartChoice}){
  const w=smartGuideLabels(lang),notice=useId(),voice=mode==='voice'
  const [consent,setConsent]=useState(false),[message,setMessage]=useState(''),[turns,setTurns]=useState([])
  const [pending,setPending]=useState(false),[problem,setProblem]=useState(''),[suggestion,setSuggestion]=useState(null)
  const [speaking,setSpeaking]=useState(false),[closing,setClosing]=useState(false)
  const [chat,setChat]=useState(false),[hidden,setHidden]=useState(false)
+ const [localPreview,setLocalPreview]=useState(null)
+ const previewRef=useRef(null),previewRevision=useRef(0),phaseRef=useRef('idle'),liveChoiceKey=useRef(null)
+ const clearPreview=()=>{previewRevision.current+=1;previewRef.current=null;setLocalPreview(null)}
+ const previewScope=JSON.stringify([accountId,personaId,lang,contextScenarioId])
+ useEffect(()=>{previewRevision.current+=1;previewRef.current=null;setLocalPreview(null)},[previewScope])
+ const previewCopy=({
+  ru:{continue:'Завершить подбор и перейти к сессии',back:'Вернуться к разговору',note:'Вы можете продолжать разговор, пока смотрите предложение.'},
+  en:{continue:'Finish selection and continue to the session',back:'Return to conversation',note:'You can keep talking while reviewing this choice.'},
+  es:{continue:'Terminar la selección y continuar a la sesión',back:'Volver a conversar',note:'Puedes seguir hablando mientras revisas esta opción.'}
+ })[lang]
  const copy=({
-  ru:{hints:'Подсказки',close:'Скрыть подсказки',input:'Название сессии',manual:'Выбрать без голоса',unknown:'Уточните название сессии.'},
-  en:{hints:'Suggestions',close:'Hide suggestions',input:'Session name',manual:'Choose without voice',unknown:'Please specify a session name.'},
-  es:{hints:'Sugerencias',close:'Ocultar sugerencias',input:'Nombre de la sesión',manual:'Elegir sin voz',unknown:'Especifica el nombre de la sesión.'}
+  ru:{hints:'Подсказки',close:'Скрыть подсказки',input:'Название сессии',unknown:'Уточните название сессии.'},
+  en:{hints:'Suggestions',close:'Hide suggestions',input:'Session name',unknown:'Please specify a session name.'},
+  es:{hints:'Sugerencias',close:'Ocultar sugerencias',input:'Nombre de la sesión',unknown:'Especifica el nombre de la sesión.'}
  })[lang]
  const admission=useRef(false),closure=useRef(null)
  const [deadlineAt,setDeadlineAt]=useState(null),[remaining,setRemaining]=useState(0)
@@ -50,7 +62,11 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
  // The UI may only narrow the public catalogue. No run identifiers,
  // history or reasons for an unavailable option are sent to the provider.
  const restriction=smartStartSuggestion(options,'life-coaching')?{}:{omitLife:true}
- const row=smartStartSuggestion(options,suggestion)
+ const recommendation=smartStartSuggestion(options,suggestion)
+ const activeContext=contextScenarioId?options.find(item=>item.sessionId===contextScenarioId||item.id===contextScenarioId):null
+ const recommendationOffTopic=Boolean(contextScenarioId&&!activeContext)||activeContext&&activeContext.direction!=='both'&&recommendation&&
+  ![activeContext.direction,'both'].includes(recommendation.direction)
+ const row=(chat&&message.trim())||recommendationOffTopic?null:recommendation
  useLayoutEffect(()=>{
   alive.current=true
   return ()=>{alive.current=false;admission.current=false;request.current?.abort();recovery.reset();review.current?.playback?.release();review.current=null}
@@ -98,12 +114,12 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
     scenarioReleaseId:scenario.release,adult:true,voiceConsent:true,nonpersonalOnly:true,trainingUseConsent:true,...restriction,
     sessionId:headers['X-HH-Coach-Session-ID'],recoveryProof:headers['X-HH-Coach-Recovery']}
   },
-  onChoice:key=>{if(alive.current){setSuggestion(key);setHidden(false)}},
-  onClosing:()=>{closure.current='closing';if(alive.current)setClosing(true)},
+  onChoice:key=>{if(alive.current){if(liveChoiceKey.current!==key){liveChoiceKey.current=key;clearPreview()}setSuggestion(key);setHidden(false)}},
+  onClosing:()=>{closure.current='closing';if(alive.current){clearPreview();setClosing(true)}},
   onClose:receipt=>{
    if(!alive.current)return
    closure.current=receipt.terminalVerified?'closed':'unverified';admission.current=false
-   setClosing(false);setSpeaking(false);setConsent(false);setDeadlineAt(null);onVoicePhase?.('idle')
+   clearPreview();liveChoiceKey.current=null;phaseRef.current='idle';setClosing(false);setSpeaking(false);setConsent(false);setDeadlineAt(null);onVoicePhase?.('idle')
    const selected=review.current
    review.current=null
    if(!receipt.terminalVerified){selected?.playback?.release();setProblem(receipt.status==='not_started'?w.failed:w.unverified);setSuggestion(null);return}
@@ -130,9 +146,26 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
   review.current={choice,playback}
   if(!speech.current.finishAcquaintance()){review.current=null;playback?.release();setProblem(w.failed)}
  }
+ // A review is not a destination selection: keep the existing live window open.
+ // Explicit free voice actions and the session-type picker's confirmed choice
+ // still use reviewChoice (the existing verified terminal transition).
+ function previewChoice(choice,event){
+  if(!voice||directVoice?.(choice)||!speech.current?.hasLiveSession()){reviewChoice(choice,event);return}
+  const snapshot=makeSmartStartReview(options,choice,{trusted:event?.nativeEvent?.isTrusted===true,phase:phaseRef.current,deadlineAt,revision:previewRevision.current,scope:previewScope,now:Date.now(),
+    blocked:closing||Boolean(review.current)||closure.current==='closing'||closure.current==='unverified'||!consent})
+  if(!snapshot)return
+  previewRef.current=snapshot;setLocalPreview(snapshot)
+ }
+ function confirmPreview(event){
+  const choice=confirmSmartStartReview(options,localPreview,previewRef.current,{trusted:event?.nativeEvent?.isTrusted===true,phase:phaseRef.current,deadlineAt,revision:previewRevision.current,scope:previewScope,now:Date.now(),
+    blocked:closing||Boolean(review.current)||closure.current==='closing'||closure.current==='unverified'||!consent||!speech.current?.hasLiveSession()})
+  if(!choice)return
+  clearPreview();reviewChoice(choice,event)
+ }
  const describes=choice=>voice&&directVoice?.(choice)?destinationNotice:undefined
+ const previewRow=localPreview&&previewRef.current===localPreview&&localPreview.scope===previewScope?resolveSmartStartReview(options,localPreview):null
  const label=choice=>voice&&directVoice?.(choice)?actionTitle(choice):choice.title
- const reviewButton=row&&<button type="button" data-smart-review aria-describedby={describes(row)} onClick={event=>reviewChoice(row,event)}>{voice&&directVoice?.(row)?label(row):w.review+' · '+row.title} {row.duration}</button>
+ const reviewButton=row&&<button type="button" data-smart-review aria-describedby={describes(row)} onClick={event=>previewChoice(row,event)}>{voice&&directVoice?.(row)?label(row):w.review+' · '+row.title} {row.duration}</button>
  if(!voice)return renderSession({content:<section className={styles.smartGuide}>
   <p>{smartStartIntroduction(lang,personaId)}</p>
   <strong>{smartStartCopy(lang).intent}</strong>
@@ -149,7 +182,7 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
  </section>})
  // The voice selector is audio-only. Resolve typed choices locally without
  // starting a second provider or sending arbitrary text to the audio relay.
- const quick=options.filter(item=>item.credits===0&&item.href&&item.kind==='session'&&item!==row).slice(0,2)
+ const quick=smartStartQuickSuggestions(options,{context:contextScenarioId,recommended:row})
  const match=chat&&message.trim()?smartStartTextSelection(message,lang,options):null
  const choices=match?.kind==='direction'?smartStartRankedOptions(options,match.direction).filter(item=>item.href&&item.credits===0).slice(0,3):
    match?options.filter(item=>item.id===match.id&&item.sessionId===match.sessionId&&item.href&&item.credits===0):[]
@@ -158,33 +191,44 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
     onMicLevel={value=>wave.current?.style.setProperty('--coach-mic-level',String(Math.min(1,Math.max(0,Number(value)||0)*3)))}
     enabled={consent} canStart={!closing} onSessionStart={deadline=>{if(alive.current&&Number.isFinite(deadline)&&deadline>Date.now()){setRemaining(Math.ceil((deadline-Date.now())/1000));setDeadlineAt(deadline)}}} onVoiceStateChange={({phase})=>{
      if(!alive.current)return
-     onVoicePhase?.(phase)
+     phaseRef.current=phase;onVoicePhase?.(phase)
+     if(!['listening','speaking','thinking'].includes(phase)){clearPreview();if(phase==='loading'||phase==='idle'||phase==='paused')liveChoiceKey.current=null}
      setSpeaking(!['paused','idle'].includes(phase))
      if(phase==='loading'){setProblem('');setSuggestion(null);setDeadlineAt(null)}
      if(phase==='idle'||phase==='paused')setDeadlineAt(null)
     }}/>
  const timer=deadlineAt&&<time className={styles.nativePortraitStatus} role="timer" data-smart-start-clock>{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</time>
- const chooseQuickHint=(item,event)=>{if(chat&&!directVoice?.(item))setMessage(item.title);else reviewChoice(item,event)}
- const showSuggestions=!hidden&&Boolean(row||quick.length)
- const overlay=(closing||!speaking||problem||chat||showSuggestions)&&<aside className={styles.callHints} data-coach-call-hints>
+ const chooseQuickHint=(item,event)=>{if(chat&&!directVoice?.(item))setMessage(item.title);else previewChoice(item,event)}
+ const visibleQuick=!message.trim()&&(chat||row)?quick:[]
+ const showSuggestions=!hidden&&Boolean(previewRow||row||visibleQuick.length)
+ const destinationOffered=Boolean(destinationVoiceNotice&&[row,...visibleQuick,...(chat?choices:[])].some(item=>item&&directVoice?.(item)))
+ const showDestination=(chat||showSuggestions)&&destinationOffered
+ const terms=!closing&&(showDestination||!speaking)&&<div className={styles.callTerms}>
+   {showDestination?<div id={speaking?undefined:notice}><p id={destinationNotice} className={styles.callVoiceDisclosure}>{destinationVoiceNotice}</p></div>:
+    <>{!speaking&&<p id={notice} className={styles.callVoiceDisclosure}>{w.voiceNotice}</p>}</>}
+ </div>
+ const overlay=(closing||problem||chat||showSuggestions)&&<aside className={styles.callHints} data-coach-call-hints>
   {closing?<p role="status">{w.closing}</p>:<>
    {problem&&<p role="alert">{problem}</p>}
    {(chat||showSuggestions)&&<>
     <header><Lightbulb size={19} aria-hidden="true"/>
-     {chat?<input autoComplete="off" maxLength={160} value={message} aria-label={copy.input} placeholder={copy.input+' · '+copy.hints} onChange={event=>setMessage(event.target.value)}/>:<strong>{copy.hints}</strong>}
-     <button type="button" aria-label={copy.close} onClick={()=>{setHidden(true);setChat(false);setMessage('')}}><X size={18}/></button>
+     {chat?<input autoComplete="off" maxLength={160} value={message} aria-label={copy.input} placeholder={copy.input+' · '+copy.hints} onChange={event=>{clearPreview();setMessage(event.target.value)}}/>:<strong>{copy.hints}</strong>}
+     <button type="button" aria-label={copy.close} onClick={()=>{clearPreview();setHidden(true);setChat(false);setMessage('')}}><X size={18}/></button>
     </header>
-    {options.some(item=>directVoice?.(item))&&<p id={destinationNotice} className={styles.callVoiceDisclosure}>{destinationVoiceNotice}</p>}
+    {previewRow?<section data-smart-live-review aria-label={w.review}>
+     <strong>{previewRow.title}</strong><p>{previewRow.description}</p><small>{previewRow.duration} · {previewCopy.note}</small>
+     <button type="button" data-smart-confirm-review onClick={confirmPreview}>{previewCopy.continue}</button>
+     <button type="button" onClick={clearPreview}>{previewCopy.back}</button>
+    </section>:<>
     {reviewButton}
-    {!message.trim()&&quick.length>0&&<div data-coach-first-screen-suggestions>{quick.map(item=><button type="button" key={item.sessionId||item.id} aria-describedby={describes(item)} onClick={event=>chooseQuickHint(item,event)}>{label(item)}</button>)}</div>}
+    {visibleQuick.length>0&&<div data-coach-first-screen-suggestions>{visibleQuick.map(item=><button type="button" key={item.sessionId||item.id} aria-describedby={describes(item)} onClick={event=>chooseQuickHint(item,event)}>{label(item)}</button>)}</div>}
     {chat&&<>
      {message.trim()&&!choices.length&&<p role="status">{copy.unknown}</p>}
-     {choices.map(item=><button key={item.sessionId||item.id} type="button" aria-describedby={describes(item)} onClick={event=>reviewChoice(item,event)}>{label(item)} · {item.duration}</button>)}
+     {choices.map(item=><button key={item.sessionId||item.id} type="button" aria-describedby={describes(item)} onClick={event=>previewChoice(item,event)}>{label(item)} · {item.duration}</button>)}
+    </>}
     </>}
    </>}
-   {!speaking&&<p id={notice} className={styles.callVoiceDisclosure}>{w.voiceNotice}</p>}
-   {!speaking&&<button type="button" onClick={onBack}>{copy.manual}</button>}
   </>}
  </aside>
- return renderSession({microphone,timer,overlay,closing,connecting:speaking&&!deadlineAt,onSelect:reviewChoice,onChat:()=>{setChat(true);setHidden(false)}})
+ return renderSession({microphone,timer,overlay,terms,closing,connecting:speaking&&!deadlineAt,onSelect:reviewChoice,onChat:()=>{setChat(true);setHidden(false)}})
 }

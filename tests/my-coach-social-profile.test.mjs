@@ -97,7 +97,7 @@ test('profile home exposes presentation and meditations before the gallery, with
  const meditations=ui.indexOf('data-coach-profile-home-meditations')
  const tabs=ui.indexOf('<nav className={styles.tabs}')
  assert.ok(presentation>0&&meditations>presentation&&tabs>meditations)
- assert.ok(ui.includes("tab!=='meditations'&&<section"))
+ assert.ok(ui.includes("tab!=='meditations'&&tab!=='videos'&&<section"),"home preview must not duplicate either explicit media tab")
  assert.ok(ui.includes('id="coach-profile-meditations"'))
  assert.ok(ui.includes("id={tab==='meditations'?'coach-profile-meditations':undefined}"))
  assert.ok(ui.includes("tab==='meditations'&&meditationLibrary()"))
