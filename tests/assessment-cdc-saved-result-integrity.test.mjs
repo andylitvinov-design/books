@@ -48,3 +48,42 @@ test('CDC Symptoms separate module is not subject to the HRQOL-4 cross-dimension
  const r=scoreAssessment(d,{'hrqols.01':0,'hrqols.02':30,'hrqols.03':5,'hrqols.04':2,'hrqols.05':17})
  assert.equal(verifiedHistoryResult(r),true)
 })
+
+import {syntheticInterpretationPoint} from '../lib/assessments/interpretation-synthetic-fixture.mjs'
+import {interpretationBandModel} from '../lib/assessments/interpretation-registry.js'
+import {STORED_INTERPRETATION_VERSION,STORED_INTERPRETATION_RULES_VERSION,storedResultInterpretation} from '../lib/assessments/interpretation-resolution.js'
+import {storedInterpretationForDimension} from '../lib/assessments/interpretation-storage.js'
+const semantic=model=>Object.fromEntries(Object.entries(model).filter(([k])=>!['registrySource','interpretationVersion','interpretationSourceCommit'].includes(k)))
+for(const locale of ['en','ru'])test('CDC '+locale+' stored templates reject impossible combined values; every finite point uses a real score witness',()=>{
+ const d=getAssessmentDefinition('cdc-hrqol-4','v1',locale),baseline=core(locale,0,0,0)
+ const identity={assessmentVersionId:baseline.definitionId,definitionKey:baseline.definitionKey,definitionVersion:baseline.definitionVersion,instrumentLocale:baseline.instrumentLocale,translationVersion:baseline.translationVersion,scoringKey:baseline.scoringKey,scoringVersion:baseline.scoringVersion,resultVersion:baseline.resultVersion,contentHash:baseline.contentHash}
+ const witnesses=[]
+ const payload={
+  schemaVersion:'hh-interpretation.v1',interpretationVersion:STORED_INTERPRETATION_VERSION,reportLocale:locale,
+  rulesEngineVersion:STORED_INTERPRETATION_RULES_VERSION,rendererStrategy:'finite-domain-template.v1',sourceCommit:'synthetic',timeframe:baseline.timeframe,provenance:identity,
+  dimensions:baseline.dimensions.map(row=>{
+   const {value:_,...signature}=row
+   const allowedValues=Array.from({length:row.max-row.min+1},(_,i)=>row.min+i)
+   return {signature,allowedValues,variants:allowedValues.map(value=>{
+    const {result,dimension}=syntheticInterpretationPoint(d,baseline,row.key,value,scoreAssessment)
+    assert.equal(dimension.value,value)
+    const template=semantic(interpretationBandModel(result,dimension,locale))
+    assert.ok(template.verified)
+    witnesses.push({result,dimension,template})
+    return {values:[value],template}
+   })}
+  })
+ }
+ assert.equal(witnesses.length,160)
+ for(const {result,dimension,template} of witnesses){
+  assert.deepEqual(storedInterpretationForDimension(payload,result,dimension,locale,STORED_INTERPRETATION_VERSION),template)
+ }
+ const invalid=change(baseline,'symptoms.hrqol4.physically_unhealthy_days',1)
+ const enriched={...invalid,interpretationRecords:{[locale]:payload}}
+ assert.equal(storedInterpretationForDimension(payload,invalid,invalid.dimensions[1],locale,STORED_INTERPRETATION_VERSION),null)
+ assert.equal(storedResultInterpretation(enriched,enriched.dimensions[1],locale),null)
+ assert.equal(interpretationBandModel(enriched,enriched.dimensions[1],locale).basis,'unavailable')
+ const report=buildAssessmentResultReport(enriched,locale)
+ assert.equal(report.verified,false)
+ assert.ok(report.sections.every(row=>row.bandBasis==='unavailable'))
+})
