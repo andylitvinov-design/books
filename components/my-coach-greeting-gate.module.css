@@ -832,3 +832,22 @@
 .cinema[data-expanded='false'][data-coach-greeting-frame-locked]:not([data-coach-portrait-mode='practice']):not(:has([data-coach-smart-start])) .portraitSpace{
   flex:0 0 auto;width:100%;height:auto;min-height:0;aspect-ratio:var(--hh-greeting-portrait-ratio);
 }
+
+/* The reduced call keeps the current selector controls directly below the video. */
+.screen > [data-coach-native-entry-panel] [data-smart-start-inline-controls] .callHints,
+.smartStartSession [data-smart-start-inline-controls] .callHints{
+ position:static;inset:auto;max-height:none;max-width:100%;overflow:visible;background:#0b3e35;
+}
+.smartGuide[data-smart-start-inline-selector]{min-width:0;padding:10px 12px;overflow-wrap:anywhere}
+.nativeInlineTranscript[data-native-inline-current-transcript]{width:100%;box-sizing:border-box;min-width:0}
+.nativeInlineTranscript[data-native-inline-current-transcript] [data-native-chat-pending=true]{border:1px dashed #71b59c}
+.nativeInlineTranscript[data-native-inline-current-transcript] [role=log]{touch-action:pan-y;overscroll-behavior:contain}
+
+/* Dion's optional mid-call visual styles, anchored below the collapse icon. */
+.nativeHeroVisualControls{position:relative;flex:0 0 44px;width:44px;height:44px}
+.nativeHeroVisualControls .nativeHeroIcon{width:44px}
+.nativeDionVisualOptions{position:absolute;top:50px;right:0;display:grid;gap:4px;z-index:4}
+.nativeDionVisualOptions button{display:grid;place-items:center;box-sizing:border-box;min-width:44px;min-height:44px;width:44px;height:44px;padding:2px;background:#12372fd9;border:1px solid #d7ede696;border-radius:7px;cursor:pointer;touch-action:manipulation}
+.nativeDionVisualOptions img{width:38px;height:30px;object-fit:cover;object-position:center 32%;border-radius:4px;pointer-events:none}
+.nativeDionVisualOptions button[aria-pressed='true']{border:2px solid #f4de93;background:#173b2e}
+.nativeDionVisualOptions button:focus-visible{outline:2px solid #fff;outline-offset:2px}

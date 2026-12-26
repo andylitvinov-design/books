@@ -8,7 +8,7 @@ import {publicHeroLayerRequested} from '@/lib/public-coach-directory-media.mjs'
 
 // Original welcome, measured same-camera return, then presence.
 // Separate role identity allows two layers to reuse the same immutable MP4.
-export default function CoachPresentationLayers({opening,returnClip,presence,openingActive,returnActive,enabled,pilotActivated=true,publicHero=false,publicGreeting=false,onOpeningDone,onReturnDone,onReady}){
+export default function CoachPresentationLayers({opening,returnClip,presence,openingActive,returnActive,enabled,pilotActivated=true,publicHero=false,publicGreeting=false,metadataMatches=coachPresentationMetadataMatches,onOpeningDone,onReturnDone,onReady}){
   const openingRef=useRef(null)
   const returnRef=useRef(null)
   const presenceRef=useRef(null)
@@ -116,7 +116,7 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
     const play=()=>{
       if(presenceOnly&&document.visibilityState!=='visible')return
       if(!current()||!coachVideoSourceMatches(target,currentSource)||target.seeking||target.readyState<1)return
-      if(!coachPresentationMetadataMatches(active,target)){fail(active,target,role);return}
+      if(!metadataMatches(active,target)){fail(active,target,role);return}
       if(target.ended&&role!=='presence'){
         if(role==='opening')onOpeningDone()
         else onReturnDone()
@@ -166,11 +166,11 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
       if(presenceOnly){document.removeEventListener('visibilitychange',recoverPresence);window.removeEventListener('pageshow',recoverPresence)}
       target.pause()
     }
-  },[enabled,renderLayers,role,active,currentSource,watchdog,failed,fail,onOpeningDone,onReturnDone,publicGreeting,publicHero,opening,returnClip,presenceRetryGeneration])
+  },[enabled,renderLayers,role,active,currentSource,watchdog,failed,fail,onOpeningDone,onReturnDone,publicGreeting,publicHero,opening,returnClip,presenceRetryGeneration,metadataMatches])
 
   function valid(video,clip,videoRole){
     if(!coachVideoSourceMatches(video,video.getAttribute('src')))return false
-    if(coachPresentationMetadataMatches(clip,video))return true
+    if(metadataMatches(clip,video))return true
     fail(clip,video,videoRole)
     return false
   }

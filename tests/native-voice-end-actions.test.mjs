@@ -16,7 +16,7 @@ test('native hangup and confirmed natural end share the same completion flow',()
  assert.match(native,/r\.timer=setTimeout\(\(\)=>finishProviderWindow\(r\)/)
  assert.match(native,/if\(Date\.now\(\)>=r\.expiresAtMs-1000\)\{finishProviderWindow\(r\);return\}/)
  assert.match(native,/endActionsOpen:setEndActionsOpen/)
- assert.match(native,/\(phase==='ended'\|\|phase==='paused'\|\|phase==='error'\)&&endActionsOpen&&<MyCoachEarlyExit[^\n]+nativeEnd/)
+ assert.match(native,/\(phase==='ended'\|\|phase==='paused'\|\|phase==='error'\)&&endActionsOpen&&createPortal\(<MyCoachEarlyExit[^\n]+nativeEnd/)
  assert.match(native,/data-native-reopen-end-actions/)
 })
 

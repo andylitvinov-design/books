@@ -16,7 +16,13 @@ test('S00 uses the existing portrait and a scoped private admission surface, not
  assert.match(source,/!entryRecoveryVisible&&!acquaintanceResult/)
  assert.match(source,/\{!writtenChatEntry&&entryRecoveryPanel\}[\s\S]*?<section className=\{\x60\$\{styles.voiceWorkspace\}/)
  assert.match(source,/\{writtenChatEntry&&entryRecoveryPanel\}/)
- assert.match(source,/style=\{!greetingAccepted&&\(!entryRecoveryVisible\|\|writtenChatEntry\)\?\{display:'none'\}:undefined\}/)
+ const portraitStyle=source.match(/style=\{(writtenChatEntry\|\|!greetingAccepted&&!entryRecoveryVisible\?\{display:'none'\}:undefined)\}/)?.[1]
+ assert.ok(portraitStyle,'the voice portrait retains recovery visibility and never overlays written chat')
+ const style=new Function('writtenChatEntry','greetingAccepted','entryRecoveryVisible','return '+portraitStyle)
+ for(const accepted of [false,true])for(const recovery of [false,true]){
+  assert.deepEqual(style(false,accepted,recovery),!accepted&&!recovery?{display:'none'}:undefined)
+  assert.deepEqual(style(true,accepted,recovery),{display:'none'})
+ }
  assert.match(css,/data-coach-entry-recovery="true"\] > \[data-my-coach-greeting-gate\]\{display:none!important\}/)
  assert.match(css,/data-coach-entry-recovery="true"\] > \.entryRecoveryPanel\{display:grid!important/)
  assert.match(actions,/compact&&<details/)
