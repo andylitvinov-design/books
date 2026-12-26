@@ -121,6 +121,23 @@ try{
  assert.deepEqual(await run(actor,t=>changeStudioScenarioPointerInTransaction(t,actor,remove)),removed)
  await assert.rejects(run(actor,t=>changeStudioScenarioPointerInTransaction(t,actor,rollback)))
  assert.equal((await db.query('select count(*)::int n from app_private.studio_scenario_releases where slug=$1',[source.slug])).rows[0].n,2)
+ // A skipped edition cannot be registered after rolling back or unpublishing the latest edition.
+ const fourth={...source,edition:4,title:loc('Edition four')},fourthScope={sourceId,revision:4,reviewId:randomUUID(),releaseId:randomUUID()}
+ await db.query('update app_private.my_coach_scenario_sources set revision=4,source=$3 where owner_id=$1 and id=$2',[actor.id,sourceId,fourth])
+ await run(actor,t=>reviewStudioScenarioInTransaction(t,actor,fourthScope))
+ const publishedFourth=await run(actor,t=>publishStudioScenarioInTransaction(t,actor,{...fourthScope,expectedActiveReleaseId:null,expectedActiveRevision:4}))
+ assert.equal(publishedFourth.activeRevision,5)
+ const rolledFourth=await run(actor,t=>changeStudioScenarioPointerInTransaction(t,actor,{...rollback,operationId:randomUUID(),expectedActiveReleaseId:fourthScope.releaseId,expectedActiveRevision:5}))
+ assert.equal(rolledFourth.activeRevision,6)
+ const third={...source,edition:3,title:loc('Edition three')},thirdScope={sourceId,revision:5,reviewId:randomUUID(),releaseId:randomUUID()}
+ await db.query('update app_private.my_coach_scenario_sources set revision=5,source=$3 where owner_id=$1 and id=$2',[actor.id,sourceId,third])
+ await run(actor,t=>reviewStudioScenarioInTransaction(t,actor,thirdScope))
+ await assert.rejects(run(actor,t=>publishStudioScenarioInTransaction(t,actor,{...thirdScope,expectedActiveReleaseId:releaseId,expectedActiveRevision:6})),e=>e.code==='STUDIO_SCENARIO_RELEASE_CONFLICT')
+ const removedFourth=await run(actor,t=>changeStudioScenarioPointerInTransaction(t,actor,{...remove,operationId:randomUUID(),expectedActiveReleaseId:releaseId,expectedActiveRevision:6}))
+ assert.equal(removedFourth.activeRevision,7)
+ await assert.rejects(run(actor,t=>publishStudioScenarioInTransaction(t,actor,{...thirdScope,expectedActiveReleaseId:null,expectedActiveRevision:7})),e=>e.code==='STUDIO_SCENARIO_RELEASE_CONFLICT')
+ assert.equal((await db.query('select count(*)::int n from app_private.studio_scenario_releases where slug=$1',[source.slug])).rows[0].n,3)
+ assert.equal((await db.query('select count(*)::int n from app_private.protocol_templates where session_id=$1',['module_synthetic_studio_fresh_v3'])).rows[0].n,0)
  // Account cascade removes owner authoring and active pointers, but preserves nonpersonal registered definitions.
  await db.query('delete from app.accounts where id=$1',[actor.id])
  assert.equal((await db.query('select count(*)::int n from app_private.studio_scenario_heads')).rows[0].n,0)
