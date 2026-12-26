@@ -44,7 +44,7 @@ const TEXT = {
     update: 'Save changes & submit', pause: 'Pause service', review: 'Submitted services go live only after moderation.',
     inReview: 'Under review', helper: 'One language is enough to get started. Switch languages above to add translations.',
     offering: [['session','Personal session'],['intro','Intro meeting'],['assessment','Assessment / review'],
-      ['group','Group session'],['workshop','Workshop'],['course','Course'],['package','Session package'],['event','Event']],
+      ['group','Group session'],['workshop','Workshop'],['course','Course'],['package','Session package'],['event','Event'],['talisman','Talisman']],
   },
   ru: {
     newTitle: 'Добавить услугу', editTitle: 'Изменить услугу', intro: 'Только главное. Остальное можно добавить позже.',
@@ -61,7 +61,7 @@ const TEXT = {
     update: 'Сохранить и отправить изменения', pause: 'Приостановить услугу', review: 'Публикация — только после модерации.',
     inReview: 'На проверке', helper: 'Для начала достаточно одного языка. Переключайте язык выше, чтобы добавить перевод.',
     offering: [['session','Личная сессия'],['intro','Вводная встреча'],['assessment','Диагностика / обзор'],
-      ['group','Групповая сессия'],['workshop','Мастер-класс'],['course','Курс'],['package','Пакет сессий'],['event','Мероприятие']],
+      ['group','Групповая сессия'],['workshop','Мастер-класс'],['course','Курс'],['package','Пакет сессий'],['event','Мероприятие'],['talisman','Талисман']],
   },
   es: {
     newTitle: 'Añadir servicio', editTitle: 'Editar servicio', intro: 'Solo lo esencial. Puedes completar los detalles después.',
@@ -78,7 +78,7 @@ const TEXT = {
     update: 'Guardar cambios y enviar', pause: 'Pausar servicio', review: 'Los servicios se publican tras la revisión.',
     inReview: 'En revisión', helper: 'Basta con un idioma para empezar. Cambia el idioma arriba para añadir traducciones.',
     offering: [['session','Sesión personal'],['intro','Reunión inicial'],['assessment','Evaluación'],
-      ['group','Sesión grupal'],['workshop','Taller'],['course','Curso'],['package','Paquete de sesiones'],['event','Evento']],
+      ['group','Sesión grupal'],['workshop','Taller'],['course','Curso'],['package','Paquete de sesiones'],['event','Evento'],['talisman','Talismán']],
   },
 }
 // Presentation-only copy; service ownership, prices and publication rules stay on the server.
@@ -209,6 +209,15 @@ const REIKI_COPY = {
 for(const code of ['en','ru','es'])Object.assign(TEXT[code],{
   needReiki:REIKI_COPY[code].needReiki,needReikiMethod:REIKI_COPY[code].needReikiMethod})
 
+const SERVICE_KIND_COPY = {
+  en: {label:'Service direction', diagnostic:'Diagnostics', explanation:'Personal assessment, not a medical diagnosis.',
+    free:'Free diagnostic', paid:'Paid diagnostic', energy:'Energy balancing', talisman:'Talisman'},
+  ru: {label:'Направление услуги', diagnostic:'Диагностика', explanation:'Личный разбор, не медицинский диагноз.',
+    free:'Бесплатная диагностика', paid:'Платная диагностика', energy:'Энергетическая коррекция', talisman:'Талисман'},
+  es: {label:'Tipo de servicio', diagnostic:'Evaluación', explanation:'Evaluación personal, no es un diagnóstico médico.',
+    free:'Evaluación gratuita', paid:'Evaluación de pago', energy:'Equilibrio energético', talisman:'Talismán'},
+}
+
 const BASE = {
   copy: { en: {title:'', shortDescription:'', description:''}, ru: {title:'', shortDescription:'', description:''}, es: {title:'', shortDescription:'', description:''} },
   areaKey:'personal_development', offeringType:'session', deliveryFormat:'online', locationLabel:'',
@@ -234,6 +243,13 @@ const PRO_STARTERS = {
   personal: { areaKey:'personal_development', offeringType:'session', deliveryFormat:'online', pricingMode:'contact', confirmedPrice:null, currency:'' },
 }
 
+const SERVICE_KIND_PRESETS = {
+  'diagnostic-free': {...PRO_STARTERS.diagnostic, pricingMode:'free'},
+  'diagnostic-paid': {...PRO_STARTERS.diagnostic, pricingMode:'fixed', confirmedPrice:'', currency:'CAD'},
+  energy: PRO_STARTERS.energy,
+  talisman: {...PRO_STARTERS.energy, offeringType:'talisman'},
+}
+
 function initialDraft(item,locale,starter='') {
   const raw = item?.draftCopy && Object.keys(item.draftCopy).length
     ? item.draftCopy
@@ -251,7 +267,8 @@ function initialDraft(item,locale,starter='') {
         type:'video',media:raw.videoPresentation}]:[]
   return {
     ...BASE, languages:[locale==='ru'?'ru':locale==='es'?'es':'en'],
-    ...(!item && Object.hasOwn(PRO_STARTERS,starter) ? PRO_STARTERS[starter] : {}), ...raw,
+    ...(!item && Object.hasOwn(PRO_STARTERS,starter) ? PRO_STARTERS[starter] : {}),
+    ...(!item && Object.hasOwn(SERVICE_KIND_PRESETS,starter) ? SERVICE_KIND_PRESETS[starter] : {}), ...raw,
     // Re-home legacy video inside the new language-based field, avoiding duplicate playback.
     videoPresentation:null,serviceIntroductions,
     copy:Object.fromEntries(['en','ru','es'].map(lang=>[lang,{...BASE.copy[lang],...(raw.copy?.[lang]||{})}])),
@@ -263,6 +280,7 @@ export default function SimpleServiceEditor({item,starter='',locale='en',busy=fa
   const [videoBusy,setVideoBusy]=useState(false),[photoBusy,setPhotoBusy]=useState(false)
   const [draft,setDraft]=useState(()=>initialDraft(item,lang,starter))
   const [stage,setStage]=useState(0)
+  const [diagnosticExpanded,setDiagnosticExpanded]=useState(starter==='diagnostic')
   const [customDuration,setCustomDuration]=useState(()=>{const value=initialDraft(item,lang,starter).durationMinutes;return value!=null&&value!==''&&![30,60,90].includes(Number(value))})
   const [photoToolsOpen,setPhotoToolsOpen]=useState(false)
   const [touched,setTouched]=useState(false)
@@ -290,6 +308,13 @@ export default function SimpleServiceEditor({item,starter='',locale='en',busy=fa
   const reiki=draft.reikiOffer
   const paid=['fixed','from'].includes(draft.pricingMode)
   const locked=busy||videoBusy||photoBusy
+  const kindCopy=SERVICE_KIND_COPY[lang]
+  const chooseServiceKind=kind=>{
+    mark()
+    const preset=SERVICE_KIND_PRESETS[kind]
+    setDraft(prev=>({...prev,...preset,reikiOffer:null,priceOptions:[]}))
+    setDiagnosticExpanded(kind.startsWith('diagnostic'))
+  }
   const chooseReiki=enabled=>{
     mark()
     setDraft(prev=>({...prev,areaKey:enabled?'energy_spiritual':prev.areaKey,
@@ -380,6 +405,26 @@ export default function SimpleServiceEditor({item,starter='',locale='en',busy=fa
     {stage===0&&<section className={styles.stagePanel} data-service-slide="presentation" aria-label={c.stageIntro}>
       <div className={styles.panelHead}><strong><Leaf size={16}/>{c.present}</strong><span>{c.badge}</span></div>
       <p className={styles.stageTip}>{c.introTip}</p>
+      {!item&&(!starter||['diagnostic','energy','talisman','diagnostic-free','diagnostic-paid'].includes(starter))&&
+        <fieldset className={styles.kindCards}>
+          <legend>{kindCopy.label}</legend>
+          <button type="button" data-service-kind="diagnostic" disabled={locked}
+            aria-expanded={diagnosticExpanded} onClick={()=>setDiagnosticExpanded(open=>!open)}>{kindCopy.diagnostic}</button>
+          <button type="button" data-service-kind="energy" disabled={locked}
+            aria-pressed={draft.offeringType==='session'&&draft.areaKey==='energy_spiritual'&&!isReiki}
+            onClick={()=>chooseServiceKind('energy')}>{kindCopy.energy}</button>
+          <button type="button" data-service-kind="talisman" disabled={locked}
+            aria-pressed={draft.offeringType==='talisman'} onClick={()=>chooseServiceKind('talisman')}>{kindCopy.talisman}</button>
+          {diagnosticExpanded&&<div className={styles.diagnosticChoices}>
+            <p>{kindCopy.explanation}</p>
+            <button type="button" data-service-choice="diagnostic-free" disabled={locked}
+              aria-pressed={draft.offeringType==='assessment'&&draft.pricingMode==='free'}
+              onClick={()=>chooseServiceKind('diagnostic-free')}>{kindCopy.free}</button>
+            <button type="button" data-service-choice="diagnostic-paid" disabled={locked}
+              aria-pressed={draft.offeringType==='assessment'&&['fixed','from'].includes(draft.pricingMode)}
+              onClick={()=>chooseServiceKind('diagnostic-paid')}>{kindCopy.paid}</button>
+          </div>}
+        </fieldset>}
       <div className={styles.serviceCanvas} data-service-visual-canvas>
         <div className={styles.photoCanvas}>
           {photo?<img src={photo} alt={title||c.publicPhoto} loading="lazy"/>:

@@ -173,7 +173,7 @@ function destination(locale, key) {
     energy:root + '?panel=services&create=1&starter=energy',
     personal:root + '?panel=services&create=1&starter=personal',
     meditation:root + '?panel=meditations&meditation=audio',
-    talisman:root + '?panel=services&create=1&starter=energy',
+    talisman:root + '?panel=services&create=1&starter=talisman',
     reiki:root + '?panel=services&create=1&starter=reiki',
     course:root + '?panel=materials&materialTab=courses&create=1',
     material:root + '?panel=materials&materialTab=articles',
