@@ -335,7 +335,8 @@ export default function CommandCenterMobile({lang='ru',initialSnapshot=null,regi
        {enabled?t.pause:t.resume}</button>
       <button type="button" className={styles.primary} disabled={!enabled||busy} onClick={()=>send('run_now')}>{t.runSafe}</button>
      </div>
-     <a className={styles.github} href="/admin/automations">{t.viewAutomations} ↗</a></div>
+     <a className={styles.github} href="/admin/automations">{t.viewAutomations} ↗</a>
+     <a className={styles.github} href="https://holistichouse.pro/admin/command-center/dots-gmail" rel="noreferrer">Dots · Gmail ↗</a></div>
     <div className={styles.panel} aria-label={t.activity}>
      <h2>{t.activity}</h2>
      {runs.slice(0,5).map(run=><div key={run.id} className={styles.event}>
