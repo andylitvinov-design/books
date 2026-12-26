@@ -3,7 +3,7 @@
 // send cookies, assert a made-up speed target or equate TTFB with Core Web Vitals.
 // Usage: node scripts/measure-hh-public-ttfb.mjs https://holistichouse.vercel.app
 import { performance } from 'node:perf_hooks';
-import { analyzePublicHtmlPayload } from './hh-public-html-metrics.mjs';
+import { analyzePublicHtmlPayload, publicEntryRedirectMatches } from './hh-public-html-metrics.mjs';
 
 const base = new URL(process.argv[2] || 'https://holistichouse.vercel.app');
 if (!['https:', 'http:'].includes(base.protocol) || base.username || base.password) {
@@ -43,7 +43,7 @@ for (const suffix of ['/', '/ru', '/es']) {
     if ([307, 308].includes(entryStatus)) {
       const expected = new URL((suffix === '/' ? '/en' : suffix) + '/my-coach', base);
       const location = response.headers.get('location');
-      if (!location || new URL(location, url).href !== expected.href) {
+      if (!publicEntryRedirectMatches(location, url, expected)) {
         throw new Error(`Unexpected public entry redirect ${url.pathname}: ${location}`);
       }
       await response.body?.cancel();
