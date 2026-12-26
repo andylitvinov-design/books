@@ -1,3 +1,4 @@
+import {syntheticInterpretationPoint} from '../lib/assessments/interpretation-synthetic-fixture.mjs'
 /** Runs after all historical v1 checks on the SAME fresh isolated PostgreSQL17 service.
  * No connection constructor, transport override, schema change or production destination. */
 import assert from 'node:assert/strict'
@@ -63,14 +64,17 @@ export async function verifyNativeV2({t,db,root,transaction,v2Release,sourceSnap
    const baseline=scoreAssessment(definition,Object.fromEntries(definition.questions.map(q=>[q.id,q.min??definition.answerScale.min])),syntheticTraumaContext(definition))
    const payload=await loadInterpretationRecord(db,identity(row));assert.deepEqual(payload,row.payload)
    for(const spec of payload.dimensions)for(const value of spec.allowedValues){
-    const dimension={...baseline.dimensions.find(d=>d.key===spec.signature.key),value}
-    const result={...baseline,dimensions:baseline.dimensions.map(d=>d.key===dimension.key?dimension:d)}
+    const {dimension,result}=syntheticInterpretationPoint(definition,baseline,spec.signature.key,value,scoreAssessment)
     const enriched={...result,interpretationRecords:{[row.report_locale]:payload}}
     const model=storedInterpretationForDimension(payload,result,dimension,row.report_locale,v2Release.interpretationVersion)
     assert.ok(model,'Historical v2 receipt remains readable by explicit version')
     assert.equal(storedResultInterpretation(enriched,dimension,row.report_locale),null)
     assert.deepEqual(interpretationBandModel(enriched,dimension,row.report_locale),interpretationBandModel(result,dimension,row.report_locale))
     checks++
+   }
+   if(definition.key==='cdc-hrqol-4'){
+    const impossible={...baseline,dimensions:baseline.dimensions.map(d=>d.key==='symptoms.hrqol4.physically_unhealthy_days'?{...d,value:1}:d)}
+    assert.equal(storedInterpretationForDimension(payload,impossible,impossible.dimensions[1],row.report_locale,v2Release.interpretationVersion),null)
    }
    const stale={...baseline,interpretationRecords:{[row.report_locale]:{...payload,rulesEngineVersion:'2026-10-17.v11'}}}
    assert.equal(storedResultInterpretation(stale,stale.dimensions[0],row.report_locale),null)
