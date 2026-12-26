@@ -44,4 +44,4 @@ assets/documents/report-coast-cover.jpg
 /assets/public-html-snapshots/
 
 # Fixed Studio schema, compiled locally before dev and build
-/app/admin/my-coach/scenarios/validators.generated.cjs
+/build/studio-validators.generated.cjs

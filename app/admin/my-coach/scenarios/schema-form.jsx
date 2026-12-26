@@ -3,7 +3,7 @@ import {useState} from 'react'
 import Form from '@rjsf/core'
 import styles from './schema-form.module.css'
 import {createPrecompiledValidator} from '@rjsf/validator-ajv8'
-import validators from './validators.generated.cjs'
+import validators from '@/build/studio-validators.generated.cjs'
 import {schema} from '@/lib/coaching/studio-editable-schema.mjs'
 
 const validator=createPrecompiledValidator(validators,schema)
