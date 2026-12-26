@@ -116,6 +116,16 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      // Only precompressed, build-hashed catalogue JS. Never attach encoding
+      // headers to normal Next chunks, documents or dynamic responses.
+      {
+        source: "/_next/static/hh-br/:digest([0-9a-f]{64}).js",
+        headers: [
+          { key: "Content-Encoding", value: "br" },
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
       // Responsive Andy portrait variants include their content hash in the name.
       // Immutable caching saves repeated bytes without Vercel image transforms.
       {

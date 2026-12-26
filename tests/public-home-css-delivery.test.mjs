@@ -364,3 +364,24 @@ test('move only the existing mobile Mira hint before critical CSS, once',async()
  const absent=await optimizePublicHomeCss({...args,html:input.replace(hint,''),parse});
  assert.ok(!absent.includes(backdrop));
 });
+
+test('only adjacent compatible critical sheets share a request and keep both restoration targets',async()=>{
+ const {parse,serialize}=await import('parse5');
+ const blue='.x{color:blue}'.repeat(380),green='.x{color:green}'.repeat(380);
+ const same=b.replace(' media="screen"','');
+ for(const [between,next,first,count] of [
+  ['',same,blue,1],['<style>.x{color:red}</style>',same,blue,2],
+  ['',b,blue,2],['',same.replace('.css','.css?dpl=next'),blue,2],
+  ['',same,'@namespace svg url("https://example.org");'+blue,2]
+ ]){
+  const emitted=[];
+  const out=await optimizePublicHomeCss({...args,parse,serialize,
+   html:html.replace(a+'<style>.x{color:red}</style>'+b,a+between+next),
+   extract:async({href})=>href.endsWith('a.css')?first:green,
+   emitCriticalAsset:async asset=>emitted.push(asset.css)});
+  assert.deepEqual(emitted,count===1?[blue+'\n'+green]:[first,green]);
+  assert.equal((out.match(/data-hh-critical-css=""/g)||[]).length,count);
+  assert.equal((out.match(/data-hh-full-css=""/g)||[]).length,2);
+  assert.ok(out.includes('<noscript>'+a+'</noscript>')&&out.includes('<noscript>'+next+'</noscript>'));
+ }
+});

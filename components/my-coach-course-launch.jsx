@@ -12,7 +12,7 @@ import {PUBLIC_COACH_RAIL_IDS,getCoachPersona,localCoachText} from '@/lib/coachi
 import {coachCourseLaunchHref,normalizeLaunchCoach} from '@/lib/coach-course-launch.mjs'
 import {coachCourseEntryHref} from '@/lib/coaching/course-catalog.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
-import MyCoachMotionMedia from './my-coach-motion-media'
+import MyCoachHero from './my-coach-hero'
 import catalogStyles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
 import styles from './my-coach-course-launch.module.css'
@@ -80,7 +80,7 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
  const deep=course.id==='anti-stress'?deepAntiStressCopy(lang):null
  const paidOffer=coachCourseOffer(course.id,lang)
  const [selectedId,setSelectedId]=useState(()=>normalizeLaunchCoach(initialCoach))
- const [activatedCoach,setActivatedCoach]=useState(null)
+ const activation=useRef(null)
  const [all,setAll]=useState(false)
  const stage=useRef(null),directoryTrigger=useRef(null)
  const progress=useCourseSessionProgress(course.id,course.count,course.available)
@@ -93,8 +93,8 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
  const actionLabel=course.id==='clarity'?(resumeClarity?progressWords[lang].resume.replace('{session}',progress.session):copy.start).replace('{name}',name):
   course.id==='acquaintance'?copy.meetAction:course.id==='goal'?copy.session:course.id==='anti-stress'?copy.practice:copy.open
  function choose(id){
-  setActivatedCoach(id)
-  setSelectedId(id)
+  activation.current?.activate(id)
+  if(id!==selectedId)setSelectedId(id)
   if(all){setAll(false);stage.current?.scrollIntoView({block:'nearest',behavior:'auto'})}
  }
  if(deep)return <CourseLanding lang={lang} id={course.id} title={course.title} tagline={deep.tagline} description={deep.intro} price={course.price} count={course.count} minutes={15} rows={deep.sessions.map((session,index)=>({...session,id:'deep-'+(index+1)}))} programTitle={deep.results} startHref={startHref} startLabel={deep.start} steps={localizedLandingSteps(lang,'deep')} footer={<div data-deep-antistress-intro><p>{deep.express}</p><p>{deep.deep}</p><p>{deep.note}</p></div>}/>
@@ -125,7 +125,7 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
 <section aria-labelledby="meet-course-coach">
     <div className={styles.meetHeading}><h2 id="meet-course-coach" className={styles.meet}>{copy.meet}</h2><button ref={directoryTrigger} type="button" className={styles.all} aria-haspopup="dialog" aria-expanded={all} data-course-all-coaches onClick={()=>setAll(true)}>{copy.all}<ArrowRight size={17} aria-hidden="true"/></button></div>
     <div ref={stage} className={[heroStyles.heroStage,styles.stage].join(' ')} data-my-coach-hero={selected.id}>
-     <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true"><MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" pilotActivated={activatedCoach===selected.id} deferHiddenHeroMedia/></div>
+     <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true"><MyCoachHero selected={selected} activation={activation} /></div>
      {course.id==='clarity'&&<SessionProgressRing progress={progress} lang={lang}/>}
      <div className={heroStyles.stageGreeting}><h2>{name}</h2><p>{selected.id==='mira'?copy.mira:localCoachText(selected.role,lang)}</p></div>
      <div className={[heroStyles.stageActions,styles.action].join(' ')}>

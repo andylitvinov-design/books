@@ -46,3 +46,25 @@ test('failed visible listening falls back to the admitted idle clip',()=>{
  assert.equal(pending.role,'idle');assert.equal(m.decoded('idle',pending.token,.02),true)
  assert.equal(m.snapshot().active,'idle')
 })
+test('failure of active clip during pending anchor decode restarts the valid candidate with a fresh token',()=>{
+ const {m,ops}=fixture();
+ m.request('listening');m.frame('idle',4.9,5);m.frame('idle',.04,5)
+ const old=m.snapshot().pending.token
+ m.failed('idle')
+ assert.equal(m.snapshot().active,null)
+ const fresh=m.snapshot().pending
+ assert.equal(fresh.role,'listening');assert.notEqual(fresh.token,old)
+ assert.deepEqual(ops.slice(-4),[['cancel','listening'],['stop','idle'],['ready',false],['prepare','listening',fresh.token]])
+ assert.equal(m.decoded('listening',old,.02),false)
+ assert.equal(m.decoded('listening',fresh.token,.02),true)
+})
+test('if both clips fail, recovering the safe fallback starts it even while listening remains requested',()=>{
+ const {m}=fixture()
+ m.request('listening');m.frame('idle',4.9,5);m.frame('idle',.04,5)
+ m.failed('listening');m.failed('idle')
+ assert.equal(m.snapshot().active,null);assert.equal(m.snapshot().pending,null)
+ m.retry('idle')
+ const recovered=m.snapshot().pending
+ assert.equal(recovered.role,'idle');assert.equal(m.decoded('idle',recovered.token,.02),true)
+ assert.equal(m.snapshot().active,'idle');assert.equal(m.snapshot().requested,'listening')
+})

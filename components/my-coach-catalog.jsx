@@ -3,7 +3,7 @@ import { HolisticHouseBrand } from './holistic-house-brand'
 import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/goal-entry-link.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-entry-link.mjs'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import useCoachCatalogPreferences from './use-coach-catalog-preferences'
 import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
 import Link from 'next/link'
@@ -25,6 +25,7 @@ import {MY_COACH_STATIC_ARTWORK} from '@/lib/coaching/my-coach-static-artwork.mj
 import MyCoachExpressStart from './my-coach-express-start'
 import MyCoachFeaturedCourses from './my-coach-featured-courses'
 import MyCoachMotionMedia from './my-coach-motion-media'
+import MyCoachHero from './my-coach-hero'
 import MyCoachEditorialCard, { MyCoachEditorialShortcut } from './my-coach-editorial-card'
 import { HeaderCreditProfile } from './header-credit-profile'
 import { whatsappEnquiryUrl, telegramEnquiryUrlFromWhatsApp } from '@/lib/whatsapp-enquiry'
@@ -357,7 +358,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const [paceFilter, setPaceFilter] = useState('any')
   const favorites=preferences.favorites
   const [selectedId, setSelectedId] = useState('mira')
-  const [activatedCoach,setActivatedCoach]=useState(null)
+  const activation=useRef(null)
   const [selectedMethod,setSelectedMethod]=useState('')
   const [expandedId, setExpandedId] = useState(null)
   const [editorialOpenId,setEditorialOpenId]=useState(null)
@@ -376,6 +377,16 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const [humanExpanded, setHumanExpanded] = useState(false)
   const [humanContactOpen, setHumanContactOpen] = useState(false)
   const [settings, setSettings] = useState(() => normalizeCoachSettings('mira'))
+  const rail=useRef(null)
+  useLayoutEffect(()=>{
+    const id=rail.current?.takePortraitSelection?.()
+    if(!PUBLIC_COACH_RAIL_IDS.includes(id))return
+    activation.current?.activate(id)
+    if(id!=='mira'){
+      setSelectedId(id)
+      setSettings(normalizeCoachSettings(id))
+    }
+  },[])
   const list = useMemo(() => PUBLIC_COACH_PERSONAS.filter(persona => {
     if (!coachInDirection(persona,rosterDirection)) return false
     if (topic !== 'all' && persona.topic !== topic && !persona.related.includes(topic)) return false
@@ -450,7 +461,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
     pagePath: '/' + lang + '/services/imagery-therapy',
   })
   const choose = (id) => {
-    setActivatedCoach(id)
+    activation.current?.activate(id)
     setExpandedId(open => open === id ? null : id)
     if (id !== selectedId) {
       setSelectedId(id)
@@ -519,7 +530,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
         {selected.id==='mira' && <link rel="preload" as="image" href="/images/holistic-house/my-coach-motion/mira-still.webp" media="(max-width: 540px)" fetchPriority="high" />}
         <div className={heroStyles.heroStage} data-my-coach-hero={selected.id}>
           <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true">
-            <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" pilotActivated={activatedCoach===selected.id} deferHiddenHeroMedia />
+            <MyCoachHero selected={selected} activation={activation} />
           </div>
           <div className={heroStyles.stageGreeting}>
             <h2><Link href={coachProfileHref(lang,selected.id,presentationFormat)} prefetch={false} style={{color:'inherit'}} aria-label={t.profile+': '+selectedName}>{selectedName}</Link></h2>
@@ -560,7 +571,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
         </div>
         {/* Reset the scroll-snap anchor when a filter changes the visible roster. */}
         {clientCoachEnabled&&['ru','en'].includes(lang)&&<p><Link href={'/'+lang+'/app/client-coaches'} prefetch={false} data-my-coach-create-private>{lang==='ru'?'Создать личного коуча':'Create a personal coach'}</Link></p>}
-        <div className={heroStyles.coachRail} data-my-coach-rail role="group" aria-label={hw.choose} key={rosterDirection}>
+        <div ref={rail} className={heroStyles.coachRail} data-my-coach-rail role="group" aria-label={hw.choose} key={rosterDirection}>
           {PUBLIC_COACH_RAIL_IDS.map(id => {
             const persona = getCoachPersona(id)
             if (!coachInDirection(persona,rosterDirection)) return null
@@ -578,7 +589,12 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
             const sharedBackdrop=selected.id==='mira'&&stillImage==='/images/holistic-house/my-coach-motion/mira-still.webp'
             return <button type="button" key={id} className={heroStyles.railCard}
               aria-pressed={selected.id === id}
-              onClick={() => { setActivatedCoach(id); if(id!==selectedId)setSelectedMethod(''); setSelectedId(id); setSettings(normalizeCoachSettings(id)) }}>
+              onClick={() => {
+                activation.current?.activate(id)
+                const defaults=normalizeCoachSettings(id)
+                if(id!==selectedId){setSelectedMethod('');setSelectedId(id)}
+                if(id!==selectedId||Object.keys(defaults).some(key=>settings[key]!==defaults[key]))setSettings(defaults)
+              }}>
               <span className={heroStyles.railPortrait} data-persona={id} data-genie-roster-photo={id==='genie'?'webp':undefined} aria-hidden="true">
                 {stillImage?<picture>
                   <source media="(prefers-reduced-motion: reduce)" type={moduleMotion?.posterType||(stillImage.endsWith('.jpg')?'image/jpeg':id==='caesar'?'image/svg+xml':'image/webp')}
