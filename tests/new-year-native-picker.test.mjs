@@ -50,3 +50,20 @@ test('Spanish guided route is preserved',()=>{const h=harness('es','carmen');ass
 test('closed row remains unavailable',()=>{const h=harness('ru','carmen',{href:null,status:'Closed'});assert.equal(h.disabled,true);assert.equal(h.calls.length,0)})
 test('different route is not rewritten',()=>{const h=harness('ru','carmen',{href:'/ru/other'});assert.equal(h.calls[0].href,'/ru/other')})
 test('unregistered coach does not create voice admission',()=>{const h=harness('ru','unregistered');assert.equal(h.calls[0].href,h.legacy)})
+
+test('actual registered New Year catalogue row routes directly for every public persona without changing catalogue URLs',async()=>{
+ const {scenarioModuleMenuEntry}=await import('../lib/coaching/scenario-module-catalog.mjs')
+ const {PUBLIC_COACH_PERSONA_IDS}=await import('../lib/coaching/public-persona-ids.mjs')
+ const {nativeVoicePickerEntry,standardVoicePracticeEntry}=await import('../lib/coaching/meditation-live-entry.mjs')
+ for(const locale of ['ru','en','es'])for(const coach of PUBLIC_COACH_PERSONA_IDS){
+  const row=scenarioModuleMenuEntry(aliases.NEW_YEAR_DREAM_ID,locale,coach)
+  assert.ok(row,locale+' '+coach)
+  const original='/'+locale+'/my-coach/programs/'+aliases.NEW_YEAR_DREAM_ID+'?coach='+encodeURIComponent(coach)
+  assert.equal(row.href,original)
+  const chosen=nativeVoicePickerEntry(row,locale,coach)
+  assert.equal(chosen.href,locale==='es'?original:standardVoicePracticeEntry(row.id,locale,coach).href)
+  assert.equal(row.href,original)
+  assert.equal(nativeVoicePickerEntry({...row,status:'Unavailable'},locale,coach).href,original)
+  assert.equal(nativeVoicePickerEntry({...row,available:false},locale,coach).href,original)
+ }
+})
