@@ -77,8 +77,9 @@ test('only an exact scenario write receipt advances the saved revision',()=>{
 test('scenario editor serializes save, preserves uncertain draft, and hides old audition controls',()=>{
  const editor=fs.readFileSync(new URL('../app/admin/my-coach/scenarios/editor.jsx',import.meta.url),'utf8');
  assert.match(editor,/const saveLock=useRef\(false\)/);
- assert.match(editor,/if \(saveLock.current \|\| !draft \|\| !verify\(\)\) return\s+saveLock.current=true/);
- assert.match(editor,/const releaseSelection=!busy&&coach&&draft\?\.revision&&!draft.dirty/);
+ assert.match(editor,/if \(saveLock.current \|\| !draft\) return\s+if \(retry \? !pendingSave.current : pendingSave.current \|\| !verify\(\)\) return/);
+ assert.match(editor,/pendingSave.current=requested\s+saveLock.current=true\s+setBusy\(true\)/);
+ assert.match(editor,/const releaseSelection=!busy&&!pendingSave.current&&coach&&draft\?\.revision&&!draft.dirty/);
  assert.match(editor,/if \(!saved\) \{\s+setDraft\(\{\.\.\.draft,dirty:true\}\)/);
  assert.match(editor,/catch \{\s+setDraft\(\{\.\.\.draft,dirty:true\}\)/);
  assert.match(editor,/finally \{saveLock.current=false;setBusy\(false\)\}/);

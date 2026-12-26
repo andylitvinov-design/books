@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {checkStudioCourseDraft} from '../lib/app/studio-validated-source.mjs'
 import {canonicalJSON} from '../lib/assessments/contracts.js'
 import {prepareStudioCourseImport,readStudioCourseImportReceipt} from '../lib/coaching/studio-course-import.mjs'
 import {compileStandardProgram,projectStandardScenarios} from '../lib/coaching/standard-scenario-contract.mjs'
@@ -47,7 +48,7 @@ function action({exists=false,partial=false,denied=false,duplicate=false,altered
   throw Error('unrecognized')
  }}
  const access=async run=>denied?{error:'admin required'}:run(db,owner)
- return {calls,run:new Function('access','prepareStudioCourseImport','rows','randomUUID','canonicalJSON',server.slice(start,end).replace('export ','')+';return importStudioCourse')(access,prepareStudioCourseImport,published,serial(),canonicalJSON)}
+ return {calls,run:new Function('access','prepareStudioCourseImport','rows','randomUUID','canonicalJSON','checkStudioCourseDraft',server.slice(start,end).replace('export ','')+';return importStudioCourse')(access,prepareStudioCourseImport,published,serial(),canonicalJSON,checkStudioCourseDraft)}
 }
 test('valid signed-in action inserts all nine rows as one owner-scoped batch and returns no credentials',async()=>{
  const {calls,run}=action(),r=await run(raw)
@@ -111,4 +112,28 @@ test('an intact receipt for another file, price or lesson name cannot replace th
   {...result,course:{...result.course,source:{...result.course.source,pricing:{mode:'paid',currency:'USD',amountMinor:2000,freeLessons:3}}}},
   {...result,options:[{...result.options[0],title:'Another lesson'},...result.options.slice(1)]}
  ])assert.equal(readStudioCourseImportReceipt(bad,raw),null)
+})
+
+test('validate the entire course and every imported lesson before acquiring a write lock',async()=>{
+ for(const change of [
+  c=>{c.title.es='<b>curso</b>'},
+  c=>{c.description.en='https://example.invalid'},
+  c=>{c.sessions[0].title.ru='<i>Урок</i>'},
+  c=>{c.sessions.at(-1).stages.at(-1).fields[0].question.en='https://example.invalid'},
+  c=>{c.sessions[3].description.es='FiLe:demo'}
+ ]){
+  const input=structuredClone(doc)
+  change(input)
+  const {calls,run}=action()
+  assert.ok((await run(JSON.stringify(input))).error)
+  assert.equal(calls.length,0)
+ }
+})
+
+test('course review rechecks persisted lesson fields without rewriting the draft',()=>{
+ const {course,drafts}=prepare()
+ assert.doesNotThrow(()=>checkStudioCourseDraft(course.source,drafts))
+ drafts.at(-1).source.stages[0].fields[0].question.ru='<b>legacy</b>'
+ assert.throws(()=>checkStudioCourseDraft(course.source,drafts),/invalid_source/)
+ assert.equal(drafts.at(-1).source.stages[0].fields[0].question.ru,'<b>legacy</b>')
 })

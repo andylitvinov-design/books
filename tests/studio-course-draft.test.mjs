@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import {checkStudioCourseDraft} from '../lib/app/studio-validated-source.mjs'
 import {assertStudioCourseScenarios,moveStudioCourseScenario,newStudioCourse,normalizeStudioCourse,suggestStudioCourseSlug} from '../lib/coaching/studio-course-draft.mjs'
 const draft={kind:'draft',id:'12f2c794-98b4-4577-bc65-b4228ad21571',revision:3}
 const standard={kind:'standard',id:'module_example_v1'}
@@ -108,10 +109,15 @@ test('lost response recovery returns only the exact next owner revision and same
   assert.match(sql,/where owner_id=\$1 and id=\$2 and source=\$3::jsonb and revision=\$4/)
   return {rows:kindMatches&&existing.revision===rev&&JSON.stringify(existing.source)===json?[{revision:rev}]:[]}
  }}
- const harness=new Function('access','COACH_STUDIO_ID','normalizeStudioCourse','assertStudioCourseScenarios','STUDIO_COURSE_KIND','rows','checkStudioSource',helper+scenarioAction+courseAction+';return {saveSource,saveStudioCourse}')
- const {saveSource,saveStudioCourse}=harness(fn=>fn(db,activeOwner),/^[a-f0-9-]{36}$/,normalizeStudioCourse,assertStudioCourseScenarios,'studio_course_v1',[builtin],()=>{})
+ const harness=new Function('access','COACH_STUDIO_ID','normalizeStudioCourse','assertStudioCourseScenarios','STUDIO_COURSE_KIND','rows','checkStudioSource','checkStudioCourseDraft',helper+scenarioAction+courseAction+';return {saveSource,saveStudioCourse}')
+ const {saveSource,saveStudioCourse}=harness(fn=>fn(db,activeOwner),/^[a-f0-9-]{36}$/,normalizeStudioCourse,assertStudioCourseScenarios,'studio_course_v1',[builtin],()=>{},checkStudioCourseDraft)
  const plan=source([draft]),scenario={published:false,slug:'source_one'}
  records.set(key(owner,draft.id),{revision:3,source:scenario})
+ for(const field of ['title','description']){
+  const unsafe={...plan,[field]:{...plan[field],en:'<b>Test</b>'}}
+  assert.ok((await saveStudioCourse(courseId,0,unsafe)).error)
+  assert.equal(writeCount,0)
+ }
  assert.deepEqual(await saveStudioCourse(courseId,0,plan),{revision:1})
  assert.deepEqual(await saveStudioCourse(courseId,0,plan),{revision:1})
  assert.equal(writeCount,1)

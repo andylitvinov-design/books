@@ -10,7 +10,8 @@ import {STANDARD_SCENARIO_RUNTIME_ROWS as rows} from '@/lib/coaching/scenario-mo
 import {COACH_STUDIO_ID} from '@/lib/coaching/coach-studio-draft.mjs'
 import {compileStandardProgram} from '@/lib/coaching/standard-scenario-contract.mjs'
 import {inspectStudioScenarioRelease} from '@/lib/coaching/studio-scenario-release-readiness.mjs'
-import {checkStudioSource,studioSource} from '@/lib/coaching/studio-standard-draft.mjs'
+import {checkStudioSource,checkStudioCourseDraft} from '@/lib/app/studio-validated-source.mjs'
+import {studioSource} from '@/lib/coaching/studio-standard-draft.mjs'
 import {STUDIO_COURSE_KIND,normalizeStudioCourse,assertStudioCourseScenarios,prepareStudioCourseProgram} from '@/lib/coaching/studio-course-draft.mjs'
 
 async function access(callback) {
@@ -93,7 +94,10 @@ export async function saveStudioCourse(id,revision,draft){
   if(typeof id!=='string'||!COACH_STUDIO_ID.test(id)||!Number.isSafeInteger(revision)||revision<0||revision>=2147483647)
     return {error:'Неверная ревизия курса.'}
   let source
-  try{source=normalizeStudioCourse(draft)}catch{return {error:'Укажите название и код курса и проверьте список сценариев.'}}
+  try{
+    source=normalizeStudioCourse(draft)
+    checkStudioCourseDraft(source)
+  }catch{return {error:'Укажите название и код курса и проверьте список сценариев.'}}
   return access(async(db,owner)=>{
     const draftIds=source.scenarios.filter(item=>item.kind==='draft').map(item=>item.id)
     const selected=draftIds.length?(await db.query(
@@ -117,8 +121,10 @@ export async function importStudioCourse(raw){return importCourseDraft(raw)}
 async function importCourseDraft(raw,pricing){
   return access(async(db,owner)=>{
     let batch
-    try{batch=prepareStudioCourseImport(raw,rows,randomUUID,{pricing})}
-    catch{return {error:'Нужен корректный непубличный JSON курса. Проверьте версию, тексты RU/EN/ES и код курса.'}}
+    try{
+      batch=prepareStudioCourseImport(raw,rows,randomUUID,{pricing})
+      checkStudioCourseDraft(batch.course.source,batch.drafts)
+    }catch{return {error:'Нужен корректный непубличный JSON курса. Проверьте версию, тексты RU/EN/ES и код курса.'}}
     const {course,drafts}=batch
     // Serialize matching imports for this owner. Refuse overlap rather than overwrite a draft.
     await db.query('select pg_advisory_xact_lock(hashtextextended($1,0))',[owner+':studio-course:'+course.source.slug])
@@ -152,7 +158,10 @@ export async function checkStudioCourseProgram(id,revision){
     const ids=course.scenarios.filter(row=>row.kind==='draft').map(row=>row.id)
     const scenarios=ids.length?(await db.query("select id,revision,source from app_private.my_coach_scenario_sources where owner_id=$1 and id=any($2::uuid[]) and (source->>'kind') is distinct from $3",
       [owner,ids,STUDIO_COURSE_KIND])).rows:[]
-    try{return prepareStudioCourseProgram(course,rows,scenarios,studioSource,compileStandardProgram)}
+    try{
+      checkStudioCourseDraft(course,scenarios)
+      return prepareStudioCourseProgram(course,rows,scenarios,studioSource,compileStandardProgram)
+    }
     catch(error){
       const status={COURSE_EMPTY:'Добавьте хотя бы один сценарий.',COURSE_PROGRAM_SLUG:'Для выпуска код курса должен быть не длиннее 20 символов.',
         COURSE_SCENARIO_CHANGED:'Один из сценариев изменился. Обновите его редакцию в курсе.',COURSE_PROGRAM_EXISTS:'Этот код курса уже используется в опубликованной программе.'}
