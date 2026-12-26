@@ -30,3 +30,9 @@
 }
 .assist .chips a{border-color:#b59a62;color:#f5dfac}
 .assist :is(button,input,summary,a):focus-visible{outline-color:#f2d28b}
+
+/* One visible optional gold action; other suggestions remain an explicit menu. */
+.assist .primaryRow{display:flex;align-items:center;justify-content:flex-end;gap:7px;min-width:0;max-width:100%}
+.assist .moreToggle{display:grid;place-items:center;flex:none;width:44px;min-height:44px;border:1px solid #5e806d;border-radius:999px;background:#123d2d;color:#fff9e8;font:700 21px/1 system-ui;cursor:pointer}
+.assist .relaxSuggestion{position:relative;display:inline-flex;min-height:44px;align-items:center;justify-content:center;max-width:100%;padding:8px 14px;box-sizing:border-box;border:1px solid #f2d28b;border-radius:22px;background:#f2d28b;color:#18372d;font:700 14px/1.25 system-ui;text-decoration:none;overflow-wrap:anywhere;text-align:center}
+.assist .relaxSuggestion::after{content:"";position:absolute;right:19px;bottom:-5px;width:9px;height:9px;background:#f2d28b;transform:rotate(45deg);border-bottom:1px solid #f2d28b;border-right:1px solid #f2d28b;pointer-events:none}
