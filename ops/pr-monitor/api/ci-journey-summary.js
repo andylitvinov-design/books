@@ -13,10 +13,15 @@ const quant=(arr,p)=>{if(!arr.length)return null;const a=[...arr].sort((x,y)=>x-
 const safeRun=x=>typeof x==='string'&&/^https:\/\/github\.com\/andylitvinov-design\/books\/actions\/runs\/\d+(?:\/job\/\d+)?$/.test(x)?x:null;
 const msurl=id=>'https://github.com/andylitvinov-design/books/actions/runs/'+id;
 let cache=null,last=0,pending=null;
+const actionsReceipt=c=>c?.user?.login==='github-actions[bot]'&&c.user.type==='Bot'&&c.user.id===41898282&&
+ c.performed_via_github_app?.slug==='github-actions'&&c.performed_via_github_app.id===15368;
+const ownerImport=c=>c?.user?.login==='andylitvinov-design'&&c.user.type==='User'&&c.user.id===274943885&&
+ c.performed_via_github_app?.slug==='chatgpt-codex-connector'&&c.performed_via_github_app.id===1144995;
+const parseRateRemaining=value=>typeof value==='string'&&/^\d+$/.test(value)&&Number.isSafeInteger(Number(value))?Number(value):null;
 function parse(comment){
  // One-time historical, explicitly partial readback. Owner-authored, never
  // treated as an Actions bot receipt or as a complete archive.
- const imported=comment?.user?.login==='andylitvinov-design'&&
+ const imported=ownerImport(comment)&&
    typeof comment.body==='string'&&
    comment.body.startsWith('<!-- HH_CORE_CI_JOURNEY_IMPORT_V1 -->\n');
  if(imported){
@@ -25,24 +30,25 @@ function parse(comment){
    if(old?.schema!=='HH_CORE_CI_JOURNEY_IMPORT_V1'||!Array.isArray(old.runs)||
       old.runs.length>25)return [];
    const bucket='2026-11-04T14-success';
-   const fake={user:{login:'github-actions[bot]'},
-     body:PREFIX+bucket+' -->\n'+JSON.stringify({schema:SCHEMA,bucket,runs:old.runs})};
-   return parse(fake).map(r=>({...r,partial_jobs:true,source:'VERIFIED_PARTIAL_HISTORICAL_IMPORT'}));
+   return parseShard(PREFIX+bucket+' -->\n'+JSON.stringify({schema:SCHEMA,bucket,runs:old.runs})).map(r=>({...r,partial_jobs:true,source:'VERIFIED_PARTIAL_HISTORICAL_IMPORT'}));
  }
- if(comment?.user?.login!=='github-actions[bot]'||typeof comment?.body!=='string'||
-   !comment.body.startsWith(PREFIX)||comment.body.length>60000)return [];
- const i=comment.body.indexOf(' -->\n');
+ if(!actionsReceipt(comment))return [];
+ return parseShard(comment.body).map(r=>({...r,source:'VERIFIED_ACTIONS_ARCHIVE'}));
+}
+function parseShard(body){
+ if(typeof body!=='string'||!body.startsWith(PREFIX)||body.length>60000)return [];
+ const i=body.indexOf(' -->\n');
  if(i<0)return [];
- const bucket=comment.body.slice(PREFIX.length,i);
+ const bucket=body.slice(PREFIX.length,i);
  if(!/^\d{4}-\d{2}-\d{2}T\d{2}-(success|failure)$/.test(bucket))return [];
- let data;try{data=JSON.parse(comment.body.slice(i+5));}catch{return [];}
+ let data;try{data=JSON.parse(body.slice(i+5));}catch{return [];}
  if(data?.schema!==SCHEMA||data.bucket!==bucket||!Array.isArray(data.runs)||data.runs.length>160)return [];
  return data.runs.map(r=>{
-   if(!Number.isSafeInteger(r.pr)||r.pr<1||!Number.isSafeInteger(r.run_id)||r.run_id<1||
+   if(!r||typeof r!=='object'||!Number.isSafeInteger(r.pr)||r.pr<1||!Number.isSafeInteger(r.run_id)||r.run_id<1||
      !Number.isSafeInteger(r.attempt)||r.attempt<1||r.base!==BASE||
      !SHA.test(r.source_head||'')||t(r.queued_at)===null||t(r.completed_at)===null||
      t(r.completed_at)<t(r.queued_at)||!Array.isArray(r.jobs)||r.jobs.length>30)return null;
-   const jobs=r.jobs.filter(j=>Number.isSafeInteger(j.id)&&j.id>0&&
+   const jobs=r.jobs.filter(j=>j&&typeof j==='object'&&Number.isSafeInteger(j.id)&&j.id>0&&
      t(j.queued_at)!==null&&t(j.started_at)!==null&&t(j.completed_at)!==null&&
      t(j.queued_at)<=t(j.started_at)&&t(j.started_at)<=t(j.completed_at)&&
      t(j.completed_at)<=t(r.completed_at)+120000);
@@ -78,7 +84,7 @@ function parsePrBlockerContext(pr,events,live){
     events.length>100||!live||live.number!==pr||
     live.base?.ref!==BASE||
     live.head?.repo?.full_name!=='andylitvinov-design/books'||
-    !SHA.test(live.head?.sha||''))return {status:'UNVERIFIED'};
+    !SHA.test(live.head?.sha||'')||!Array.isArray(live.labels))return {status:'UNVERIFIED'};
  const known=(live.labels||[]).map(x=>x?.name).filter(knownLabel);
  const current=live.state==='open'&&live.mergeable===false&&
    live.mergeable_state==='dirty'?'MERGE_CONFLICT_DIRTY_NOW':
@@ -134,6 +140,49 @@ function attachWaveBlockerEvidence(detail,context){
      cause_verified:false};
  })};
 }
+// A run+attempt is immutable evidence. A later shard or historical import
+// must not silently reassign an attempt to another PR / HEAD.
+function reconcileArchiveRows(comments){
+ const byRun=new Map();
+ for(const c of comments)for(const r of parse(c)){
+   const id=r.run_id+':'+r.attempt;
+   if(!byRun.has(id))byRun.set(id,[]);
+   byRun.get(id).push(r);
+ }
+ const runs=[];let conflicts=0,duplicates=0,ignoredHistorical=0;
+ const identity=r=>JSON.stringify([r.pr,r.base,r.source_head.toLowerCase(),t(r.queued_at),r.conclusion]);
+ const jobEvidence=j=>JSON.stringify([j.id,t(j.queued_at),t(j.started_at),t(j.completed_at),j.name||null,j.conclusion||null]);
+ for(const group of byRun.values()){
+   duplicates+=group.length-1;
+   const canonical=group.filter(r=>r.source!=='VERIFIED_PARTIAL_HISTORICAL_IMPORT');
+   const candidates=canonical.length?canonical:group;
+   ignoredHistorical+=canonical.length?group.length-canonical.length:0;
+   if(new Set(candidates.map(identity)).size!==1){conflicts++;continue;}
+   const jobs=new Map();let inconsistent=false;
+   for(const r of candidates){
+     const seen=new Set();
+     for(const j of r.jobs){
+       const signature=jobEvidence(j);
+       if(seen.has(j.id)||(jobs.has(j.id)&&jobs.get(j.id).signature!==signature)){inconsistent=true;break;}
+       seen.add(j.id);jobs.set(j.id,{signature,job:j});
+     }
+   }
+   const complete=candidates.filter(r=>!r.partial_jobs);
+   // A full receipt must describe every observed job and its final time.
+   if(complete.some(r=>r.jobs.length!==jobs.size)||new Set(complete.map(r=>t(r.completed_at))).size>1)inconsistent=true;
+   // Registration-only proves the immutable attempt never produced jobs.
+   if(jobs.size&&candidates.some(r=>r.registration_only))inconsistent=true;
+   if(inconsistent){conflicts++;continue;}
+   if(complete.length){runs.push(complete[0]);continue;}
+   // Complementary trusted partial shards may contain different observed jobs.
+   // Retain their exact union and latest observed completion, but never upgrade
+   // the attempt to complete or infer unobserved queue/runner intervals.
+   const best=candidates.slice().sort((a,b)=>t(b.completed_at)-t(a.completed_at)||b.jobs.length-a.jobs.length)[0];
+   const observed=[...jobs.values()].map(x=>x.job).sort((a,b)=>t(a.queued_at)-t(b.queued_at)||t(a.started_at)-t(b.started_at)||a.id-b.id);
+   runs.push({...best,jobs:observed,partial_jobs:true});
+ }
+ return {runs,archive_conflicts:conflicts,archive_duplicate_rows:duplicates,archive_historical_rows_superseded:ignoredHistorical};
+}
 async function fetchArchive(force=false){
  if(cache&&Date.now()-last<(force?60000:300000))return {...cache,stale:false};
  if(pending)return pending;
@@ -155,20 +204,16 @@ async function fetchArchive(force=false){
      let response;
      try{response=await fetch(url,{headers,signal:ctrl.signal});}
      finally{clearTimeout(timer);}
-     remaining=Number(response.headers.get('x-ratelimit-remaining'));
+     remaining=parseRateRemaining(response.headers.get('x-ratelimit-remaining'));
      if(!response.ok||(Number.isFinite(remaining)&&remaining<10))
-       throw Error('ARCHIVE_HTTP_'+response.status+(remaining<10?'_RATE_RESERVE':''));
+       throw Error('ARCHIVE_HTTP_'+response.status+(remaining!==null&&remaining<10?'_RATE_RESERVE':''));
      const batch=await response.json();
      if(!Array.isArray(batch))throw Error('ARCHIVE_INVALID');
      pages++;lastPageSize=batch.length;comments.push(...batch);
      if(batch.length<100)break;
    }
-   const byRun=new Map();
-   for(const c of comments)for(const r of parse(c)){
-     const id=r.run_id+':'+r.attempt;
-     if(!byRun.has(id)||byRun.get(id).partial_jobs&&!r.partial_jobs)byRun.set(id,r);
-   }
-   cache={runs:[...byRun.values()],comments:comments.length,pages,
+   const reconciled=reconcileArchiveRows(comments);
+   cache={...reconciled,comments:comments.length,pages,
      pagination_partial:pages===MAX_PAGES&&lastPageSize===100,
      remaining:Number.isFinite(remaining)?remaining:null,
      fetched_at:new Date().toISOString()};
@@ -413,6 +458,8 @@ function report(store,h,now=Date.now(),offsetHours=0){
      archived_runs:store.runs.length,archived_prs:byPR.size,
      partial_prs:rows.filter(x=>x.partial).length,
      history_complete:false,pagination_partial:store.pagination_partial,
+     archive_conflicts:store.archive_conflicts??null,archive_duplicate_rows:store.archive_duplicate_rows??null,
+     archive_historical_rows_superseded:store.archive_historical_rows_superseded??null,
      rows_returned:Math.min(250,rows.length),rows_total:rows.length,
      api_remaining:store.remaining,stale:store.stale===true,
      archive_fetched_at:store.fetched_at,
@@ -479,7 +526,7 @@ function waveDetail(store,pr,h,now=Date.now()){
  const available=!!row&&t(row.last_at)>=now-h*3600000&&t(row.last_at)<=now+60000;
  return {schema:'HH_CI_WAVE_DETAIL_V1',pr,period_hours:h,available,
    total_waves:available?row.wave_rows.length:0,history_complete:false,
-   pagination_partial:store.pagination_partial===true,
+   pagination_partial:store.pagination_partial===true,archive_conflicts:store.archive_conflicts??null,
    waves:available?row.wave_rows:[],
    note:'Sequence and HEAD are observed; person, trigger and cause remain unverified. Overlapping runs are not counted as idle time.'};
 }
@@ -518,4 +565,4 @@ module.exports=async(req,res)=>{
    error:String(e.message||e).slice(0,90),missing_is_not_zero:true}));}
 };
 module.exports._test={parse,summarizePR,report,comparePeriods,waveDetail,
- parsePrBlockerContext,attachWaveBlockerEvidence};
+ parsePrBlockerContext,attachWaveBlockerEvidence,parseRateRemaining,reconcileArchiveRows};

@@ -14,6 +14,31 @@
  const fmtMin=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0?
    (n<1?Math.round(n*60)+' сек':n<60?Number(n.toFixed(1))+' мин':Number((n/60).toFixed(2))+' ч'):'—';
  const fmtMs=n=>fmtMin(typeof n==='number'?n/60000:null);
+ const archiveConflictNote=coverage=>{
+   const n=coverage?.archive_conflicts;
+   if(!Number.isSafeInteger(n)||n<0)return 'Проверка противоречий архива ещё не подтверждена.';
+   return n>0?'Исключено конфликтующих запусков: '+n+'. Их время неизвестно и не включено в статистику.':'';
+ };
+ const csvStageMinutes=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0?
+   Math.round(value/60000*100)/100:null;
+ const stageObservedMs=(row,key)=>{
+   const value=row?.stages_ms?.[key];
+   // A zero in the additive partition is not proof of zero observed wait
+   // when job creation or other attempt evidence is incomplete.
+   if(row?.partial!==false&&value===0&&['workflow_wait','runner_wait','checks'].includes(key))return null;
+   return value;
+ };
+ const buildStageCsv=rows=>{
+   const fields=['pr','created_at','merged_at','first_at','last_at','elapsed_minutes',
+      'runs','repeats','failures','partial','history_complete',
+      'first_url','last_url',...STAGES.map(([k])=>k+'_minutes'),'stage_minutes_semantics'];
+   return [fields.join(','),...rows.map(r=>fields.map(k=>{
+     const stage=k.endsWith('_minutes')&&k!=='elapsed_minutes';
+     const value=stage?csvStageMinutes(stageObservedMs(r,k.slice(0,-8))):
+       k==='stage_minutes_semantics'?(r.partial===false?'observed_attempts_only':'partial_attribution') : r[k];
+     return '"'+String(value??'').replaceAll('"','""')+'"';
+   }).join(','))].join('\r\n');
+ };
  const el=(tag,cls,value)=>{const v=document.createElement(tag);if(cls)v.className=cls;
     if(value!==undefined)v.textContent=String(value);return v;};
  const link=raw=>typeof raw==='string'&&
@@ -105,7 +130,8 @@
    const strong=card.querySelector('strong'),small=card.querySelector('small');
    const n=data?.summary?.n;
    if(strong)strong.textContent=n>0?'≥ '+fmtMin(data.summary.median_minutes):'—';
-   if(small)small.textContent=n>0?'n='+n+' PR · архив (выборка)':'Нет подтверждённых PR';
+   if(small)small.textContent=(n>0?'n='+n+' PR · архив (выборка)':'Нет подтверждённых PR')+
+     (Number.isSafeInteger(data.coverage?.archive_conflicts)&&data.coverage.archive_conflicts>0?' · есть исключённые конфликты':'');
    card.title='Медиана первой сохранённой Core CI queued → последнего сохранённого Core job completed. Историческое покрытие неполное; 0 и отсутствие данных различаются.';
  }
  function runLink(url,label){
@@ -130,6 +156,8 @@
        if(ctx)data=attachBrowserBlockerContext(data,ctx);
      }
      host.replaceChildren();
+     const conflictNote=archiveConflictNote(data);
+     if(conflictNote)host.append(el('p','hh-ci-archive-note',conflictNote));
      if(!data.available){
        host.append(el('p','hh-ci-archive-note','В выбранном периоде нет подтверждённых интервалов; это не ноль.'));
        return;
@@ -196,11 +224,13 @@
    for(const [title,value] of [
       ['Замерено CI путей',n+' PR'],['Медиана наблюдений',n?'≥ '+fmtMin(s.median_minutes):'—'],
       ['P90 наблюдений',n?'≥ '+fmtMin(s.p90_minutes):'—'],
-      ['Повторных CI',String(s.repeats)] ]){
+      ['Повторных CI',n?String(s.repeats):'—'] ]){
      const item=el('div','hh-ci-mini');
      item.append(el('span','',title),el('strong','',value));header.append(item);
    }
    body.append(header);
+   const conflictNote=archiveConflictNote(data.coverage);
+   if(conflictNote)body.append(el('p','hh-ci-archive-note',conflictNote));
    const jobless=data.coverage?.jobless_startup_runs;
    if(Number.isSafeInteger(jobless)&&jobless>0)
      body.append(el('p','hh-ci-archive-note',
@@ -334,9 +364,11 @@
            detail.append(line);
          }
        }
+       if(r.partial!==false)detail.append(el('p','hh-ci-archive-note',
+         'Неполные данные: — означает, что время этапа не подтверждено; неизвестные интервалы сохранены отдельно.'));
        for(const [key,name] of STAGES){
          const line=el('div','hh-ci-archive-stage');
-         line.append(el('span','',name),el('b','',fmtMs(r.stages_ms?.[key])));detail.append(line);
+         line.append(el('span','',name),el('b','',fmtMs(stageObservedMs(r,key))));detail.append(line);
        }
        const pr=el('a','hh-ci-archive-pr-link','Открыть PR #'+r.pr);
        pr.href='https://github.com/andylitvinov-design/books/pull/'+r.pr;
@@ -400,7 +432,8 @@
        throw Error(data.error||'Ошибка API '+response.status);
      if(h!==period())return;
      render(data);lastKey=key;lastAt=Date.now();
-     status.textContent='Данные обновлены · '+data.summary.n+' PR с наблюдаемыми CI.';
+     status.textContent='Данные обновлены · '+data.summary.n+' PR с наблюдаемыми CI.'+
+       (data.coverage?.archive_conflicts>0?' Исключены конфликтующие записи.':'');
    }catch(e){
      status.textContent='Архив временно недоступен: '+String(e.message||e).slice(0,100)+
        '. Старый срез не заменён нулями.';
@@ -408,15 +441,7 @@
  }
  function csv(){
    if(!Array.isArray(current?.rows)||!current.rows.length)return;
-   const fields=['pr','created_at','merged_at','first_at','last_at','elapsed_minutes',
-      'runs','repeats','failures','partial','history_complete',
-      'first_url','last_url',...STAGES.map(([k])=>k+'_minutes')];
-   const lines=[fields.join(','),...current.rows.map(r=>fields.map(k=>{
-     const stage=k.endsWith('_minutes')&&k!=='elapsed_minutes';
-     const value=stage?Math.round((r.stages_ms?.[k.slice(0,-8)]||0)/60000*100)/100:r[k];
-     return '"'+String(value??'').replaceAll('"','""')+'"';
-   }).join(','))];
-   const url=URL.createObjectURL(new Blob(['\ufeff',lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+   const url=URL.createObjectURL(new Blob(['\ufeff',buildStageCsv(current.rows)],{type:'text/csv;charset=utf-8'}));
    const anchor=el('a');anchor.href=url;anchor.download='hh-ci-first-last-'+active+'h.csv';
    document.body.append(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
  }
@@ -460,7 +485,7 @@
  }
  if(typeof document==='undefined'){
    if(typeof module!=='undefined'&&module.exports)module.exports={
-     parseGithubBlockerContext,readBrowserBlockerContext,attachBrowserBlockerContext
+     parseGithubBlockerContext,readBrowserBlockerContext,attachBrowserBlockerContext,archiveConflictNote,csvStageMinutes,stageObservedMs,buildStageCsv
    };
    return;
  }

@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {parse,report,summarizePR}=require('../ops/pr-monitor/api/ci-journey-summary.js')._test;
+const {parse,report,summarizePR,parseRateRemaining,reconcileArchiveRows}=require('../ops/pr-monitor/api/ci-journey-summary.js')._test;
 const NOW=Date.parse('2026-11-04T17:00:00.000Z');
 const at=minutes=>new Date(NOW+minutes*60000).toISOString();
 const job=(id,start,end)=>({id,queued_at:at(start),started_at:at(start),
@@ -117,7 +117,7 @@ const registration=(id=42068667988)=>({pr:3615,run_id:id,attempt:1,
   jobs:[],partial_jobs:true,registration_only:true,
   empty_job_reason:'STARTUP_FAILURE_NO_JOBS',
   workflow_url:'https://github.com/andylitvinov-design/books/actions/runs/'+id});
-const archiveComment=r=>({user:{login:'github-actions[bot]'},
+const archiveComment=r=>({user:{login:'github-actions[bot]',type:'Bot',id:41898282},performed_via_github_app:{slug:'github-actions',id:15368},
   body:'<!-- HH_CORE_CI_JOURNEY_SHARD_V1:'+B+' -->\n'+
     JSON.stringify({schema:'HH_CORE_CI_JOURNEY_SHARD_V1',bucket:B,runs:[r]})});
 test('jobless Core registration survives archive parse without fabricated jobs',()=>{
@@ -287,4 +287,105 @@ test('browser fallback refuses foreign PR, stale/unverifiable identity and unava
  assert.equal(await readBrowserBlockerContext(-1,async()=>{throw Error('called')}),null);
  const original={waves:[]};
  assert.equal(attachBrowserBlockerContext(original,null),original);
+});
+
+test('archive rejects spoofed actor/app and preserves malformed rows as missing, not zero',()=>{
+ const good=archiveComment(registration());
+ assert.equal(parse(good).length,1);
+ assert.deepEqual(parse({...good,user:{login:'github-actions[bot]'}}),[]);
+ assert.deepEqual(parse({...good,performed_via_github_app:{slug:'github-actions',id:7}}),[]);
+ const mixed={...good,body:'<!-- HH_CORE_CI_JOURNEY_SHARD_V1:'+B+' -->\n'+JSON.stringify({schema:'HH_CORE_CI_JOURNEY_SHARD_V1',bucket:B,runs:[null,registration(),{...registration(123),jobs:[null]}]})};
+ assert.equal(parse(mixed).length,1);
+});
+test('missing or malformed rate-limit metadata is unknown, not zero remaining',()=>{
+ for(const input of [null,undefined,'',' ',false,'-1','0x10','1.2','9007199254740992'])assert.equal(parseRateRemaining(input),null);
+ assert.equal(parseRateRemaining('0'),0);assert.equal(parseRateRemaining('9'),9);assert.equal(parseRateRemaining('55'),55);
+});
+test('explicit owner historical import stays partial without impersonating Actions',()=>{
+ const rec={...registration(),registration_only:false,empty_job_reason:undefined,conclusion:'success',jobs:[{id:888,queued_at:at(-9),started_at:at(-9),completed_at:at(-8)}],queued_at:at(-10),completed_at:at(-8)};
+ const c={user:{login:'andylitvinov-design',type:'User',id:274943885},performed_via_github_app:{slug:'chatgpt-codex-connector',id:1144995},body:'<!-- HH_CORE_CI_JOURNEY_IMPORT_V1 -->\n'+JSON.stringify({schema:'HH_CORE_CI_JOURNEY_IMPORT_V1',runs:[rec]})};
+ const rows=parse(c);assert.equal(rows.length,1);assert.equal(rows[0].partial_jobs,true);assert.equal(rows[0].source,'VERIFIED_PARTIAL_HISTORICAL_IMPORT');
+ assert.deepEqual(parse({...c,user:{login:'andylitvinov-design'}}),[]);
+});
+
+test('conflicting same-attempt PR/HEAD evidence is quarantined, not assigned by page order',()=>{
+ const a=registration(),b={...a,pr:9999},c=registration(987654321);
+ for(const rows of [[a,b,c],[b,a,c]]){
+  const o=reconcileArchiveRows(rows.map(archiveComment));
+  assert.equal(o.archive_conflicts,1);assert.equal(o.archive_duplicate_rows,1);
+  assert.deepEqual(o.runs.map(x=>x.run_id),[c.run_id]);
+ }
+ const other={...a,source_head:'b'.repeat(40)};
+ assert.equal(reconcileArchiveRows([a,other].map(archiveComment)).archive_conflicts,1);
+});
+test('consistent complete receipt supersedes partial; inconsistent full receipt quarantines group',()=>{
+ const one={...job(501,-10,-8),name:'core-lint-types-build'};
+ const two={...job(502,-7,-6),name:'hh-specialist'};
+ const partial={...run(10,12345,-12,-5,[one]),base:'codex/public-book-library',partial_jobs:true};
+ const full={...partial,jobs:[one,two],partial_jobs:false};
+ let o=reconcileArchiveRows([partial,full,full].map(archiveComment));
+ assert.equal(o.archive_conflicts,0);assert.equal(o.runs.length,1);assert.equal(o.runs[0].jobs.length,2);
+ assert.equal(o.archive_duplicate_rows,2);
+ o=reconcileArchiveRows([full,{...full,jobs:[{...one,conclusion:'failure'},two]}].map(archiveComment));
+ assert.equal(o.archive_conflicts,1);assert.equal(o.runs.length,0);
+});
+test('explicit archive conflicts are visible in report coverage',()=>{
+ const o=reconcileArchiveRows([registration(),{...registration(),pr:777}].map(archiveComment));
+ const data=report({...source(o.runs),...o},24,NOW);
+ assert.equal(data.coverage.archive_conflicts,1);assert.equal(data.summary.n,0);assert.equal(data.summary.average_minutes,null);
+});
+
+test('monitor discloses quarantined records and unknown legacy conflict coverage',()=>{
+ const {archiveConflictNote}=require('../ops/pr-monitor/ci-journey-dashboard.js');
+ assert.match(archiveConflictNote({archive_conflicts:2}),/Исключено конфликтующих запусков: 2/);
+ assert.equal(archiveConflictNote({archive_conflicts:0}),'');
+ for(const v of [undefined,null,'0',-1,1.2])assert.match(archiveConflictNote({archive_conflicts:v}),/не подтверждена/);
+});
+test('CSV distinguishes observed zero from missing stage measurement',()=>{
+ const {csvStageMinutes}=require('../ops/pr-monitor/ci-journey-dashboard.js');
+ assert.equal(csvStageMinutes(0),0);assert.equal(csvStageMinutes(60000),1);
+ for(const v of [null,undefined,'0',-1,Infinity,NaN])assert.equal(csvStageMinutes(v),null);
+});
+
+test('legacy coverage cannot silently become zero conflicts',()=>{
+ const data=report(source([]),24,NOW);
+ assert.equal(data.coverage.archive_conflicts,null);
+ assert.equal(data.coverage.archive_duplicate_rows,null);
+ assert.equal(data.coverage.archive_historical_rows_superseded,null);
+});
+
+
+test('CSV and detail preserve unknown waits on partial archive and observed zero on complete run',()=>{
+ const {buildStageCsv,stageObservedMs}=require('../ops/pr-monitor/ci-journey-dashboard.js');
+ const historical={...run(101,101,-5,0,[job(501,-2,0)]),source:'VERIFIED_PARTIAL_HISTORICAL_IMPORT',partial_jobs:true};
+ const complete=run(102,102,-5,0,[job(502,-5,0)]);
+ const partial=summarizePR(101,[historical]),full=summarizePR(102,[complete]);
+ const [header,...rows]=buildStageCsv([partial,full]).split('\r\n');
+ const fields=header.split(',');
+ const vals=rows.map(row=>Object.fromEntries(row.slice(1,-1).split('\",\"').map((v,i)=>[fields[i],v])));
+ assert.equal(vals[0].workflow_wait_minutes,'');assert.equal(vals[0].runner_wait_minutes,'');
+ assert.equal(vals[0].checks_minutes,'2');assert.equal(vals[0].other_unknown_minutes,'3');
+ assert.equal(vals[0].stage_minutes_semantics,'partial_attribution');
+ assert.equal(vals[1].workflow_wait_minutes,'0');assert.equal(vals[1].runner_wait_minutes,'0');
+ assert.equal(vals[1].checks_minutes,'5');assert.equal(vals[1].stage_minutes_semantics,'observed_attempts_only');
+ assert.equal(stageObservedMs(partial,'runner_wait'),null);assert.equal(stageObservedMs(full,'runner_wait'),0);
+ assert.equal(Object.values(partial.stages_ms).reduce((s,n)=>s+n,0),partial.elapsed_ms);
+});
+
+test('consistent complementary partial receipts retain every observed job without claiming complete coverage',()=>{
+ const a={...run(77,1234,-20,-5,[job(701,-20,-18)]),base:'codex/public-book-library',partial_jobs:true};
+ const b={...a,completed_at:at(-4),jobs:[job(702,-9,-5)]};
+ for(const rows of [[a,b],[b,a]]){
+  const o=reconcileArchiveRows(rows.map(archiveComment));
+  assert.equal(o.archive_conflicts,0);assert.equal(o.runs.length,1);
+  assert.equal(o.runs[0].partial_jobs,true);
+  assert.equal(o.runs[0].completed_at,b.completed_at);
+  assert.deepEqual(o.runs[0].jobs.map(j=>j.id),[701,702]);
+  assert.equal(summarizePR(77,o.runs).partial,true);
+ }
+});
+test('registration-only startup failure contradicts later runner evidence for the same immutable attempt',()=>{
+ const r=registration(),withJob={...r,registration_only:false,empty_job_reason:undefined,jobs:[job(701,-8,-7)]};
+ const o=reconcileArchiveRows([r,withJob].map(archiveComment));
+ assert.equal(o.archive_conflicts,1);assert.equal(o.runs.length,0);
 });
