@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {STANDARD_PROGRAM_GROUPS} from '../lib/coaching/standard-scenario-public.mjs'
-import {authoredStandardScenarioTemplates} from '../lib/coaching/protocol-template-seed.mjs'
+import {authoredStandardScenarioTemplates,seedProtocolTemplates,verifyProtocolTemplateParity} from '../lib/coaching/protocol-template-seed.mjs'
 import {declarativeCoachMenuEntries} from '../lib/coaching/my-coach-course-menu.mjs'
 import {quoteCourseCart,courseOffer} from '../lib/commerce/course-cart.mjs'
 import {courseReviewPlan} from '../lib/commerce/course-payment-lifecycle.mjs'
@@ -60,4 +60,21 @@ test('the registered trial cannot become free, change edition or move the paywal
  for(const change of [{edition:2},{access:'free'},{slug:'different'},{sessions:source.sessions.slice(1)},{sessions:source.sessions.slice().reverse()}]){
   assert.throws(()=>compileStandardProgram({...source,...change}),/STANDARD_PROGRAM_INVALID/)
  }
+})
+
+test('trial registry scope rejects mixed modes before SQL and requires each exact authored head',async()=>{
+ const scope={boundariesTrialOnly:true}
+ for(const operation of [seedProtocolTemplates,verifyProtocolTemplateParity]){
+  for(const other of [{standardModulesOnly:true},{standardModuleId:'module_personal_boundaries_house_v1'},{boundariesTrialOnly:'true'}])
+   await assert.rejects(operation({query:()=>assert.fail('must not access the registry')},{...scope,...other}),/PROTOCOL_SEED_SCOPE_CONFLICT/)
+ }
+ const ids=['window','meadow','circle'].map(slug=>'module_personal_boundaries_'+slug+'_v1')
+ const rows=authoredStandardScenarioTemplates().filter(({template})=>ids.includes(template.sessionId))
+  .map(({template})=>({session_id:template.sessionId,release_id:template.releaseId,version:template.templateVersion,payload:template}))
+ const db={query:async(sql,params)=>{
+  assert.deepEqual(params,[ids])
+  assert.match(sql,/where session_id = any/)
+  return {rows:sql.includes('protocol_template_heads')?rows.map(row=>({...row,version:'changed'})):rows}
+ }}
+ await assert.rejects(verifyProtocolTemplateParity(db,scope),/PROTOCOL_HEAD_MISMATCH/)
 })

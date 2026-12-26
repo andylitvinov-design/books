@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {declarativeCoachMenuEntries} from '../lib/coaching/my-coach-course-menu.mjs'
@@ -7,7 +8,7 @@ import {portraitCoachChatHref,smartStartNavigationOptions} from '../lib/coaching
 import {boundariesLessons} from '../lib/commerce/personal-boundaries-offer.mjs'
 
 test('Native session picker exposes all eight registered Boundaries lessons in canonical order, with exact coach URLs and price note',()=>{
- for(const locale of ['ru','en'])for(const coachId of ['max','carmen','cleopatra','dion']){
+ for(const locale of ['ru','en'])for(const coachId of PUBLIC_COACH_PERSONA_IDS){
   const entry=declarativeCoachMenuEntries(locale,coachId).find(row=>row.id===BOUNDARIES_VOICE_PROGRAM_ID)
   const rows=boundariesSessionPickerChoices(entry,locale,coachId)
   assert.deepEqual(rows.map(row=>row.id),boundariesLessons)
@@ -78,4 +79,19 @@ test('the session header enters New Year and Tarot directly in RU/EN, without al
  assert.equal(nativeVoicePickerEntry(spanish,'es','carmen'),spanish)
  const picker=readFileSync(new URL('../components/native-session-type-picker.jsx',import.meta.url),'utf8')
  assert.match(picker,/nativeVoicePickerEntry\(row,locale,personaId\)/)
+})
+
+test('disabled, ambiguous or mismatched trial links stay closed in all three entry points',()=>{
+ const original=declarativeCoachMenuEntries('en','max').find(row=>row.id===BOUNDARIES_VOICE_PROGRAM_ID)
+ const [first,...rest]=original.sessions
+ for(const sessions of [[{...first,available:false}],[{...first,status:'Closed'}],[{...first,href:null}],
+  [{...first,href:first.href.replace('coach=max','coach=mira')}],[first,first]]){
+  const entry={...original,sessions:[...sessions,...rest]}
+  const args={locale:'en',coachId:'max'}
+  const rows=boundariesSessionPickerChoices(entry,'en','max')
+  assert.equal(rows[0].href,null)
+  assert.equal(rows[1].href,rest[0].href)
+  assert.equal(portraitCoachChatHref({...args,entry,session:sessions[0]}),null)
+  assert.deepEqual(smartStartNavigationOptions({...args,entries:[entry]}).filter(row=>row.href).map(row=>row.sessionId).sort(),boundariesLessons.slice(1,3).sort())
+ }
 })
