@@ -96,7 +96,7 @@ function RunDetail({run,accountId,locale,entries,hasMore,loadingAll,loadError,on
 export default function ClarityRunCatalog({initialCatalog,accountId,locale,onLegacy,onSessionLost,initialRunId=null,initialDay=null,...props}){
  const t=COPY[locale]||COPY.en
  const [page,setPage]=useState(initialCatalog),[selected,setSelected]=useState(initialRunId),[busy,setBusy]=useState(false),[failed,setFailed]=useState(false)
- const controller=useRef(null),lost=useRef(onSessionLost);lost.current=onSessionLost
+ const controller=useRef(null),pageRef=useRef(initialCatalog),lost=useRef(onSessionLost);lost.current=onSessionLost
  const [detail,setDetail]=useState({phase:'idle'}),[detailRetry,setDetailRetry]=useState(0)
  useEffect(()=>()=>controller.current?.abort(),[])
  useEffect(()=>{
@@ -115,15 +115,26 @@ export default function ClarityRunCatalog({initialCatalog,accountId,locale,onLeg
   return()=>abort.abort()
  },[accountId,selected,detailRetry])
  async function more(){
-  if(busy||!page.hasMore)return
+  // The state update/disabled button is not a synchronous lock under rapid taps.
+  // A retained action from an already consumed cursor must also be inert.
+  if(busy||controller.current||pageRef.current!==page||!page.hasMore)return
   const abort=new AbortController();controller.current=abort;setBusy(true);setFailed(false)
   try{
-   const data=await appFetch('clarity-course/runs?before='+page.nextCursor,undefined,'GET',{accountId,signal:abort.signal})
-   if(abort.signal.aborted)return
-   if(!Array.isArray(data?.runs)||data.runs.some(r=>page.runs.some(old=>old.id===r.id)))throw Error('INVALID_RUN_PAGE')
-   setPage(old=>({...data,runs:[...old.runs,...data.runs]}))
-  }catch(e){if(!abort.signal.aborted){if(e.status===401||e.status===403||e.code==='ACCOUNT_CHANGED')onSessionLost();else setFailed(true)}}
-  finally{if(!abort.signal.aborted)setBusy(false)}
+   if(!Number.isSafeInteger(page.nextCursor)||page.nextCursor<1)throw Error('INVALID_RUN_PAGE')
+   const data=await appFetch('clarity-course/runs?before='+encodeURIComponent(page.nextCursor),undefined,'GET',{accountId,signal:abort.signal})
+   if(abort.signal.aborted||controller.current!==abort||pageRef.current!==page)return
+   if(!Array.isArray(data?.runs)||typeof data.hasMore!=='boolean')throw Error('INVALID_RUN_PAGE')
+   const seen=new Set(page.runs.map(old=>old.id))
+   let previous=page.nextCursor
+   for(const r of data.runs){
+    if(!validClarityRunSummary(r,r?.id)||seen.has(r.id)||r.ordinal>=previous)throw Error('INVALID_RUN_PAGE')
+    seen.add(r.id);previous=r.ordinal
+   }
+   if(data.hasMore?(!data.runs.length||data.nextCursor!==previous):data.nextCursor!==null)throw Error('INVALID_RUN_PAGE')
+   const next={...data,runs:[...page.runs,...data.runs]}
+   pageRef.current=next;setPage(next)
+  }catch(e){if(!abort.signal.aborted&&controller.current===abort){if(e.status===401||e.status===403||e.code==='ACCOUNT_CHANGED')onSessionLost();else setFailed(true)}}
+  finally{if(controller.current===abort){controller.current=null;if(!abort.signal.aborted)setBusy(false)}}
  }
  const run=selected&&detail.id===selected&&detail.phase==='ready'?detail.run:null
  return <div data-clarity-run-catalog style={{height:'100dvh',overflowY:'auto',padding:'16px'}}>
