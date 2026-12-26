@@ -1,9 +1,9 @@
 'use client'
-import {useEffect,useId,useRef,useState} from 'react'
+import {Fragment,useEffect,useId,useRef,useState} from 'react'
 import {ChevronDown,Check} from 'lucide-react'
 import {getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
 import {coachCourseMenuEntries} from '@/lib/coaching/my-coach-course-menu.mjs'
-import {nativeVoicePickerEntry} from '@/lib/coaching/meditation-live-entry.mjs'
+import {BOUNDARIES_VOICE_PROGRAM_ID,boundariesSessionPickerChoices,nativeVoicePickerEntry} from '@/lib/coaching/meditation-live-entry.mjs'
 import {expressRelaxSessionHref} from '@/lib/coaching/express-relax-completion.mjs'
 import styles from './native-session-type-picker.module.css'
 
@@ -14,10 +14,10 @@ const copy={
 }
 export default function NativeSessionTypePicker({locale,personaId,currentName,currentId,live,badgeClass,disabled,onConfirm,choices,voiceNotice=null,startsVoice}){
  const t=copy[locale]||copy.en
- const [open,setOpen]=useState(false),[target,setTarget]=useState(null)
+ const [open,setOpen]=useState(false),[target,setTarget]=useState(null),[expandedGroup,setExpandedGroup]=useState(null)
  const root=useRef(null),trigger=useRef(null),dialog=useRef(null),cancel=useRef(null)
  const menuId=useId(),confirmId=useId()
- // Reuse the six current offers, including unavailable/closed states.
+ // Reuse the current offers, including unavailable/closed states.
  // A published, coach-specific Express Relax entry is preferred to its course landing.
  const entries=choices??coachCourseMenuEntries(locale,personaId,getVisibleCoachPrograms(locale).programs).map(row=>row.id==='express-relax'?{...row,href:expressRelaxSessionHref(locale,personaId)||row.href}:nativeVoicePickerEntry(row,locale,personaId))
  const current=entries.find(row=>row.id===currentId)?.title||currentName
@@ -41,7 +41,7 @@ export default function NativeSessionTypePicker({locale,personaId,currentName,cu
  }
  function select(row){
   if(disabled||!row.href||row.id===currentId)return
-  setOpen(false);setTarget(row)
+  setOpen(false);setExpandedGroup(null);setTarget(row)
  }
  function confirm(event){
   if(disabled||!target)return
@@ -55,10 +55,19 @@ export default function NativeSessionTypePicker({locale,personaId,currentName,cu
    <span>{current}</span><i data-live={live?'true':'false'} aria-hidden="true"/><ChevronDown size={17} aria-hidden="true" className={open?styles.up:undefined}/>
   </button>
   {open&&<div id={menuId} className={styles.menu} role="group" aria-label={t.choose}>
-   {entries.map(row=><button key={row.id} type="button" data-native-session-type-option={row.id} className={styles.option} disabled={disabled||!row.href||row.id===currentId} onClick={()=>select(row)}>
-    <span><strong>{row.title}</strong><small>{row.id===currentId?t.current:[row.duration,row.status].filter(Boolean).join(' · ')}</small></span>
-    {row.id===currentId&&<Check size={16} aria-hidden="true"/>}
-   </button>)}
+   {entries.map(row=>{
+    const lessons=boundariesSessionPickerChoices(row,locale,personaId),grouped=Boolean(lessons?.length)
+    const expanded=grouped&&expandedGroup===row.id
+    return <Fragment key={row.id}>
+     <button type="button" data-native-session-type-option={row.id} className={styles.option} disabled={disabled||(!grouped&&(!row.href||row.id===BOUNDARIES_VOICE_PROGRAM_ID))||row.id===currentId} aria-expanded={grouped?expanded:undefined} onClick={()=>grouped?setExpandedGroup(expanded?null:row.id):select(row)}>
+      <span><strong>{row.title}</strong><small>{row.id===currentId?t.current:[row.duration,grouped?row.priceLabel:row.status].filter(Boolean).join(' · ')}</small></span>
+      {row.id===currentId?<Check size={16} aria-hidden="true"/>:grouped?<ChevronDown size={16} aria-hidden="true"/>:null}
+     </button>
+     {expanded&&<div role="group" aria-label={row.title} data-boundaries-lesson-list>{lessons.map(lesson=><button key={lesson.id} type="button" data-native-session-type-option={lesson.id} className={styles.option} disabled={disabled||!lesson.href||lesson.id===currentId} onClick={()=>select(lesson)}>
+      <span><strong>{lesson.title}</strong><small>{lesson.id===currentId?t.current:[lesson.duration,lesson.status].filter(Boolean).join(' · ')}</small></span>{lesson.id===currentId&&<Check size={16} aria-hidden="true"/>}
+     </button>)}</div>}
+    </Fragment>
+   })}
   </div>}
   <dialog ref={dialog} className={styles.dialog} data-native-session-type-confirm aria-labelledby={confirmId} onCancel={event=>{event.preventDefault();dismiss()}} onClose={()=>setTarget(null)}>
    {target&&<><h2 id={confirmId}>{t.confirm}</h2><p><strong>{t.question} {target.title}?</strong></p><p>{t.note}</p>{target.status&&<p>{target.status}</p>}

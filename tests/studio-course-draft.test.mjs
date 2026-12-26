@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import {checkStudioCourseDraft} from '../lib/app/studio-validated-source.mjs'
 import {assertStudioCourseScenarios,moveStudioCourseScenario,newStudioCourse,normalizeStudioCourse,suggestStudioCourseSlug} from '../lib/coaching/studio-course-draft.mjs'
 const draft={kind:'draft',id:'12f2c794-98b4-4577-bc65-b4228ad21571',revision:3}
 const standard={kind:'standard',id:'module_example_v1'}
@@ -82,7 +83,10 @@ test('actual standard program compiler accepts a private course from separately 
 test('lost response recovery returns only the exact next owner revision and same source kind',async()=>{
  const actions=fs.readFileSync(new URL('../app/admin/my-coach/scenarios/actions.js',import.meta.url),'utf8')
  const helper=actions.slice(actions.indexOf('async function exactStudioSaveReceipt'),actions.indexOf('export async function saveSource'))
- const courseAction=actions.slice(actions.indexOf('export async function saveStudioCourse'),actions.indexOf('export async function checkStudioCourseProgram')).replace('export async','async')
+ const courseStart=actions.indexOf('export async function saveStudioCourse')
+ const courseEnd=actions.indexOf('\n}\n',courseStart)
+ assert.ok(courseStart>=0&&courseEnd>courseStart)
+ const courseAction=actions.slice(courseStart,courseEnd+3).replace('export async','async')
  const scenarioAction=actions.slice(actions.indexOf('export async function saveSource'),actions.indexOf('export async function listSources')).replace('export async','async')
  const owner='owner-one',other='owner-two',courseId='12f2c794-98b4-4577-bc65-b4228ad21570'
  const records=new Map();let activeOwner=owner,writeCount=0
@@ -105,12 +109,28 @@ test('lost response recovery returns only the exact next owner revision and same
   assert.match(sql,/where owner_id=\$1 and id=\$2 and source=\$3::jsonb and revision=\$4/)
   return {rows:kindMatches&&existing.revision===rev&&JSON.stringify(existing.source)===json?[{revision:rev}]:[]}
  }}
- const harness=new Function('access','COACH_STUDIO_ID','normalizeStudioCourse','assertStudioCourseScenarios','STUDIO_COURSE_KIND','rows','checkStudioSource',helper+scenarioAction+courseAction+';return {saveSource,saveStudioCourse}')
- const {saveSource,saveStudioCourse}=harness(fn=>fn(db,activeOwner),/^[a-f0-9-]{36}$/,normalizeStudioCourse,assertStudioCourseScenarios,'studio_course_v1',[builtin],()=>{})
- const plan=source([draft]),scenario={published:false,slug:'source_one'}
+ const harness=new Function('access','COACH_STUDIO_ID','normalizeStudioCourse','assertStudioCourseScenarios','STUDIO_COURSE_KIND','rows','checkStudioSource','checkStudioCourseDraft',helper+scenarioAction+courseAction+';return {saveSource,saveStudioCourse}')
+ const {saveSource,saveStudioCourse}=harness(fn=>fn(db,activeOwner),/^[a-f0-9-]{36}$/,normalizeStudioCourse,assertStudioCourseScenarios,'studio_course_v1',[builtin],()=>{},checkStudioCourseDraft)
+ const plan=source([draft]),scenario={...s2,slug:'source_one'}
+ records.set(key(owner,draft.id),{revision:3,source:scenario})
+ for(const field of ['title','description']){
+  const unsafe={...plan,[field]:{...plan[field],en:'<b>Test</b>'}}
+  assert.ok((await saveStudioCourse(courseId,0,unsafe)).error)
+  assert.equal(writeCount,0)
+ }
+ const rejectedLegacy={...scenario,description:{...scenario.description,en:'<b>legacy</b>'}}
+ records.set(key(owner,draft.id),{revision:3,source:rejectedLegacy})
+ assert.match((await saveStudioCourse(courseId,0,plan)).error,/поля|сценар/)
+ assert.equal(writeCount,0)
  records.set(key(owner,draft.id),{revision:3,source:scenario})
  assert.deepEqual(await saveStudioCourse(courseId,0,plan),{revision:1})
  assert.deepEqual(await saveStudioCourse(courseId,0,plan),{revision:1})
+ assert.equal(writeCount,1)
+ // Recover the exact previously committed revision, but disallow a new
+ // course save linked to a legacy scenario rejected by the shared schema.
+ records.set(key(owner,draft.id),{revision:3,source:rejectedLegacy})
+ assert.deepEqual(await saveStudioCourse(courseId,0,plan),{revision:1})
+ assert.match((await saveStudioCourse(courseId,1,plan)).error,/поля|сценар/)
  assert.equal(writeCount,1)
  records.set(key(owner,draft.id),{revision:4,source:scenario})
  assert.deepEqual(await saveStudioCourse(courseId,0,plan),{revision:1})
@@ -132,4 +152,30 @@ test('lost response recovery returns only the exact next owner revision and same
  assert.deepEqual(await saveSource(scenarioId,0,scenario),{revision:1})
  assert.match((await saveSource(scenarioId,0,{...scenario,slug:'other'})).error,/Версия/)
  assert.equal(writeCount,3)
+})
+
+import {studioCoursePriceMinor} from '../lib/coaching/studio-course-pricing.mjs'
+test('editor retries exact authorized course price and lesson order without discarding later edits',async()=>{
+ const editor=fs.readFileSync(new URL('../app/admin/my-coach/scenarios/courses/editor.jsx',import.meta.url),'utf8')
+ const start=editor.indexOf('  function currentCourseSource()'),end=editor.indexOf('  async function importCourse')
+ assert.ok(start>=0&&end>start)
+ const initial={...source([standard,draft]),pricing:{mode:'paid',currency:'USD',amountMinor:2000,freeLessons:1}}
+ const calls=[];let status='',courses=[]
+ const scope={draft:{id:'d31b6b1d-1050-49dc-b135-aa11a1178511',revision:3,source:initial,dirty:true},selected:initial,priceInput:'20',
+  saveLock:{current:false},pendingSave:{current:null},normalizeStudioCourse,studioCoursePriceMinor,window:{confirm:()=>true},
+  setBusy:()=>{},setStatus:x=>status=x,setPreview:()=>{},setCourses:fn=>courses=fn(courses),
+  setDraft:row=>{scope.draft=typeof row==='function'?row(scope.draft):row;scope.selected=scope.draft.source},
+  saveStudioCourse:async(id,revision,source)=>{calls.push({id,revision,source:structuredClone(source)});if(calls.length===1)throw Error('lost reply');return {revision:revision+1}}}
+ const {saveDraft,closePendingSave}=new Function('scope','with(scope){'+editor.slice(start,end)+';return {saveDraft,closePendingSave}}')(scope)
+ await saveDraft()
+ assert.equal(calls.length,1);assert.equal(scope.pendingSave.current.source.pricing.amountMinor,2000)
+ scope.selected={...scope.selected,title:{...scope.selected.title,ru:'Новое название'},scenarios:[draft,standard]};scope.draft={...scope.draft,source:scope.selected,dirty:true};scope.priceInput='25'
+ await saveDraft();assert.equal(calls.length,1)
+ await saveDraft(true)
+ assert.deepEqual(calls[0],calls[1]);assert.equal(scope.draft.revision,4);assert.equal(scope.draft.dirty,true)
+ assert.equal(scope.draft.source.title.ru,'Новое название');assert.deepEqual(scope.draft.source.scenarios,[draft,standard]);assert.equal(scope.priceInput,'25')
+ assert.equal(courses[0].source.pricing.amountMinor,2000);assert.match(status,/Новые изменения не сохранены/)
+ await saveDraft();assert.equal(calls[2].source.pricing.amountMinor,2500);assert.deepEqual(calls[2].source.scenarios,[draft,standard]);assert.equal(calls[2].revision,4)
+ assert.equal(scope.draft.dirty,undefined);assert.equal(scope.pendingSave.current,null)
+ scope.pendingSave.current={id:scope.draft.id};closePendingSave();assert.equal(scope.pendingSave.current,null);assert.equal(scope.draft.dirty,true);assert.equal(calls.length,3)
 })

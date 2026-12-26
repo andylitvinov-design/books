@@ -1,5 +1,8 @@
 'use server'
 
+import {randomUUID} from 'node:crypto'
+import {canonicalJSON} from '@/lib/assessments/contracts.js'
+import {prepareStudioCourseImport} from '@/lib/coaching/studio-course-import.mjs'
 import {requireAdminActor} from '@/lib/prescriptions/admin'
 import {transaction} from '@/lib/app/database'
 import {getAppConfig} from '@/lib/app/config'
@@ -7,7 +10,7 @@ import {STANDARD_SCENARIO_RUNTIME_ROWS as rows} from '@/lib/coaching/scenario-mo
 import {COACH_STUDIO_ID} from '@/lib/coaching/coach-studio-draft.mjs'
 import {compileStandardProgram} from '@/lib/coaching/standard-scenario-contract.mjs'
 import {inspectStudioScenarioRelease} from '@/lib/coaching/studio-scenario-release-readiness.mjs'
-import {checkStudioSource} from '@/lib/app/studio-validated-source.mjs'
+import {checkStudioSource,checkStudioCourseDraft} from '@/lib/app/studio-validated-source.mjs'
 import {studioSource} from '@/lib/coaching/studio-standard-draft.mjs'
 import {STUDIO_COURSE_KIND,normalizeStudioCourse,assertStudioCourseScenarios,prepareStudioCourseProgram} from '@/lib/coaching/studio-course-draft.mjs'
 
@@ -91,7 +94,10 @@ export async function saveStudioCourse(id,revision,draft){
   if(typeof id!=='string'||!COACH_STUDIO_ID.test(id)||!Number.isSafeInteger(revision)||revision<0||revision>=2147483647)
     return {error:'Неверная ревизия курса.'}
   let source
-  try{source=normalizeStudioCourse(draft)}catch{return {error:'Укажите название и код курса и проверьте список сценариев.'}}
+  try{
+    source=normalizeStudioCourse(draft)
+    checkStudioCourseDraft(source)
+  }catch{return {error:'Укажите название и код курса и проверьте список сценариев.'}}
   return access(async(db,owner)=>{
     const draftIds=source.scenarios.filter(item=>item.kind==='draft').map(item=>item.id)
     const selected=draftIds.length?(await db.query(
@@ -102,11 +108,47 @@ export async function saveStudioCourse(id,revision,draft){
       // has since changed. A new write still requires every current pin.
       return await exactStudioSaveReceipt(db,owner,id,revision,source,true) ?? {error:'Один из сценариев изменился. Откройте актуальную ревизию и выберите её заново.'}
     }
+    // A legacy pinned lesson can be owner-scoped and current, yet fail the
+    // shared schema. Reject new writes before creating an unusable course.
+    // An exact lost-response receipt proves only an already committed write.
+    try{checkStudioCourseDraft(source,selected)}catch{
+      return await exactStudioSaveReceipt(db,owner,id,revision,source,true) ?? {error:'Проверьте поля выбранных сценариев и сохраните исправленные версии.'}
+    }
     const values=[owner,id,JSON.stringify(source)]
     const result=revision===0
       ? await db.query("insert into app_private.my_coach_scenario_sources(owner_id,id,source) values ($1,$2,$3::jsonb) on conflict do nothing returning revision",values)
       : await db.query("update app_private.my_coach_scenario_sources set source=$3::jsonb,revision=revision+1,updated_at=now() where owner_id=$1 and id=$2 and revision=$4 and source->>'kind'=$5 returning revision",[...values,revision,STUDIO_COURSE_KIND])
     return result.rows[0]??await exactStudioSaveReceipt(db,owner,id,revision,source,true)??{error:'Версия курса изменилась. Ваша копия не перезаписана.'}
+  })
+}
+
+export async function importStudioCourse(raw){return importCourseDraft(raw)}
+
+async function importCourseDraft(raw,pricing){
+  return access(async(db,owner)=>{
+    let batch
+    try{
+      batch=prepareStudioCourseImport(raw,rows,randomUUID,{pricing})
+      checkStudioCourseDraft(batch.course.source,batch.drafts)
+    }catch{return {error:'Нужен корректный непубличный JSON курса. Проверьте версию, тексты RU/EN/ES и код курса.'}}
+    const {course,drafts}=batch
+    // Serialize matching imports for this owner. Refuse overlap rather than overwrite a draft.
+    await db.query('select pg_advisory_xact_lock(hashtextextended($1,0))',[owner+':studio-course:'+course.source.slug])
+    const slugs=[course,...drafts].map(row=>row.source.slug)
+    const existing=await db.query(
+      "select 1 from app_private.my_coach_scenario_sources where owner_id=$1 and source->>'slug'=any($2::text[]) limit 1",
+      [owner,slugs])
+    if(existing.rows.length)return {error:'Курс или один из его сценариев уже сохранён. Импорт не перезаписал данные.'}
+    const payload=[...drafts,course].map(row=>({id:row.id,source:row.source}))
+    const result=await db.query("insert into app_private.my_coach_scenario_sources(owner_id,id,source) select $1,b.id,b.source from jsonb_to_recordset($2::jsonb) as b(id uuid,source jsonb) returning id,revision,source",
+      [owner,JSON.stringify(payload)])
+    const received=new Map(result.rows.map(row=>[row.id,row]))
+    if(result.rows.length!==payload.length||received.size!==payload.length||payload.some(item=>{
+      const row=received.get(item.id)
+      return !row||row.revision!==1||canonicalJSON(row.source)!==canonicalJSON(item.source)
+    }))
+      throw Error('COURSE_IMPORT_INCOMPLETE')
+    return {course,options:drafts.map(row=>({kind:'draft',id:row.id,revision:row.revision,title:row.source.title.ru}))}
   })
 }
 
@@ -122,7 +164,10 @@ export async function checkStudioCourseProgram(id,revision){
     const ids=course.scenarios.filter(row=>row.kind==='draft').map(row=>row.id)
     const scenarios=ids.length?(await db.query("select id,revision,source from app_private.my_coach_scenario_sources where owner_id=$1 and id=any($2::uuid[]) and (source->>'kind') is distinct from $3",
       [owner,ids,STUDIO_COURSE_KIND])).rows:[]
-    try{return prepareStudioCourseProgram(course,rows,scenarios,studioSource,compileStandardProgram)}
+    try{
+      checkStudioCourseDraft(course,scenarios)
+      return prepareStudioCourseProgram(course,rows,scenarios,studioSource,compileStandardProgram)
+    }
     catch(error){
       const status={COURSE_EMPTY:'Добавьте хотя бы один сценарий.',COURSE_PROGRAM_SLUG:'Для выпуска код курса должен быть не длиннее 20 символов.',
         COURSE_SCENARIO_CHANGED:'Один из сценариев изменился. Обновите его редакцию в курсе.',COURSE_PROGRAM_EXISTS:'Этот код курса уже используется в опубликованной программе.'}

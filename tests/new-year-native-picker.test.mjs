@@ -16,11 +16,12 @@ const route=compile('lib/coaching/meditation-live-entry.mjs',{
  './public-persona-ids.mjs':{PUBLIC_COACH_PERSONA_IDS:coaches},
  './standard-scenario-public.mjs':{standardScenarioTopic:id=>id===aliases.NEW_YEAR_DREAM_LIVE_ID?{id}:null,DREAMS_PROGRAM:null},
  './coach-tarot-session-id.mjs':{TAROT_SESSION_ID:'module_tarot_session_v1'},
- './new-year-dream-session.mjs':aliases
+ './new-year-dream-session.mjs':aliases,
+ '../commerce/personal-boundaries-offer.mjs':{boundariesLessons:[],boundariesTrial:()=>false}
 })
 function harness(locale,coach,overrides={}){
  const slots=[],calls=[];let i=0
- const React={useState:v=>{const n=i++;if(!(n in slots))slots[n]=v;return [slots[n],x=>slots[n]=typeof x==='function'?x(slots[n]):x]},useRef:v=>{const n=i++;if(!(n in slots))slots[n]={current:v};return slots[n]},useId:()=>String(i++),useEffect:()=>{i++}}
+ const React={Fragment:'fragment',useState:v=>{const n=i++;if(!(n in slots))slots[n]=v;return [slots[n],x=>slots[n]=typeof x==='function'?x(slots[n]):x]},useRef:v=>{const n=i++;if(!(n in slots))slots[n]={current:v};return slots[n]},useId:()=>String(i++),useEffect:()=>{i++}}
  const jsx=(type,props)=>({type,props})
  const legacy='/'+locale+'/my-coach/programs/'+aliases.NEW_YEAR_DREAM_ID+'?coach='+encodeURIComponent(coach)
  const row={id:aliases.NEW_YEAR_DREAM_ID,title:'New Year Meditation',status:null,href:legacy,...overrides}

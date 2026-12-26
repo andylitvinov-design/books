@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import pg from 'pg'
+import {boundariesLessons} from '../lib/commerce/personal-boundaries-offer.mjs'
 import {randomUUID} from 'node:crypto'
 import {bindCourseProtocolTemplate,thematicRegistrySession} from '../lib/app/course-protocol-run-template.js'
 import {resolveSessionContract,coachCourseProtocolGuidance} from '../lib/coaching/coach-course-protocol-schema.mjs'
@@ -53,6 +54,42 @@ test('isolated registry migration, exact reads, immutable pins, seed, publicatio
       [clarityDay,t=>{t.fields.find(field=>field.requiresConsent).requiresConsent='missing'}]]){
       const draft=structuredClone(source);corrupt(draft)
       assert.throws(()=>validateProtocolTemplate(draft),{code:'INVALID_PROTOCOL_TEMPLATE'})
+    }
+    // The free release can stand on its own before the purchase relation,
+    // paid edition and other protocols exist. Check the complete empty registry.
+    const trial={boundariesTrialOnly:true}
+    await assert.rejects(verifyProtocolTemplateParity(db,trial),/PROTOCOL_SEED_CONTENT_MISMATCH/)
+    await db.query('begin')
+    try {
+      for(let pass=0;pass<2;pass++){
+        assert.deepEqual(await seedProtocolTemplates(db,trial),{current:3,versions:3})
+        assert.deepEqual(await verifyProtocolTemplateParity(db,trial),{current:3,versions:3,publishedVersions:3})
+      }
+      for(const relation of ['protocol_templates','protocol_template_heads']){
+        const rows=await db.query('select session_id from app_private.'+relation)
+        assert.deepEqual(rows.rows.map(row=>row.session_id).sort(),boundariesLessons.slice(0,3).sort())
+      }
+    }finally{await db.query('rollback')}
+    await assert.rejects(verifyProtocolTemplateParity(db,trial),/PROTOCOL_SEED_CONTENT_MISMATCH/)
+    // Bind the trial while no paid template or purchase table exists.
+    await seedProtocolTemplates(db,trial)
+    await db.query('create schema app; create table app.accounts(id uuid primary key)')
+    await db.query(await readFile(new URL('../supabase/migrations/20261201000001_protocol_template_run_bindings.sql',import.meta.url),'utf8'))
+    const secondOwner=randomUUID(),runId=randomUUID()
+    await db.query('insert into app.accounts(id) values ($1),($2)',[actor,secondOwner])
+    assert.equal((await db.query("select to_regclass('app_private.course_purchase_orders') as orders")).rows[0].orders,null)
+    for(const [index,courseSessionId] of boundariesLessons.entries()){
+      const protocolId=randomUUID()
+      const bindLesson=(owner,options)=>tx(false,c=>bindCourseProtocolTemplate(c,{id:owner},
+        {protocolId,courseSessionId,required:true,...options}),owner)
+      if(index>=3){
+        await assert.rejects(bindLesson(actor,{create:true}),{code:'COURSE_ACCESS_UNAVAILABLE'})
+        continue
+      }
+      const pinned=await bindLesson(actor,{create:true})
+      assert.equal(pinned.sessionId,courseSessionId)
+      assert.deepEqual(await bindLesson(actor,{mustExist:true}),pinned)
+      await assert.rejects(bindLesson(secondOwner,{mustExist:true}),{code:'PROTOCOL_TEMPLATE_BINDING_CONFLICT'})
     }
     await seedProtocolTemplates(db)
     const analysisKey={sessionId:'express_analysis_v1',releaseId:'express-coaching-v2'}
@@ -143,10 +180,6 @@ test('isolated registry migration, exact reads, immutable pins, seed, publicatio
     tampered.protocolTemplates[1]=historical
     await assert.rejects(tx(false,c=>bindClarityRunTemplates(c,tampered,{archived:true})),/MISSING/)
     await tx(true,c=>writeProtocolStudio(c,actor,{...clarityKey,action:'rollback',expectedHeadRevision:2,expectedDraftRevision:0,version:before.templateVersion}))
-    await db.query('create schema app; create table app.accounts(id uuid primary key)')
-    await db.query(await readFile(new URL('../supabase/migrations/20261201000001_protocol_template_run_bindings.sql',import.meta.url),'utf8'))
-    const secondOwner=randomUUID(),runId=randomUUID()
-    await db.query('insert into app.accounts(id) values ($1),($2)',[actor,secondOwner])
     // Exercise all seven authored Express editions through the actual registry,
     // immutable owner-scoped binding and seed upgrade in disposable Postgres.
     // No provider token, client answer or production data is used.
