@@ -59,14 +59,22 @@ export default function ClientCoachWorkspace({locale='en'}){
    const data=await appFetch(endpoint,undefined,'GET',{accountId:scope.accountId,signal:controller.signal})
    if(epoch!==g.epoch)return
    if(data?.accountId!==scope.accountId||!Array.isArray(data.coaches))throw Error('ACCOUNT_CHANGED')
-   let restored=held,confirmed=false
+   let restored=held,confirmed=false,confirmedListEntry=null
    if(held?.pendingSave){
     try{
      const receipt=await appFetch(endpoint,{action:'read',id:held.pendingSave.id},'POST',{accountId:scope.accountId,signal:controller.signal})
      if(epoch!==g.epoch)return
      if(receipt?.accountId!==scope.accountId)throw Error('ACCOUNT_CHANGED')
      const reconciled=reconcileClientCoachSave(held,receipt.coach)
-     if(reconciled){restored=reconciled;confirmed=true}
+     if(reconciled){
+      // The list was fetched before this exact owner-bound receipt. It may
+      // still omit a newly saved coach or contain the previous name/revision.
+      const savedCoach=receipt.coach,listed=data.coaches.find(c=>c.id===savedCoach.id)
+      if(!listed||listed.revision<=savedCoach.revision){
+       restored=reconciled;confirmed=true
+       confirmedListEntry={id:savedCoach.id,revision:savedCoach.revision,name:savedCoach.name,locales:Object.keys(savedCoach.voices)}
+      }
+     }
     }catch(e){if(epoch!==g.epoch)return;if(e.status===401||e.status===403||e.code==='ACCOUNT_CHANGED'||e.message==='ACCOUNT_CHANGED')throw e}
    }
    if(epoch!==g.epoch)return
@@ -77,7 +85,8 @@ export default function ClientCoachWorkspace({locale='en'}){
    const missingSavedCoach=Boolean(!confirmed&&restored?.draft?.revision>0&&
     !data.coaches.some(c=>c.id===restored.draft.id))
    if(missingSavedCoach)restored=null
-   g.owner=scope.accountId;g.suspended=null;setOwner(g.owner);setCoaches(data.coaches)
+   g.owner=scope.accountId;g.suspended=null;setOwner(g.owner)
+   setCoaches(confirmedListEntry?[confirmedListEntry,...data.coaches.filter(c=>c.id!==confirmedListEntry.id)]:data.coaches)
    if(missingSavedCoach)setNotice(L('Этого коуча больше нет в вашем списке. Откройте другого или создайте нового.','This coach is no longer in your list. Open another coach or create a new one.'))
    if(restored){
     editorState.current={draft:restored.draft,dirty:restored.dirty,voiceLocale:restored.voiceLocale,group:restored.group}

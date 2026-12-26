@@ -11,7 +11,7 @@ const source=readFileSync(new URL('../components/app/client-coach-workspace.jsx'
 const tick=()=>new Promise(resolve=>setImmediate(resolve))
 function harness(previewPatch={}){
  const slots=[],events={},windowEvents={},effects=[]
- let n=0,tree,started=false,owner='owner-a',saveCount=0,saved=null,pending=null,pendingReject=null,pendingPayload=null
+ let n=0,tree,started=false,owner='owner-a',saveCount=0,saved=null,pending=null,pendingReject=null,pendingPayload=null,listOverride=null
  const payloads=[]
  const doc={visibilityState:'visible',addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]}
  const win={confirm:()=>false,addEventListener:(k,f)=>windowEvents[k]=f,removeEventListener:k=>delete windowEvents[k]}
@@ -23,7 +23,7 @@ function harness(previewPatch={}){
   if(!owner){const e=Error('SIGN_IN_REQUIRED');e.status=401;throw e}
   if(path.includes('?view=scope'))return {accountId:owner}
   if(opts?.accountId!==owner){const e=Error('ACCOUNT_CHANGED');e.code='ACCOUNT_CHANGED';throw e}
-  if(!body)return {accountId:owner,coaches:saved?[{id:saved.id,revision:saved.revision,name:saved.name,locales:[]}]:[]}
+  if(!body){const coaches=listOverride??(saved?[{id:saved.id,revision:saved.revision,name:saved.name,locales:[]}]:[]);listOverride=null;return {accountId:owner,coaches}}
   if(body.action==='save'){
    saveCount++;pendingPayload=body.draft;payloads.push(body.draft)
    return new Promise((resolve,reject)=>{pending=resolve;pendingReject=reject})
@@ -43,7 +43,7 @@ function harness(previewPatch={}){
  const walk=(node,out=[])=>{if(Array.isArray(node)){for(const x of node)walk(x,out)}else if(node&&typeof node==='object'){out.push(node);walk(node.props?.children,out)}return out}
  const find=(type,pred=()=>true)=>walk(tree).find(x=>x.type===type&&pred(x.props))
  const button=text=>find('button',p=>p.children===text)
- return {render,find,button,payloads,setOwner:x=>owner=x,externallyRemove:()=>{saved=null},saveCount:()=>saveCount,settle:async()=>{await tick();await tick();render()},
+ return {render,find,button,payloads,nextList:x=>listOverride=x,setOwner:x=>owner=x,externallyRemove:()=>{saved=null},saveCount:()=>saveCount,settle:async()=>{await tick();await tick();render()},
   hide:()=>{doc.visibilityState='hidden';events.visibilitychange();render()},
   show:async()=>{doc.visibilityState='visible';events.visibilitychange();await tick();await tick();render()},
   showCached:async()=>{windowEvents.pageshow({persisted:true});await tick();await tick();render()},
@@ -153,4 +153,34 @@ test('verified owner list no longer contains an existing coach: do not resurrect
  assert.equal(h.button('Save'),undefined)
  assert.ok(h.find('p',p=>p.role==='status'&&p.children==='This coach is no longer in your list. Open another coach or create a new one.'))
  assert.equal(h.saveCount(),1)
+})
+
+test('exact pending-save readback updates an earlier owner-list snapshot, but never replaces a newer listed revision',async()=>{
+ for(const mode of ['absent','older','newer']){
+  const h=harness();h.render();await h.settle()
+  h.button('Create coach').props.onClick();h.render()
+  h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Initial saved name'}});h.render()
+  h.find('form').props.onSubmit({preventDefault(){}});h.render()
+  if(mode==='older'){
+   h.finishSave();await h.settle()
+   h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Confirmed new name'}});h.render()
+   h.find('form').props.onSubmit({preventDefault(){}});h.render()
+  }
+  h.loseSave(true);await h.settle()
+  const intended=h.payloads.at(-1),savedName=intended.name
+  h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Later unsaved edit'}});h.render()
+  h.nextList(mode==='absent'?[]:[{id:intended.id,revision:mode==='newer'?2:1,name:mode==='newer'?'Newer verified name':'Initial saved name',locales:[]}])
+  h.button('Check saved version').props.onClick();await h.settle()
+  assert.equal(h.find('input',p=>p.maxLength===80)?.props.value,'Later unsaved edit')
+  assert.equal(h.saveCount(),mode==='older'?2:1)
+  if(mode==='newer'){
+   assert.ok(h.button('Newer verified name'));assert.equal(h.button(savedName),undefined)
+   assert.ok(h.button('Retry previous save'),'do not confirm a receipt older than a verified list revision')
+  }else{
+   assert.ok(h.button(savedName),'exact confirmed saved name must appear in the list')
+   assert.equal(h.button('Later unsaved edit'),undefined)
+   if(mode==='older')assert.equal(h.button('Initial saved name'),undefined)
+   assert.equal(h.button('Retry previous save'),undefined)
+  }
+ }
 })
