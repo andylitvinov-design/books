@@ -27,6 +27,7 @@ function Offer({href,title,detail,Icon,t}){
 export default function PersonalChats({locale='en',accountId,authStatus,onAuthRetry,tab='coaches',onTabChange,orderCount}){
  const lang=Object.hasOwn(COPY,locale)?locale:'en',t=COPY[lang],root='/'+lang
  const [refresh,setRefresh]=useState(0)
+ const [testChatRequest,setTestChatRequest]=useState(0)
  const [query,setQuery]=useState(''),[unreadOnly,setUnreadOnly]=useState(false)
  const current=usePrivateCoachChats(authStatus==='authenticated'&&tab!=='orders'?accountId:null,null,refresh)
  const orderLabel=({ru:'Мои заказы',en:'My orders',es:'Mis pedidos'})[lang]
@@ -49,7 +50,7 @@ export default function PersonalChats({locale='en',accountId,authStatus,onAuthRe
     e.preventDefault();onTabChange?.(next);document.getElementById('personal-chats-tab-'+next)?.focus()
    }}>{id==='orders'?orderLabel:t[id]}{id==='orders'&&orderCount>0&&<span className={styles.orderCount} aria-hidden="true">{orderCount>99?'99+':orderCount}</span>}</button>)}
   </div>
-   {tab!=='orders'&&<ChatNewPicker key={lang+':'+tab+':'+(authStatus==='authenticated'?accountId||'guest':'guest')} kind={tab} locale={lang} accountId={authStatus==='authenticated'?accountId:null}/>}
+   {tab!=='orders'&&<ChatNewPicker key={lang+':'+tab+':'+(authStatus==='authenticated'?accountId||'guest':'guest')} kind={tab} locale={lang} accountId={authStatus==='authenticated'?accountId:null} onOpenTestChat={()=>setTestChatRequest(n=>n+1)}/>}
   </div>
   {tab!=='orders'&&<>
   {guest&&<><p className={styles.note}>{t.guest}</p><CoachChatSignIn locale={lang}/></>}
@@ -88,7 +89,7 @@ export default function PersonalChats({locale='en',accountId,authStatus,onAuthRe
    {value&&accountId&&<CoachCompanion accountId={accountId} locale={lang}/>}
   </section>
   <section id="personal-chats-panel-courses" role="tabpanel" aria-labelledby="personal-chats-tab-courses" hidden={tab!=='courses'}>
-   {tab==='courses'&&<CourseChats key={lang+':'+(authStatus==='authenticated'?accountId||'guest':'guest')} locale={lang} accountId={authStatus==='authenticated'?accountId:null}/>}
+   {tab==='courses'&&<CourseChats key={lang+':'+(authStatus==='authenticated'?accountId||'guest':'guest')} locale={lang} accountId={authStatus==='authenticated'?accountId:null} testChatRequest={testChatRequest}/>}
    {courseOffer&&<div className={styles.offers}>
     <Offer t={t} Icon={Flower2} href={root+'/academy/reiki/free-practitioner-course'} title={t.reiki} detail={t.reikiDetail}/>
    </div>}

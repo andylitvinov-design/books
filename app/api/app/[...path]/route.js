@@ -1965,7 +1965,7 @@ async function handle(request, { params }) {
     if (joined === 'preferences') return json(await repo.preferences(actor, body))
     if (joined === 'mood') return json(await repo.moodCheckin(actor, body), 201)
     if (joined === 'runs') {
-      if (body?.v14CourseSlotId !== undefined && expectedAccount !== actor.id)
+      if ((body?.v14CourseSlotId !== undefined || body?.testChatPlan !== undefined) && expectedAccount !== actor.id)
         throw new AppError('ACCOUNT_CHANGED', 409)
       return json(await repo.startRun(actor, body), 201)
     }
