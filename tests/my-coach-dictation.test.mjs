@@ -365,7 +365,10 @@ test('approved call dock: header language, real microphone, video, speaker and e
  const css=source('components/my-coach-live-dialogue.module.css')
  const speech=source('components/my-coach-speech-loop.jsx')
  const recorded=source('lib/personal-coaching/coach-recorded-turn.mjs')
- const header=ui.slice(ui.indexOf('<header className={styles.sessionTopbar}>'),ui.indexOf('</header>'))
+ const voiceHeaderStart=ui.indexOf('<header className={styles.sessionTopbar}>')
+ assert.ok(voiceHeaderStart>ui.indexOf('data-written-chat-header'))
+ const header=ui.slice(voiceHeaderStart,ui.indexOf('</header>',voiceHeaderStart))
+ assert.match(ui.slice(ui.indexOf('{writtenChatEntry?<header'),voiceHeaderStart),/data-written-chat-header[\s\S]*?<\/header>:/)
  const row=ui.slice(ui.indexOf('data-coach-inline-voice data-coach-call-dock'),
    ui.indexOf('<p className={styles.voicePlayNotice}',ui.indexOf('data-coach-inline-voice')))
  assert.match(header,/data-coach-language-control/)
