@@ -78,15 +78,16 @@ export default function Courses({initial,options:initialOptions}){
     input.value=''
     if(!file)return
     if(file.size>STUDIO_COURSE_IMPORT_MAX_BYTES){setStatus('Файл курса слишком большой.');return}
-    await runCourseImport(async()=>importStudioCourse(await file.text()))
+    await runCourseImport(()=>file.text())
   }
   async function runCourseImport(load){
     if(saveLock.current||pendingSave.current||checking||refreshing)return
     if(draft?.dirty&&!window.confirm('Импортировать курс и закрыть текущие несохранённые правки?'))return
     saveLock.current=true;setBusy(true);setStatus('')
     try{
-      const result=await load()
-      const receipt=readStudioCourseImportReceipt(result)
+      const raw=await load()
+      const result=await importStudioCourse(raw)
+      const receipt=readStudioCourseImportReceipt(result,raw)
       if(!receipt){setStatus(result?.error||'Не удалось подтвердить полный импорт. Откройте список заново перед повтором.');return}
       const {course,options:choices}=receipt
       setCourses(old=>[course,...old.filter(row=>row.id!==course.id)])

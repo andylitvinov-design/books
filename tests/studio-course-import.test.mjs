@@ -66,7 +66,7 @@ test('denied access, bad input, and collisions make no insert; partial readback 
 
 test('course editor accepts only a complete exact ordered import receipt and preserves current state otherwise',async()=>{
  const {run}=action(),result=await run(raw)
- assert.deepEqual(readStudioCourseImportReceipt(result),result)
+ assert.deepEqual(readStudioCourseImportReceipt(result,raw),result)
  for(const bad of [
   null,{}, {...result,error:'unconfirmed'}, {...result,options:undefined},
   {...result,options:result.options.slice(0,-1)}, {...result,options:[...result.options].reverse()},
@@ -75,25 +75,40 @@ test('course editor accepts only a complete exact ordered import receipt and pre
   {...result,course:{...result.course,revision:2}},
   {...result,course:{...result.course,id:result.options[0].id}},
   {...result,course:{...result.course,source:{...result.course.source,published:true}}}
- ])assert.equal(readStudioCourseImportReceipt(bad),null)
+ ])assert.equal(readStudioCourseImportReceipt(bad,raw),null)
  const editor=readFileSync(new URL('../app/admin/my-coach/scenarios/courses/editor.jsx',import.meta.url),'utf8')
  const code=editor.slice(editor.indexOf('  async function runCourseImport'),editor.indexOf('  async function refresh'))
  const previous={id:'previous',dirty:false},scope={saveLock:{current:false},pendingSave:{current:null},checking:false,refreshing:false,draft:previous,
    window:{confirm:()=>true},setBusy:()=>{},setStatus:()=>{},setSearch:()=>{},setLang:()=>{},setPreview:()=>{},setPriceInput:()=>{},
    studioCoursePriceInput:()=>'',readStudioCourseImportReceipt}
+ let mockResult=result
+ scope.importStudioCourse=async input=>{assert.equal(input,raw);return mockResult}
  const edits=[]
  scope.setCourses=()=>edits.push('courses');scope.setOptions=()=>edits.push('options');scope.setDraft=()=>edits.push('draft')
  const importCourse=new Function(...Object.keys(scope),code+';return runCourseImport')(...Object.values(scope))
  scope.pendingSave.current={id:'pending'}
  let pendingImportCalls=0
- await importCourse(async()=>{pendingImportCalls++;return result})
+ await importCourse(async()=>{pendingImportCalls++;return raw})
  assert.equal(pendingImportCalls,0);assert.deepEqual(edits,[]);scope.pendingSave.current=null
- await importCourse(async()=>({...result,options:undefined}))
+ mockResult={...result,options:undefined};await importCourse(async()=>raw)
  assert.deepEqual(edits,[])
- await importCourse(async()=>result)
+ mockResult={...result,course:{...result.course,source:{...result.course.source,slug:'another_course'}}};await importCourse(async()=>raw)
+ assert.deepEqual(edits,[])
+ mockResult=result;await importCourse(async()=>raw)
  assert.deepEqual(edits,['courses','options','draft'])
 })
 
 test('import must receive exactly one matching stored source per authored scenario and course',async()=>{
  for(const opts of [{duplicate:true},{altered:true}])await assert.rejects(action(opts).run(raw),/COURSE_IMPORT_INCOMPLETE/)
+})
+
+test('an intact receipt for another file, price or lesson name cannot replace the current editor',async()=>{
+ const {run}=action(),result=await run(raw)
+ assert.deepEqual(readStudioCourseImportReceipt(result,raw),result)
+ for(const bad of [
+  {...result,course:{...result.course,source:{...result.course.source,slug:'another_course'}}},
+  {...result,course:{...result.course,source:{...result.course.source,title:{...result.course.source.title,en:'Another title'}}}},
+  {...result,course:{...result.course,source:{...result.course.source,pricing:{mode:'paid',currency:'USD',amountMinor:2000,freeLessons:3}}}},
+  {...result,options:[{...result.options[0],title:'Another lesson'},...result.options.slice(1)]}
+ ])assert.equal(readStudioCourseImportReceipt(bad,raw),null)
 })
