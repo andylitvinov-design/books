@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {compileStandardScenario} from '../lib/coaching/standard-scenario-contract.mjs'
 import {standardScenarioCandidateTemplate} from '../lib/coaching/protocol-template-seed.mjs'
-import {publishStudioScenarioInTransaction} from '../lib/app/studio-dynamic-scenario-release-core.mjs'
+import {publishStudioScenarioInTransaction,readStudioScenarioAdminHistoryInTransaction} from '../lib/app/studio-dynamic-scenario-release-core.mjs'
 const actor={id:'11111111-1111-4111-8111-111111111111'},sourceId='22222222-2222-4222-8222-222222222222',reviewId='33333333-3333-4333-8333-333333333333',releaseId='44444444-4444-4444-8444-444444444444',oldRelease='55555555-5555-4555-8555-555555555555'
 const loc=x=>({ru:'RU '+x,en:'EN '+x,es:'ES '+x})
 const fixture=edition=>({slug:'edition_fixture',edition,published:false,title:loc('Title'),description:loc('Description'),stages:['situation','method','insight','support','integration'].map(id=>({id,label:loc(id),fields:[{key:id,label:loc(id),question:loc('Question '+id)}]}))})
@@ -42,4 +42,31 @@ test('first edition may register only without preexisting history or a head',asy
  await assert.rejects(publishStudioScenarioInTransaction(first.db,actor,first.input),/WRITE_REACHED/)
  const orphan=testTransaction({edition:2,maxEdition:1,active:null,headRevision:0})
  await assert.rejects(publishStudioScenarioInTransaction(orphan.db,actor,orphan.input),error=>error.code==='STUDIO_SCENARIO_RELEASE_CONFLICT')
+})
+
+test('admin history does not silently return an unpublish snapshot superseded by a pointer change',async()=>{
+ const source=fixture(3),row=compileStandardScenario(source),template=standardScenarioCandidateTemplate(row)
+ const head={source_id:sourceId,active_release_id:null,revision:5}
+ const history=[{release_id:oldRelease,revision:4,session_id:row.id,template_version:template.templateVersion}]
+ for(const change of [true,false]){
+  let reads=0;const calls=[]
+  const db={async query(sql,args){calls.push(sql)
+   if(sql.includes('my_coach_scenario_sources'))return {rows:[{owner_id:actor.id,id:sourceId,revision:7,source}]}
+   if(sql.startsWith('select source_id,active_release_id,revision from app_private.studio_scenario_heads')){
+    assert.deepEqual(args,[source.slug,actor.id]);reads++
+    return {rows:[change&&reads===2?{...head,active_release_id:oldRelease,revision:6}:head]}
+   }
+   if(sql.startsWith('select release_id,revision,session_id,template_version'))return {rows:history}
+   throw Error('Unexpected SQL '+sql)
+  }}
+  const pending=readStudioScenarioAdminHistoryInTransaction(db,actor,{sourceId,revision:7})
+  if(change)await assert.rejects(pending,error=>error.code==='STUDIO_SCENARIO_RELEASE_CONFLICT')
+  else{
+   const result=await pending
+   assert.equal(result.activeReleaseId,null);assert.equal(result.activeRevision,5)
+   assert.equal(result.active,null);assert.equal(result.releases.length,1)
+  }
+  assert.equal(reads,2)
+  assert.ok(calls.every(sql=>sql.startsWith('select')))
+ }
 })
