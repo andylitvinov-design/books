@@ -7,7 +7,8 @@ import {STANDARD_SCENARIO_RUNTIME_ROWS as rows} from '@/lib/coaching/scenario-mo
 import {COACH_STUDIO_ID} from '@/lib/coaching/coach-studio-draft.mjs'
 import {compileStandardProgram} from '@/lib/coaching/standard-scenario-contract.mjs'
 import {inspectStudioScenarioRelease} from '@/lib/coaching/studio-scenario-release-readiness.mjs'
-import {checkStudioSource,studioSource} from '@/lib/coaching/studio-standard-draft.mjs'
+import {checkStudioSource} from '@/lib/app/studio-validated-source.mjs'
+import {studioSource} from '@/lib/coaching/studio-standard-draft.mjs'
 import {STUDIO_COURSE_KIND,normalizeStudioCourse,assertStudioCourseScenarios,prepareStudioCourseProgram} from '@/lib/coaching/studio-course-draft.mjs'
 
 async function access(callback) {

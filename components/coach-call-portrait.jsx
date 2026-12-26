@@ -1,5 +1,6 @@
 'use client'
-import {useRef} from 'react'
+import {useRef,useState} from 'react'
+import {dionCallVideoOptions,dionCallVideoChoice} from '@/lib/coaching/dion-call-video-variants.mjs'
 import {coachTranscriptSwipe} from '@/lib/coaching/coach-transcript-gesture.mjs'
 import {ArrowLeft,Minimize2,Maximize2,MessageCircle,UserRound,EyeOff,Video,PhoneOff} from 'lucide-react'
 import styles from './my-coach-greeting-gate.module.css'
@@ -14,15 +15,28 @@ export function CoachCallPanel({children,...props}){
  </div>
 }
 
+// Shared two-thumbnail visual-only control, also used by the legacy live call.
+export function DionCallVideoSelector({locale,options,selected,onSelect,className=''}){
+ const dionCopy=({ru:{group:'Вид видео Диона',seated:'Дион сидит',standing:'Дион у дерева'},en:{group:'Dion video style',seated:'Dion seated',standing:'Dion by the tree'},es:{group:'Estilo de vídeo de Dion',seated:'Dion sentado',standing:'Dion junto al árbol'}})[locale]||{group:'Dion video style',seated:'Dion seated',standing:'Dion by the tree'}
+ if(!selected||options.length!==2)return null
+ return <div className={[styles.nativeDionVisualOptions,className].filter(Boolean).join(' ')} role="group" aria-label={dionCopy.group} data-dion-video-options>
+  {options.map(option=><button key={option.style} type="button" data-dion-video-style={option.style} aria-label={dionCopy[option.style]} aria-pressed={selected.style===option.style} onClick={()=>onSelect(option.style)}><img src={option.poster} alt="" draggable={false}/></button>)}
+ </div>
+}
+
 // Shared visual frame. The caller retains the single player, clock and protocol.
 export default function CoachCallPortrait({
- locale,name,sessionName,seconds,unit,programLabel,expanded,setExpanded,portraitVisible,setPortraitVisible,
+ locale,personaId,name,sessionName,seconds,unit,programLabel,expanded,setExpanded,portraitVisible,setPortraitVisible,
  media,picker,timer,microphone,status,wideStatus,waveRef,onBack,openNativeChat,onTranscriptSwipe=openNativeChat,
  showLiveVideo=false,hideVideo,hangupDisabled,hangupLabel,onHangup,pending=false,swipeTranscript=false,chatOpen=false,children
 }){
  const backLabel=({ru:'К выбору сессий',en:'Back to session selection',es:'Volver a las sesiones'})[locale]
  const portraitLabels=({ru:['Портрет','Показать портрет коуча','Скрыть портрет коуча'],en:['Portrait','Show coach portrait','Hide coach portrait'],es:['Retrato','Mostrar retrato del coach','Ocultar retrato del coach']})[locale]
  const dockCopy=({ru:{chat:'Чат',video:'Видео',open:'Открыть чат текущей сессии'},en:{chat:'Chat',video:'Video',open:'Open current session chat'},es:{chat:'Chat',video:'Vídeo',open:'Abrir el chat de la sesión actual'}})[locale]||{chat:'Chat',video:'Video',open:'Open current session chat'}
+ const [dionVideoStyle,setDionVideoStyle]=useState('seated')
+ const dionOptions=dionCallVideoOptions(personaId)
+ const selectedDion=dionCallVideoChoice(dionOptions,dionVideoStyle)
+
  const touch=useRef(null)
  const swipeEnabled=swipeTranscript&&!pending&&!chatOpen&&Boolean(onTranscriptSwipe)
  function startSwipe(event){
@@ -40,14 +54,18 @@ export default function CoachCallPortrait({
   const t=event.changedTouches[0]
   if(coachTranscriptSwipe(start,{id:t.identifier,x:t.clientX,y:t.clientY}))onTranscriptSwipe()
  }
+ const expandButton=<button type="button" className={styles.nativeHeroIcon} data-native-hero-expand aria-label={expanded?({ru:'Свернуть экран коуча',en:'Collapse coach view',es:'Contraer vista del coach'})[locale]:({ru:'Развернуть экран коуча',en:'Expand coach view',es:'Ampliar vista del coach'})[locale]} aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?<Minimize2 size={21}/>:<Maximize2 size={21}/>}</button>
  return <div className={styles.nativePracticePortrait} inert={chatOpen||undefined} data-coach-swipe-transcript={swipeEnabled?'true':undefined}
   onTouchStart={swipeEnabled?startSwipe:undefined} onTouchEnd={swipeEnabled?endSwipe:undefined} onTouchCancel={()=>{touch.current=null}} data-coach-video-visible={portraitVisible?'true':'false'} data-native-hero-expanded={expanded?'true':'false'}>
-   {media}
+   {typeof media==='function'?media(selectedDion?.style):media}
    <div className={styles.nativeHeroShade} aria-hidden="true"/>
    <div className={styles.nativeHeroTop}>
     {onBack&&<button type="button" data-native-hero-back className={styles.nativeHeroIcon} onClick={onBack} aria-label={backLabel}><ArrowLeft size={20} aria-hidden="true"/></button>}
     {picker}
-    <button type="button" className={styles.nativeHeroIcon} data-native-hero-expand aria-label={expanded?({ru:'Свернуть экран коуча',en:'Collapse coach view',es:'Contraer vista del coach'})[locale]:({ru:'Развернуть экран коуча',en:'Expand coach view',es:'Ampliar vista del coach'})[locale]} aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?<Minimize2 size={21}/>:<Maximize2 size={21}/>}</button>
+    {portraitVisible&&!showLiveVideo&&selectedDion?<div className={styles.nativeHeroVisualControls}>
+     {expandButton}
+     <DionCallVideoSelector locale={locale} options={dionOptions} selected={selectedDion} onSelect={setDionVideoStyle}/>
+    </div>:expandButton}
    </div>
    <div className={styles.nativeHeroCopy}><h1>{name}</h1></div>
    <div className={styles.nativeHeroProgram}>{programLabel??<>{sessionName} · {seconds/60} {unit}</>}</div>

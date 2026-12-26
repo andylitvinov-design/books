@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {attunedRestScenario,resolveAttunedRestPlan} from '../lib/coaching/express-relax-attuned-depth.mjs';
+import {attunedRestScenario,resolveAttunedRestPlan,attunedRestDeliveryComplete,attunedRestBeatCue} from '../lib/coaching/express-relax-attuned-depth.mjs';
 import {nativeAttunedRelaxProtocolFields,nativeAttunedRelaxCaptureInstruction} from '../lib/coaching/native-relax-attuned-capture.mjs';
 import {createNativeRelaxRuntimeCapture} from '../lib/coaching/native-relax-capture-runtime.mjs';
 import {submitAttunedRating} from '../lib/coaching/express-relax-private-rating.mjs';
@@ -296,4 +296,45 @@ for(const [label,packet,mic,played] of [
  if(played)deliver(s.checkIn.question);
  cap.observe({inputTranscription:packet,turnComplete:true},60000,{humanSpeech:mic});
  assert.notEqual(cap.practiceCheckIn(),'continued');assert.equal(next(),null);
+});
+
+
+test('practice permission suppresses provisional provider exercise and advances once to verified focus',()=>{
+ for(const coach of ['dion','mira'])for(const locale of ['ru','en']){
+  const {cap,s,deliver,say,opening}=make(coach,locale,'express'),ru=locale==='ru';
+  deliver(opening(0));assert.ok(say(ru?'немного напряжён':'a little tense'));cap.takeContinuation();
+  assert.equal(cap.liveDialogue(),true);deliver(opening(1));assert.ok(say(ru?'да':'yes'));cap.takeContinuation();
+  assert.equal(cap.currentCheckpoint(),'practice_permission');assert.equal(cap.liveDialogue(),false);
+  deliver(opening(2));assert.equal(cap.canPractice(),false);
+  assert.ok(say(ru?'Ну давай.':"Let's do it",{markerless:true}));assert.equal(cap.currentCheckpoint(),'practice_focus');
+  const cue=cap.takeContinuation();assert.ok(cue.realtimeInput.text.includes(s.opening[3].question));
+  assert.equal(cap.takeContinuation(),null);assert.equal(cap.canPractice(),false);assert.equal(cap.practiceCue(1,{}),null);
+  assert.equal(cap.liveDialogue(),true);
+ }
+});
+
+
+test('Dion follows the shared 8-minute session and authored three-to-four-minute rest arc',()=>{
+ for(const locale of ['ru','en']){
+  const {cap,s,scope,deliver,say,opening,rate}=make('dion',locale,'express'),ru=locale==='ru';
+  for(const [i,a] of [ru?'немного напряжён':'a little tense',ru?'да':'yes',ru?'ну давай':"Let's do it",s.choices[0].label].entries()){deliver(opening(i));assert.ok(say(a));}
+  deliver(opening(4));assert.ok(rate(null,true));assert.equal(cap.canPractice(),true);
+  const rows=s.opening.map(({id:fieldId},i)=>({...scope,fieldId,sequence:i+1,verified:true,source:i===4?'private-ui':'human',finalHumanTurn:i!==4,finalInput:i===4,outcome:['answered','aligned','accepted','rest','skipped'][i],...(i===2?{explicitConsent:true}:i===3?{explicitFocus:true,focusId:'rest'}:{})}));
+  const plan=resolveAttunedRestPlan(scope,rows,[]);assert.ok(plan);
+  assert.equal(plan.timing.durationSeconds,480);assert.equal(plan.timing.minPracticeSeconds,205);
+  assert.equal(plan.beats.length,10);assert.equal(plan.checkIn.afterBeat,5);
+  assert.deepEqual(plan.timing.voiceTargetWpm,[72,78]);
+  assert.deepEqual(plan.beats.map(x=>x.text),s.beats.map(x=>x.text),'Dion authored narration is not replaced with generic rest');
+  const count=x=>(x.match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu)||[]).length;
+  const quiet=plan.beats.reduce((sum,x)=>sum+x.quietAfterMs,0);
+  for(const pace of plan.timing.voiceTargetWpm){const voice=plan.beats.reduce((sum,x)=>sum+Math.ceil(count(x.text)*60000/pace),0);assert.ok(voice+quiet>=205000&&voice+quiet<=240000,`${locale} ${pace} ${voice+quiet}`);}
+  const evidence={...scope,verified:true,stopped:false,interrupted:false,checkInContinued:true,paused:false,connected:true,completedBeatIds:[1,2,3,4,5,6,7,8,9,10],lastAudioDrained:true,actualAudioMs:plan.estimateMs-quiet,actualQuietMs:quiet};
+  assert.equal(attunedRestDeliveryComplete(scope,rows,[],evidence),true);
+  assert.equal(attunedRestDeliveryComplete(scope,rows,[],{...evidence,actualAudioMs:50000}),false);
+  assert.equal(attunedRestDeliveryComplete(scope,rows,[],{...evidence,checkInContinued:false}),false);
+  assert.equal(resolveAttunedRestPlan(scope,rows.filter(x=>x.fieldId!=='practice_permission'),[]),null);
+  const cue=attunedRestBeatCue(scope,rows,[],1,{...scope,authorized:true,connected:true,paused:false,stopped:false,interrupted:false,checkInPending:false,lastCompletedBeat:0,admittedDurationSeconds:480,remainingMs:400000});
+  assert.match(cue.realtimeInput.text,/72–78 words per minute/);
+  assert.match(plan.beats.at(-1).text,ru?/вернитесь/i:/return/i);
+ }
 });

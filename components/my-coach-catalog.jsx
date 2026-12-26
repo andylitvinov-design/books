@@ -316,7 +316,7 @@ const courseSelectorCopy = {
 
 const normalizeSearch = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ё/g, 'е').trim()
 
-export default function MyCoachCatalog({ locale = 'en', clarityDay = null, courseRunId = null, goalCourseId = null, catalogData, studioCardsEnabled = false }) {
+export default function MyCoachCatalog({ locale = 'en', clarityDay = null, courseRunId = null, goalCourseId = null, catalogData, studioCardsEnabled = false, clientCoachEnabled = false }) {
   const lang = words[locale] ? locale : 'en'
   const t = words[lang]
   const categories = topicText[lang]
@@ -557,6 +557,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           <a href="#all-coaches" onClick={openFeed} data-my-coach-open-feed>{hw.all} <ArrowRight size={18} aria-hidden="true" /></a>
         </div>
         {/* Reset the scroll-snap anchor when a filter changes the visible roster. */}
+        {clientCoachEnabled&&['ru','en'].includes(lang)&&<p><Link href={'/'+lang+'/app/client-coaches'} prefetch={false} data-my-coach-create-private>{lang==='ru'?'Создать личного коуча':'Create a personal coach'}</Link></p>}
         <div className={heroStyles.coachRail} data-my-coach-rail role="group" aria-label={hw.choose} key={rosterDirection}>
           {PUBLIC_COACH_RAIL_IDS.map(id => {
             const persona = getCoachPersona(id)

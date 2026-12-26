@@ -20,6 +20,7 @@ const { MONITORING_CATALOG: catalog } = await load('data/assessments/catalog.js'
 const { testKindFor } = await load('lib/assessments/test-kinds.js')
 const discoveryPolicyHash='sha256:'+crypto.createHash('sha256').update(await fs.readFile(path.join(root,'lib/assessments/test-kinds.js'))).digest('hex')
 const { scoreAssessment } = await load('lib/assessments/scoring.js')
+const { syntheticInterpretationPoint } = await load('lib/assessments/interpretation-synthetic-fixture.mjs')
 const { canonicalJSON } = await load('lib/assessments/contracts.js')
 const original = await load('lib/assessments/interpretation-registry.js')
 const { STORED_INTERPRETATION_VERSION } = await load('lib/assessments/interpretation-resolution.js')
@@ -111,7 +112,7 @@ for (const def of selectedDefs) {
   for(const d of baseline.dimensions) {
    const values=domain(def,d),variants=new Map()
    for(const value of values) {
-    const dimension={...d,value},result={...baseline,dimensions:baseline.dimensions.map(x=>x.key===d.key?dimension:x)}
+    const {dimension,result}=syntheticInterpretationPoint(def,baseline,d.key,value,scoreAssessment)
     const expected=scaleModel(original.interpretationBandModel(result,dimension,locale))
     const template=scaleModel(compiled.interpretationBandModel(result,dimension,locale))
     if(!expected.verified||!template.verified) throw Error(`Invalid enumerated output: ${def.key}/${d.key}/${value}`)
@@ -123,7 +124,7 @@ for (const def of selectedDefs) {
   }
   // Exhaustive finite-domain validation, not arbitrary score sampling.
   for(const d of baseline.dimensions) for(const value of payload.dimensions.find(s=>s.signature.key===d.key).allowedValues) {
-   const dimension={...d,value},result={...baseline,dimensions:baseline.dimensions.map(x=>x.key===d.key?dimension:x)}
+   const {dimension,result}=syntheticInterpretationPoint(def,baseline,d.key,value,scoreAssessment)
    const expected=scaleModel(original.interpretationBandModel(result,dimension,locale))
    const actual=storedInterpretationForDimension(payload,result,dimension,locale,interpretationVersion)
    parityChecks++

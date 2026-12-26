@@ -19,3 +19,12 @@ test('candidate database constraint matches JSON boolean false, preserves histor
  assert.match(sql,/check\s*\(\(source->'published'\) is not distinct from 'false'::jsonb\) not valid/i)
  assert.doesNotMatch(sql,/\b(?:update|delete|insert|grant|revoke|policy|validate constraint|drop constraint)\b/i)
 })
+test('review and release snapshots require explicit JSON false for future writes only',()=>{
+ const sql=readFileSync(new URL('../supabase/migrations/20261226155500_hh_studio_release_explicit_unpublished.sql',import.meta.url),'utf8')
+ for(const table of ['reviews','releases']){
+  const statement=sql.split(';').find(x=>x.includes('alter table app_private.studio_scenario_'+table))
+  assert.ok(statement)
+  assert.match(statement,/check\s*\(\(source->'published'\) is not distinct from 'false'::jsonb\) not valid/i)
+ }
+ assert.doesNotMatch(sql,/\b(?:update|delete|insert|grant|revoke|policy|validate constraint|drop constraint)\b/i)
+})

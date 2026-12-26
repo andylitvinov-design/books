@@ -29,7 +29,7 @@ test('all registered scenarios use the same launch intent without granting voice
 test('standard module host uses the native call portrait and the existing protocol, including restored drafts',()=>{
   const native=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
   for(const source of [native,host]){
-    assert.match(source,/import CoachCallPortrait from '\.\/coach-call-portrait'/)
+    assert.match(source,/import CoachCallPortrait(?:,\{DionCallVideoSelector\})? from '\.\/coach-call-portrait'/)
     assert.equal(source.match(/<CoachCallPortrait /g)?.length,1)
     assert.match(source,/<NativeSessionTypePicker /)
   }
