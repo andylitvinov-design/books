@@ -18,7 +18,7 @@ async function access(operation,fn){
    return fn(db,actor)
   })
  }catch(error){
-  return {error:error?.code==='STUDIO_SCENARIO_RELEASE_CONFLICT'?'Версия или содержимое изменились. Обновите состояние.':'Операция не подтверждена. Проверьте состояние перед повтором.'}
+  return {error:error?.code==='STUDIO_SCENARIO_SLUG_LOCKED'?'Идентификатор зарегистрированного сценария нельзя менять. Верните прежний slug или создайте отдельный сценарий.':error?.code==='STUDIO_SCENARIO_RELEASE_CONFLICT'?'Версия или содержимое изменились. Обновите состояние.':'Операция не подтверждена. Проверьте состояние перед повтором.'}
  }
 }
 export async function studioScenarioHistory(input){

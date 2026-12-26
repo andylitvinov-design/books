@@ -138,6 +138,14 @@ try{
  await assert.rejects(run(actor,t=>publishStudioScenarioInTransaction(t,actor,{...thirdScope,expectedActiveReleaseId:null,expectedActiveRevision:7})),e=>e.code==='STUDIO_SCENARIO_RELEASE_CONFLICT')
  assert.equal((await db.query('select count(*)::int n from app_private.studio_scenario_releases where slug=$1',[source.slug])).rows[0].n,3)
  assert.equal((await db.query('select count(*)::int n from app_private.protocol_templates where session_id=$1',['module_synthetic_studio_fresh_v3'])).rows[0].n,0)
+ // Changing the slug after unpublishing must not register another head or
+ // protocol for the same authored scenario.
+ const renamed={...source,slug:'synthetic_studio_renamed',edition:5},renamedScope={sourceId,revision:6,reviewId:randomUUID(),releaseId:randomUUID()}
+ await db.query('update app_private.my_coach_scenario_sources set revision=6,source=$3 where owner_id=$1 and id=$2',[actor.id,sourceId,renamed])
+ await run(actor,t=>reviewStudioScenarioInTransaction(t,actor,renamedScope))
+ await assert.rejects(run(actor,t=>publishStudioScenarioInTransaction(t,actor,renamedScope)),e=>e.code==='STUDIO_SCENARIO_SLUG_LOCKED')
+ assert.equal((await db.query('select count(*)::int n from app_private.studio_scenario_heads where owner_id=$1 and source_id=$2',[actor.id,sourceId])).rows[0].n,1)
+ assert.equal((await db.query('select count(*)::int n from app_private.protocol_templates where session_id=$1',['module_synthetic_studio_renamed_v5'])).rows[0].n,0)
  // Account cascade removes owner authoring and active pointers, but preserves nonpersonal registered definitions.
  await db.query('delete from app.accounts where id=$1',[actor.id])
  assert.equal((await db.query('select count(*)::int n from app_private.studio_scenario_heads')).rows[0].n,0)

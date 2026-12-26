@@ -6,14 +6,17 @@ import {publishStudioScenarioInTransaction,readStudioScenarioAdminHistoryInTrans
 const actor={id:'11111111-1111-4111-8111-111111111111'},sourceId='22222222-2222-4222-8222-222222222222',reviewId='33333333-3333-4333-8333-333333333333',releaseId='44444444-4444-4444-8444-444444444444',oldRelease='55555555-5555-4555-8555-555555555555'
 const loc=x=>({ru:'RU '+x,en:'EN '+x,es:'ES '+x})
 const fixture=edition=>({slug:'edition_fixture',edition,published:false,title:loc('Title'),description:loc('Description'),stages:['situation','method','insight','support','integration'].map(id=>({id,label:loc(id),fields:[{key:id,label:loc(id),question:loc('Question '+id)}]}))})
-function testTransaction({edition,maxEdition,active=oldRelease,headRevision=5}){
+function testTransaction({edition,maxEdition,active=oldRelease,headRevision=5,priorSlug=null,priorSlugActive=true}){
  const source=fixture(edition),row=compileStandardScenario(source),template=standardScenarioCandidateTemplate(row)
  const base={owner_id:actor.id,source_id:sourceId,revision:7,source,session_id:row.id,template_version:template.templateVersion}
  const calls=[],db={async query(sql,args){calls.push({sql,args});
   if(sql.includes('my_coach_scenario_sources'))return {rows:[{...base,id:sourceId}]}
   if(sql.includes('studio_scenario_reviews'))return {rows:[base]}
   if(sql.includes('pg_advisory_xact_lock'))return {rows:[]}
-  if(sql.includes('studio_scenario_heads')&&sql.startsWith('select owner_id'))return {rows:headRevision?[{owner_id:actor.id,source_id:sourceId,slug:source.slug,active_release_id:active,revision:headRevision}]:[]}
+  if(sql.includes('studio_scenario_heads')&&sql.startsWith('select owner_id')){
+   if(priorSlug&&sql.includes('or source_id=$3'))return {rows:[{owner_id:actor.id,source_id:sourceId,slug:priorSlug,active_release_id:priorSlugActive?oldRelease:null,revision:4}]}
+   return {rows:headRevision?[{owner_id:actor.id,source_id:sourceId,slug:source.slug,active_release_id:active,revision:headRevision}]:[]}
+  }
   if(sql.includes('studio_scenario_releases')&&sql.includes('max(')){assert.deepEqual(args,[actor.id,sourceId,source.slug]);return {rows:[{max_edition:maxEdition}]}}
   if(sql.startsWith('select owner_id,source_id,revision,review_id,release_id')&&sql.includes('studio_scenario_releases'))return {rows:[]}
   if(sql.startsWith('select source_id,source from app_private.studio_scenario_releases'))return {rows:[{source_id:sourceId,source:fixture(1)}]}
@@ -70,3 +73,9 @@ test('admin history does not silently return an unpublish snapshot superseded by
   assert.ok(calls.every(sql=>sql.startsWith('select')))
  }
 })
+
+for(const priorSlugActive of [true,false])test('renaming a registered scenario source must not create a second identity '+(priorSlugActive?'while active':'after unpublish'),async()=>{
+ const t=testTransaction({edition:2,maxEdition:null,active:null,headRevision:0,priorSlug:'previous_stable_slug',priorSlugActive});
+ await assert.rejects(publishStudioScenarioInTransaction(t.db,actor,t.input),error=>error.code==='STUDIO_SCENARIO_SLUG_LOCKED');
+ assert.ok(t.calls.every(({sql})=>!sql.startsWith('insert')&&!sql.startsWith('update')));
+});

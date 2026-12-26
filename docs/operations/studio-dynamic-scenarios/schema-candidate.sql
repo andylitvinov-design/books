@@ -36,6 +36,8 @@ create policy studio_scenario_release_owner_insert on app_private.studio_scenari
 -- available to a future reviewed continuation/rollback adapter.
 create table app_private.studio_scenario_heads (
  slug text primary key,owner_id uuid not null,source_id uuid not null,active_release_id uuid,revision integer not null check(revision>0),
+ -- One stable identity per authored source, including unpublished/rolled-back heads.
+ unique(owner_id,source_id),
  foreign key(owner_id,source_id) references app_private.my_coach_scenario_sources(owner_id,id) on delete cascade,
  foreign key(owner_id,slug,active_release_id) references app_private.studio_scenario_releases(owner_id,slug,release_id) on delete cascade
 );
