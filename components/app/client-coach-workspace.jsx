@@ -70,7 +70,15 @@ export default function ClientCoachWorkspace({locale='en'}){
     }catch(e){if(epoch!==g.epoch)return;if(e.status===401||e.status===403||e.code==='ACCOUNT_CHANGED'||e.message==='ACCOUNT_CHANGED')throw e}
    }
    if(epoch!==g.epoch)return
+   // An owner-scoped, complete list may no longer contain a previously saved
+   // coach (another tab removed it, or a removal response was lost). Never
+   // restore an obsolete editor or claim an exact removal receipt from absence.
+   // A genuinely new draft, or an independently confirmed pending save, remains.
+   const missingSavedCoach=Boolean(!confirmed&&restored?.draft?.revision>0&&
+    !data.coaches.some(c=>c.id===restored.draft.id))
+   if(missingSavedCoach)restored=null
    g.owner=scope.accountId;g.suspended=null;setOwner(g.owner);setCoaches(data.coaches)
+   if(missingSavedCoach)setNotice(L('Этого коуча больше нет в вашем списке. Откройте другого или создайте нового.','This coach is no longer in your list. Open another coach or create a new one.'))
    if(restored){
     editorState.current={draft:restored.draft,dirty:restored.dirty,voiceLocale:restored.voiceLocale,group:restored.group}
     setDraft(restored.draft);setDirty(restored.dirty);setVoiceLocale(restored.voiceLocale);setGroup(restored.group)
