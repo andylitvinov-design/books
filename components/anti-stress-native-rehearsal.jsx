@@ -296,6 +296,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const dialog=chatScreenRef.current
   if(chatOpen&&dialog?.isConnected&&!dialog.open)dialog.showModal()
  },[chatOpen])
+ const inlineChatRef=useRef(null),inlineChatFollowsLatest=useRef(true)
  const chatFollowsLatest=useRef(true)
  const chatFrame=useRef(null)
  useEffect(()=>()=>cancelAnimationFrame(chatFrame.current),[])
@@ -900,6 +901,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   return ()=>{abort.abort();windowCheckRef.current?.abort();windowCheckRef.current=null;readinessRef.current=null;if(viewRef.current===view)viewRef.current=null;const r=active.current;active.current=null;if(r?.view===view){r.view=null;r.park()}}
  },[accountId,personaId,locale,program,t,path,ids,attempt,initialTopic,handoff])
  useEffect(()=>{if(chatOpen&&chatFollowsLatest.current&&chatBodyRef.current)chatBodyRef.current.scrollTop=chatBodyRef.current.scrollHeight},[chatOpen,turns,drafts])
+ useEffect(()=>{if(!expanded&&!chatOpen&&inlineChatFollowsLatest.current&&inlineChatRef.current)inlineChatRef.current.scrollTop=inlineChatRef.current.scrollHeight},[expanded,chatOpen,turns,drafts])
  useEffect(()=>{
   const retry=()=>{
    if(document.visibilityState==='hidden')return
@@ -2294,7 +2296,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    picker={<NativeSessionTypePicker key={accountId+'|'+personaId+'|'+locale+'|'+program+'|'+topic} locale={locale} personaId={personaId} currentName={sessionName} currentId={mini?'express-relax':null} live={phase==='listening'||phase==='speaking'} badgeClass={styles.nativeHeroBadge} disabled={endSaving||switchOpen||Boolean(pendingSessionSwitchRef.current)} onConfirm={requestSessionTypeSwitch}/>}
    timer={phase!=='ended'&&<time className={styles.nativePortraitStatus} role="timer" data-coach-clock-mode={selecting?'entry':'practice'}>{timerText}</time>}
    microphone={<button type="button" className={styles.nativeCallMic} disabled={attunedLiveRating||endSaving||Boolean(pendingSessionSwitchRef.current)||(running?!['listening','speaking'].includes(phase):!paused&&(skillPreference.status==='loading'||skillPreference.status==='error'||skillPreference.busy||capability?.available===false||checkingWindow||waitSeconds>0&&!switchOpen))} aria-label={attunedLiveRating?(ru?'Оценка напряжения вводится отдельно':'Tension rating uses separate controls'):paused?continueLabel:running?(micMuted?controls.unmute:controls.mute):t.start} aria-pressed={running&&!micMuted} onClick={e=>running?toggleMic():void start(e.nativeEvent.isTrusted)} data-coach-microphone-icon>{phase==='connecting'||phase==='reconnecting'?<LoaderCircle size={27}/>:running?(micMuted?<MicOff size={28}/>:<Mic size={28}/>):<Play size={26} fill="currentColor"/>}</button>}
-   status={firstScreenHint&&phase!=='ended'?null:<p className={styles.nativeCallStatus} role="status">{notice||(phase==='ended'?t.ended:attunedLiveRating?(ru?'Выберите 0–10 на экране или «Пропустить».':'Choose 0–10 on screen or tap Skip.'):(paused?pausedLabel:unavailable?safeError(t,capability.reason):micMuted?controls.muted:phase==='idle'?t.start:listeningLabel||t.ended))}</p>}
+   status={firstScreenHint&&phase!=='ended'?null:<div className={styles.nativeCallStatus}><p className={styles.nativeCallStatus} role="status">{notice||(phase==='ended'?t.ended:attunedLiveRating?(ru?'Выберите 0–10 на экране или «Пропустить».':'Choose 0–10 on screen or tap Skip.'):(paused?pausedLabel:unavailable?safeError(t,capability.reason):micMuted?controls.muted:phase==='idle'?t.start:listeningLabel||t.ended))}</p>
+    {!chatOpen&&!endActionsOpen&&(phase==='ended'||phase==='error'||paused)&&<button type="button" data-native-reopen-end-actions className={styles.nativeCallBack} style={{margin:'6px auto 0'}} disabled={endSaving} onClick={()=>setEndActionsOpen(true)}>{({ru:'Дальнейшие действия',en:'Next actions',es:'Siguientes acciones'})[locale]||'Next actions'}</button>}
+   </div>}
   >
    {firstScreenHint&&<section className={styles.phaseZeroHints} data-coach-first-screen-suggestions
     data-native-resume-choice={firstScreenHint==='choice'?true:undefined} data-express-resume-choice={firstScreenHint==='choice'&&mini?true:undefined}
@@ -2329,6 +2333,21 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    </section>}
    {liveRating&&!chatOpen&&<div className={styles.nativePortraitRating} ref={ratingReturnRef} data-native-rating-return-target tabIndex={-1}>{renderLiveRating('portrait',true)}</div>}
   </CoachCallPortrait>
+  {!expanded&&!chatOpen&&<section className={`${dialogue.liveTranscript} ${styles.nativeInlineTranscript}`} data-native-inline-current-transcript aria-label={t.transcript}>
+   <header style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}}>
+    <strong>{t.transcript}</strong>
+    <button type="button" className={styles.nativeCallBack} onClick={openNativeChat}>{({ru:'Открыть чат',en:'Open chat',es:'Abrir chat'})[locale]||'Open chat'}</button>
+   </header>
+   <div ref={inlineChatRef} className={`${dialogue.transcriptFeed} ${styles.nativePracticeFeed}`} role="log" aria-live="polite" aria-relevant="additions text" onScroll={event=>{
+    const feed=event.currentTarget
+    inlineChatFollowsLatest.current=feed.scrollHeight-feed.clientHeight-feed.scrollTop<48
+   }}>
+    {turns.map((turn,i)=><div key={i} className={turn.role==='user'?dialogue.transcriptUser:dialogue.transcriptCoach} data-native-chat-pending={turn.pending?'true':undefined}><strong>{turn.role==='user'?t.you:name}</strong><p>{turn.text}</p></div>)}
+    {drafts.user&&<div className={dialogue.transcriptInterim} data-native-chat-pending="true"><strong>{t.you}</strong><p>{drafts.user}</p></div>}
+    {drafts.assistant&&<div className={dialogue.transcriptCoach} data-native-chat-pending="true"><strong>{name}</strong><p>{drafts.assistant}</p></div>}
+    {!turns.length&&!drafts.user&&!drafts.assistant&&<p>{t.empty}</p>}
+   </div>
+  </section>}
    {chatOpen&&createPortal(<dialog ref={chatScreenRef} className={styles.nativeChatScreen} data-native-chat-screen aria-label={t.transcript}
    lang={locale} onCancel={event=>{event.preventDefault();event.stopPropagation();returnToPortrait()}}>
    <header className={styles.nativeChatHeader}>
@@ -2410,7 +2429,6 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   }}/>}
   {!ongoing&&!switchOpen&&skillPreference.status==='error'&&<div role="alert" data-coach-preference-load-error><p>{({ru:'Не удалось подготовить разговор.',en:'Could not prepare the conversation.',es:'No se pudo preparar la conversación.'})[locale]||'Could not prepare the conversation.'}</p><button type="button" onClick={skillPreference.reload}>{({ru:'Повторить',en:'Retry',es:'Reintentar'})[locale]||'Retry'}</button></div>}
   {(phase==='ended'||phase==='error'||paused)&&<button type="button" data-native-reopen-end-actions className={styles.nativeCallBack} onClick={()=>setEndActionsOpen(true)}>{({ru:'Дальнейшие действия',en:'Next actions',es:'Siguientes acciones'})[locale]||'Next actions'}</button>}
-  {(phase==='ended'||phase==='paused'||phase==='error')&&endActionsOpen&&<MyCoachEarlyExit locale={locale} seconds={elapsed} sessionSeconds={seconds} nativeEnd nextLessonCoachId={nextLessonCoachId} chatAvailable={Boolean(accountId&&sampleProtocol?.id)} releaseId={spec?.releaseId} expressFeedback={nextLessonCoachId&&sampleProtocol?.id&&accountId?<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={false} afterOpen finished compact navigationBusy={endSaving} onContinue={()=>void chooseEndAction('next-lesson')}/>:null} onReviewProtocol={reviewPausedProtocol} nativePaused={paused} nativeInterrupted={phase==='error'} voiceNotice={phase==='error'||paused?notice:''} voiceWaitSeconds={waitSeconds} checkingVoice={checkingWindow} onCheckVoice={refreshWindow} resumeDisabled={phase==='error'&&(checkingWindow||waitSeconds>0||capability?.available===false)} onResume={e=>void start(e.nativeEvent.isTrusted,topic,null,false,true)} onFinish={()=>{if(active.current)stop(active.current)}} saving={endSaving} error={endError} onDismiss={()=>{if(!endBusyRef.current)setEndActionsOpen(false)}} onChoice={chooseEndAction}/>}
    {closedReview&&<section className={styles.nativeSessionProgress} data-native-closed-draft-review>
     <strong>{ru?'Проверка завершённой сессии':'Review the completed session'}</strong>
     <p>{ru?'Черновик сохранён. Проверьте поздние уточнения в протоколе ниже; исходные слова доступны в Daybook.':'The draft is saved. Review later clarifications in the protocol below; the original words are available in Daybook.'}</p>
@@ -2489,6 +2507,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     {endError&&<p role="alert">{chatCopy.saveError}</p>}
    </div>
   </dialog>,document.body)}
+  {/* The terminal menu belongs to the call, not its optional transcript. */}
+  {(phase==='ended'||phase==='paused'||phase==='error')&&endActionsOpen&&createPortal(<MyCoachEarlyExit locale={locale} seconds={elapsed} sessionSeconds={seconds} nativeEnd nextLessonCoachId={nextLessonCoachId} chatAvailable={Boolean(accountId&&sampleProtocol?.id)} releaseId={spec?.releaseId} expressFeedback={nextLessonCoachId&&sampleProtocol?.id&&accountId?<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={false} afterOpen finished compact navigationBusy={endSaving} onContinue={()=>void chooseEndAction('next-lesson')}/>:null} onReviewProtocol={reviewPausedProtocol} nativePaused={paused} nativeInterrupted={phase==='error'} voiceNotice={phase==='error'||paused?notice:''} voiceWaitSeconds={waitSeconds} checkingVoice={checkingWindow} onCheckVoice={refreshWindow} resumeDisabled={phase==='error'&&(checkingWindow||waitSeconds>0||capability?.available===false)} onResume={e=>void start(e.nativeEvent.isTrusted,topic,null,false,true)} onFinish={()=>{if(active.current)stop(active.current)}} saving={endSaving} error={endError} onDismiss={()=>{if(!endBusyRef.current)setEndActionsOpen(false)}} onChoice={chooseEndAction}/>,document.body)}
  </section>
 })
 
