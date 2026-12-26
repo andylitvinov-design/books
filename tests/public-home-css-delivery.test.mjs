@@ -77,11 +77,12 @@ const preload='<link rel="preload" as="style" href="/_next/static/css/a.css"/>';
 const imgPreload='<link rel="preload" as="image" href="/hero.webp" fetchpriority="high"/>';
 const body='<main data-my-coach-page><div data-coach-motion-context="hero"><img src="/hero.webp" fetchpriority="high"/></div><h1>My Coach</h1></main>';
 const html='<!DOCTYPE html><html lang="en"><head>'+preload+a+'<style>.x{color:red}</style>'+b+imgPreload+'</head><body>'+body+'</body></html>';
-const parseFixture=source=>{
+const parseFixture=source=>parseSheetFixture(source,b);
+const parseSheetFixture=(source,second)=>{
  const node=(tagName,tag)=>({tagName,attrs:[...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(m=>({name:m[1].toLowerCase(),value:m[2]})),sourceCodeLocation:loc(tag,source.indexOf(tag))});
  const hero={tagName:'div',attrs:[{name:'data-coach-motion-context',value:'hero'}],childNodes:[]};
  const img=node('img','<img src="/hero.webp" fetchpriority="high"/>');img.parentNode=hero;hero.childNodes.push(img);
- return {childNodes:[{tagName:'head',sourceCodeLocation:{endTag:{startOffset:source.indexOf('</head>')}},childNodes:[preload,a,b,imgPreload].filter(t=>source.includes(t)).map(t=>node('link',t))},hero]};
+ return {childNodes:[{tagName:'head',sourceCodeLocation:{endTag:{startOffset:source.indexOf('</head>')}},childNodes:[preload,a,second,imgPreload].filter(t=>source.includes(t)).map(t=>node('link',t))},hero]};
 };
 const args={html,csp:"default-src 'self'; script-src 'self' 'nonce-test123' 'strict-dynamic'",item:{page:'my-coach'},staticDir:'/tmp/.next/static',parse:parseFixture,serialize:()=>'',extract:async({href})=>href.endsWith('a.css')?'.x{color:blue}':'.x{color:green}',emitCriticalAsset:async()=>{}};
 test('only CSS delivery changes; inline order, original hero and CSP nonce preserved',async()=>{
@@ -366,7 +367,8 @@ test('move only the existing mobile Mira hint before critical CSS, once',async()
 });
 
 test('only adjacent compatible critical sheets share a request and keep both restoration targets',async()=>{
- const {parse,serialize}=await import('parse5');
+ // This contract runs before npm ci. Supply the exact literal tag and offsets
+ // for each case. The built snapshots also run through parse5 and Beasties.
  const blue='.x{color:blue}'.repeat(380),green='.x{color:green}'.repeat(380);
  const same=b.replace(' media="screen"','');
  for(const [between,next,first,count] of [
@@ -375,7 +377,8 @@ test('only adjacent compatible critical sheets share a request and keep both res
   ['',same,'@namespace svg url("https://example.org");'+blue,2]
  ]){
   const emitted=[];
-  const out=await optimizePublicHomeCss({...args,parse,serialize,
+  const parse=source=>parseSheetFixture(source,next);
+  const out=await optimizePublicHomeCss({...args,parse,
    html:html.replace(a+'<style>.x{color:red}</style>'+b,a+between+next),
    extract:async({href})=>href.endsWith('a.css')?first:green,
    emitCriticalAsset:async asset=>emitted.push(asset.css)});
