@@ -2333,7 +2333,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    </section>}
    {liveRating&&!chatOpen&&<div className={styles.nativePortraitRating} ref={ratingReturnRef} data-native-rating-return-target tabIndex={-1}>{renderLiveRating('portrait',true)}</div>}
   </CoachCallPortrait>
-  {!expanded&&!chatOpen&&<section className={dialogue.liveTranscript} data-native-inline-current-transcript aria-label={t.transcript}>
+  {!expanded&&!chatOpen&&<section className={`${dialogue.liveTranscript} ${styles.nativeInlineTranscript}`} data-native-inline-current-transcript aria-label={t.transcript}>
    <header style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}}>
     <strong>{t.transcript}</strong>
     <button type="button" className={styles.nativeCallBack} onClick={openNativeChat}>{({ru:'Открыть чат',en:'Open chat',es:'Abrir chat'})[locale]||'Open chat'}</button>

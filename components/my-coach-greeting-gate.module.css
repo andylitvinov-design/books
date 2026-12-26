@@ -838,7 +838,7 @@
 .smartStartSession [data-smart-start-inline-controls] .callHints{
  position:static;inset:auto;max-height:none;max-width:100%;overflow:visible;background:#0b3e35;
 }
-[data-smart-start-inline-selector]{min-width:0;padding:10px 12px;overflow-wrap:anywhere}
-[data-native-inline-current-transcript]{width:100%;box-sizing:border-box;min-width:0}
-[data-native-inline-current-transcript] [data-native-chat-pending=true]{border:1px dashed #71b59c}
-[data-native-inline-current-transcript] [role=log]{touch-action:pan-y;overscroll-behavior:contain}
+.smartGuide[data-smart-start-inline-selector]{min-width:0;padding:10px 12px;overflow-wrap:anywhere}
+.nativeInlineTranscript[data-native-inline-current-transcript]{width:100%;box-sizing:border-box;min-width:0}
+.nativeInlineTranscript[data-native-inline-current-transcript] [data-native-chat-pending=true]{border:1px dashed #71b59c}
+.nativeInlineTranscript[data-native-inline-current-transcript] [role=log]{touch-action:pan-y;overscroll-behavior:contain}
