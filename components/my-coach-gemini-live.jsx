@@ -166,7 +166,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   const [notice,setNotice]=useState('')
   const [audioNeedsGesture,setAudioNeedsGesture]=useState(false)
   const runtime=useRef(null),starting=useRef(false),generation=useRef(0)
-  const simliPilotRef=useRef(null)
+  const simliPilotRef=useRef(null),turnDiagnosticRef=useRef(null)
   const relayClosing=useRef(null)
   const standardClosing=useRef(null)
   const relayStopUnverified=useRef(false)
@@ -176,6 +176,14 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     onInputFinal,onOutputInterim,onOutputFinal,onInterrupted,
     onDirectorProgress,onEmotionProgress,onOpeningProgress,onNotice,nativeAcquaintance:standardModuleLive||nativeMini||nativeAcquaintance,
     restoredConversation,localRecoveryTurns,onUnconfirmedInput,methodSession,prepareMethodSession,getRecoveryHeaders,privateGreetingText,onPrivateGreeting,onPrivateRecallRequest,clarityRelaySelection,onClarityRelayClock,therapyRelaySelection,onTherapyRelayClock,onTherapyRelayClosed,speechReviewConsent,speechReviewProvider,speechReviewAll,onSpeechReviewCandidate,expressIntro,analysisSelection,onExpressDeadline,allowAcousticBargeIn}
+
+  // Same bounded count contract as native rehearsal, without rendering on
+  // every audio frame or sending any diagnostics off the current document.
+  function exposeTurnAccounting(r,counts){
+    if(runtime.current!==r||r.ended)return
+    turnDiagnosticRef.current?.setAttribute('data-coach-turn-accounting',JSON.stringify(counts))
+  }
+  function clearTurnAccounting(){try{turnDiagnosticRef.current?.removeAttribute('data-coach-turn-accounting')}catch{}}
 
   const notify=text=>{
     setNotice(text)
@@ -222,6 +230,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     r?.speechReviewBuffer?.clear();r?.speechReviewQueue?.cancel()
     if(!r||r.ended)return
     r.ended=true
+    if(runtime.current===r)clearTurnAccounting()
     r.screenWakeLock?.release()
     r.privateGreeting?.cancel()
     r.replyWatch?.clear()
@@ -256,6 +265,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(r?.expressIntro){stopAcquaintanceMedia(r,'idle');return}
     if(r?.nativeAcquaintance){stopAcquaintanceMedia(r,'idle');return}
     runtime.current=null
+    clearTurnAccounting()
     // Keep partial recognition as an editable draft, never as confirmed client evidence.
     // A truncated reply remains visible but is not counted as heard.
     if(r&&!r.ended){
@@ -1592,6 +1602,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     attempt(()=>preserveUnconfirmedInput(r))
     if(r.outputText){r.interrupted=true;attempt(()=>commitOutput(r))}
     runtime.current=null
+    clearTurnAccounting()
     if(!attempt(()=>teardown(r))){
       // Teardown can fail before its normal track release (e.g. a review
       // callback). Invalidate capture and stop actual tracks independently.
@@ -1951,7 +1962,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     }
     const recovery=geminiLiveLocalRecovery(p.localRecoveryTurns)
     const r={context,workletReady:primeCoachCapture(context),stream:null,source:null,processor:null,sink:null,
-      turnTiming:createNativeTurnTiming(),
+      turnTiming:createNativeTurnTiming({onAccounting:counts=>exposeTurnAccounting(r,counts)}),
       speechEncounterId:crypto.randomUUID(),speechEpoch:0,speechSequence:0,
       socket:null,ready:false,ended:false,history:recovery.history,openingHistory:recovery.openingHistory,characterSeenIds:new Set(coachCharacterObservedIds(p.localRecoveryTurns)),
       continuing:p.restoredConversation||recovery.continuing,pilotHasRecovery:p.restoredConversation||recovery.continuing,inputText:'',interimInput:'',inputEvidence:null,pendingInputCaption:null,inputExplicitFinal:false,inputUnfinished:false,outputText:'',
@@ -2001,6 +2012,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       // The player's output RMS is not microphone input. Only capture() may publish the live mic level.
     })
     r.player.setMuted(propsRef.current.outputMuted)
+    clearTurnAccounting()
     runtime.current=r
     r.screenWakeLock=createCoachScreenWakeLock({navigatorLike:navigator,documentLike:document})
     context.onstatechange=()=>handleAudioContextState(r)
@@ -2066,6 +2078,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     finishStandardSession,
     finishAcquaintance:()=>stopAcquaintanceMedia(runtime.current,'idle',true),
     getTurnTiming:()=>runtime.current?.turnTiming?.snapshot()??[],
+    getTurnAccounting:()=>runtime.current&&!runtime.current.ended?runtime.current.turnTiming?.accounting()??null:null,
     isConnected:()=>Boolean(runtime.current?.ready&&!runtime.current.paused&&!runtime.current.ended&&((runtime.current.claritySelection||runtime.current.nativeAcquaintance||runtime.current.expressIntro)?runtime.current.clarityRelay?.snapshot().canSendAudio:runtime.current.socket?.readyState===WebSocket.OPEN)),
     hasLiveSession:()=>Boolean(runtime.current?.paused||runtime.current&&!runtime.current.ended),
     isResumeUnavailable:()=>runtime.current?.paused===true&&runtime.current.resumeUnavailable===true}),[startSession])
@@ -2105,7 +2118,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   const label=phase==='paused'?t.continue:phase==='speaking'?t.interrupt:phase==='idle'?t.start:
     phase==='loading'?t.connecting:phase==='thinking'?t.thinking:({ru:'Пауза',en:'Pause',es:'Pausa'})[lang]
   const privateVoice=Boolean(therapyRelaySelection||nativeMini||nativeAcquaintance&&nativeAcquaintance.mode!=='smart-start'||analysisSelection)
-  return <div className={styles.root} data-my-coach-voice={phase}
+  return <div ref={turnDiagnosticRef} className={styles.root} data-my-coach-voice={phase}
     data-gemini-free-live-audio={privateVoice?undefined:"true"}
     data-gemini-private-live-audio={privateVoice?"true":undefined}
     data-coach-audio-profile-version={runtime.current?.ready?runtime.current.liveToken?.audioProfile?.version:undefined}
