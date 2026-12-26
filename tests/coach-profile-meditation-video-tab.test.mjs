@@ -21,3 +21,13 @@ test('videos use existing deliberate Play tile, not a new source or autoplay on 
  assert.match(s,/videoMeditations:'Meditaciones en vídeo'/)
  assert.match(s,/function selectTab\(id,scroll=false\)\{setPlaying\(null\)/)
 })
+test('each practice tile mounts only once on explicit video and meditation tabs',()=>{
+ const home=s.match(/\{(tab[^\n]+?)&&<section id="coach-profile-meditations"/)?.[1]
+ assert.ok(home,'home meditation visibility rule exists')
+ const visible=new Function('tab','return '+home)
+ assert.equal(visible('photos'),true,'default profile keeps the home meditation preview')
+ assert.equal(visible('stories'),true)
+ assert.equal(visible('videos'),false,'the Videos tab already contains the exact same practice ID')
+ assert.equal(visible('meditations'),false,'the Meditations tab already contains the same practice ID')
+ assert.match(s,/\{p.videos.length\+practiceVideos.length\}/)
+})
