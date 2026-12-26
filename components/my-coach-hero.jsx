@@ -1,12 +1,18 @@
 'use client'
-import {useImperativeHandle,useState} from 'react'
-import MyCoachMotionMedia from './my-coach-motion-media'
+import {memo,startTransition,useImperativeHandle,useState} from 'react'
+import MotionMedia from './my-coach-motion-media'
 
-// Selecting the current portrait only starts its opening clip. Keep that
-// update local so it need not render the directory or all course lessons.
-// Only the explicit choice handlers below the hero get an activation ref.
-export default function MyCoachHero({selected,activation}){
+// Directory tiles have independent visibility state. A choice in the rail
+// should not re-render every unchanged portrait below it.
+export const MyCoachMotionMedia=memo(MotionMedia)
+
+// Selecting the current portrait only starts its opening clip. Keep the
+// decorative work interruptible. Selection, links and permissions never wait
+// for this transition. Only explicit choice handlers get the activation ref.
+export default function MyCoachHero({activation,children}){
  const [activatedCoach,setActivatedCoach]=useState(null)
- useImperativeHandle(activation,()=>({activate(id){setActivatedCoach(id)}}),[])
- return <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" pilotActivated={activatedCoach===selected.id} deferHiddenHeroMedia />
+ useImperativeHandle(activation,()=>({
+  activate(id){startTransition(()=>setActivatedCoach(id))}
+ }),[])
+ return children(activatedCoach)
 }

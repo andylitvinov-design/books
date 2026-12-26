@@ -13,15 +13,16 @@ test('passive landing and course heroes stay poster-only until the exact coach i
   const host=readFileSync(new URL('../components/'+file+'.jsx',import.meta.url),'utf8')
   assert.ok(host.includes('const activation=useRef(null)'))
   assert.ok(host.includes('activation.current?.activate(id)'))
-  assert.ok(host.includes('<MyCoachHero selected={selected} activation={activation} />'))
-  assert.doesNotMatch(host,/pilotActivated=/)
+  assert.ok(host.includes('<MyCoachHero activation={activation}>{activatedCoach=>'))
+  assert.ok(host.includes('context="hero" pilotActivated={activatedCoach===selected.id} deferHiddenHeroMedia'))
+  assert.equal(host.match(/pilotActivated=/g)?.length,1)
  }
  {
   const host=readFileSync(new URL('../components/my-coach-hero.jsx',import.meta.url),'utf8')
-  assert.ok(host.includes('useImperativeHandle(activation,()=>({activate(id){setActivatedCoach(id)}}),[])'))
+  assert.ok(host.includes('useImperativeHandle(activation,()=>({'))
+  assert.ok(host.includes('activate(id){startTransition(()=>setActivatedCoach(id))}'))
   assert.ok(host.includes('[activatedCoach,setActivatedCoach]=useState(null)'))
-  assert.ok(host.includes('setActivatedCoach(id)'))
-  assert.ok(host.includes('context="hero" pilotActivated={activatedCoach===selected.id} deferHiddenHeroMedia'))
+  assert.ok(host.includes('return children(activatedCoach)'))
  }
  const source=readFileSync(new URL('../components/my-coach-motion-media.jsx',import.meta.url),'utf8')
  assert.match(source,/const shouldPlay=[^;]+coachMotionRequested\(context,pilotActivated\)&&/)

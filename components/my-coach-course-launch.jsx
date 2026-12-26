@@ -12,7 +12,7 @@ import {PUBLIC_COACH_RAIL_IDS,getCoachPersona,localCoachText} from '@/lib/coachi
 import {coachCourseLaunchHref,normalizeLaunchCoach} from '@/lib/coach-course-launch.mjs'
 import {coachCourseEntryHref} from '@/lib/coaching/course-catalog.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
-import MyCoachHero from './my-coach-hero'
+import MyCoachHero,{MyCoachMotionMedia} from './my-coach-hero'
 import catalogStyles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
 import styles from './my-coach-course-launch.module.css'
@@ -125,7 +125,9 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
 <section aria-labelledby="meet-course-coach">
     <div className={styles.meetHeading}><h2 id="meet-course-coach" className={styles.meet}>{copy.meet}</h2><button ref={directoryTrigger} type="button" className={styles.all} aria-haspopup="dialog" aria-expanded={all} data-course-all-coaches onClick={()=>setAll(true)}>{copy.all}<ArrowRight size={17} aria-hidden="true"/></button></div>
     <div ref={stage} className={[heroStyles.heroStage,styles.stage].join(' ')} data-my-coach-hero={selected.id}>
-     <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true"><MyCoachHero selected={selected} activation={activation} /></div>
+     <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true"><MyCoachHero activation={activation}>{activatedCoach=>
+              <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" pilotActivated={activatedCoach===selected.id} deferHiddenHeroMedia />
+            }</MyCoachHero></div>
      {course.id==='clarity'&&<SessionProgressRing progress={progress} lang={lang}/>}
      <div className={heroStyles.stageGreeting}><h2>{name}</h2><p>{selected.id==='mira'?copy.mira:localCoachText(selected.role,lang)}</p></div>
      <div className={[heroStyles.stageActions,styles.action].join(' ')}>

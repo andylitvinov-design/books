@@ -3,7 +3,7 @@ import { HolisticHouseBrand } from './holistic-house-brand'
 import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/goal-entry-link.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-entry-link.mjs'
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import useCoachCatalogPreferences from './use-coach-catalog-preferences'
 import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
 import Link from 'next/link'
@@ -24,8 +24,7 @@ import heroStyles from './my-coach-mira-landing.module.css'
 import {MY_COACH_STATIC_ARTWORK} from '@/lib/coaching/my-coach-static-artwork.mjs'
 import MyCoachExpressStart from './my-coach-express-start'
 import MyCoachFeaturedCourses from './my-coach-featured-courses'
-import MyCoachMotionMedia from './my-coach-motion-media'
-import MyCoachHero from './my-coach-hero'
+import MyCoachHero,{MyCoachMotionMedia} from './my-coach-hero'
 import MyCoachEditorialCard, { MyCoachEditorialShortcut } from './my-coach-editorial-card'
 import { HeaderCreditProfile } from './header-credit-profile'
 import { whatsappEnquiryUrl, telegramEnquiryUrlFromWhatsApp } from '@/lib/whatsapp-enquiry'
@@ -530,7 +529,9 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
         {selected.id==='mira' && <link rel="preload" as="image" href="/images/holistic-house/my-coach-motion/mira-still.webp" media="(max-width: 540px)" fetchPriority="high" />}
         <div className={heroStyles.heroStage} data-my-coach-hero={selected.id}>
           <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true">
-            <MyCoachHero selected={selected} activation={activation} />
+            <MyCoachHero activation={activation}>{activatedCoach=>
+              <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" pilotActivated={activatedCoach===selected.id} deferHiddenHeroMedia />
+            }</MyCoachHero>
           </div>
           <div className={heroStyles.stageGreeting}>
             <h2><Link href={coachProfileHref(lang,selected.id,presentationFormat)} prefetch={false} style={{color:'inherit'}} aria-label={t.profile+': '+selectedName}>{selectedName}</Link></h2>
@@ -647,6 +648,8 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
         topic={topic} onTopic={setTopic} search={search} onSearch={setSearch} pace={paceFilter} onPace={setPaceFilter}
         favorites={favorites} onlyFavorites={onlyFavorites} onOnlyFavorites={setOnlyFavorites} onFavorite={toggleFavorite} preferencesBusy={preferencesBusy}
         direction={rosterDirection} presentationFormat={presentationFormat} onDirection={selectDirection} onEditorial={openEditorial} onList={()=>switchDirectoryView('list')}/>}
+      {/* A tap above the fold should not synchronously hydrate the entire directory. */}
+      <Suspense fallback={null}>
       {directoryView==='list'&&<>
       {(directoryMode === 'all' || directoryMode === 'ai') && (
         <div className={styles.controlTop}>
@@ -946,6 +949,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
       </section>}
 
       </>}
+      </Suspense>
       <nav className={styles.secondaryNav} aria-label={t.change}>
         <Link href={'/' + lang + '/coaching'} prefetch={false}><BookOpen size={17} aria-hidden="true" /> {t.back}</Link>
         <Link href={'/' + lang + '/masters'} prefetch={false}><Users size={17} aria-hidden="true" /> {t.human}</Link>
