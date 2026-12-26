@@ -328,6 +328,11 @@ for(const engine of [chromium,webkit]){
     await page.waitForURL('**/'+lang+'/my-coach/programs/clarity'+coachQuery)
     const launch=page.locator('[data-coach-course-launch="clarity"]')
     await launch.waitFor()
+    assert.ok(await launch.locator('[data-course-landing-hero]').evaluate(hero=>{
+     const background=getComputedStyle(hero).backgroundImage
+     const hints=document.querySelectorAll('link[rel="preload"][as="image"][fetchpriority="high"]')
+     return [...hints].filter(link=>background.includes(link.href)).length===1
+    }),'Clarity should preload the displayed header background exactly once')
     assert.equal(await page.locator('[data-sitewide-personal-review-banner]').count(),0)
     const daybook=launch.locator('[data-course-daybook]')
     assert.equal(await daybook.getAttribute('href'),'/'+lang+'/app/daybook?program=clarity')

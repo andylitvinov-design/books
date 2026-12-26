@@ -75,5 +75,10 @@ export default async function CoachCourseLaunchPage({params,searchParams}){
  if(program==='express-relax')return <ExpressRelaxCourse locale={locale} coach={normalizeLaunchCoach(query?.coach)}/>
  if(program==='self-discovery')return <SelfDiscoveryCourse locale={locale}/>
  if(launch.course.id!==program)permanentRedirect(coachCourseLaunchHref(locale,launch.course.id,query?.coach))
- return <MyCoachCourseLaunch key={locale+':'+program+':'+normalizeLaunchCoach(query?.coach)} launch={launch} initialCoach={normalizeLaunchCoach(query?.coach)}/>
+ // Clarity's LCP is the CSS background of the course header. Expose its
+ // existing URL to the preload scanner only on the canonical course page.
+ return <>
+  {program==='clarity'&&<link rel="preload" as="image" href="/images/holistic-house/reiki-approved-sunrise-v3.webp" fetchPriority="high"/>}
+  <MyCoachCourseLaunch key={locale+':'+program+':'+normalizeLaunchCoach(query?.coach)} launch={launch} initialCoach={normalizeLaunchCoach(query?.coach)}/>
+ </>
 }
