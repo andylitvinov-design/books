@@ -9,6 +9,7 @@ import { existingYouTubeMirrors, compareVideoAuthenticity } from '@/lib/site-vid
 import { getServiceVideoMedia, englishPsychotherapyLandingVideo } from '@/data/service-video-library'
 import { getPublicServiceDetailHref } from '@/lib/practitioners/public-service-links'
 import { publicPresentationUrl } from '@/lib/practitioners/presentation-contract'
+import portrait from '@/data/static-portrait.json'
 import HumanSpecialistDialogue, { type SpecialistVideo } from '@/components/my-coach-human-specialist'
 
 type Locale = 'en' | 'ru' | 'es'
@@ -90,7 +91,10 @@ export default async function HumanSpecialistPage({params}: PageProps) {
   const name = profile?.displayName || profile?.name || (isOwner ? owner.name : slug.replaceAll('-', ' '))
   const role = profile?.professionalTitle || (isOwner ? owner.role : '')
   const bio = profile?.shortBio || profile?.fullBio || (isOwner ? owner.bio : '')
-  const photo = profile?.photoPath || (isOwner ? '/images/holistic-house/andy-about.png' : '')
+  const sourcePhoto = profile?.photoPath || (isOwner ? portrait.source : '')
+  const photo = isOwner && sourcePhoto === portrait.source
+    ? (portrait.variants.find(variant => variant.width === 828 && variant.bytes <= 200000)?.path ?? sourcePhoto)
+    : sourcePhoto
   const sourceVideos: RawVideo[] = []
   if (profile?.videoPresentation && config) {
     try {
