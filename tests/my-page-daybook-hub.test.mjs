@@ -221,7 +221,7 @@ test('Express Daybook and landing use a real document entry for route-scoped Gem
  assert.ok(journey.includes('<a href={s.sessionHref} data-express-live-document-entry'))
  assert.ok(!journey.includes('<Link href={s.sessionHref}'))
  assert.ok(journey.includes('<Link href={exercise.href} prefetch={false}'))
- assert.ok(landing.includes("forceDocument:editorial||portraitFeed"))
+ assert.ok(landing.includes("const SessionLink=editorial||portraitFeed?'a':CoachSessionDocumentLink"))
  assert.ok(landing.includes('<SessionLink href={row.href} {...sessionLinkProps}'))
  assert.equal(landing.split('<SessionLink href={startHref}').length-1,3)
  assert.ok(middleware.includes("geminiCoachLiveSocket ? ' wss://generativelanguage.googleapis.com' : ''"))

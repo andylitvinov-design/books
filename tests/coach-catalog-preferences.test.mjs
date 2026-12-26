@@ -84,6 +84,6 @@ test('standalone modular scenarios launch directly rather than attempting a prod
  assert.equal(catalogCourseHref(row,'alex'),'/ru/coaching/sessions?coach=alex&goalCourse='+id)
  assert.notEqual(projectCatalogCourse({...input,standardSession:false},opts).selectable,false)
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
- assert.match(read('components/my-coach-featured-courses.jsx'),/p\.selectable===false\?<CourseSessionEntryLink/)
+ assert.match(read('components/my-coach-featured-courses.jsx'),/p\.selectable===false\?<CoachSessionDocumentLink/)
  assert.match(read('components/my-coach-catalog.jsx'),/p\.id === id&&p\.selectable!==false/)
 })

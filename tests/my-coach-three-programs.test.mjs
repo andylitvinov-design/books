@@ -94,7 +94,7 @@ test('Express Relax preserves the chosen lesson through both start links without
 
 test('every catalog card is a direct keyboard-accessible localized course link',()=>{
  const jsx=readFileSync(new URL('../components/my-coach-program-comparison.jsx',import.meta.url),'utf8')
- assert.match(jsx,/<CourseSessionEntryLink href=\{coachCourseLaunchHref\(lang,p\.id,coach\)\}[^>]+data-coach-comparison-launch=\{p\.id\}/)
+ assert.match(jsx,/<CoachSessionDocumentLink href=\{coachCourseLaunchHref\(lang,p\.id,coach\)\}[^>]+data-coach-comparison-launch=\{p\.id\}/)
  assert.doesNotMatch(jsx,/useState|onSelect/)
 })
 
