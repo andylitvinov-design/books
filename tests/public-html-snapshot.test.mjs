@@ -173,3 +173,50 @@ test('catalogue loader pins both representations, starts once on paint or input 
   assert.equal(appended.at(-1).onerror,undefined)
  }
 })
+
+test('only a trusted public portrait click queues a choice before hydration and listeners detach at handoff',async()=>{
+ const {loadCatalogueResources}=await import('../lib/public-snapshot-hydration.mjs')
+ const {runInNewContext}=await import('node:vm')
+ const listeners=new Map(),rail={}
+ const target=(persona,options={})=>{
+  const button={parentNode:rail,querySelector:()=>({dataset:{persona}}),
+   setAttribute(){this.pending=true},removeAttribute(){this.pending=false},...options}
+  return {button,closest:selector=>selector==='button[type="button"]'?button:null}
+ }
+ const a=target('mira'),b=target('merlin')
+ const doc={querySelector:()=>rail,querySelectorAll:()=>[]}
+ runInNewContext('('+loadCatalogueResources.toString()+')([])',{
+  document:doc,window:{},requestAnimationFrame:()=>{},setTimeout:()=>{},
+  addEventListener:(name,fn,options)=>{
+   assert.equal(options.capture,true)
+   assert.equal(options.passive,true)
+   if(!listeners.has(name))listeners.set(name,new Set())
+   listeners.get(name).add(fn)
+  },
+  removeEventListener:(name,fn,capture)=>{assert.equal(capture,true);listeners.get(name).delete(fn)}
+ })
+ function send(type,target,isTrusted=true){
+  let stops=0
+  for(const fn of listeners.get(type)||[])fn({target,type,isTrusted,stopPropagation(){stops++}})
+  return stops
+ }
+ assert.equal(send('click',a,false),0)
+ assert.equal(send('click',target('max',{parentNode:{}})),0)
+ assert.equal(send('click',target('max',{form:{}})),0)
+ assert.equal(send('click',target('max',{disabled:true})),0)
+ assert.equal(send('click',target('max',{querySelector:()=>null})),0)
+ assert.equal(send('click',{closest:()=>null}),0)
+ assert.equal(send('click',{closest:()=>a.button}),0)
+ assert.equal(send('keydown',a),0)
+ for(const type of ['pointerdown','touchstart','touchend','pointerup','mousedown','mouseup'])assert.equal(send(type,a),1)
+ assert.equal(a.button.pending,undefined)
+ assert.equal(send('click',a),1)
+ assert.equal(a.button.pending,true)
+ assert.equal(send('click',b),1)
+ assert.equal(a.button.pending,false)
+ assert.equal(rail.takePortraitSelection(),'merlin')
+ assert.equal(rail.takePortraitSelection,undefined)
+ assert.equal(b.button.pending,false)
+ for(const events of listeners.values())assert.equal(events.size,0)
+ assert.equal(send('click',b),0)
+})
