@@ -832,3 +832,13 @@
 .cinema[data-expanded='false'][data-coach-greeting-frame-locked]:not([data-coach-portrait-mode='practice']):not(:has([data-coach-smart-start])) .portraitSpace{
   flex:0 0 auto;width:100%;height:auto;min-height:0;aspect-ratio:var(--hh-greeting-portrait-ratio);
 }
+
+/* The reduced call keeps the current selector controls directly below the video. */
+.screen > [data-coach-native-entry-panel] [data-smart-start-inline-controls] .callHints,
+.smartStartSession [data-smart-start-inline-controls] .callHints{
+ position:static;inset:auto;max-height:none;max-width:100%;overflow:visible;background:#0b3e35;
+}
+.smartGuide[data-smart-start-inline-selector]{min-width:0;padding:10px 12px;overflow-wrap:anywhere}
+.nativeInlineTranscript[data-native-inline-current-transcript]{width:100%;box-sizing:border-box;min-width:0}
+.nativeInlineTranscript[data-native-inline-current-transcript] [data-native-chat-pending=true]{border:1px dashed #71b59c}
+.nativeInlineTranscript[data-native-inline-current-transcript] [role=log]{touch-action:pan-y;overscroll-behavior:contain}
