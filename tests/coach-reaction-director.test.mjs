@@ -350,7 +350,8 @@ test('presentation contexts use a stable source independent of greeting audio an
  assert.ok(motion.includes('!presentationActive&&!sessionContext&&!released&&!protectedHold'))
  assert.ok(motion.includes('presentationActive?(openingActive?opening?.poster||presentation?.poster||pinnedPresentation?.poster:presentation?.poster||pinnedPresentation?.poster||opening?.poster)'))
  assert.ok(motion.includes("presentationActive?personaId+'-presentation'"))
- assert.ok(motion.includes('},[shouldPlay,src,presentationActive,sessionContext,isModuleMotion,personaId])'))
+ assert.ok(motion.includes("const modulePlaybackRetry=isModuleMotion?phaseState+':'+Boolean(pilotActivated):null"))
+ assert.ok(motion.includes('},[shouldPlay,src,presentationActive,sessionContext,isModuleMotion,personaId,modulePlaybackRetry])'))
 })
 
 test('shared personality empathy veto prevents cheerful reaction to explicit shame, anger, exhaustion or mixed progress',()=>{
@@ -652,7 +653,18 @@ test('measured original returns are one-shot same-camera tails, never a held ful
  assert.ok(src.includes("target.removeEventListener('seeked',play)"))
  assert.ok(src.includes("mediaTime<clip.startTime-1/48"))
  assert.ok(src.includes("if(videoRole==='return')onReturnDone()"))
- assert.ok(src.includes("key={videoRole+':'+(src||clip.src)}"))
+ // Network recovery may remount presence, but measured one-shot returns
+ // and openings must retain their source identity even across retries.
+ const keyExpression=src.match(/<video key=\{([^}]+)\}/)?.[1]
+ assert.ok(keyExpression)
+ const key=new Function('videoRole','src','clip','presenceRetryGeneration','return '+keyExpression)
+ const clip={src:'/original.mp4'}
+ for(const role of ['return','opening']){
+  assert.equal(key(role,'/actual.mp4',clip,0),role+':/actual.mp4')
+  assert.equal(key(role,'/actual.mp4',clip,1),role+':/actual.mp4')
+  assert.equal(key(role,'',clip,1),role+':/original.mp4')
+ }
+ assert.notEqual(key('presence','/actual.mp4',clip,0),key('presence','/actual.mp4',clip,1))
 })
 
 test('V8 restoration requires exact staged digests and complete Merlin primary pair',async()=>{

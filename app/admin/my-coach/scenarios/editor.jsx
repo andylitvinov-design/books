@@ -1,7 +1,7 @@
 'use client'
 
-import {useState} from 'react'
-import {studioSource,checkStudioSource,appendStudioField,removeStudioField,firstStudioLanguageIssue} from '@/lib/coaching/studio-standard-draft.mjs'
+import {useRef,useState} from 'react'
+import {studioSource,checkStudioSource,appendStudioField,removeStudioField,firstStudioLanguageIssue,studioScenarioSavedDraft} from '@/lib/coaching/studio-standard-draft.mjs'
 import {checkScenarioRelease, saveSource} from './actions'
 import styles from '../coaches/studio.module.css'
 
@@ -51,13 +51,14 @@ export default function Editor({rows,heads,initial,coaches=[]}) {
   const [coachId,setCoachId]=useState('')
   const [lang,setLang]=useState('ru')
   const [busy,setBusy]=useState(false)
+  const saveLock=useRef(false)
   const [message,setMessage]=useState('')
   const [preview,setPreview]=useState(null)
   const [readiness,setReadiness]=useState(null)
   const [checkingRelease,setCheckingRelease]=useState(false)
   const source=draft?.source
   const coach=coaches.find(row=>row.id===coachId)
-  const releaseSelection=coach&&draft?.revision&&!draft.dirty
+  const releaseSelection=!busy&&coach&&draft?.revision&&!draft.dirty
     ? {id:draft.id,revision:draft.revision,coachId:coach.id,coachRevision:coach.revision,locale:lang} : null
   const releaseKey=releaseSelection?JSON.stringify(releaseSelection):null
   const auditionUrl=releaseSelection&&['ru','en'].includes(lang)&&!source.interactions?.length
@@ -67,7 +68,7 @@ export default function Editor({rows,heads,initial,coaches=[]}) {
     })
     : null
   async function checkRelease() {
-    if (!releaseSelection || checkingRelease) return
+    if (!releaseSelection || checkingRelease || saveLock.current) return
     setCheckingRelease(true)
     setReadiness(null)
     let result
@@ -133,17 +134,25 @@ export default function Editor({rows,heads,initial,coaches=[]}) {
     }
   }
   async function save() {
-    if (!verify()) return
+    if (saveLock.current || !draft || !verify()) return
+    saveLock.current=true
     setBusy(true)
+    setReadiness(null)
     try {
       const result=await saveSource(draft.id,draft.revision,source)
-      if (result.error) return setMessage(result.error)
-      const saved={...draft,revision:result.revision,dirty:false}
+      const saved=studioScenarioSavedDraft(draft,result)
+      if (!saved) {
+        setDraft({...draft,dirty:true})
+        return setMessage(result?.error ?? 'Сохранение не подтверждено. Скачайте копию.')
+      }
       setDraft(saved)
-      setDrafts([saved,...drafts.filter(x=>x.id!==saved.id)])
-      setMessage('Черновик сохранён. Ревизия '+result.revision)
-    } catch {setMessage('Сохранение не подтверждено. Скачайте копию.')}
-    finally {setBusy(false)}
+      setDrafts(previous=>[saved,...previous.filter(x=>x.id!==saved.id)])
+      setMessage('Черновик сохранён. Ревизия '+saved.revision)
+    } catch {
+      setDraft({...draft,dirty:true})
+      setMessage('Сохранение не подтверждено. Скачайте копию.')
+    }
+    finally {saveLock.current=false;setBusy(false)}
   }
   if (!draft) return <section className={styles.panel}>
     <button className={styles.primary} onClick={()=>open()}>＋ Новый сценарий</button>
@@ -201,7 +210,7 @@ export default function Editor({rows,heads,initial,coaches=[]}) {
       {checkingRelease?'Проверяем выпуск…':'Проверить готовность к выпуску'}
     </button></p>
     <ReleaseReadiness result={readiness?.key===releaseKey?readiness?.result:null} locale={lang}/>
-    {auditionUrl ? <p><a href={auditionUrl} target="_blank" rel="noopener noreferrer">Открыть голосовой предпросмотр</a></p> :
+    {auditionUrl ? <p><a href={auditionUrl} onClick={event=>{if(saveLock.current)event.preventDefault()}} target="_blank" rel="noopener noreferrer">Открыть голосовой предпросмотр</a></p> :
       (!draft.revision || draft.dirty) ? <p>Сохраните ревизию сценария перед пробой.</p> :
         lang==='es' ? <p>Закрытая голосовая проба доступна на RU и EN.</p> :
           source.interactions?.length ? <p>Для интерактивных полей нужна проверка в полном сценарии.</p> : null}
@@ -209,3 +218,4 @@ export default function Editor({rows,heads,initial,coaches=[]}) {
       {s.fields.map(f=><p key={f.id}>{f.question[lang]}</p>)}</div>)}
   </section>
 }
+

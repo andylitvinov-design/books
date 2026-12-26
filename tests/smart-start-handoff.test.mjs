@@ -193,7 +193,7 @@ test('Smart Start enters the ordinary audio-session screen directly; manual choi
  assert.match(guide,/enabled=\{consent\}/)
  assert.match(guide,/async prepareCapture\(signal\)/)
  assert.match(guide,/result\.available===true&&result\.model==='gemini-3\.1-flash-live-preview'&&result\.voiceWindow\?\.busy===false/)
- assert.doesNotMatch(gate,/smartStartRef|startVoice===true&&smartStartVoiceAllowed/)
+ assert.match(gate,/if\(smartStartVoiceAllowed&&standardVoiceNoticeVisible\(document.getElementById\('hh-profile-smart-start-voice'\)\)\)\{/);assert.match(gate,/smartStartRef.current\?\.start\(true\)/)
  assert.match(start,/useImperativeHandle\(ref,\(\)=>\(\{start:trusted=>guideVoice\.current\?\.start\(trusted\)===true\}\)/)
  assert.match(guide,/useImperativeHandle\(ref,\(\)=>\(\{start\}\)\)/)
  const player=read('my-coach-gemini-live')
@@ -210,7 +210,7 @@ test('Smart Start enters the ordinary audio-session screen directly; manual choi
 })
 
 
-test('Smart Start opens the voice guide without capturing before its disclosed microphone action',async()=>{
+test('Smart Start starts on the original disclosed Chat gesture, never before admission',async()=>{
  const {captureAfterCoachVoiceAdmission}=await import('../lib/coaching/native-voice-window.mjs')
  let captures=0,prepares=0
  const c=new AbortController(),scope={signal:c.signal,isCurrent:()=>true,prepare:async()=>{prepares++;return true},capture:()=>++captures}
@@ -232,11 +232,11 @@ test('Smart Start opens the voice guide without capturing before its disclosed m
    smartStartVoiceAllowed:allowed,document:{getElementById:id=>id==='hh-profile-smart-start-voice'?notice:null},
    standardVoiceNoticeVisible:element=>element===notice&&visible,
    flushSync:fn=>{actions.push('flush');fn()},
-   smartStartVoice:{current:{start:trusted=>actions.push(['voice',trusted])}},
+   smartStartRef:{current:{start:trusted=>actions.push(['voice',trusted])}},
    setSmartStartScope:s=>actions.push(['open',s.key])
   })
   open(false);assert.deepEqual(actions,[])
-  open(true);assert.deepEqual(actions,[['open','scope']])
+  open(true);assert.deepEqual(actions,allowed&&visible?['flush',['open','scope'],['voice',true]]:[['open','scope']])
  }
 })
 
@@ -278,7 +278,7 @@ test('selecting a live suggestion waits for verified closure and cannot finish t
   const scope={voice:true,directVoice:()=>false,closing:false,closure:{current:null},review:{current:null},deadlineAt:1000,
    speech:{current:{hasLiveSession:()=>true,finishAcquaintance:()=>{calls.push('finish');return true}}},
    alive:{current:true},admission:{current:true},setClosing:noop,setSpeaking:noop,setConsent:noop,
-   setDeadlineAt:noop,onVoicePhase:noop,setProblem:noop,setSuggestion:noop,w:{},onPick:row=>calls.push(row)}
+   setDeadlineAt:noop,onVoicePhase:noop,setProblem:noop,setSuggestion:noop,clearPreview:noop,liveChoiceKey:{current:null},phaseRef:{current:'listening'},w:{},onPick:row=>calls.push(row)}
   const review=runInNewContext(part(guide,' function reviewChoice(choice,event)',' const describes=')+'\nreviewChoice',scope)
   const close=runInNewContext('('+part(guide,'  onClose:receipt=>','\n }\n // A recommendation').split('onClose:')[1]+')',scope)
   review(choice);review({id:'other'})

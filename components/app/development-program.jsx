@@ -1,7 +1,7 @@
 'use client'
 
 import {coachCourseTitle} from '../../lib/coaching/course-catalog.mjs'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, BookOpen, CheckCircle2, ChevronDown, CircleHelp, ClipboardList, LockKeyhole, Save, SlidersHorizontal, Sparkles, Target } from 'lucide-react'
 import { PORTRAIT_SECTORS, PORTRAIT_AXIS_ORDER } from '@/lib/assessments/portrait-sectors'
@@ -176,10 +176,17 @@ function TargetSlider({ title, value, onChange, compact = false, ariaLabel = tit
   </label>
 }
 
-export default function DevelopmentProgram({ results = [], accountId, locale = 'en', hideBottomNotes = false }) {
+export default function DevelopmentProgram({accountId,...props}){
+  if(!accountId)return null
+  return <DevelopmentProgramForAccount key={accountId} accountId={accountId} {...props}/>
+}
+function DevelopmentProgramForAccount({ results = [], accountId, locale = 'en', hideBottomNotes = false }) {
   const lang = locale === 'ru' ? 'ru' : 'en'
   const t = words[lang]
   const goalCopy = goalCheckinCopy[locale] || goalCheckinCopy.en
+  const lifetime=useRef(false),saveLock=useRef(false)
+  // Invalidate pending owner-bound completions synchronously when the view unmounts.
+  useLayoutEffect(()=>{lifetime.current=true;return ()=>{lifetime.current=false}},[])
   const [expanded, setExpanded] = useState(true)
   const [loaded, setLoaded] = useState(false)
   const [goals, setGoals] = useState(initialGoals)
@@ -282,12 +289,13 @@ export default function DevelopmentProgram({ results = [], accountId, locale = '
     setSavedMessage('')
   }
   async function saveGoals() {
-    if (busy || !loaded) return
+    if (busy || saveLock.current || !loaded || !lifetime.current) return
     const values = GOAL_RATING_KEYS.map(key => goalDraft[key])
     if (goalDraftDirty && values.some(value => value !== '') && values.some(value => value === '')) {
       setError(goalCopy.missing)
       return
     }
+    saveLock.current=true
     setBusy(true)
     setError('')
     setSavedMessage('')
@@ -299,6 +307,7 @@ export default function DevelopmentProgram({ results = [], accountId, locale = '
         },
       } : {}
       const value = await appFetch('development-goals', { ...goals, ...checkin, revision }, 'POST', { accountId })
+      if(!lifetime.current)return
       setGoals(value.goals)
       setGoalDraft(Object.fromEntries(GOAL_RATING_KEYS.map(key => [key, value.goals?.goalCheckin?.values?.[key] == null ? '' : String(value.goals.goalCheckin.values[key])])) )
       setGoalDraftDirty(false)
@@ -308,9 +317,10 @@ export default function DevelopmentProgram({ results = [], accountId, locale = '
       setActivePanel('plan')
       setSavedMessage(t.saved)
     } catch (cause) {
-      setError(cause?.code === 'DEVELOPMENT_GOALS_CONFLICT' ? t.conflict : t.saveError)
+      if(lifetime.current)setError(cause?.code === 'DEVELOPMENT_GOALS_CONFLICT' ? t.conflict : t.saveError)
     } finally {
-      setBusy(false)
+      saveLock.current=false
+      if(lifetime.current)setBusy(false)
     }
   }
 

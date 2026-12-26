@@ -10,7 +10,7 @@ import {
 import {submitCoachStudioDraft, submitCoachStudioPhoto} from '../actions'
 import styles from '../studio.module.css'
 import ReleasePanel from './release-panel'
-import {submitStudioForm, studioMutationReceipt} from '@/lib/coaching/studio-submit-lock.mjs'
+import {submitStudioForm, studioMutationReceipt, createStudioDraftEdits} from '@/lib/coaching/studio-submit-lock.mjs'
 
 const titles = {
   name: 'Имя', role: 'Роль', description: 'Описание', approach: 'Подход', suitable: 'Кому подходит',
@@ -75,9 +75,13 @@ function VoiceChoice({locale, options, initial}) {
   </div>
 }
 
-export default function Editor({initial, voices = {}, releases = [], cardsApproved, operationId}) {
+export default function Editor({initial, voices = {}, releases = [], cardsApproved, operationId, copiedSettings=false}) {
   // A single synchronous lock protects all three revision-mutating forms.
   const mutation = useRef(false)
+  const edits = useRef(null)
+  if (!edits.current) edits.current = createStudioDraftEdits()
+  const submittedEdits = useRef(null)
+  const [dirty, setDirty] = useState(false)
   const [lastSaved, setLastSaved] = useState(initial)
   const [locale, setLocale] = useState('ru')
   const [width, setWidth] = useState(390)
@@ -94,6 +98,7 @@ export default function Editor({initial, voices = {}, releases = [], cardsApprov
       if (!result?.status || result.status === 'saved' && !studioMutationReceipt(result, form, 'draft')) return {status: form.get('intent') === 'check' ? 'check_unconfirmed' : 'save_unconfirmed'}
       if (result.status === 'saved') {
         setLastSaved(result.draft)
+        setDirty(edits.current.confirm(submittedEdits.current))
         if (initial.revision === 0) window.history.replaceState(null, '', '/admin/my-coach/coaches/' + result.draft.id)
       }
       return result
@@ -117,6 +122,7 @@ export default function Editor({initial, voices = {}, releases = [], cardsApprov
   }, null)
   const [releasing, setReleasing] = useState(false)
   const busy = pending || uploading || releasing
+  const auditionLocked = dirty || busy
   const photo = lastSaved.media
   const content = initial.content?.publicContent
   const previewText = key => preview[locale]?.[key] ?? content?.persona?.[key]?.[locale] ?? content?.compact?.[key]?.[locale]
@@ -126,8 +132,13 @@ export default function Editor({initial, voices = {}, releases = [], cardsApprov
   return <main className={styles.page} data-hh-design="holistic-light">
     <p><Link href="/admin/my-coach/coaches">My Coach / Коучи</Link></p>
     <h1>{lastSaved.revision ? 'Черновик коуча' : 'Новый коуч'}</h1>
-    <p aria-live="polite">{lastSaved.revision ? 'Сохранена ревизия ' + lastSaved.revision : 'Черновик ещё не сохранён'}</p>
-    <form onSubmit={event => submitStudioForm(event, mutation, busy, submit, startTransition)} className={styles.editor}>
+    {copiedSettings && !lastSaved.revision && <p role="status">Настройки скопированы в новый черновик. Имя, ID, фото, голос и допуски нужно задать заново.</p>}
+    <p aria-live="polite">{lastSaved.revision ? 'Сохранена ревизия ' + lastSaved.revision : 'Черновик ещё не сохранён'}{dirty && ' · Есть несохранённые правки'}</p>
+    <form onChange={event => {if (event.target.name && event.target.type !== 'hidden') {edits.current.changed(); setDirty(true)}}}
+      onSubmit={event => {
+        if (!busy && !mutation.current) submittedEdits.current = edits.current.snapshot()
+        return submitStudioForm(event, mutation, busy, submit, startTransition)
+      }} className={styles.editor}>
       <input type="hidden" name="id" value={lastSaved.id}/>
       <input type="hidden" name="revision" value={lastSaved.revision}/>
       <div className={styles.sections}>
@@ -285,10 +296,11 @@ export default function Editor({initial, voices = {}, releases = [], cardsApprov
     </form>}
     {lastSaved.revision > 0 && <section className={styles.panel}>
       <h2>Живая проба сохранённой ревизии {lastSaved.revision}</h2>
+      {dirty && <p role="status">Сохраните изменения, чтобы проба использовала новый голос и стиль.</p>}
       <ul>{Object.entries(lastSaved.auditions ?? {}).map(([lang, {choice, reason}]) => <li key={lang}>
-        {lang.toUpperCase()} · {choice ? <a href={'/admin/my-coach/coaches/audition?' +
+        {lang.toUpperCase()} · {choice && !auditionLocked ? <a href={'/admin/my-coach/coaches/audition?' +
           new URLSearchParams({draft: lastSaved.id, revision: String(lastSaved.revision), lang})}
-          target="_blank" rel="noopener noreferrer">{'Открыть пробу: ' + choice.voiceName}</a> : {
+          target="_blank" rel="noopener noreferrer" onClick={event=>{if (mutation.current || edits.current.dirty() || busy) event.preventDefault()}}>{'Открыть пробу: ' + choice.voiceName}</a> : choice ? <span>{choice.voiceName} · {dirty ? 'Сохраните правки' : 'Дождитесь сохранения'}</span> : {
           voice_required: 'Выберите голос и сохраните черновик.',
           photo_required: 'Загрузите фото и подтвердите права.',
           passport_required: 'Заполните паспорт и все 49 оценок.',
@@ -297,6 +309,6 @@ export default function Editor({initial, voices = {}, releases = [], cardsApprov
       </li>)}</ul>
     </section>}
     {lastSaved.revision > 0 && <ReleasePanel draft={lastSaved} releases={releases} enabled={cardsApproved}
-      operationId={operationId} mutation={mutation} busy={pending || uploading} onBusy={setReleasing} onDraft={setLastSaved}/>}
+      operationId={operationId} mutation={mutation} busy={pending || uploading} dirty={dirty} edits={edits} onBusy={setReleasing} onDraft={setLastSaved}/>}
   </main>
 }
