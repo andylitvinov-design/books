@@ -58,3 +58,23 @@ test('new account plans start at revision zero and need not expire',()=>{
  const selection=verifiedTestChatSelection({...b,activeTestPlan:{...p,revision:0,expiresAt:null}},q);
  assert.equal(selection?.revision,0);
 });
+
+
+test('corrupted or ambiguous stored plans fail closed under the account lock',async()=>{
+ const {currentStoredTestChatStep}=await import('../lib/app/test-chat-selection.mjs');
+ const expected={id:planId,revision:2,index:1};
+ const row={id:planId,status:'active',revision:2,current_index:1,definition_ids:[first,next],expires_at:null};
+ assert.equal(currentStoredTestChatStep(row,expected,next,now),true);
+ assert.equal(currentStoredTestChatStep({...row,definition_ids:[next,next]},expected,next,now),false);
+ assert.equal(currentStoredTestChatStep({...row,definition_ids:[first,next,...Array(99).fill(third)]},expected,next,now),false);
+ assert.equal(currentStoredTestChatStep({...row,revision:-1},{...expected,revision:-1},next,now),false);
+ assert.equal(currentStoredTestChatStep({...row,definition_ids:[first,'not-a-uuid']},expected,'not-a-uuid',now),false);
+});
+
+test('malformed selection cannot generate an operation or send a run request',async()=>{
+ const {launchVerifiedTestChat}=await import('../lib/app/test-chat-selection.mjs');
+ const selection=verifiedTestChatSelection(b,q);
+ const args={selection,accountId,locale:'ru',confirmed:true,newOperationId:()=>{throw Error('must not allocate operation')},request:()=>{throw Error('must not start run')}};
+ for (const bad of [{definitionId:undefined},{definitionId:'not-a-uuid'},{definitionVersion:undefined},{definitionVersion:'arbitrary'}])
+  assert.equal(await launchVerifiedTestChat({...args,selection:{...selection,...bad}}),null);
+});
