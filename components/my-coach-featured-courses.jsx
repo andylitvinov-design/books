@@ -5,11 +5,11 @@ import {observeDirectoryMedia} from '@/lib/public-coach-directory-media.mjs'
 import {ArrowRight} from 'lucide-react'
 import CoachPromotionalPrice from './coach-promotional-price'
 import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
-import {courseCardArtworkSrcSet} from '@/lib/public-card-artwork'
+import responsiveArtwork from '@/data/my-coach-featured-artwork.json'
 import {MY_COACH_STATIC_ARTWORK} from '@/lib/coaching/my-coach-static-artwork.mjs'
 import styles from './my-coach-featured-courses.module.css'
 
-// Only featured discovery order and short editorial text live here.
+// Only featured discovery order and UI labels live here.
 // Availability, price, route and selection remain in the canonical catalog.
 
 const art={
@@ -22,17 +22,18 @@ const art={
  psychosomatics:'messenger-zen-stones.svg',
 }
 const copy={
- en:{heading:'Find your course',all:'All courses',subtitle:'Personal guidance for your next step.',join:'Join',details:'Details',planned:'Planned price',pending:'Price pending',soon:'Coming soon',
-  descriptions:{'express-relax':'Short practices to ease everyday stress.','anti-stress':'Explore calm and personal resources.',clarity:'Find clarity and your next step.',psychosomatics:'Explore the mind–body connection.'}},
- ru:{heading:'Найди свой курс',all:'Все курсы',subtitle:'Личная поддержка для твоего следующего шага.',join:'Выбрать',details:'Подробнее',planned:'Плановая цена',pending:'Цена уточняется',soon:'Скоро',
-  descriptions:{'express-relax':'Короткие практики для снятия напряжения.','anti-stress':'Найди спокойствие и личные ресурсы.',clarity:'Проясни ситуацию и следующий шаг.',psychosomatics:'Исследуй связь тела и эмоций.'}},
- es:{heading:'Encuentra tu curso',all:'Todos los cursos',subtitle:'Apoyo personal para tu próximo paso.',join:'Elegir',details:'Detalles',planned:'Precio previsto',pending:'Precio pendiente',soon:'Próximamente',
-  descriptions:{'express-relax':'Prácticas breves para aliviar el estrés cotidiano.','anti-stress':'Explora la calma y tus recursos.',clarity:'Encuentra claridad y tu próximo paso.',psychosomatics:'Explora la conexión mente-cuerpo.'}}
+ en:{heading:'Find your course',all:'All courses',subtitle:'Personal guidance for your next step.',join:'Join',details:'Details',planned:'Planned price',pending:'Price pending',soon:'Coming soon'},
+ ru:{heading:'Найди свой курс',all:'Все курсы',subtitle:'Личная поддержка для твоего следующего шага.',join:'Выбрать',details:'Подробнее',planned:'Плановая цена',pending:'Цена уточняется',soon:'Скоро'},
+ es:{heading:'Encuentra tu curso',all:'Todos los cursos',subtitle:'Apoyo personal para tu próximo paso.',join:'Elegir',details:'Detalles',planned:'Precio previsto',pending:'Precio pendiente',soon:'Próximamente'}
 }
 
 // Native lazy loading starts several screens ahead on mobile. Reserve the
 // existing slot, but leave the connection to the portrait until this card
 // reaches the viewport. Keep the responsive original for script-free visits.
+function courseCardArtworkSrcSet(source){
+ const entry=Object.hasOwn(responsiveArtwork,source)?responsiveArtwork[source]:null
+ return entry?[...entry.variants.map(({width,url})=>`${url} ${width}w`),`${source} ${entry.originalWidth}w`].join(', '):undefined
+}
 function CourseArtwork({source,srcSet}){
  const slot=useRef(null)
  const [visible,setVisible]=useState(false)
