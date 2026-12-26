@@ -1572,14 +1572,22 @@ try{
  await page.locator('[data-academy-video-mode="courses"]').click();
  await expect(page.locator('[data-academy-video-courses]')).toBeVisible();
  for(const topic of ['energy','money','egypt','greek']){
-   await page.locator('[data-academy-video-topic="'+topic+'"]').click();
+   const topicLink=page.locator('[data-academy-video-topic="'+topic+'"]');
+   await topicLink.click();
+   // The feed mode is already active during a soft topic navigation. Wait
+   // for the *selected topic* and URL, not merely the unchanged courses tab.
+   await page.waitForURL(url=>url.searchParams.get('topic')===topic&&url.searchParams.get('feed')==='courses');
+   await expect(topicLink).toHaveAttribute('aria-current','page');
    await expect(page.locator('[data-academy-video-mode="courses"]')).toHaveAttribute('aria-current','page');
    const cards=page.locator('[data-academy-video-course]');
    await expect(cards.first()).toBeVisible();
-   const ids=await cards.evaluateAll(nodes=>nodes.map(node=>node.dataset.academyVideoCourse));
+   // Observe one committed DOM snapshot: separate queries can compare IDs
+   // from the old topic with images from the new topic.
+   const snapshot=await cards.evaluateAll(nodes=>nodes.map(node=>({id:node.dataset.academyVideoCourse,images:node.querySelectorAll('img').length,headings:node.querySelectorAll('h2').length})));
+   const ids=snapshot.map(card=>card.id);
+   assert.ok(ids.length>0&&ids.every(Boolean),'nonempty course cards: '+topic);
    assert.equal(ids.length,new Set(ids).size,'one card per whole course: '+topic);
-   assert.equal(await cards.locator('img').count(),ids.length);
-   assert.equal(await cards.locator('h2').count(),ids.length);
+   for(const card of snapshot){assert.equal(card.images,1,'one image per course: '+topic+'/'+card.id);assert.equal(card.headings,1,'one heading per course: '+topic+'/'+card.id);}
  }
  await page.locator('[data-academy-video-mode="practices"]').click();
  await expect(page.locator('[data-academy-video-courses]')).toHaveCount(0);
