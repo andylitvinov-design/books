@@ -1,22 +1,87 @@
 'use client'
 
-import {useState} from 'react'
-import {studioSource,checkStudioSource,appendStudioField,removeStudioField,firstStudioLanguageIssue} from '@/lib/coaching/studio-standard-draft.mjs'
-import {saveSource} from './actions'
+import {useRef,useState} from 'react'
+import {studioSource,checkStudioSource,appendStudioField,removeStudioField,firstStudioLanguageIssue,studioScenarioSavedDraft} from '@/lib/coaching/studio-standard-draft.mjs'
+import {checkScenarioRelease, saveSource} from './actions'
 import styles from '../coaches/studio.module.css'
 
-export default function Editor({rows,heads,initial}) {
+const protocolStatus={
+  missing:'Основной протокол этой версии ещё не зарегистрирован.',
+  version_mismatch:'Версия зарегистрированного протокола отличается.',
+  content_mismatch:'Содержимое зарегистрированного протокола отличается.',
+  matches:'Версия и содержимое совпадают.',
+}
+const cardStatus={
+  active_revision:'Выбрана активная ревизия карточки.',
+  previous_revision_active:'Активна предыдущая ревизия карточки.',
+  unpublished:'Карточка не опубликована.',
+}
+const voiceStatus={
+  language_unsupported:'Для этого языка нет закрытой голосовой пробы.',
+  voice_required:'Выберите голос и сохраните черновик коуча.',
+  photo_required:'Загрузите фото коуча и подтвердите права.',
+  passport_required:'Заполните паспорт и оценки коуча.',
+  public_transport_unavailable:'Выбран голос для закрытой пробы владельца. Публичный голосовой маршрут для сценария не допущен.',
+}
+const readinessError={
+  not_found:'Откройте доступные черновики сценария и коуча.',
+  conflict:'Ревизия изменилась. Откройте актуальные черновики.',
+  source_version_used:'Эта версия занята исходником. Укажите новый номер версии.',
+  invalid_source:'Сохранённый сценарий не прошёл проверку компилятора.',
+  invalid_request:'Для проверки нужны сохранённые ревизии.',
+}
+
+function ReleaseReadiness({result,locale}) {
+  if (!result) return null
+  if (result.status==='checked') return <ul role="status">
+    <li>Карточка · {cardStatus[result.card]}</li>
+    <li>Протокол · <code>{result.protocolId}</code> · {result.expectedVersion}
+      {result.protocol==='version_mismatch' && <> · В реестре {result.registeredVersion}</>}
+      {' · '}{protocolStatus[result.protocol]}
+    </li>
+    <li>{locale.toUpperCase()} · {voiceStatus[result.voice]}</li>
+  </ul>
+  if (result.status==='invalid_language') return <p role="status">Проверьте поля сценария на {result.issue.locale.toUpperCase()}.</p>
+  return <p role="status">{result.error ?? readinessError[result.status] ?? 'Не удалось проверить выпуск.'}</p>
+}
+
+export default function Editor({rows,heads,initial,coaches=[]}) {
   const [drafts,setDrafts]=useState(initial)
   const [draft,setDraft]=useState(null)
+  const [coachId,setCoachId]=useState('')
   const [lang,setLang]=useState('ru')
   const [busy,setBusy]=useState(false)
+  const saveLock=useRef(false)
   const [message,setMessage]=useState('')
   const [preview,setPreview]=useState(null)
+  const [readiness,setReadiness]=useState(null)
+  const [checkingRelease,setCheckingRelease]=useState(false)
   const source=draft?.source
+  const coach=coaches.find(row=>row.id===coachId)
+  const releaseSelection=!busy&&coach&&draft?.revision&&!draft.dirty
+    ? {id:draft.id,revision:draft.revision,coachId:coach.id,coachRevision:coach.revision,locale:lang} : null
+  const releaseKey=releaseSelection?JSON.stringify(releaseSelection):null
+  const auditionUrl=releaseSelection&&['ru','en'].includes(lang)&&!source.interactions?.length
+    ? '/admin/my-coach/coaches/audition?'+new URLSearchParams({
+      draft:coach.id,revision:String(coach.revision),lang,
+      scenario:draft.id,scenarioRevision:String(draft.revision),
+    })
+    : null
+  async function checkRelease() {
+    if (!releaseSelection || checkingRelease || saveLock.current) return
+    setCheckingRelease(true)
+    setReadiness(null)
+    let result
+    try { result=await checkScenarioRelease(releaseSelection) }
+    catch { result={status:'unavailable'} }
+    setReadiness({key:releaseKey,result})
+    setCheckingRelease(false)
+  }
   function open(item,row) {
     setDraft(item ?? {id:crypto.randomUUID(),revision:0,source:studioSource(row)})
     setMessage('')
     setPreview(null)
+    setReadiness(null)
   }
   function change(path,value) {
     const copy=structuredClone(source)
@@ -69,17 +134,25 @@ export default function Editor({rows,heads,initial}) {
     }
   }
   async function save() {
-    if (!verify()) return
+    if (saveLock.current || !draft || !verify()) return
+    saveLock.current=true
     setBusy(true)
+    setReadiness(null)
     try {
       const result=await saveSource(draft.id,draft.revision,source)
-      if (result.error) return setMessage(result.error)
-      const saved={...draft,revision:result.revision,dirty:false}
+      const saved=studioScenarioSavedDraft(draft,result)
+      if (!saved) {
+        setDraft({...draft,dirty:true})
+        return setMessage(result?.error ?? 'Сохранение не подтверждено. Скачайте копию.')
+      }
       setDraft(saved)
-      setDrafts([saved,...drafts.filter(x=>x.id!==saved.id)])
-      setMessage('Черновик сохранён. Ревизия '+result.revision)
-    } catch {setMessage('Сохранение не подтверждено. Скачайте копию.')}
-    finally {setBusy(false)}
+      setDrafts(previous=>[saved,...previous.filter(x=>x.id!==saved.id)])
+      setMessage('Черновик сохранён. Ревизия '+saved.revision)
+    } catch {
+      setDraft({...draft,dirty:true})
+      setMessage('Сохранение не подтверждено. Скачайте копию.')
+    }
+    finally {saveLock.current=false;setBusy(false)}
   }
   if (!draft) return <section className={styles.panel}>
     <button className={styles.primary} onClick={()=>open()}>＋ Новый сценарий</button>
@@ -125,7 +198,24 @@ export default function Editor({rows,heads,initial}) {
         download={(preview?.slug??'draft')+'-v'+source.edition+'.json'}>Скачать JSON</a></p>
     </fieldset>
     <p role="status">{busy?'Сохранение…':message}</p>
+    <h3>Закрытый предпросмотр запуска</h3>
+    <p>Проба охватывает приветствие и первый вопрос. Ответы не сохраняются, сценарий не публикуется.</p>
+    {coaches.length > 0 ? <label>Коуч
+      <select value={coachId} onChange={event=>setCoachId(event.target.value)}>
+        <option value="">Выберите сохранённого коуча</option>
+        {coaches.map(row=><option key={row.id} value={row.id}>{row.name?.[lang] || row.slug} · ред. {row.revision}</option>)}
+      </select>
+    </label> : <p>Для пробы нужен сохранённый черновик коуча.</p>}
+    <p><button type="button" disabled={!releaseSelection || busy || checkingRelease} onClick={checkRelease}>
+      {checkingRelease?'Проверяем выпуск…':'Проверить готовность к выпуску'}
+    </button></p>
+    <ReleaseReadiness result={readiness?.key===releaseKey?readiness?.result:null} locale={lang}/>
+    {auditionUrl ? <p><a href={auditionUrl} onClick={event=>{if(saveLock.current)event.preventDefault()}} target="_blank" rel="noopener noreferrer">Открыть голосовой предпросмотр</a></p> :
+      (!draft.revision || draft.dirty) ? <p>Сохраните ревизию сценария перед пробой.</p> :
+        lang==='es' ? <p>Закрытая голосовая проба доступна на RU и EN.</p> :
+          source.interactions?.length ? <p>Для интерактивных полей нужна проверка в полном сценарии.</p> : null}
     {preview?.stages.map(s=><div key={s.id}><strong>{s.label[lang]}</strong>
       {s.fields.map(f=><p key={f.id}>{f.question[lang]}</p>)}</div>)}
   </section>
 }
+

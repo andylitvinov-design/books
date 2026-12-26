@@ -41,3 +41,27 @@ test('prerequisites distinguish functional proof and verified output without an 
  assert.match(text,/Зависящих задач: 2/);
  assert.doesNotMatch(text,/<button|<form/);
 });
+
+test('every candidate and every prerequisite remains visible through local disclosure',()=>{
+ const tasks=Array.from({length:19},(_,i)=>({id:'id-'+i,title:'Task '+String(i).padStart(2,'0')}));
+ const ready=tasks.slice(0,14).map(({id})=>({id}));
+ const blocked=[{id:tasks[14].id,reason:'WAITING_DEPENDENCY_EVIDENCE',dependencies:tasks.slice(0,6).map(x=>x.id),
+  dependencyRequirements:{'id-5':'live'}}];
+ for(const [lang,moreTasks,moreDependencies] of [['en','More tasks','More dependencies'],['ru','Остальные задачи','Остальные зависимости'],['es','Más tareas','Más dependencias']]){
+  const result=html({lang,tasks,preview:{status:'planned',ready,blocked}});
+  assert.match(result,new RegExp(moreTasks+' \\(2\\)'));
+  assert.match(result,new RegExp(moreDependencies+' \\(2\\)'));
+  assert.match(result,/<ol start="13">/);
+  assert.match(result,/Task 13/);
+  assert.match(result,/<details><summary>[^<]+\(2\)<\/summary><ul><li>Task 04/);
+  assert.match(result,/Task 05 · /);
+  assert.doesNotMatch(result,/<button|<form/);
+ }
+});
+
+test('dependency view avoids the second limited dashboard snapshot and uses exact graph names',()=>{
+ const page=read(dir+'page.tsx');
+ assert.match(page,/if\(showDependencies\)preview=await transaction\([\s\S]*?else snapshot=await transaction\(/);
+ assert.match(page,/tasks=\{preview\?\.taskLabels\?\?\[\]\}/);
+ assert.doesNotMatch(page,/tasks=\{snapshot\?\.tasks/);
+});

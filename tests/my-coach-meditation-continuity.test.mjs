@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {parkNativeProviderTurn} from '../lib/coaching/native-parked-turn.mjs'
 import {createAntiStressGuidedVoicePacer} from '../lib/coaching/anti-stress-guided-voice.mjs'
 import {expressAttunementInvitation} from '../lib/coaching/express-relax-attunement.mjs'
 import {deepRestScript} from '../lib/coaching/express-deep-rest.mjs'
@@ -140,6 +141,7 @@ test('protocol finalization, mic release and optional meditation drain execute i
  const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const capture=source.slice(source.indexOf(' function releaseCapture(r)'),source.indexOf(' // Retire transport immediately'))
  const park=source.slice(source.indexOf(' function clearPracticeHold(r)'),source.indexOf(' async function persistEntry(r)'))
+ const replyGrace=source.slice(source.indexOf(' function clearReplyGrace(r)'),source.indexOf(' function retireStalledReply(r,reason)'))
  assert.ok(capture.includes('track.stop()')&&park.includes('function park(r,options)'))
  for(const [mode,expectedDrain] of [['clean',true],['voiced',false],['unconfirmed',false],['muted',false],['not-opted-in',false],['manual',false]]){
   const events=[],packets=[]
@@ -153,10 +155,10 @@ test('protocol finalization, mic release and optional meditation drain execute i
    reviewedSave:{flush:async()=>events.push('review-flush')},draftRecorder:{flush:async()=>events.push('draft-flush')},
    screenWakeLock:{release:()=>events.push('wake-release')},presentation:{},expiresAtMs:Date.now()+300000}
   const drain={finish:()=>{}}
-  const methods=new Function('nativeWindow','preserveFinalNativeInput','pauseAttempt','clearSemanticNavigation','publish','restoreCoachIos27LiveDuplex','selectCoachIosMeditationPlayback','startParkedMeditationDrain','navigator','setTimeout','clearTimeout','meditationLockCopy','performance',capture+park+';return {park,clearPracticeHold}')(
+  const methods=new Function('nativeWindow','preserveFinalNativeInput','pauseAttempt','clearSemanticNavigation','publish','restoreCoachIos27LiveDuplex','selectCoachIosMeditationPlayback','startParkedMeditationDrain','navigator','setTimeout','clearTimeout','meditationLockCopy','performance','parkNativeProviderTurn',capture+replyGrace+park+';return {park,clearPracticeHold}')(
    r,()=>events.push('final-input'),()=>events.push('clock-pause'),()=>{},(_r,p)=>Object.assign(r.presentation,p),()=>{},()=>true,
    opts=>{assert.equal(r.stream,null);assert.equal(r.parked,true);assert.ok(events.includes('mic-stop'));events.push('audio-drain');drain.complete=opts.onResult;return drain},
-   {},()=>1,()=>{},{draining:'drain'},{now:()=>0})
+   {},()=>1,()=>{},{draining:'drain'},{now:()=>0},parkNativeProviderTurn)
   methods.park(r,{keepPractice:true,drainPractice:mode!=='manual'})
   assert.ok(events.indexOf('final-input')<events.indexOf('draft-flush'))
   assert.ok(events.indexOf('draft-flush')<events.indexOf('mic-stop'))

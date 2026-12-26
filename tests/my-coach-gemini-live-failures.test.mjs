@@ -19,8 +19,8 @@ function assertScopedVoiceDisclosures(source){
  const end=source.indexOf(' function choosePrimarySession(',begin)
  assert.ok(begin>=0&&end>begin)
  const choose=source.slice(begin,end)
- assert.match(choose,/if\(courseRunId&&!entry.boundStart\)return[\s\S]*?const standardVoiceTap=moduleTap&&options\?\.startVoice===true&&\(\s*id===disclosedModuleId&&standardVoiceNoticeVisible\(document\.getElementById\(modularScenario\?'hh-direct-module-voice':'hh-profile-live-voice-notice'\)\)\|\|/)
- assert.match(choose,/exactSmartStartVoiceGesture\(\{event:options.smartStartStandardEvent,document,sessionId:id,\s*expectedSessionId:NEW_YEAR_DREAM_LIVE_ID,disclosure:standardVoiceNotice,[\s\S]*?nativeOwner&&!nativeOwnerPending&&accountSaving&&accountId&&resumeLookupReady&&!resumeBusy&&!resumeError\)\}\)\)\s*if\(options\?\.smartStartStandardEvent&&!standardVoiceTap\)return false\s+chosen.current=true\s+topicDialog.current\?\.close\(\)/)
+ assert.match(choose,/if\(courseRunId&&!entry.boundStart\)return[\s\S]*?const standardVoiceTap=moduleTap&&options\?\.startVoice===true&&\(\s*id===disclosedModuleId&&standardVoiceNoticeVisible\(document\.getElementById\(modularScenario\?\(options\?\.fromStandardDialog===true\?'hh-topic-direct-module-voice':'hh-direct-module-voice'\):'hh-profile-live-voice-notice'\)\)\|\|/)
+ assert.match(choose,/exactSmartStartVoiceGesture\(\{event:options.smartStartStandardEvent,document,sessionId:id,\s*expectedSessionId:hasVoicePracticeEntry\(id\)\?standardVoicePracticeEntry\(id,lang,personaId\)\?\.target:null,\s*disclosure:smartStartStandardNotice\(smartStartChoices\.find\(choice=>choice\.sessionId===id\)\),[\s\S]*?nativeOwner&&!nativeOwnerPending&&accountSaving&&accountId&&resumeLookupReady&&!resumeBusy&&!resumeError\)\}\)\)\s*if\(options\?\.smartStartStandardEvent&&!standardVoiceTap\)return false\s+chosen.current=true\s+topicDialog.current\?\.close\(\)/)
 }
 const key='AIza'+'A'.repeat(36)
 const enabled={
@@ -361,7 +361,7 @@ test('free first-party video greeting gates Live Play, not charge on preview',()
  assertScopedVoiceDisclosures(gate)
   assert.match(gate,/setPhase\('complete'\)/)
   assert.match(gate,/data-coach-greeting-thematic/)
-  assert.match(gate,/data-coach-greeting-start disabled=\{primaryDisabled\} onClick=\{event=>choosePrimarySession\(nativeClarityEntry&&event\.nativeEvent\.isTrusted\)\}/)
+  assert.match(gate,/data-coach-greeting-start disabled=\{primaryDisabled\} aria-describedby=\{modularScenario&&disclosedModuleId\?'hh-topic-direct-module-voice':undefined\} onClick=\{event=>\{if\(modularScenario\)\{if\(!event\.nativeEvent\.isTrusted\)return;[^\n]+choosePrimarySession\(true,true\);return\}choosePrimarySession\(nativeClarityEntry&&event\.nativeEvent\.isTrusted\)\}\}/)
   assert.match(gate,/Boolean\(courseRunId&&!accountSaving\)/)
   assert.match(gate,/if\(clarityDay&&id!==clarityCourseId\(clarityDay\)\)return/)
   assert.match(gate,/if\(!accountSaving\)\{topicDialog.current\?\.close\(\);void gate.begin\(\{id,locale:lang\}\);return\}/)
@@ -936,4 +936,55 @@ test('initial and manual voice checks time out even on a stalled body and do not
   assert.equal(cleared,true)
   finish({available:true})
  }
+})
+
+test('standard microphone timeout, pause and late permission never take over a retry',async()=>{
+  const source=load('components/my-coach-gemini-live.jsx')
+  const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)))
+  const runtime={current:null},starting={current:false},timers=new Set(),events=[]
+  const accounting=new Set(),key='data-coach-turn-accounting'
+  const turnDiagnosticRef={current:{removeAttribute:name=>accounting.delete(name)}}
+  const {begin,finishCourseMedia}=runInNewContext(
+    section('  function clearTurnAccounting()', '  const notify=text=>')+
+    section('  async function begin(r,microphone)','  function startSession()')+
+    section('  function finishCourseMedia(r,nextPhase)','  function stopCourseRelay(')+
+    '({begin,finishCourseMedia})',{
+      runtime,starting,turnDiagnosticRef,navigator:{},t:{micResumeFailed:'retry'},
+      setTimeout(fn,ms){if(ms===30000)timers.add(fn);return fn},clearTimeout(fn){timers.delete(fn)},
+      notify:message=>events.push(message),stop(){finishCourseMedia(runtime.current,'idle')},
+      preserveUnconfirmedInput(){},teardown(r){r.ended=true;timers.delete(r.micPermissionTimer)},
+      phaseChange(){},setAudioNeedsGesture(){},activateCoachIos27LiveDuplex(){},
+      watchMicrophone(){},installCapture:async()=>{},connectAcquaintanceRelay:async()=>events.push('relay')
+    })
+  function tap(microphone){
+    accounting.add(key)
+    starting.current=true
+    runtime.current={nativeAcquaintance:{mode:'standard'}}
+    return begin(runtime.current,microphone)
+  }
+  function stream(readyState){
+    const track={readyState,enabled:true,stop:()=>events.push('released')}
+    return {getTracks:()=>[track],getAudioTracks:()=>[track]}
+  }
+  const first=Promise.withResolvers(),second=Promise.withResolvers()
+  const expired=tap(first.promise)
+  const [timeout]=timers
+  timeout()
+  assert.equal(starting.current,false)
+  assert.equal(accounting.has(key),false)
+  const paused=tap(second.promise)
+  finishCourseMedia(runtime.current,'paused')
+  assert.equal(starting.current,false)
+  assert.equal(accounting.has(key),false)
+  await tap(Promise.resolve(stream('ended')))
+  assert.deepEqual(events,['retry','retry'])
+  await tap(Promise.resolve(stream('live')))
+  const current=runtime.current
+  timeout()
+  first.resolve(stream('live'));second.resolve(stream('live'))
+  await Promise.all([expired,paused])
+  assert.equal(runtime.current,current)
+  assert.equal(accounting.has(key),true,'late permissions must not clear the current attempt')
+  assert.equal(timers.size,0)
+  assert.deepEqual(events,['retry','retry','relay','released','released'])
 })

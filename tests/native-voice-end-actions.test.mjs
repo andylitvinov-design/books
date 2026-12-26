@@ -48,8 +48,9 @@ test('completed sessions show the end menu while pending and empty protocols rem
  }
  assert.match(native,/role="alert" data-native-empty-protocol/)
  const choose=native.slice(native.indexOf(" async function chooseEndAction"),native.indexOf(" useImperativeHandle(ref,"))
- assert.match(choose,/if\(!href\|\|reviewBeforeLeave\(\)\)return/)
- assert.ok(choose.indexOf("reviewBeforeLeave()")<choose.indexOf("await flushNativeReviewedScope(accountId,spec)"))
+ assert.match(choose,/if\(!href\)return/)
+ assert.match(choose,/if\(reviewBeforeLeave\(false,action==='session-type'\?href:null\)\)return/)
+ assert.ok(choose.indexOf("reviewBeforeLeave(false,action==='session-type'?href:null)")<choose.indexOf("await flushNativeReviewedScope(accountId,spec)"))
  assert.ok(choose.indexOf("await flushNativeReviewedScope(accountId,spec)")<choose.indexOf("window.location.assign(href)"))
 })
 
@@ -59,7 +60,7 @@ test('parking opens a distinct pause dialog and a new attempt clears it',()=>{
  assert.match(park,/phase:'paused'/)
  assert.match(park,/phase:'paused',endActionsOpen:true/)
  assert.match(park,/r\.pauseTimer=setTimeout\(/)
- assert.match(native,/r\.parked=false;clearTimeout\(r\.pauseTimer\)/)
+ assert.match(native,/r\.parked=false;r\.parkedProviderTurn=null;clearTimeout\(r\.pauseTimer\)/)
  const resume=native.match(/onResume=\{(e=>void start\(e\.nativeEvent\.isTrusted,topic,null,false,true\))\}/)
  assert.ok(resume,'resume must explicitly continue the interrupted topic')
  for(const trusted of [true,false]){
@@ -69,7 +70,7 @@ test('parking opens a distinct pause dialog and a new attempt clears it',()=>{
   assert.deepEqual(calls,[[trusted,'existing-topic',null,false,true]])
  }
  const start=native.slice(native.indexOf(' async function start(trusted'),native.indexOf('function chooseRecoveryManually'))
- assert.match(start,/if\(trusted!==true\|\|!accountId\|\|!ids\?\.includes\(selectedTopic\)\|\|document\.visibilityState==='hidden'\)return/)
+ assert.match(start,/if\(trusted!==true\|\|!accountId\|\|!ids\?\.includes\(selectedTopic\)\|\|document\.visibilityState==='hidden'\|\|deferredSessionSwitchRef\.current\|\|endBusyRef\.current\)return/)
  const continued=start.slice(start.indexOf('    if(continueInterrupted){'),start.indexOf("    if(recovery.kind==='closed')"))
  assert.match(continued,/decision=nativeInterruptedContinueDecision\(recovery,expectedIds\)/)
  assert.match(continued,/if\(!decision\|\|!matchesRecoveryFence\(recovery\)\)\{\s*stop\(r,'error','protocol-recovery',[^\n]+true\);return/)
@@ -184,7 +185,8 @@ test('native Express end modal reuses the next coach portrait card and flushes b
  const saveIndex=choose.indexOf('await flushNativeReviewedScope(accountId,spec)'),rawIndex=choose.indexOf('await recoverNativeDraftOutbox'),navigateIndex=choose.indexOf('window.location.assign(href)')
  assert.ok(saveIndex>=0&&rawIndex>saveIndex&&navigateIndex>rawIndex)
  assert.match(choose,/action==='chat'\?\(accountId&&coachSessionHref\(lang,personaId\)/)
- assert.match(choose,/if\(!href\|\|reviewBeforeLeave\(\)\)return/)
+ assert.match(choose,/if\(!href\)return/)
+ assert.match(choose,/if\(reviewBeforeLeave\(false,action==='session-type'\?href:null\)\)return/)
  assert.match(card,/const continueButton=.*<button type="button"[^\n]+disabled=\{busy\}[^\n]+onClick=\{onContinue\}/)
  assert.match(card,/onContinue\?continueButton\(t\.next/)
  assert.match(card,/target\.kind==='results'\)return onContinue\?continueButton\(t\.results/)
@@ -266,14 +268,14 @@ test('paused switch is localized, closes the exact parked call once and waits fo
  for(const mode of ['ok','review','save-error','draft-error','outbox-error','wrong-window']){
   const events=[],r={parked:true,closed:false},active={current:r},pendingCoachSwitchRef={current:false}
   const currentView={},viewRef={current:currentView},effects=[]
-  const make=new Function('mini','phase','active','nativeWindow','pendingCoachSwitchRef','endBusyRef','stop','locale','nextLessonCoachId','reviewBeforeLeave','setReviewPrompt','setEndSaving','setEndError','viewRef','flushNativeReviewedScope','accountId','spec','pendingDraftWriters','sampleProtocol','flushPendingDraftWriter','recoverNativeDraftOutbox','appFetch','window','useEffect','pendingSessionSwitchRef','setEndActionsOpen','setSessionSwitchRetry',source+';return {chooseEndAction,setPhase:p=>{phase=p}}')
+  const make=new Function('mini','phase','active','nativeWindow','pendingCoachSwitchRef','endBusyRef','stop','locale','nextLessonCoachId','reviewBeforeLeave','setReviewPrompt','setEndSaving','setEndError','viewRef','flushNativeReviewedScope','accountId','spec','pendingDraftWriters','sampleProtocol','flushPendingDraftWriter','recoverNativeDraftOutbox','appFetch','window','useEffect','pendingSessionSwitchRef','setEndActionsOpen','setSessionSwitchRetry','deferredSessionSwitchRef','cancelSessionTypeSwitch','reviewRevision','reviewPrompt','ongoing',source+';return {chooseEndAction,setPhase:p=>{phase=p}}')
   const runtime=make(false,'paused',active,mode==='wrong-window'?{}:r,pendingCoachSwitchRef,{current:false},
    (...args)=>{assert.deepEqual(args,[r,'ended',null,null,false,true]);events.push('stop');active.current=null},
    'ru',null,()=>{events.push('review');return mode==='review'},()=>{},()=>{},value=>{if(value)events.push('error')},viewRef,
    async()=>{events.push('reviewed-save');return mode!=='save-error'},'owner',{},new Set([{accountId:'owner',writer:{matches:()=>true}}]),{id:'session'},
    async()=>{events.push('draft-save');return mode!=='draft-error'},
    async()=>{events.push('draft-outbox');return {blocked:mode==='outbox-error'?['pending']:[]}},()=>{}, {location:{assign:href=>events.push(href)}},
-   fn=>effects.push(fn),{current:null},()=>{},()=>{})
+   fn=>effects.push(fn),{current:null},()=>{},()=>{},{current:null},()=>{},0,'',false)
   await runtime.chooseEndAction('results')
   await runtime.chooseEndAction('switch')
   await runtime.chooseEndAction('switch')
@@ -299,12 +301,12 @@ test('confirmed session-type switching shares real end-save gates and cannot ret
   const events=[],effects=[],view={},r={closed:false,view,parked:mode==='paused'}
   const active={current:mode==='idle'?null:r},pendingSessionSwitchRef={current:null},pendingCoachSwitchRef={current:false},endBusyRef={current:mode==='busy'}
   const ongoing=mode!=='idle',switchOpen=mode==='other-window'
-  const make=new Function('mini','phase','active','nativeWindow','viewRef','ongoing','switchOpen','pendingSessionSwitchRef','pendingCoachSwitchRef','endBusyRef','setSessionSwitchRetry','setEndActionsOpen','stop','locale','reviewBeforeLeave','setReviewPrompt','setEndSaving','setEndError','flushNativeReviewedScope','accountId','spec','pendingDraftWriters','sampleProtocol','flushPendingDraftWriter','recoverNativeDraftOutbox','appFetch','window','useEffect',source+';return {requestSessionTypeSwitch,setPhase:p=>{phase=p}}')
+  const make=new Function('mini','phase','active','nativeWindow','viewRef','ongoing','switchOpen','pendingSessionSwitchRef','pendingCoachSwitchRef','endBusyRef','setSessionSwitchRetry','setEndActionsOpen','stop','locale','reviewBeforeLeave','setReviewPrompt','setEndSaving','setEndError','flushNativeReviewedScope','accountId','spec','pendingDraftWriters','sampleProtocol','flushPendingDraftWriter','recoverNativeDraftOutbox','appFetch','window','useEffect','deferredSessionSwitchRef','cancelSessionTypeSwitch','reviewRevision','reviewPrompt',source+';return {requestSessionTypeSwitch,setPhase:p=>{phase=p}}')
   const runtime=make(false,mode==='idle'?'idle':mode==='paused'?'paused':'speaking',active,mode==='stale'?{}:r,{current:mode==='wrong-view'?{}:view},ongoing,switchOpen,pendingSessionSwitchRef,pendingCoachSwitchRef,endBusyRef,
    value=>events.push(value?'target':'cleared'),()=>{},(...args)=>{assert.deepEqual(args,[r,'ended',null,null,false,true]);events.push('stop');active.current=null},
    'ru',()=>{events.push('review');return mode==='review'},()=>{},()=>{},value=>{if(value)events.push('error')},
    async()=>{events.push('reviewed-save');return mode!=='save-error'},'owner',{},new Set([{accountId:'owner',writer:{matches:()=>true}}]),{id:'session'},
-   async()=>{events.push('draft-save');return mode!=='draft-error'},async()=>{events.push('outbox');return {blocked:mode==='outbox-error'?['pending']:[]}},()=>{}, {location:{assign:href=>events.push(href)}},fn=>effects.push(fn))
+   async()=>{events.push('draft-save');return mode!=='draft-error'},async()=>{events.push('outbox');return {blocked:mode==='outbox-error'?['pending']:[]}},()=>{}, {location:{assign:href=>events.push(href)}},fn=>effects.push(fn),{current:null},()=>{},0,'')
   assert.equal(runtime.requestSessionTypeSwitch({href:null}),false)
   const accepted=runtime.requestSessionTypeSwitch(destination)
   if(['stale','wrong-view','busy','other-window'].includes(mode)){assert.equal(accepted,false);assert.deepEqual(events,[]);continue}
@@ -395,7 +397,7 @@ test('ending a previous coach clears the exact mounted switch prompt immediately
 test('Express practice end action stays on the exact current coach and all navigation remains save gated',async()=>{
  const {expressRelaxPracticeCourseHref}=await import('../lib/coaching/express-relax-completion.mjs')
  const choose=native.slice(native.indexOf(' async function chooseEndAction('),native.indexOf(' // Stop publishes the final snapshot'))
- const make=new Function('active','phase','mini','locale','spec','personaId','nextLessonCoachId','expressRelaxPracticeCourseHref','reviewBeforeLeave','endBusyRef','setReviewPrompt','setEndSaving','setEndError','viewRef','flushNativeReviewedScope','accountId','pendingDraftWriters','sampleProtocol','flushPendingDraftWriter','recoverNativeDraftOutbox','appFetch','window',choose+';return chooseEndAction')
+ const make=new Function('active','phase','mini','locale','spec','personaId','nextLessonCoachId','expressRelaxPracticeCourseHref','reviewBeforeLeave','endBusyRef','setReviewPrompt','setEndSaving','setEndError','viewRef','flushNativeReviewedScope','accountId','pendingDraftWriters','sampleProtocol','flushPendingDraftWriter','recoverNativeDraftOutbox','appFetch','window','cancelSessionTypeSwitch',choose+';return chooseEndAction')
  for(const lang of ['ru','en','es']){
   const practice='/'+lang+'/app/daybook?program=express-relax&coachId=genie'
   const reports='/'+lang+'/app/daybook?program=express-relax&view=reports'
@@ -418,7 +420,7 @@ test('Express practice end action stays on the exact current coach and all navig
    const events=[],viewRef={current:{}},active={current:row.active?{}:null},spec={protocolCourseId:'express-relax',coachId:row.other?'mira':'genie'}
    let settleClose
    if(row.closing)viewRef.current.relayClosing=new Promise(resolve=>{settleClose=resolve})
-   const fn=make(active,'ended',row.mini,lang,spec,'genie',row.next,expressRelaxPracticeCourseHref,()=>{events.push('review');return Boolean(row.review)},{current:false},()=>{},()=>{},v=>{if(v)events.push('error')},viewRef,async()=>{events.push('reviewed');return !row.saveError},'owner',new Set([{accountId:'owner',writer:{matches:()=>true}}]),{id:'session'},async()=>{events.push('draft');return true},async()=>{events.push('outbox');return {blocked:row.rawError?['pending']:[]}},()=>{}, {location:{assign:href=>events.push(href)}})
+   const fn=make(active,'ended',row.mini,lang,spec,'genie',row.next,expressRelaxPracticeCourseHref,()=>{events.push('review');return Boolean(row.review)},{current:false},()=>{},()=>{},v=>{if(v)events.push('error')},viewRef,async()=>{events.push('reviewed');return !row.saveError},'owner',new Set([{accountId:'owner',writer:{matches:()=>true}}]),{id:'session'},async()=>{events.push('draft');return true},async()=>{events.push('outbox');return {blocked:row.rawError?['pending']:[]}},()=>{}, {location:{assign:href=>events.push(href)}},()=>{})
    const navigating=fn(row.action)
    if(row.closing){
     await new Promise(resolve=>setImmediate(resolve))

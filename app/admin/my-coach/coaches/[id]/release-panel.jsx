@@ -1,7 +1,10 @@
 'use client'
 
+import Link from 'next/link'
 import {startTransition, useActionState, useState} from 'react'
 import {submitCoachStudioRelease} from '../actions'
+import {submitStudioForm, studioMutationReceipt, studioReleaseIntentAllowed} from '@/lib/coaching/studio-submit-lock.mjs'
+import {COACH_MODULE_LOCALES} from '@/lib/coaching/coach-modules/passport-contract.mjs'
 import styles from '../studio.module.css'
 
 const messages = {
@@ -20,14 +23,15 @@ const messages = {
 const actionLabels = {publish: 'Публикация', rollback: 'Откат', unpublish: 'Снятие'}
 const timeFormat = new Intl.DateTimeFormat('ru', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC'})
 
-export default function ReleasePanel({draft, releases, enabled, operationId, busy, onBusy, onDraft}) {
+export default function ReleasePanel({draft, releases, enabled, operationId, mutation, busy, dirty=false, edits, onBusy, onDraft}) {
   const [operation, setOperation] = useState(operationId)
   const [history, setHistory] = useState(releases)
   const [state, submit, pending] = useActionState(async (previous, form) => {
     onBusy(true)
     try {
       const result = await submitCoachStudioRelease(previous, form)
-      if (result.draft) onDraft(result.draft)
+      if (!result?.status || ['reviewed','released'].includes(result.status) && !studioMutationReceipt(result, form, 'release')) return {status:'unconfirmed'}
+      if (['reviewed','released'].includes(result.status)) onDraft(result.draft)
       if (result.status === 'released') {
         if (result.entry) setHistory(current => [result.entry, ...current])
         setOperation(crypto.randomUUID())
@@ -38,6 +42,7 @@ export default function ReleasePanel({draft, releases, enabled, operationId, bus
       // operation ID and editor state until a confirmed receipt is returned.
       return {status:'unconfirmed'}
     } finally {
+      mutation.current = false
       onBusy(false)
     }
   }, null)
@@ -47,17 +52,20 @@ export default function ReleasePanel({draft, releases, enabled, operationId, bus
     version => version && version !== current,
   ))].sort((a, b) => b - a)
   return <form className={styles.panel} onSubmit={event => {
-    event.preventDefault()
-    if (busy || pending) return
-    const form = new FormData(event.currentTarget, event.nativeEvent.submitter)
-    startTransition(() => submit(form))
+    if (!studioReleaseIntentAllowed(edits?.current?.dirty() ?? dirty, event.nativeEvent?.submitter?.value)) {event.preventDefault(); return false}
+    return submitStudioForm(event, mutation, busy || pending, submit, startTransition)
   }}>
-    <h2>Выпуск карточки</h2>
+    <h2>Публикация карточки</h2>
+    {dirty && <p role="status">Сначала сохраните правки выше. Проверка и публикация доступны только для сохранённой версии.</p>}
+    <p>Достаточно фото с подтверждёнными правами; видео не нужно. Этот выпуск не включает живой голос.</p>
+    {enabled && current && <p><Link href={'/ru/my-coach/studio/' + encodeURIComponent(draft.slug)} prefetch={false}>Открыть опубликованную карточку</Link></p>}
     <p>{current ? 'Опубликована версия ' + current : 'Карточка сейчас скрыта'}. {reviewed ? 'Ревизия ' + draft.revision + ' проверена.' : 'Текущий черновик ждёт проверки.'}</p>
     <ul aria-label="Допуски голоса">
-      {['RU', 'EN', 'ES'].map(locale => <li key={locale}>{locale} · Нет утверждённого голоса</li>)}
+      {COACH_MODULE_LOCALES.map(locale => <li key={locale}>{locale.toUpperCase()} · {draft.content?.voiceCandidates?.[locale] ? draft.content.voiceCandidates[locale] + ' · Публичный голос не допущен' : 'Голос не выбран'}</li>)}
     </ul>
-    <p>Для закрытой пробы «Экспресс-релакс» нужна привязка этого коуча к проверенной версии сценария.</p>
+    <h3>Сценарии</h3>
+    <p>Для этого коуча нет подключённых сценариев. Для запуска нужна привязка коуча к точной зарегистрированной версии протокола.</p>
+    <p><Link href="/admin/my-coach/scenarios">Редактор и регистрация сценариев</Link></p>
     {!enabled && <p>{messages.cards_held}</p>}
     <input type="hidden" name="id" value={draft.id}/>
     <input type="hidden" name="revision" value={draft.revision}/>
@@ -72,9 +80,9 @@ export default function ReleasePanel({draft, releases, enabled, operationId, bus
       </select>
     </label>}
     <div className={styles.options}>
-      <button type="submit" name="intent" value="review" disabled={busy || pending}>Проверить сохранённую ревизию</button>
+      <button type="submit" name="intent" value="review" disabled={busy || pending || dirty}>Проверить сохранённую ревизию</button>
       <button type="submit" name="intent" value="publish" className={styles.primary}
-        disabled={busy || pending || !enabled || !reviewed || current === draft.revision}>Опубликовать карточку</button>
+        disabled={busy || pending || dirty || !enabled || !reviewed || current === draft.revision}>Опубликовать карточку</button>
       {prior.length > 0 && <button type="submit" name="intent" value="rollback" disabled={busy || pending || !enabled}>Откатить</button>}
       {current && <button type="submit" name="intent" value="unpublish" disabled={busy || pending}>Снять карточку</button>}
     </div>

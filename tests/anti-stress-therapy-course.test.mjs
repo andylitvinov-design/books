@@ -1309,8 +1309,12 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  const button=source.split('data-coach-selected-format=')[1]?.split('</button>')[0]
  assert.ok(button)
  assert.match(button,/onClick=\{event=>startQuickFormat\(event\.nativeEvent\.isTrusted\)\}/)
- assert.match(button,/aria-describedby=\{!smartStartSelected&&!separateEntry&&nativeOwner\?'hh-profile-live-voice-notice'/)
- assert.doesNotMatch(source,/hh-profile-smart-start-voice/)
+ assert.match(button,/aria-describedby=\{smartStartSelected&&smartStartVoiceAllowed\?'hh-profile-smart-start-voice':!smartStartSelected&&!separateEntry&&nativeOwner\?'hh-profile-live-voice-notice':undefined\}/)
+ assert.match(source,/smartStartSelected&&smartStartVoiceAllowed&&<p[^>]*id="hh-profile-smart-start-voice">\{smartGuideLabels\(lang\)\.voiceNotice\}/)
+ const open=source.split(' function openSmartStart(trusted=false){')[1]?.split(' function dismissSmartStart(')[0]
+ assert.ok(open)
+ assert.match(open,/if\(trusted!==true\|\|/)
+ assert.match(open,/if\(smartStartVoiceAllowed&&standardVoiceNoticeVisible\(document\.getElementById\('hh-profile-smart-start-voice'\)\)\)\{[\s\S]*?smartStartRef\.current\?\.start\(true\)[\s\S]*?else setSmartStartScope\(visit\)/)
  assert.match(source,/quickLanding&&nativeOwner&&!smartStartSelected&&!separateEntry&&!disclosedModuleId&&<details[^>]*><summary id="hh-profile-live-voice-notice"/)
  const smartStart=await readFile(new URL('../components/my-coach-smart-start.jsx',import.meta.url),'utf8')
  assert.match(smartStart,/<small id=\{heading\+'-voice'\}>\{voiceStartNotice\}<\/small>/)

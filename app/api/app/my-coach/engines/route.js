@@ -11,7 +11,7 @@ import {PRIVATE_HEADERS,safeError} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
 import {geminiCoachTextConfigForBrain} from '@/lib/coaching/gemini-coach-text.mjs'
 import {clarityLiveRelayConfig} from '@/lib/app/clarity-live-availability.js'
-import {standardModuleLiveUnavailableReason} from '@/lib/app/standard-module-live.js'
+import {standardModuleLiveUnavailableReason} from '@/lib/app/native-coach-admission.js'
 
 export const runtime='nodejs'
 export const preferredRegion='yul1'

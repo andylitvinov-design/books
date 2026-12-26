@@ -2923,6 +2923,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     if(!earlyExit||earlyExitBusyRef.current||profileV3BusyRef.current||courseGateBusyRef.current)return
     earlyExitBusyRef.current=true;setEarlyExitBusy(true);setEarlyExitError(false)
     try{
+      if(standardModule&&speechRef.current?.finishStandardSession)await speechRef.current.finishStandardSession()
       if(clarityCourseDay(selectedCourseId)&&speechRef.current?.finishCourseSegment&&!await speechRef.current.finishCourseSegment(choice==='switch'))throw Error('COURSE_STOP_UNVERIFIED')
       freezeActiveClock();speechRef.current?.stop?.();cancelPendingCoachTurn()
       if(!retainPendingClient())throw Error('PENDING_CLIENT')
@@ -2995,6 +2996,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     if(!href||headerBackPendingRef.current||profileV3BusyRef.current||courseGateBusyRef.current)return
     headerBackPendingRef.current=true
     try{
+      if(standardModule&&speechRef.current?.finishStandardSession)await speechRef.current.finishStandardSession()
       if(clarityCourseDay(selectedCourseId)&&speechRef.current?.finishCourseSegment&&!await speechRef.current.finishCourseSegment(true)){
         setError(({ru:'Остановка не подтверждена. Откройте сохранённую сессию из Daybook после обновления страницы.',en:'Stop is unverified. Reopen the saved session from Daybook after refreshing.',es:'No se confirmó el cierre. Actualiza y abre la sesión guardada en Daybook.'})[lang]);return
       }
@@ -3504,6 +3506,18 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       sessionRootRef.current?.scrollTo?.({top:0})
     }
   },[freshRecovery])
+  // An explicitly requested voice restore may fail because the saved draft
+  // belongs to text or its voice allowance has expired. Prepare a fresh offer
+  // now, without a microphone, provider or confirmed entry. The visible final
+  // disclosed Start button remains the only action that commits a new session.
+  useEffect(()=>{
+    if(!freshRecovery?.standardVoiceDraftUnavailable||freshRecovery.owner!==protocolOwnerRef.current||
+       !standardVoiceOffer||!protocolOwnerReady||resumeBusy||resumeInFlight.current||freshRecoveryAttempt.current||
+       draftRecovery?.owner===protocolOwnerRef.current||greetingEntered.current||
+       channelEntry||courseRunId||businessRunId||!standardScenarioTopic(freshRecovery.id))return
+    const id=freshRecovery.id
+    offerFreshSession(id,{freshStandardVoice:true,intent:{accountId:freshRecovery.owner,personaId,courseRunId:null,courseSessionId:id,kind:'course',startVoice:true,autoEnterModule:false}})
+  },[freshRecovery,standardVoiceOffer,protocolOwnerReady,resumeBusy,draftRecovery,channelEntry,courseRunId,businessRunId,personaId])
   function prepareStandardOutput(id,owner,scope){
     if(!standardVoiceOffer||!standardScenarioTopic(id)||owner!==protocolOwnerRef.current||
        scope.courseSessionId!==id||scope.personaId!==personaId)return null
@@ -3529,10 +3543,12 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     setFreshRecovery(null)
     setTrainingPreview(null)
   }
-  async function restorePrivateDraft(item,selection=null){
+  async function restorePrivateDraft(item,selection=null,requireVoice=false){
     const owner=protocolOwnerRef.current
     if(!owner||!item||greetingEntered.current||resumeList?.owner!==owner||!resumeList.items.includes(item)||
        (courseRunId&&item.courseRunId!==courseRunId)||!canResumeWithSelectedCoach(item)||resumeBusy||resumeInFlight.current||protocolStartedRef.current||turnsRef.current.length)return
+    const voiceOnly=selection?draftRecovery?.requireStandardVoice===true:requireVoice===true
+    const voiceScope=voiceOnly?{requireStandardVoice:true}:{}
     resumeInFlight.current=true;setResumeBusy(true);setResumeError(false)
     if(freshRecovery)closeFreshRecovery()
     try{
@@ -3549,20 +3565,21 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         if(draftClockSnapshotRef.current?.id===item.id)await draftClockRef.current?.pause()
         const prepared=await fetch('/api/app/my-coach/draft',{method:'POST',credentials:'same-origin',cache:'no-store',
           headers:{'Content-Type':'application/json','X-HH-Account-ID':owner},
-          body:JSON.stringify({action:'prepare-resume',id:item.id,revision:item.revision,...scope})})
+          body:JSON.stringify({action:'prepare-resume',id:item.id,revision:item.revision,...scope,...voiceScope})})
         const {recovery}=await prepared.json().catch(()=>({}))
         if(!prepared.ok||recovery?.id!==item.id||recovery.revision!==item.revision||recovery.courseSessionId!==item.courseSessionId||
            recovery.courseRunId!==(item.courseRunId||null)||typeof recovery.proof!=='string'||!Array.isArray(recovery.modes))throw Error('RESUME_CONFLICT')
-        if(draftMountedRef.current&&protocolOwnerRef.current===owner&&!protocolStartedRef.current)setDraftRecovery({owner,item,recovery})
+        if(draftMountedRef.current&&protocolOwnerRef.current===owner&&!protocolStartedRef.current)setDraftRecovery({owner,item,recovery,requireStandardVoice:voiceOnly})
         return
       }
       if(draftRecovery?.owner!==owner||draftRecovery.item.id!==item.id||!draftRecovery.recovery.modes.includes(selection))throw Error('RESUME_CONFLICT')
       const response=await fetch('/api/app/my-coach/draft',{method:'POST',credentials:'same-origin',cache:'no-store',
         headers:{'Content-Type':'application/json','X-HH-Account-ID':owner},
         body:JSON.stringify({action:'resume',id:item.id,revision:item.revision,confirmed:true,
-          ...scope,recoveryMode:selection,recoveryProof:draftRecovery.recovery.proof})})
+          ...scope,...voiceScope,recoveryMode:selection,recoveryProof:draftRecovery.recovery.proof})})
       const result=await response.json().catch(()=>null)
       if(!draftMountedRef.current||protocolOwnerRef.current!==owner||protocolStartedRef.current)return
+      if(voiceOnly&&result?.standardVoiceResume!==true)throw Error('STANDARD_MODULE_LIVE_UNAVAILABLE')
       const restored=result?.draft
       const approvedHandoff=item.privateHandoff===true&&!clarityCourseDay(item.courseSessionId)
         ?(restored?.privateCoachId||restored?.protocol?.personaId)===personaId
@@ -3595,6 +3612,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       const restoredLogicalTime=result.logicalTime||restored.logicalTime
       if(restoredLogicalTime&&!validCoachDraftLogicalTime(restoredLogicalTime))throw Error('RESUME_CONFLICT')
       const isClarity=Boolean(clarityCourseDay(recovered.courseSessionId))
+      if(voiceOnly&&(writtenChatEntry||isClarity||thematic||structured||recovered.privateProfileV3Requested||!standardScenarioTopic(recovered.courseSessionId)))throw Error('STANDARD_MODULE_LIVE_UNAVAILABLE')
       const timeKnown=isClarity&&Number.isInteger(restoredTime?.elapsedSeconds)&&restoredTime.elapsedSeconds>=0&&restoredTime.elapsedSeconds<=CLARITY_COURSE_SECONDS&&restoredTime.remainingSeconds===CLARITY_COURSE_SECONDS-restoredTime.elapsedSeconds
       // Only the owner-scoped, revision-bound resume response can report a
       // completed logical clock. A local 20-minute counter is not proof.
@@ -3680,7 +3698,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         setGeminiLiveConsent(false);setGeminiConsent(false);setCoachEngine(!writtenChatEntry&&(relay||standardVoice||(ordinaryVoice&&geminiCapabilities.gemini_live_free===true))?'gemini_live_free':'groq_stream');setDraft(previous=>writtenChatEntry&&ordinaryVoice&&item.id===exactChannelDraftId&&recovered.courseSessionId===INTRODUCTORY_COACH_SESSION_ID&&(item.activeCoachId||item.personaId)===personaId?previous:'')
       })
       if(!timedEnd&&thematic?.step.crossCoach&&!thematic.step.paused)toggleComposer()
-    }catch{if(draftMountedRef.current&&protocolOwnerRef.current===owner){setDraftRecovery(null);setResumeError(true)}}
+    }catch{if(draftMountedRef.current&&protocolOwnerRef.current===owner){
+      setDraftRecovery(null);setResumeError(true)
+      if(voiceOnly)setFreshRecovery({owner,id:item.courseSessionId,native:false,status:'error',standardVoiceDraftUnavailable:true})
+    }}
     finally{resumeInFlight.current=false;if(draftMountedRef.current&&protocolOwnerRef.current===owner)setResumeBusy(false)}
   }
   function beginRestoredConversation(){
@@ -3732,9 +3753,14 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     // The explicit ordinary introductory action starts a new encounter. A saved
     // draft is only opened through the separate archive/Continue action.
     const freshOrdinary=intent.kind==='free-method'&&id==='introductory'&&!courseRunId&&!businessRunId&&!options.privateProfile&&!options.requireContinue
-    const freshModule=intent.smartStartNew===true&&intent.kind==='course'&&intent.autoEnterModule===true&&
+    const smartFresh=intent.smartStartNew===true&&intent.kind==='course'&&intent.autoEnterModule===true&&
       !boundCourseId&&!courseRunId&&!businessRunId&&!options.privateProfile&&!options.requireContinue&&Boolean(standardScenarioTopic(id))
-    if(intent.smartStartNew===true&&!freshModule)return false
+    // Explicitly starting a new authorized voice session is independent of
+    // the incompatible saved draft; the old record is never discarded.
+    const voiceFresh=options.freshStandardVoice===true&&intent.startVoice===true&&intent.kind==='course'&&
+      !channelEntry&&!courseRunId&&!businessRunId&&!options.privateProfile&&!options.requireContinue&&standardVoiceOffer&&Boolean(standardScenarioTopic(id))
+    const freshModule=smartFresh||voiceFresh
+    if(intent.smartStartNew===true&&!smartFresh||options.freshStandardVoice===true&&!voiceFresh)return false
     if(freshRecoveryAttempt.current||resumeInFlight.current||(!freshOrdinary&&draftRecovery?.owner===owner))return false
     // An explicit voice request must not proceed into a text-only recovery or
     // manufacture a fresh protocol when this owner/locale has no voice offer.
@@ -3747,7 +3773,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
        resumeList?.owner!==owner||businessBinding?.runId!==businessRunId||businessBinding.courseSessionId!==id||
        resumeList.businessCompleted||!isMyCoachProtocolId(businessBinding.protocolId)))return false
     const saved=!freshOrdinary&&!freshModule&&resumeList?.owner===owner?resumeList.items.find(item=>item.courseSessionId===id&&canResumeWithSelectedCoach(item)):null
-    if(saved){void restorePrivateDraft(saved);return false}
+    if(saved){void restorePrivateDraft(saved,null,intent.startVoice===true&&Boolean(standardScenarioTopic(id)));return false}
     if(freshOrdinary&&draftRecovery?.owner===owner)setDraftRecovery(null)
     const native=id===COACH_ACQUAINTANCE_ID
     if(businessBinding&&resumeList.items.length)return false
@@ -3830,13 +3856,13 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       }else select()
       return
     }
-    const saved=!prepared.freshOrdinary&&!prepared.freshModule&&resumeList?.owner===prepared.owner?resumeList.items.find(item=>item.courseSessionId===prepared.id&&canResumeWithSelectedCoach(item)):null
-    if(saved){await restorePrivateDraft(saved);return}
     const voiceFirst=standardSessionVoiceFirst(prepared.id,conversationLang)
     const startVoice=trustedVoiceStart===true&&recoveryMode==='standard-voice'&&prepared.intent?.kind==='course'
     // For a voice-first course, an implicit or stale event cannot commit a
     // silent session. An explicit text choice remains a separate action.
     if(voiceFirst&&!startVoice&&recoveryMode!=='standard-text')return
+    const saved=!prepared.freshOrdinary&&!prepared.freshModule&&resumeList?.owner===prepared.owner?resumeList.items.find(item=>item.courseSessionId===prepared.id&&canResumeWithSelectedCoach(item)):null
+    if(saved){await restorePrivateDraft(saved,null,startVoice&&voiceFirst);return}
     const output=startVoice?prepareStandardOutput(prepared.id,prepared.owner,prepared.scope):null
     if(voiceFirst&&startVoice&&!output){
       setFreshRecovery({...prepared,status:'error',standardVoiceUnavailable:true})
@@ -4150,13 +4176,16 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               </button>}
           </>}
           {freshRecovery.status==='ready'&&!freshRecovery.native&&<>
+            {freshRecovery.options?.freshStandardVoice===true&&<p role="status">{({ru:'Предыдущий диалог сохранён. Можно начать новый голосовой диалог.',en:'The previous conversation is preserved. You can start a new voice session.',es:'La conversación anterior se conserva. Puedes iniciar una nueva sesión de voz.'})[lang]}</p>}
             {freshRecovery.voiceOutputExpired&&<p role="status">{({ru:'Аудио не успело запуститься. Нажмите «Начать голосом» ещё раз.',en:'Audio did not start in time. Select Start voice session again.',es:'El audio no se inició a tiempo. Selecciona iniciar por voz de nuevo.'})[lang]}</p>}
             <p>{privateCoachEntryText(freshRecovery.preview,conversationLang)||({ru:'Можно начать новую сессию.',en:'You can start a new session.',es:'Puedes comenzar una nueva sesión.'})[lang]}</p>
             {standardVoiceOffer&&standardScenarioTopic(freshRecovery.id)&&<>
               <p id="hh-standard-voice-disclosure">{standardVoiceDisclosure}</p>
               <button type="button" data-coach-standard-voice-start aria-describedby="hh-standard-voice-disclosure"
                 onClick={event=>{if(event.nativeEvent.isTrusted)void confirmFreshSession('standard-voice',true)}}>
-                {['unavailable','disabled'].includes(freshRecovery.preview.kind)?
+                {freshRecovery.options?.freshStandardVoice===true?
+                  (conversationLang==='ru'?'Начать новую голосовую сессию':'Start a new voice session'):
+                  ['unavailable','disabled'].includes(freshRecovery.preview.kind)?
                   (conversationLang==='ru'?'Начать голосом без истории':'Start voice without history'):
                   (conversationLang==='ru'?'Начать голосом':'Start voice session')}
               </button>
@@ -4171,12 +4200,16 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               {ru:'Начать без истории',en:'Start without history',es:'Comenzar sin historial'}:{ru:'Начать сессию',en:'Start session',es:'Comenzar sesión'})[lang]}</button>}
           </>}
           {freshRecovery.status==='error'&&<div role="alert">
-            <p>{freshRecovery.standardVoiceUnavailable?standardEntryVoiceUnavailable:freshRecovery.textConsentRequired?<>{({ru:'Для знакомства в чате нужно разрешить сохранение разговора в личном кабинете.',en:'This introduction requires permission to save the chat in your private account.',es:'Para esta presentación necesitas permitir que se guarde el chat en tu cuenta privada.'})[lang]} <Link href={'/'+lang+'/app/profile'}>{ui.profile}</Link></>:freshRecovery.voiceError==='MY_COACH_ACQUAINTANCE_CONSENT_REQUIRED'?acquaintanceConsentRequired:
+            <p>{freshRecovery.standardVoiceDraftUnavailable?({ru:'Не удалось продолжить сохранённую сессию голосом. Она не открыта в текстовом режиме. Вернитесь к выбору сессий.',en:'The saved session cannot be continued by voice. It has not been opened as text. Return to session selection.',es:'No se pudo continuar la sesión guardada por voz. No se abrió como texto. Vuelve a elegir una sesión.'})[lang]:freshRecovery.standardVoiceUnavailable?standardEntryVoiceUnavailable:freshRecovery.textConsentRequired?<>{({ru:'Для знакомства в чате нужно разрешить сохранение разговора в личном кабинете.',en:'This introduction requires permission to save the chat in your private account.',es:'Para esta presentación necesitas permitir que se guarde el chat en tu cuenta privada.'})[lang]} <Link href={'/'+lang+'/app/profile'}>{ui.profile}</Link></>:freshRecovery.voiceError==='MY_COACH_ACQUAINTANCE_CONSENT_REQUIRED'?acquaintanceConsentRequired:
               freshRecovery.voiceError?acquaintanceUnavailable:({ru:'Контекст изменился или недоступен.',en:'The context changed or is unavailable.',es:'El contexto cambió o no está disponible.'})[lang]}</p>
             {freshRecovery.standardVoiceUnavailable&&standardVoiceOffer&&<p role="status">{({ru:'Голосовая связь снова доступна.',en:'Live voice is available again.',es:'La voz en directo vuelve a estar disponible.'})[lang]}</p>}
-            <button type="button" onClick={()=>retryFreshRecovery(freshRecovery)}>{(freshRecovery.standardVoiceUnavailable&&standardVoiceOffer?
+            {freshRecovery.standardVoiceDraftUnavailable&&standardVoiceOffer&&standardScenarioTopic(freshRecovery.id)&&!courseRunId&&!businessRunId&&
+              <button type="button" data-coach-new-standard-voice onClick={event=>{if(event.nativeEvent.isTrusted)offerFreshSession(freshRecovery.id,{freshStandardVoice:true,intent:{accountId:protocolOwnerRef.current,personaId,courseRunId:null,courseSessionId:freshRecovery.id,kind:'course',startVoice:true,autoEnterModule:false}})}}>
+                {({ru:'Перейти к подготовке новой голосовой сессии',en:'Prepare a new voice session',es:'Preparar una nueva sesión de voz'})[lang]}
+              </button>}
+            {!freshRecovery.standardVoiceDraftUnavailable&&<button type="button" onClick={()=>retryFreshRecovery(freshRecovery)}>{(freshRecovery.standardVoiceUnavailable&&standardVoiceOffer?
               {ru:'К запуску голосом',en:'Continue to voice setup',es:'Continuar a la preparación de voz'}:
-              {ru:'Проверить снова',en:'Check again',es:'Volver a comprobar'})[lang]}</button>
+              {ru:'Проверить снова',en:'Check again',es:'Volver a comprobar'})[lang]}</button>}
             {freshRecovery.native&&freshRecovery.voiceError&&<button type="button" onClick={()=>offerFreshSession(freshRecovery.id,{...freshRecovery.options,textOnly:true})}>
               {({ru:'Выбрать текстовый режим',en:'Choose text mode',es:'Elegir modo de texto'})[lang]}
             </button>}
@@ -4499,6 +4532,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     {!greetingAccepted&&!expressOpen&&!channelEntry&&!(businessRunId&&resumeList?.owner===protocolOwnerRef.current&&resumeList?.businessCompleted)&&<MyCoachGreetingGate goalTopic={goalTopic} entryRecoveryVisible={entryRecoveryVisible}
       smartTextAvailable={geminiCapabilities.gemini_free===true&&freeWrittenChatAllowed}
       standardVoiceNotice={standardVoiceOffer?standardVoiceDisclosure:''}
+      standardVoiceUnavailable={standardEntryVoiceUnavailable}
+      onRetryStandardVoice={()=>{if(entryAccess?.allowed!==true)retryEntryAccess();else setEngineAttempt(attempt=>attempt+1)}}
       clarityLiveReady={geminiCapabilities.clarity_live_ready}
       nativeFreeOwner={entryAccess?.allowed??null} accessFailure={entryAccess?.failure} onRetryAccess={retryEntryAccess}
       clarityPreparation={preparedGreetingClarity} onPrepareClaritySession={(id,options)=>{void greetingClarityReader.current.prepare(id,options)}}
@@ -4586,10 +4621,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           onHangup={preparingModule?closeFreshRecovery:openHangupMenu} hangupLabel={hangupLabel}
           media={modulePortrait?<MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={emotionRelease}/>:
             <div className={nativeStyles.nativePortraitOff}><UserRound size={36}/></div>}
-          picker={<NativeSessionTypePicker locale={conversationLang} personaId={personaId} currentName={moduleTitle}
+          picker={<NativeSessionTypePicker key={personaId+'|'+conversationLang+'|'+callModule.id} locale={conversationLang} personaId={personaId} currentName={moduleTitle}
             currentId={callModule.id} live={['listening','speaking'].includes(voiceState.phase)}
             badgeClass={nativeStyles.nativeHeroBadge} disabled={Boolean(preparingModule)||moduleBusy}
-            onConfirm={row=>{if(row.href?.startsWith('/'+lang+'/'))void leaveCoachSession(row.href)}}/>}
+            onConfirm={row=>{if(row.href?.startsWith('/'+conversationLang+'/'))void leaveCoachSession(row.href)}}/>}
           timer={<time className={nativeStyles.nativePortraitStatus} role="timer">{restoredDraft&&sessionTimeUnknown?'—':Math.floor(moduleRemaining/60)+':'+String(moduleRemaining%60).padStart(2,'0')}</time>}
           microphone={preparingModule?<button type="button" disabled className={nativeStyles.nativeCallMic} aria-label={moduleWait}><LoaderCircle size={27}/></button>:voiceControl}
           status={(preparingModule||!liveVoiceReady||voiceState.phase==='idle')&&<p className={nativeStyles.nativeCallStatus} data-module-status role="status">{preparingModule?moduleWait:liveVoiceReady?moduleIdle:liveVoiceSelected?standardEntryVoiceUnavailable:moduleText}</p>}>
