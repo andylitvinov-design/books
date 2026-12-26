@@ -96,3 +96,11 @@ test('draft acknowledgement follows an actual action and durable revision; only 
   assert.match(source,/assert\.equal\(stored\.revision, input\.expectedRevision \+ 1/)
   assert.match(source,/assert\.deepEqual\(await publishedSnapshot\(\), beforeDraft/)
 })
+
+test('video language buttons accept the first click only once the editor has subscribed',()=>{
+  const ui=readFileSync('components/site-video-manager.tsx','utf8')
+  assert.match(ui,/const \[editorReady, setEditorReady\] = useState\(false\)/)
+  assert.match(ui,/window\.addEventListener\("holistic-house-ui-locale", onLocale\);[^}]*setEditorReady\(true\)/)
+  assert.match(ui,/site-video-language-picker[^]*?aria-pressed=\{locale === language\} disabled=\{!editorReady \|\| pending\}/)
+  assert.match(source,/await videoLanguage\.nth\(1\)\.click\(\)\s*await expect\(videoLanguage\.nth\(1\)\)\.toHaveAttribute\('aria-pressed', 'true'\)/)
+})

@@ -897,6 +897,7 @@ async function verifyHeroWithoutHydration(browser,browserName){
   try{
    const page=await context.newPage();
    let missing=0, documentLoads=0;
+   const failedChunks=new WeakSet();
    const stale=mode==='stale-snapshot-chunk-404';
    const dynamic=mode==='dynamic-chunk-404';
    // The stale-tab case intentionally keeps the first visit's decoded image:
@@ -940,19 +941,35 @@ async function verifyHeroWithoutHydration(browser,browserName){
       // First visit sees its local chunks. Reload the same tab with the old
       // HTML but missing script files, exactly like a retired deployment.
       if(stale&&documentLoads<2)return route.continue();
+      failedChunks.add(route.request());
       missing++;
       return route.fulfill({status:404,contentType:'text/plain',body:'Not Found'});
      }
      return route.continue();
     });
    }
-   let response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
+   const options={waitUntil:'domcontentloaded',timeout:30000};
+   const visit=()=>page.goto(base+'/en/my-coach',options);
    if(stale){
-    assert.equal(response?.status(),200);
+    const first=await visit();
+    assert.equal(first?.status(),200);
     await page.locator('[data-my-coach-hero="mira"]').waitFor({state:'visible'});
-    response=await page.reload({waitUntil:'domcontentloaded',timeout:30000});
-    assert.equal(documentLoads,2,'must replay the old document in the same tab');
+    // Finish the first visit before retiring its chunks. A decoded poster
+    // alone can be available before the deferred script loader runs.
+    await page.waitForFunction(()=>{
+     const rail=document.querySelector('[data-my-coach-rail]');
+     return rail&&!rail.takePortraitSelection;
+    },undefined,{timeout:15000});
    }
+   // WebKit can decode its cached poster before the first animation frame.
+   // Observe the actual failed response from this navigation, concurrently
+   // with the document. A request count or an unrelated 404 is insufficient.
+   const [,response]=await Promise.all([
+    mode==='no-js'?null:page.waitForResponse(
+     response=>response.status()===404&&failedChunks.has(response.request()),{timeout:15000}),
+    stale?page.reload(options):visit(),
+   ]);
+   if(stale)assert.equal(documentLoads,2,'must replay the old document in the same tab');
    assert.equal(response?.status(),200);
    if(dynamic)assert.notEqual(response?.headers()['x-hh-public-html'],'build-static-v1','cookie-bearing SSR must bypass guest snapshot');
    else assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');

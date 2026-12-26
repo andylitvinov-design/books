@@ -220,3 +220,13 @@ test('only a trusted public portrait click queues a choice before hydration and 
  for(const events of listeners.values())assert.equal(events.size,0)
  assert.equal(send('click',b),0)
 })
+
+test('missing chunk scenarios require a real browser 404 from the interrupted navigation',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const verifier=await readFile(new URL('../scripts/verify-public-html-snapshot-local.mjs',import.meta.url),'utf8');
+ const scope=verifier.slice(verifier.indexOf('async function verifyHeroWithoutHydration'),verifier.indexOf('for(const browserType of browserEngines)'));
+ assert.ok(scope.includes('failedChunks.add(route.request())'));
+ assert.ok(scope.includes('response.status()===404&&failedChunks.has(response.request())'));
+ assert.ok(scope.indexOf('page.waitForResponse(')>=0&&scope.indexOf('page.waitForResponse(')<scope.indexOf('page.reload('));
+ assert.ok(scope.includes('assert.ok(missing>0'));
+})
