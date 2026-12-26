@@ -59,3 +59,11 @@ test('bounded inputs and malformed scope fail closed; no mutations or action aut
   assert.throws(()=>planCommanderReadyTasks([row],bad),/INVALID_SCOPE/)
  assert.throws(()=>planCommanderReadyTasks(Array.from({length:513},(_,i)=>task(i)),options),/INVALID_SCOPE/)
 })
+
+test('a verified non-release terminal cannot satisfy a LIVE edge; block descendants, not other work',()=>{
+ const a=task(1,{state:'DONE_NON_RELEASE'}),b=task(2,{dependencies:[edge(a.id,'live')]}),c=task(3,{dependencies:[edge(b.id)]}),d=task(4,{dependencies:[edge(a.id,'verified')]}),e=task(5)
+ const plan=planCommanderReadyTasks([c,b,a,e,d],{...evidence(a.id),limit:3})
+ assert.deepEqual(plan.selected,[d.id,e.id]);assert.equal(status(plan,2),'DEPENDENCY_BLOCKED');assert.equal(status(plan,3),'DEPENDENCY_BLOCKED');assert.equal(status(plan,4),'SELECTED')
+ const waiting=planCommanderReadyTasks([{...a,state:'MERGED'},b,c,d,e],{...evidence(a.id),limit:3})
+ assert.equal(status(waiting,2),'DEPENDENCY_WAIT');assert.equal(status(waiting,3),'DEPENDENCY_WAIT')
+})

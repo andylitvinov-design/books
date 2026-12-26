@@ -153,16 +153,21 @@ test('Express Relax does not re-offer Smart Start, while Smart Start hints do no
  const guide=readFileSync(new URL('../components/my-coach-smart-guide.jsx',import.meta.url),'utf8')
  assert.match(gate,/showSmartStartTeaser=smartStartAllowed&&!smartStartSelected&&!\['express-relax','advanced-anti-stress'\]\.includes\(quickEntry\?\.id\)/)
  assert.match(gate,/if\(quickEntry\?\.id==='express-relax'\)\{void openRelax\(trusted,true\);return\}/)
- assert.match(guide,/visibleQuick=!message\.trim\(\)&&\(!speaking\|\|chat\|\|row\|\|activeContext\)\?quick:\[\]/)
+ assert.match(guide,/visibleQuick=!message\.trim\(\)&&\(chat\|\|row\)\?quick:\[\]/)
  assert.match(guide,/showSuggestions=!hidden&&Boolean\(previewRow\|\|row\|\|visibleQuick\.length\)/)
  assert.match(guide,/\{visibleQuick\.length>0&&<div data-coach-first-screen-suggestions>/)
  const visibility=guide.match(/const visibleQuick=([^\n]+)/)?.[1]
  const visible=new Function('message','speaking','chat','row','activeContext','quick','return '+visibility)
  assert.deepEqual(visible('',true,false,null,false,[1]),[])
  assert.deepEqual(visible('',true,false,{id:'recommended'},false,[1]),[1])
- assert.deepEqual(visible('',true,false,null,true,[1]),[1])
+ assert.deepEqual(visible('',true,false,null,true,[1]),[])
+ assert.deepEqual(visible('',false,false,null,false,[1]),[])
+ assert.deepEqual(visible('',false,true,null,false,[1]),[1])
+ assert.deepEqual(visible('',false,false,{id:'recommended'},false,[1]),[1])
  assert.deepEqual(visible('typed',false,false,null,false,[1]),[])
  assert.match(guide,/\{!speaking&&<p id=\{notice\} className=\{styles\.callVoiceDisclosure\}>\{w\.voiceNotice\}/)
+ assert.match(guide,/const destinationOffered=Boolean\(destinationVoiceNotice&&\[row,\.\.\.visibleQuick,\.\.\.\(chat\?choices:\[\]\)\]\.some\(item=>item&&directVoice\?\.\(item\)\)\)/)
+ assert.match(guide,/showDestination\?<div id=\{speaking\?undefined:notice\}><p id=\{destinationNotice\} className=\{styles\.callVoiceDisclosure\}>\{destinationVoiceNotice\}/)
 })
 
 import {createNativeAttunedRelaxCapture,nativeAttunedRelaxProtocolFields,nativeAttunedRelaxScenario} from '../lib/coaching/native-relax-attuned-capture.mjs'

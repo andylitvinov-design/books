@@ -122,6 +122,7 @@ export default function Editor({initial, voices = {}, releases = [], cardsApprov
   }, null)
   const [releasing, setReleasing] = useState(false)
   const busy = pending || uploading || releasing
+  const auditionLocked = dirty || busy
   const photo = lastSaved.media
   const content = initial.content?.publicContent
   const previewText = key => preview[locale]?.[key] ?? content?.persona?.[key]?.[locale] ?? content?.compact?.[key]?.[locale]
@@ -295,10 +296,11 @@ export default function Editor({initial, voices = {}, releases = [], cardsApprov
     </form>}
     {lastSaved.revision > 0 && <section className={styles.panel}>
       <h2>Живая проба сохранённой ревизии {lastSaved.revision}</h2>
+      {dirty && <p role="status">Сохраните изменения, чтобы проба использовала новый голос и стиль.</p>}
       <ul>{Object.entries(lastSaved.auditions ?? {}).map(([lang, {choice, reason}]) => <li key={lang}>
-        {lang.toUpperCase()} · {choice ? <a href={'/admin/my-coach/coaches/audition?' +
+        {lang.toUpperCase()} · {choice && !auditionLocked ? <a href={'/admin/my-coach/coaches/audition?' +
           new URLSearchParams({draft: lastSaved.id, revision: String(lastSaved.revision), lang})}
-          target="_blank" rel="noopener noreferrer">{'Открыть пробу: ' + choice.voiceName}</a> : {
+          target="_blank" rel="noopener noreferrer" onClick={event=>{if (mutation.current || edits.current.dirty() || busy) event.preventDefault()}}>{'Открыть пробу: ' + choice.voiceName}</a> : choice ? <span>{choice.voiceName} · {dirty ? 'Сохраните правки' : 'Дождитесь сохранения'}</span> : {
           voice_required: 'Выберите голос и сохраните черновик.',
           photo_required: 'Загрузите фото и подтвердите права.',
           passport_required: 'Заполните паспорт и все 49 оценок.',

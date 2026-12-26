@@ -199,7 +199,7 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
     }}/>
  const timer=deadlineAt&&<time className={styles.nativePortraitStatus} role="timer" data-smart-start-clock>{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</time>
  const chooseQuickHint=(item,event)=>{if(chat&&!directVoice?.(item))setMessage(item.title);else previewChoice(item,event)}
- const visibleQuick=!message.trim()&&(!speaking||chat||row||activeContext)?quick:[]
+ const visibleQuick=!message.trim()&&(chat||row)?quick:[]
  const showSuggestions=!hidden&&Boolean(previewRow||row||visibleQuick.length)
  const destinationOffered=Boolean(destinationVoiceNotice&&[row,...visibleQuick,...(chat?choices:[])].some(item=>item&&directVoice?.(item)))
  const showDestination=(chat||showSuggestions)&&destinationOffered
@@ -207,7 +207,7 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
    {showDestination?<div id={speaking?undefined:notice}><p id={destinationNotice} className={styles.callVoiceDisclosure}>{destinationVoiceNotice}</p></div>:
     <>{!speaking&&<p id={notice} className={styles.callVoiceDisclosure}>{w.voiceNotice}</p>}</>}
  </div>
- const overlay=(closing||!speaking||problem||chat||showSuggestions)&&<aside className={styles.callHints} data-coach-call-hints>
+ const overlay=(closing||problem||chat||showSuggestions)&&<aside className={styles.callHints} data-coach-call-hints>
   {closing?<p role="status">{w.closing}</p>:<>
    {problem&&<p role="alert">{problem}</p>}
    {(chat||showSuggestions)&&<>
