@@ -21,8 +21,8 @@ test('client authoring is gated and explicitly private; no secondary voice/provi
  assert.match(catalog,/clientCoachEnabled&&\['ru','en'\]\.includes\(lang\)/)
  assert.match(catalog,/data-my-coach-create-private/)
 })
-test('schema candidate uses owner-only RLS, no public grants or residual photo content after discard',()=>{
- const sql=read('docs/operations/client-coach-drafts/schema-candidate.sql')
+test('private migration uses owner-only RLS, no public grants or residual photo content after discard',()=>{
+ const sql=read('supabase/migrations/20261226134229_hh_private_client_coach_drafts.sql')
  assert.match(sql,/force row level security/)
  assert.match(sql,/revoke all .* from public,anon,authenticated/)
  assert.match(sql,/using \(account_id=\(select auth\.uid\(\)\) and \(select app_private\.account_active\(\)\)\)/)

@@ -24,7 +24,7 @@ const draft={id,revision:0,name:'My Coach',description:'Synthetic private conten
 const config={encryptionKey:Buffer.alloc(32,13),encryptionKeyId:'test'}
 const codec={seal:(value,ctx)=>seal(value,ctx,config),open:(value,ctx)=>openSealed(value,ctx,config)}
 try{
- for(const role of ['anon','authenticated','hh_app_backend']){
+ for(const role of ['anon','authenticated','service_role','hh_app_inbox','hh_crm_backend','hh_app_backend']){
   if(!(await client.query('select 1 from pg_roles where rolname=$1',[role])).rowCount)
    await client.query('create role '+role+' nologin nobypassrls')
  }
@@ -36,7 +36,14 @@ try{
  grant usage on schema app_private to anon,authenticated;
  grant select on app.accounts to hh_app_backend;`)
  await db.query("insert into app.accounts values($1,'active','active'),($2,'active','active')",[actor.id,other.id])
- await db.exec(await readFile(new URL('../docs/operations/client-coach-drafts/schema-candidate.sql',import.meta.url),'utf8'))
+ await db.exec(await readFile(new URL('../supabase/migrations/20261226134229_hh_private_client_coach_drafts.sql',import.meta.url),'utf8'))
+ const table='app_private.client_coach_drafts'
+ const meta=(await db.query('select relrowsecurity,relforcerowsecurity from pg_class where oid=$1::regclass',[table])).rows[0]
+ assert.deepEqual(meta,{relrowsecurity:true,relforcerowsecurity:true})
+ for(const role of ['anon','authenticated','service_role','hh_app_inbox','hh_crm_backend']){
+  assert.equal((await db.query("select has_any_column_privilege($1,$2,'SELECT,INSERT,UPDATE,REFERENCES') as granted",[role,table])).rows[0].granted,false)
+ }
+ assert.equal((await db.query("select has_table_privilege('hh_app_backend',$1,'DELETE,TRUNCATE,UPDATE') as mutable",[table])).rows[0].mutable,false)
  const run=(a,fn)=>db.transaction(async t=>{
   await t.exec('set local role hh_app_backend')
   await t.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({sub:a.id})])
@@ -67,6 +74,6 @@ try{
  assert.equal(await run(other,t=>readClientCoachInTransaction(t,other,codec,id)),null)
  await db.query('delete from app.accounts where id=$1',[other.id])
  assert.equal((await db.query('select * from app_private.client_coach_drafts')).rows.length,1)
- 
+
 }finally{await client.query('rollback').catch(()=>{});await client.end()}
 })
