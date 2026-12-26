@@ -1,10 +1,12 @@
 'use client'
 
-import {useRef,useState} from 'react'
+import {lazy,Suspense,useRef,useState} from 'react'
 import {studioSource,checkStudioSource,appendStudioField,removeStudioField,firstStudioLanguageIssue,studioScenarioSavedDraft} from '@/lib/coaching/studio-standard-draft.mjs'
 import {checkScenarioRelease, saveSource} from './actions'
 import DynamicReleasePanel from './dynamic-release-panel'
 import styles from '../coaches/studio.module.css'
+
+const SchemaForm=lazy(()=>import('./schema-form'))
 
 const protocolStatus={
   missing:'Основной протокол этой версии ещё не зарегистрирован.',
@@ -47,6 +49,7 @@ function ReleaseReadiness({result,locale}) {
 }
 
 export default function Editor({rows,heads,initial,coaches=[],dynamicReleaseEnabled=false}) {
+  const [editingSchema,setEditingSchema]=useState(false)
   const [drafts,setDrafts]=useState(initial)
   const [draft,setDraft]=useState(null)
   const [coachId,setCoachId]=useState('')
@@ -184,6 +187,19 @@ export default function Editor({rows,heads,initial,coaches=[],dynamicReleaseEnab
       <button onClick={()=>open(null,row)}>Создать отдельный сценарий по образцу</button>
     </details>)}
   </section>
+  if (editingSchema) return <section className={styles.panel}>
+    <Suspense fallback={<p role="status">Открываем форму…</p>}>
+      <SchemaForm key={draft.id} source={source} onCancel={()=>setEditingSchema(false)}
+        onApply={updated=>{
+          const checked=checkStudioSource(updated,rows)
+          setDraft({...draft,source:updated,dirty:true})
+          setPreview(checked)
+          setReadiness(null)
+          setMessage('Предпросмотр обновлён. Изменения ещё не сохранены.')
+          setEditingSchema(false)
+        }}/>
+    </Suspense>
+  </section>
   return <section className={styles.panel}>
     <button disabled={busy||Boolean(pendingSave.current)} onClick={()=>{if(!draft.dirty || window.confirm('Закрыть без сохранения?')) setDraft(null)}}>← К списку</button>
     <h2>{source.title.ru || 'Новый сценарий'}</h2>
@@ -208,6 +224,7 @@ export default function Editor({rows,heads,initial,coaches=[],dynamicReleaseEnab
         <button type="button" disabled={s.fields.length>=4}
           onClick={()=>changeFields(i)}>＋ Добавить поле</button>
       </div>)}
+      <button type="button" disabled={checkingRelease||Boolean(pendingSave.current)} onClick={()=>setEditingSchema(true)}>Проверить все переводы в одной форме</button>
       <button onClick={verify}>Проверить и просмотреть</button>
       <button className={styles.primary} disabled={Boolean(pendingSave.current)} onClick={()=>save()}>Сохранить черновик</button>
       {pendingSave.current&&<div role="group" aria-label="Подтверждение сохранения">

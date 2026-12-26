@@ -172,7 +172,7 @@ test('scenario editor retries the previous authorized save and keeps later edits
  const useState=initial=>{const i=index++;if(!(i in slots))slots[i]=initial;return [slots[i],v=>slots[i]=typeof v==='function'?v(slots[i]):v]}
  const useRef=initial=>{const i=index++;if(!(i in slots))slots[i]={current:initial};return slots[i]}
  const jsx=(type,props)=>({type,props:props||{}})
- const modules={react:{useState,useRef},'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},'@/lib/coaching/studio-standard-draft.mjs':studioDraft,
+ const modules={react:{useState,useRef,lazy:()=>{return 'schema-form'}},'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},'@/lib/coaching/studio-standard-draft.mjs':studioDraft,
  './actions':{saveSource:async(id,revision,source)=>{calls.push({id,revision,source:structuredClone(source)});if(calls.length===1)throw Error('save response lost');return {revision:revision+1}},checkScenarioRelease:async()=>assert.fail('no public review')},
  './dynamic-release-panel':{default:'dynamic-panel'},'../coaches/studio.module.css':{default:{}}}
  const compiled=ts.transpileModule(read('app/admin/my-coach/scenarios/editor.jsx'),{fileName:'editor.jsx',compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS}}).outputText
@@ -187,6 +187,7 @@ test('scenario editor retries the previous authorized save and keeps later edits
  assert.equal(calls.length,1);assert.ok(title())
  title().props.onChange({target:{value:'RU Later'}});render()
  assert.equal(button('Сохранить черновик').props.disabled,true)
+ assert.equal(button('Проверить все переводы в одной форме').props.disabled,true)
  assert.equal(walk(tree).some(x=>x.type==='dynamic-panel'),false)
  button('Сохранить черновик').props.onClick();await new Promise(r=>setImmediate(r));assert.equal(calls.length,1)
  button('Повторить предыдущее сохранение').props.onClick();await new Promise(r=>setImmediate(r));render()

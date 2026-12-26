@@ -32,7 +32,16 @@ try{
  create function app_private.account_active() returns boolean stable language sql as $$select exists(select 1 from app.accounts where id=auth.uid() and status='active')$$;
  create function app_private.session_active() returns boolean stable language sql as $$select app_private.account_active()$$;
  grant usage on schema app,app_private,auth to hh_app_backend;grant select on app.accounts to hh_app_backend;`)
- for(const name of ['../supabase/migrations/20261220141000_hh_studio_scenario_drafts.sql','../supabase/migrations/20261130183359_protocol_template_registry.sql','../docs/operations/studio-dynamic-scenarios/schema-candidate.sql'])await db.exec(await read(name))
+ for(const name of ['../supabase/migrations/20261220141000_hh_studio_scenario_drafts.sql','../supabase/migrations/20261130183359_protocol_template_registry.sql','../supabase/migrations/20261226133706_hh_studio_scenario_registry.sql'])await db.exec(await read(name))
+ for(const name of ['reviews','releases','heads','pointer_operations']){
+  const table='app_private.studio_scenario_'+name
+  const meta=(await db.query('select relrowsecurity,relforcerowsecurity from pg_class where oid=$1::regclass',[table])).rows[0]
+  assert.deepEqual(meta,{relrowsecurity:true,relforcerowsecurity:true})
+  for(const role of ['anon','authenticated','service_role','hh_app_inbox','hh_crm_backend']){
+   assert.equal((await db.query("select has_any_column_privilege($1,$2,'SELECT,INSERT,UPDATE,REFERENCES') as granted",[role,table])).rows[0].granted,false)
+  }
+  assert.equal((await db.query("select has_table_privilege('hh_app_backend',$1,'DELETE,TRUNCATE,UPDATE') as mutable",[table])).rows[0].mutable,false)
+ }
  await db.query("insert into app.accounts values($1,'active'),($2,'active')",[actor.id,other.id])
  await db.query('insert into app_private.my_coach_scenario_sources(owner_id,id,source) values($1,$2,$3)',[actor.id,sourceId,source])
  const run=(who,fn,editor=true)=>db.transaction(async t=>{

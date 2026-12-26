@@ -42,3 +42,6 @@ assets/documents/report-coast-cover.jpg
 
 # Build-only public HTML snapshots (never commit generated documents).
 /assets/public-html-snapshots/
+
+# Fixed Studio schema, compiled locally before dev and build
+/app/admin/my-coach/scenarios/validators.generated.cjs

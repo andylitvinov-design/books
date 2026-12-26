@@ -1,4 +1,6 @@
--- Isolated candidate, NOT a production migration. Authoring snapshots only.
+-- Internal authoring only. No catalogue, protocol head, voice or entitlement grant.
+-- Fail promptly on contention with the existing schema during the migration.
+set local lock_timeout = '3s';
 create table app_private.studio_scenario_reviews (
  owner_id uuid not null,source_id uuid not null,revision integer not null check(revision>0),review_id uuid not null,
  source jsonb not null check(jsonb_typeof(source)='object' and source->'published'='false'::jsonb),
@@ -16,11 +18,17 @@ create table app_private.studio_scenario_releases (
  foreign key(owner_id,review_id) references app_private.studio_scenario_reviews(owner_id,review_id) on delete cascade,
  foreign key(session_id,protocol_release_id,template_version) references app_private.protocol_templates(session_id,release_id,version)
 );
+create index studio_scenario_reviews_source_idx
+ on app_private.studio_scenario_reviews(owner_id,source_id);
+create index studio_scenario_releases_history_idx
+ on app_private.studio_scenario_releases(owner_id,source_id,slug,revision desc,release_id);
+create index studio_scenario_releases_review_idx
+ on app_private.studio_scenario_releases(owner_id,review_id);
 alter table app_private.studio_scenario_reviews enable row level security;
 alter table app_private.studio_scenario_reviews force row level security;
 alter table app_private.studio_scenario_releases enable row level security;
 alter table app_private.studio_scenario_releases force row level security;
-revoke all on app_private.studio_scenario_reviews,app_private.studio_scenario_releases from public,anon,authenticated,service_role,hh_app_inbox,hh_crm_backend;
+revoke all on app_private.studio_scenario_reviews,app_private.studio_scenario_releases from public,anon,authenticated,service_role,hh_app_inbox,hh_crm_backend,hh_app_backend;
 grant select,insert on app_private.studio_scenario_reviews,app_private.studio_scenario_releases to hh_app_backend;
 create policy studio_scenario_review_owner_read on app_private.studio_scenario_reviews for select to hh_app_backend
  using(owner_id=(select auth.uid()) and (select app_private.account_active()) and current_setting('hh.my_coach_studio_access',true)='verified_admin');
@@ -43,7 +51,7 @@ create table app_private.studio_scenario_heads (
 );
 alter table app_private.studio_scenario_heads enable row level security;
 alter table app_private.studio_scenario_heads force row level security;
-revoke all on app_private.studio_scenario_heads from public,anon,authenticated,service_role,hh_app_inbox,hh_crm_backend;
+revoke all on app_private.studio_scenario_heads from public,anon,authenticated,service_role,hh_app_inbox,hh_crm_backend,hh_app_backend;
 grant select,insert on app_private.studio_scenario_heads to hh_app_backend;
 grant update(active_release_id,revision) on app_private.studio_scenario_heads to hh_app_backend;
 create policy studio_scenario_head_owner_read on app_private.studio_scenario_heads for select to hh_app_backend
@@ -63,7 +71,7 @@ create table app_private.studio_scenario_pointer_operations (
 );
 alter table app_private.studio_scenario_pointer_operations enable row level security;
 alter table app_private.studio_scenario_pointer_operations force row level security;
-revoke all on app_private.studio_scenario_pointer_operations from public,anon,authenticated,service_role,hh_app_inbox,hh_crm_backend;
+revoke all on app_private.studio_scenario_pointer_operations from public,anon,authenticated,service_role,hh_app_inbox,hh_crm_backend,hh_app_backend;
 grant select,insert on app_private.studio_scenario_pointer_operations to hh_app_backend;
 create policy studio_scenario_pointer_owner_read on app_private.studio_scenario_pointer_operations for select to hh_app_backend
  using(owner_id=(select auth.uid()) and (select app_private.account_active()) and current_setting('hh.my_coach_studio_access',true)='verified_admin');
