@@ -1,3 +1,4 @@
+import {syntheticInterpretationPoint} from '../lib/assessments/interpretation-synthetic-fixture.mjs'
 import { syntheticTraumaContext } from './helpers/trauma-context-fixtures.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -118,9 +119,10 @@ test('synthetic scores across instrument ranges have an unambiguous supported or
         for (let value = min; value <= max; value++) values.push(value)
       }
       for (const value of new Set(values)) {
-        const dimension = { ...d, value }
+        const cdcPoint = def.key === 'cdc-hrqol-4' ? syntheticInterpretationPoint(def,scored,d.key,value,scoreAssessment) : null
+        const dimension = cdcPoint?.dimension || { ...d, value }
         for (const locale of ['en','ru']) {
-          const interpretationResult = def.administration ? {...scored, dimensions: scored.dimensions.map(item => item.key === dimension.key ? dimension : item)} : scored
+          const interpretationResult = cdcPoint?.result || (def.administration ? {...scored, dimensions: scored.dimensions.map(item => item.key === dimension.key ? dimension : item)} : scored)
           const info = interpretationForDimension(interpretationResult, dimension, locale)
           assert.ok(info.code && info.meaning && info.label, def.key + '/' + d.key + '/' + value)
           assert.ok(['screening','published-reference','descriptive','unavailable'].includes(info.basis))

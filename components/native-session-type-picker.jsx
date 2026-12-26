@@ -3,6 +3,7 @@ import {useEffect,useId,useRef,useState} from 'react'
 import {ChevronDown,Check} from 'lucide-react'
 import {getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
 import {coachCourseMenuEntries} from '@/lib/coaching/my-coach-course-menu.mjs'
+import {nativeVoicePickerEntry} from '@/lib/coaching/meditation-live-entry.mjs'
 import {expressRelaxSessionHref} from '@/lib/coaching/express-relax-completion.mjs'
 import styles from './native-session-type-picker.module.css'
 
@@ -18,7 +19,7 @@ export default function NativeSessionTypePicker({locale,personaId,currentName,cu
  const menuId=useId(),confirmId=useId()
  // Reuse the six current offers, including unavailable/closed states.
  // A published, coach-specific Express Relax entry is preferred to its course landing.
- const entries=choices??coachCourseMenuEntries(locale,personaId,getVisibleCoachPrograms(locale).programs).map(row=>row.id==='express-relax'?{...row,href:expressRelaxSessionHref(locale,personaId)||row.href}:row)
+ const entries=choices??coachCourseMenuEntries(locale,personaId,getVisibleCoachPrograms(locale).programs).map(row=>row.id==='express-relax'?{...row,href:expressRelaxSessionHref(locale,personaId)||row.href}:nativeVoicePickerEntry(row,locale,personaId))
  const current=entries.find(row=>row.id===currentId)?.title||currentName
  useEffect(()=>{
   if(!open)return

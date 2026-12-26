@@ -10,6 +10,7 @@ import { refreshAdminAuth } from './lib/app/admin-auth-refresh'
 import { personalVideoStorageCsp } from './lib/app/personal-video-storage-csp.mjs'
 import { ownerCaesarDialogueCsp } from './lib/coaching/owner-caesar-video-csp.mjs'
 import { instantHomeLocale } from './lib/instant-home-policy.mjs'
+import { fastAnonymousHomeEntry } from './lib/home-entry-routing.mjs'
 
 // Separate static-only CSP. Never weaken Next's nonce policy on private/API/RSC.
 const INSTANT_PUBLIC_HOME_CSP = [
@@ -127,6 +128,12 @@ export async function middleware(request: NextRequest) {
     'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${bridgeNonce}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
     'X-Content-Type-Options': 'nosniff',
   } })
+  // The anonymous entry is a redirect, not an application render. Preserve the
+  // canonical target and all query values without running the Next page/layout.
+  const homeEntry = fastAnonymousHomeEntry({pathname:request.nextUrl.pathname,method:request.method,headers:request.headers,searchParams:request.nextUrl.searchParams})
+  if (homeEntry) return NextResponse.redirect(new URL(homeEntry,request.url), {
+    status:307,headers:{'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'},
+  })
   const authCookieChanges = await refreshAdminAuth(request)
   const requestHeaders = new Headers(request.headers)
   // Derive the public document language only from the URL. Private locale gates

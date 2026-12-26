@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { analyzePublicHtmlPayload } from '../scripts/hh-public-html-metrics.mjs';
+import { analyzePublicHtmlPayload, publicEntryRedirectMatches } from '../scripts/hh-public-html-metrics.mjs';
 
 test('counts decoded HTML and RSC pushes without double-counting external scripts', () => {
   const rsc = 'self.__next_f.push([1,"данные"]);';
@@ -102,4 +102,23 @@ test('top structural chunks are bounded and never disclose their contents', () =
   assert.deepEqual(profile.rscLargestFlightChunks.map(v => v.bytes),
     [...profile.rscLargestFlightChunks.map(v => v.bytes)].sort((a, b) => b - a));
   for (const chunk of chunks) assert.ok(!JSON.stringify(profile).includes(chunk), 'raw Flight must not appear');
+});
+
+test('accepts the exact Next loopback normalization without accepting a foreign redirect', () => {
+  const entry = new URL('http://127.0.0.1:3100/');
+  const expected = new URL('/en/my-coach', entry);
+  for (const location of ['/en/my-coach', expected.href, 'http://localhost:3100/en/my-coach'])
+    assert.equal(publicEntryRedirectMatches(location, entry, expected), true, location);
+  for (const location of [
+    'https://localhost:3100/en/my-coach', 'http://localhost:3101/en/my-coach',
+    'http://localhost:3100/ru/my-coach', 'http://localhost:3100/en/my-coach?next=1',
+    'http://localhost:3100/en/my-coach#different', 'http://user@localhost:3100/en/my-coach',
+    'http://127.0.0.2:3100/en/my-coach', 'http://evil.example:3100/en/my-coach',
+    'http://localhost.evil.example:3100/en/my-coach', 'http://[', null, '',
+  ]) assert.equal(publicEntryRedirectMatches(location, entry, expected), false, String(location));
+  const publicEntry = new URL('https://holistichouse.pro/');
+  const publicExpected = new URL('/en/my-coach', publicEntry);
+  assert.equal(publicEntryRedirectMatches('/en/my-coach', publicEntry, publicExpected), true);
+  for (const location of ['https://holistichouse.vercel.app/en/my-coach', 'http://localhost:3100/en/my-coach', 'https://127.0.0.1/en/my-coach'])
+    assert.equal(publicEntryRedirectMatches(location, publicEntry, publicExpected), false);
 });

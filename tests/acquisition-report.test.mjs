@@ -162,6 +162,7 @@ test('actual middleware gives the new private route no-store, noindex and isolat
     .replace("from './lib/coaching/carmen-diaries-media.mjs'", `from ${JSON.stringify(sourceUrl('lib/coaching/carmen-diaries-media.mjs'))}`)
     .replace("from './lib/coaching/coach-practice-videos.mjs'", `from ${JSON.stringify(sourceUrl('lib/coaching/coach-practice-videos.mjs'))}`)
     .replace("from './lib/instant-home-policy.mjs'", `from ${JSON.stringify(sourceUrl('lib/instant-home-policy.mjs'))}`)
+    .replace("from './lib/home-entry-routing.mjs'", `from ${JSON.stringify(sourceUrl('lib/home-entry-routing.mjs'))}`)
   const { middleware } = await import(compiledModule(source))
   const { NextRequest } = await import('next/server.js')
   for (const query of ['', '?lang=ru&days=30', '?lang=es&days=1']) {

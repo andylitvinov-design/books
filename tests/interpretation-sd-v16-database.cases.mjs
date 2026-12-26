@@ -1,3 +1,4 @@
+import {syntheticInterpretationPoint} from '../lib/assessments/interpretation-synthetic-fixture.mjs'
 // Exact, nonpersonal CI fixture for the already registered additive release.
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
@@ -58,8 +59,7 @@ export async function verifyNativeSdV16({t,db,root,transaction,sourceSnapshot,so
    const baseline=scoreAssessment(def,Object.fromEntries(def.questions.map(q=>[q.id,q.min??def.answerScale.min])))
    const payload=await loadInterpretationRecord(db,identity(r));assert.deepEqual(payload,r.payload)
    for(const spec of payload.dimensions)for(const value of spec.allowedValues){
-    const dimension={...baseline.dimensions.find(d=>d.key===spec.signature.key),value}
-    const result={...baseline,dimensions:baseline.dimensions.map(d=>d.key===dimension.key?dimension:d)}
+    const {dimension,result}=syntheticInterpretationPoint(def,baseline,spec.signature.key,value,scoreAssessment)
     const enriched={...result,interpretationRecords:{[r.report_locale]:payload}}
     const model=interpretationBandModel(enriched,dimension,r.report_locale)
     assert.equal(model.registrySource,'database')
