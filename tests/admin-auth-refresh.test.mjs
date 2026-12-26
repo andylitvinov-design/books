@@ -6,6 +6,7 @@ import ts from 'typescript'
 import { NextRequest, NextResponse } from 'next/server.js'
 import * as redirects from '../lib/canonical-redirect.js'
 import * as publicHtmlSnapshotPolicy from '../lib/public-html-snapshot-policy.mjs'
+import * as homeEntryRouting from '../lib/home-entry-routing.mjs'
 import { personalVideoStorageCsp } from '../lib/app/personal-video-storage-csp.mjs'
 import { coachVideoPilotPath, configuredCoachVideoOrigin } from '../lib/coaching/coach-video-sources.mjs'
 import { ownerCaesarDialogueCsp } from '../lib/coaching/owner-caesar-video-csp.mjs'
@@ -18,6 +19,7 @@ function middlewareModule(refreshAdminAuth) {
   const modules = {
     'next/server': { NextResponse },
     './lib/public-html-snapshot-policy.mjs': publicHtmlSnapshotPolicy,
+    './lib/home-entry-routing.mjs': homeEntryRouting,
     './lib/canonical-redirect': redirects,
     './lib/app/admin-auth-refresh': { refreshAdminAuth },
     './lib/app/personal-video-storage-csp.mjs': { personalVideoStorageCsp },
@@ -29,7 +31,7 @@ function middlewareModule(refreshAdminAuth) {
     // The public-only static router is inert on these protected auth paths.
     './lib/instant-home-policy.mjs': { instantHomeLocale: () => null },
   }
-  const runtime = { exports: {}, Headers, crypto: globalThis.crypto, process: { env: { HH_PUBLIC_HTML_STATIC_PILOT: 'true' } }, require(name) {
+  const runtime = { exports: {}, Headers, URL, crypto: globalThis.crypto, process: { env: { HH_PUBLIC_HTML_STATIC_PILOT: 'true' } }, require(name) {
     assert.ok(Object.hasOwn(modules, name), name)
     return modules[name]
   } }
@@ -53,6 +55,25 @@ test('actual middleware forwards rotated app cookies and returns the same secure
     assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow, noarchive')
     assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'none'/)
   }
+})
+
+test('actual anonymous root emits canonical redirect before auth, private cookie and RSC stay on existing middleware', async () => {
+  let authCalls = 0
+  const { middleware } = middlewareModule(async () => { authCalls++; return [] })
+  for (const method of ['GET', 'HEAD']) {
+    const req = new NextRequest('https://holistichouse.vercel.app/?lang=ru&campaign=a&campaign=b', {method,headers: {accept:'text/html'}})
+    const response = await middleware(req)
+    assert.equal(response.status,307)
+    assert.equal(response.headers.get('location'),'https://holistichouse.vercel.app/ru/my-coach?lang=ru&campaign=a&campaign=b')
+    assert.equal(response.headers.get('cache-control'),'private, no-store')
+    assert.equal(authCalls,0)
+  }
+  for (const marker of [{cookie:'hh-app-auth=synthetic'},{rsc:'1'},{authorization:'Bearer synthetic'}]) {
+    const response=await middleware(new NextRequest('https://holistichouse.vercel.app/', {headers:{accept:'text/html',...marker}}))
+    assert.notEqual(response.status,307)
+    assert.match(response.headers.get('content-security-policy'),/frame-ancestors 'none'/)
+  }
+  assert.equal(authCalls,3)
 })
 
 const { refreshAdminAuth } = await import('../lib/app/admin-auth-refresh.js')

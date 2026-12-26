@@ -401,3 +401,47 @@ test('synthetic lab rejects arbitrary user payload and provider or face override
     }
   }
 })
+import {createNativeCaesarMediaReceipt} from '../lib/coaching/native-caesar-media-receipt.mjs'
+
+test('a formerly live owner portrait must fall back while fresh frames are absent',()=>{
+ let now=0;const events=[]
+ const receipt=createNativeCaesarMediaReceipt({now:()=>now,onChange:e=>events.push(e)})
+ const status=()=>events.at(-1).status
+ assert.equal(status(),'connecting')
+ receipt.setRecovering(false);assert.equal(status(),'connecting')
+ now=120;receipt.mark('frame');assert.equal(status(),'live')
+ now=1000;receipt.setRecovering(true);assert.equal(status(),'recovering')
+ now=1010;receipt.mark('simliSent');assert.equal(status(),'recovering')
+ now=1020;receipt.mark('simliSpeaking');assert.equal(status(),'recovering')
+ now=2000;receipt.setRecovering(false);assert.equal(status(),'live')
+ assert.equal(events.at(-1).frame,120,'retain original first-frame timing')
+ receipt.finish('failed','VIDEO_FRAME_UNAVAILABLE');receipt.setRecovering(false);assert.equal(status(),'failed')
+})
+test('recovery is not another provider session, and the paused video exposes the ordinary portrait',()=>{
+ const src=readFileSync(new URL('../components/simli-dialogue-pilot.jsx',import.meta.url),'utf8')
+ assert.match(src,/onRecovery:recovering=>\{[\s\S]*?current\.receipt\?\.setRecovering\(recovering\)/)
+ assert.match(src,/opacity:state==='playing'\?1:state==='connecting'\|\|state==='recovering'\?0\.02:0/)
+ assert.match(src,/if\(recovering&&element\.paused\)void Promise\.resolve\(\)\.then\(\(\)=>element\.play\(\)\)/)
+})
+
+test('decoded-frame watcher transitions live → recovering → live only after fresh frame progress, then bounded failure',async()=>{
+ const {watchLukasVideo}=await import('../lib/coaching/lukas-video-evidence.mjs')
+ let now=0,frameCallback,frameId=0
+ const track={readyState:'live',muted:false}
+ const video={srcObject:{getVideoTracks:()=>[track]},videoWidth:630,videoHeight:840,readyState:4,paused:false,ended:false,
+  requestVideoFrameCallback(cb){frameCallback=cb;return ++frameId},cancelVideoFrameCallback(){frameCallback=null}}
+ const events=[];const receipt=createNativeCaesarMediaReceipt({now:()=>now,onChange:e=>events.push(e)})
+ const watcher=watchLukasVideo(video,{now:()=>now,recoveryMs:4000,onRecovery:r=>receipt.setRecovering(r),onFailure:()=>receipt.finish('failed','VIDEO_FRAME_UNAVAILABLE')})
+ const frame=()=>{const cb=frameCallback;assert.ok(cb);cb()}
+ try{
+  now=10;frame();now=20;frame();await watcher.ready;receipt.mark('frame')
+  assert.equal(events.at(-1).status,'live');assert.equal(watcher.isLive(),true)
+  now=30;track.muted=true;frame()
+  assert.equal(events.at(-1).status,'recovering');assert.equal(watcher.isLive(),false)
+  track.muted=false;now=40;frame();assert.equal(events.at(-1).status,'recovering')
+  now=50;frame();assert.equal(events.at(-1).status,'recovering')
+  now=60;frame();assert.equal(events.at(-1).status,'live');assert.equal(watcher.isLive(),true)
+  track.muted=true;now=70;frame();assert.equal(events.at(-1).status,'recovering')
+  now=4070;frame();assert.equal(events.at(-1).status,'failed');assert.equal(watcher.isLive(),false)
+ }finally{watcher.stop()}
+})
