@@ -9,7 +9,8 @@ import SelfDiscoveryCourse from '@/components/self-discovery-course'
 import PsychosomaticsCoursePreview from '@/components/psychosomatics-course-preview'
 import ExpressRelaxCourse from '@/components/express-relax-course'
 import {notFound,permanentRedirect,redirect} from 'next/navigation'
-import {meditationLiveEntry} from '@/lib/coaching/meditation-live-entry.mjs'
+import {hasVoicePracticeEntry,meditationLiveEntry} from '@/lib/coaching/meditation-live-entry.mjs'
+import {TAROT_SESSION_ID} from '@/lib/coaching/coach-tarot-session-id.mjs'
 import {standardScenarioTopic} from '@/lib/coaching/standard-scenario-public.mjs'
 import Link from 'next/link'
 import {metadataBaseFor} from '@/data/site-metadata'
@@ -22,7 +23,7 @@ export async function generateMetadata({params}){
  const {locale,program}=await params
  const scenario=getScenarioModule(program)
  if(scenario&&COACH_COMPARISON_LOCALES.includes(locale)){const card=scenario.card(locale);return {title:card.cta+' | Holistic House',description:card.description,robots:{index:false}}}
- const module=standardScenarioTopic(program)
+ const module=standardScenarioTopic(program)||(program==='tarot-session'?standardScenarioTopic(TAROT_SESSION_ID):null)
  if(module&&COACH_COMPARISON_LOCALES.includes(locale))return {title:module.title[locale]+' | Holistic House',description:module.description[locale],robots:{index:false}}
  const launch=getCoachCourseLaunch(locale,program)
  if(!launch)return {title:'Not found',robots:{index:false}}
@@ -32,7 +33,7 @@ export async function generateMetadata({params}){
 export default async function CoachCourseLaunchPage({params,searchParams}){
  const {locale,program}=await params
  const scenario=getScenarioModule(program)
- if(scenario||standardScenarioTopic(program)){
+ if(scenario||standardScenarioTopic(program)||hasVoicePracticeEntry(program)){
   const query=await searchParams,coach=normalizeLaunchCoach(query?.coach)
   if(!COACH_COMPARISON_LOCALES.includes(locale)||query?.coach!==undefined&&query.coach!==coach)notFound()
   const live=meditationLiveEntry(program,locale,coach)
@@ -74,5 +75,10 @@ export default async function CoachCourseLaunchPage({params,searchParams}){
  if(program==='express-relax')return <ExpressRelaxCourse locale={locale} coach={normalizeLaunchCoach(query?.coach)}/>
  if(program==='self-discovery')return <SelfDiscoveryCourse locale={locale}/>
  if(launch.course.id!==program)permanentRedirect(coachCourseLaunchHref(locale,launch.course.id,query?.coach))
- return <MyCoachCourseLaunch key={locale+':'+program+':'+normalizeLaunchCoach(query?.coach)} launch={launch} initialCoach={normalizeLaunchCoach(query?.coach)}/>
+ // Clarity's LCP is the CSS background of the course header. Expose its
+ // existing URL to the preload scanner only on the canonical course page.
+ return <>
+  {program==='clarity'&&<link rel="preload" as="image" href="/images/holistic-house/reiki-approved-sunrise-v3.webp" fetchPriority="high"/>}
+  <MyCoachCourseLaunch key={locale+':'+program+':'+normalizeLaunchCoach(query?.coach)} launch={launch} initialCoach={normalizeLaunchCoach(query?.coach)}/>
+ </>
 }

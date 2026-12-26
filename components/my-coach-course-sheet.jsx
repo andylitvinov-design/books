@@ -2,6 +2,7 @@
 
 import {useCallback,useEffect,useId,useRef,useState} from 'react'
 import Link from 'next/link'
+import CoachSessionDocumentLink from './app/coach-session-document-link'
 import {BookOpen,ChevronRight,X} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {getVisibleCoachPrograms,getCoachProgramComparison} from '@/lib/coach-program-comparison.mjs'
@@ -24,9 +25,9 @@ const words={
   es:{sessions:'Sesiones',courses:'Cursos',meet:'Conóceme',active:'Cursos activos',explore:'Explora nuevos programas',completed:'Cursos completados',topics:'Elige el tema de tu sesión',close:'Cerrar',resume:'Continuar sesión',daybook:'Abrir mi diario',results:'Ver resultados en mi diario',empty:'Todavía no hay cursos activos.',none:'Todavía no hay cursos completados.',guest:'Inicia sesión para ver tu historial de cursos.',loading:'Cargando tus cursos…',error:'El historial de cursos no está disponible.',retry:'Reintentar',more:'Cargar más cursos',planned:'Precio previsto',details:'Ver curso',preview:'Vista previa',kind:'Curso de coaching',minute:'min',run:'Inscripción',time:'Tiempo del curso',status:{not_started:'Pendiente',active:'En curso',paused:'En pausa',time_limit:'Completada'}}
 }
 const catalogWords={
-  en:{details:'Details',choose:'Choose',full:'Full program',plan:'Session plan',preview:'Program preview',format:'Format',intake:'Clarify your situation, identify the main difficulty and define the outcome of this session.',guided:'Free guided practice (0 credits). Private live voice is not available.'},
-  ru:{details:'Детали',choose:'Выбрать',full:'Вся программа',plan:'План сессий',preview:'Предпросмотр программы',format:'Формат',intake:'Проясните ситуацию, определите основную трудность и желаемый результат сессии.',guided:'Бесплатная практика по сценарию (0 кредитов). Приватный живой диалог пока недоступен.'},
-  es:{details:'Detalles',choose:'Elegir',full:'Programa completo',plan:'Plan de sesiones',preview:'Vista del programa',format:'Formato',intake:'Aclara tu situación, identifica la dificultad principal y define el resultado de la sesión.',guided:'Práctica guiada gratuita (0 créditos). La voz privada en directo aún no está disponible.'}
+  en:{unavailable:'Voice entry unavailable',details:'Details',choose:'Choose',full:'Full program',plan:'Session plan',preview:'Program preview',format:'Format',intake:'Clarify your situation, identify the main difficulty and define the outcome of this session.',guided:'Free guided practice (0 credits). Private live voice is not available.'},
+  ru:{unavailable:'Голосовой запуск недоступен',details:'Детали',choose:'Выбрать',full:'Вся программа',plan:'План сессий',preview:'Предпросмотр программы',format:'Формат',intake:'Проясните ситуацию, определите основную трудность и желаемый результат сессии.',guided:'Бесплатная практика по сценарию (0 кредитов). Приватный живой диалог пока недоступен.'},
+  es:{unavailable:'Voz no disponible',details:'Detalles',choose:'Elegir',full:'Programa completo',plan:'Plan de sesiones',preview:'Vista del programa',format:'Formato',intake:'Aclara tu situación, identifica la dificultad principal y define el resultado de la sesión.',guided:'Práctica guiada gratuita (0 créditos). La voz privada en directo aún no está disponible.'}
 }
 const blank={cards:[],owned:[],nextCursor:null,therapyCursor:null,phase:'loading',incomplete:false}
 
@@ -43,7 +44,7 @@ function OwnedCourseCard({card,lang,therapyPresentation}){
     </div>
     {card.kind==='therapy'&&Array.isArray(card.days)&&<ol className={styles.rows}>{card.days.map((day,i)=><li key={day.protocolId}><span>{therapy?.sessions?.[day.sessionId]?.[lang]||labels.session+' '+(i+1)}</span><small>{t.status[day.status]} · {minutes(day.elapsedMs)} / {minutes(day.targetMs)} {t.minute}</small></li>)}</ol>}
     {card.kind==='business-coaching'&&Array.isArray(card.lessons)&&<ol className={styles.rows}>{card.lessons.map(lesson=><li key={lesson.lesson}><span>{lesson.title[lang]}</span><small>{['completed','closed'].includes(lesson.state)?labels[lesson.state]:t.status[lesson.state]}</small></li>)}</ol>}
-    <Link className={styles.primary} href={view.href} prefetch={false}><BookOpen size={16}/>{t.details}<ChevronRight size={16}/></Link>
+    <CoachSessionDocumentLink className={styles.primary} href={view.href}><BookOpen size={16}/>{t.details}<ChevronRight size={16}/></CoachSessionDocumentLink>
   </article>
 }
 
@@ -90,7 +91,7 @@ function RunCard({card,course,personaId,lang}){
       <div className={styles.ring} role="progressbar" aria-valuenow={card.percent} aria-valuemin={0} aria-valuemax={100} style={{'--progress':card.percent+'%'}} aria-label={t.time+' '+card.percent+'%'}><strong>{card.percent}%</strong></div></div>
     <p>{t.time} · {minutes(card.elapsedMs)} / {minutes(card.targetMs)} {t.minute}</p>
     {!card.complete&&<ol className={styles.rows}>{card.days.map((day,i)=><li key={day.protocolId}><span>{course.rows[i].title}</span><small>{t.status[day.status]} · {minutes(day.elapsedMs)} / {minutes(day.elapsedMs+day.remainingMs)} {t.minute} · {day.percent}%</small></li>)}</ol>}
-    <div className={styles.actions}>{!card.complete&&<Link className={styles.primary} href={clarityCoachHref(coachSessionHref(lang,personaId),card.day,card.id)} prefetch={false}>{t.resume}<ChevronRight size={16}/></Link>}
+    <div className={styles.actions}>{!card.complete&&<CoachSessionDocumentLink className={styles.primary} href={clarityCoachHref(coachSessionHref(lang,personaId),card.day,card.id)}>{t.resume}<ChevronRight size={16}/></CoachSessionDocumentLink>}
       <Link href={daybook} prefetch={false}><BookOpen size={16}/>{card.complete?t.results:t.daybook}</Link></div>
   </article>
 }
@@ -115,14 +116,14 @@ function CourseCatalog({programs,lang,personaId,onPurchase,newYearEntry}){
         entry.href?(entry.id==='express-coaching'?
           <a className={styles.topics} data-coach-course-express-analysis data-coach-greeting-action-seconds={EXPRESS_ANALYSIS_SECONDS} href={expressAnalysisHref(lang,personaId)} aria-label={label} data-coach-course-menu-choose>{labels.choose}</a>:
           paidPreview?<button type="button" className={styles.catalogChoose} aria-label={label} aria-haspopup="dialog" data-coach-course-menu-choose data-coach-course-purchase-trigger={course.id} onClick={()=>onPurchase({...course,title:entry.title,description:entry.description})}>{labels.choose}</button>:
-          <Link className={styles.catalogChoose} href={entry.href} prefetch={false} aria-label={label} data-coach-course-menu-choose>{labels.choose}</Link>):
+          <CoachSessionDocumentLink className={styles.catalogChoose} href={entry.href} aria-label={label} data-coach-course-menu-choose>{labels.choose}</CoachSessionDocumentLink>):
           <button type="button" className={styles.catalogChoose} aria-label={label} data-coach-course-menu-choose disabled>{labels.choose}</button>}
       </div>
       <div id={regionId} className={styles.catalogDetails} hidden={!isExpanded}>
         {isExpanded&&<>
           <p>{entry.id==='express-coaching'?labels.intake:entry.execution==='local-authored-guidance'?entry.description+' · '+labels.guided:course?.description||entry.description}</p>
           {course?.rows?.length>0&&<><strong>{labels.plan}</strong><ol>{course.rows.map((row,index)=><li key={row.id||index}>{row.title}</li>)}</ol></>}
-          {entry.sessions?.length?<ol>{entry.sessions.map(session=><li key={session.id}><Link href={session.href} prefetch={false}>{session.title}</Link></li>)}</ol>:entry.href&&entry.id!=='express-coaching'&&<Link href={entry.href} prefetch={false}>{labels.full}<ChevronRight size={16} aria-hidden="true"/></Link>}
+          {entry.sessions?.length?<ol>{entry.sessions.map(session=><li key={session.id}>{session.href?<CoachSessionDocumentLink href={session.href}>{session.title}</CoachSessionDocumentLink>:<span aria-disabled="true">{session.title} · {labels.unavailable}</span>}</li>)}</ol>:entry.href&&entry.id!=='express-coaching'&&<CoachSessionDocumentLink href={entry.href}>{labels.full}<ChevronRight size={16} aria-hidden="true"/></CoachSessionDocumentLink>}
         </>}
       </div>
     </article>

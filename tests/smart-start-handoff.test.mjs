@@ -1,3 +1,4 @@
+import {standardVoicePracticeEntry} from '../lib/coaching/meditation-live-entry.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -5,7 +6,7 @@ import {runInNewContext} from 'node:vm'
 import {randomUUID} from 'node:crypto'
 import {smartStartCatalog} from '../lib/coaching/smart-start-guide.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/persona-registry-public.mjs'
-import {canAutoEnterStandardScenario,standardScenarioTopic} from '../lib/coaching/standard-scenario-public.mjs'
+import {canAutoEnterStandardScenario,standardSessionVoiceFirst,standardScenarioTopic} from '../lib/coaching/standard-scenario-public.mjs'
 import {coachCourseEntryHref} from '../lib/coaching/course-catalog.mjs'
 import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '../lib/coaching/clarity-scenario-releases/active.mjs'
 import {BASIC_GOAL_MEASURED_RELEASE} from '../lib/coaching/basic-coaching-measurements.mjs'
@@ -30,7 +31,7 @@ function visit(lang='ru',personaId='mira',extra={}){
    smartStartChoices:smartStartCatalog(lang,personaId,null,{nativeOwner:lang!=='es'}).choices,smartStartAllowed:true,accountSaving:true,quickLanding:true,
    resumeLookupReady:true,resumeBusy:false,resumeError:false,entryPending:false,entryRecoveryVisible:false,gate:{busy:false},
    chosen:{current:false},switching:{current:false},relaxBusy:false,nativeOwner:lang!=='es',nativeClarityEntry:true,
-   selectedTopic:clarityCourseId(1),card:{runId:null},standardScenarioTopic,coachCourseEntryHref,clarityCourseId,
+   selectedTopic:clarityCourseId(1),card:{runId:null},standardVoicePracticeEntry,standardScenarioTopic,coachCourseEntryHref,clarityCourseId,
    ACTIVE_CLARITY_DIALOGUE_RELEASE,BASIC_GOAL_MEASURED_RELEASE,ANTI_STRESS_MINI_SESSION_ID,
    setSmartStartScope:()=>{},router:{push:href=>calls.push({href})},
    onStart:intent=>{calls.push({...intent});return 'pending'},
@@ -114,7 +115,7 @@ test('only eligible new Life sessions are offered, never silent prior-run recove
  }
  const gate=visit('en','mira',{quickLanding:false})
  assert.ok(gate.launch('module_tarot_session_v1','module_tarot_session_v1'))
- assert.equal(gate.calls[0].smartStartNew,true)
+ assert.deepEqual(gate.calls,[{href:standardVoicePracticeEntry('module_tarot_session_v1','en','mira').href}])
 })
 
 test('new thematic session uses fresh S00 and independent clocks even when an older matching draft exists',async()=>{
@@ -126,13 +127,18 @@ test('new thematic session uses fresh S00 and independent clocks even when an ol
    assert.equal(launch(row.id,id,true),false)
    assert.equal(launch(row.id,id),true)
    assert.equal(calls.length,1)
+   const voiceRoute=standardVoicePracticeEntry(id,lang,'mira')
+   if(voiceRoute?.href){
+     assert.deepEqual(calls,[{href:voiceRoute.href}], 'registered voice goes to explicit admission, never to text onStart')
+     continue
+   }
    const intent=calls[0]
    assert.equal(intent.smartStartNew,true)
    assert.equal(intent.liveConsent,false)
    const old={id:randomUUID(),courseSessionId:id,elapsedSeconds:470},owner=intent.accountId,events=[]
    const context={protocolOwnerRef:{current:owner},personaId:intent.personaId,clarityCourseId,clarityDay:null,initialBusinessCourseId:null,
      businessRunId:null,courseRunId:null,goalTopic:null,clarityCourseDay:()=>false,crypto:{randomUUID},standardScenarioTopic,
-     canAutoEnterStandardScenario,freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,
+     canAutoEnterStandardScenario,standardSessionVoiceFirst,conversationLang:lang,freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,
      resumeList:{owner,items:[old]},canResumeWithSelectedCoach:()=>true,restorePrivateDraft:()=>assert.fail('unexpected restore'),
      COACH_ACQUAINTANCE_ID:'acquaintance',resolveEntry:()=>({scenarioVersion:'v1'}),draftMountedRef:{current:true},
      setTrainingPreview(){},setFreshRecovery:value=>{context.freshRecovery=value},
@@ -187,7 +193,7 @@ test('Smart Start enters the ordinary audio-session screen directly; manual choi
  assert.match(guide,/enabled=\{consent\}/)
  assert.match(guide,/async prepareCapture\(signal\)/)
  assert.match(guide,/result\.available===true&&result\.model==='gemini-3\.1-flash-live-preview'&&result\.voiceWindow\?\.busy===false/)
- assert.doesNotMatch(gate,/smartStartRef|startVoice===true&&smartStartVoiceAllowed/)
+ assert.match(gate,/if\(smartStartVoiceAllowed&&standardVoiceNoticeVisible\(document.getElementById\('hh-profile-smart-start-voice'\)\)\)\{/);assert.match(gate,/smartStartRef.current\?\.start\(true\)/)
  assert.match(start,/useImperativeHandle\(ref,\(\)=>\(\{start:trusted=>guideVoice\.current\?\.start\(trusted\)===true\}\)/)
  assert.match(guide,/useImperativeHandle\(ref,\(\)=>\(\{start\}\)\)/)
  const player=read('my-coach-gemini-live')
@@ -200,11 +206,11 @@ test('Smart Start enters the ordinary audio-session screen directly; manual choi
  assert.match(guide,/if\(!consent\)flushSync\(\(\)=>setConsent\(true\)\)\s*return speech\.current\.startSession\(\)===true/)
  assert.match(guide,/data-smart-start-clock/)
  assert.match(guide,/if\(!receipt\.terminalVerified\)/)
- assert.match(guide,/if\(selected\)onPick\(selected\)/)
+ assert.match(guide,/onPick\(selected\.choice\)/)
 })
 
 
-test('Smart Start reuses a trusted disclosed Chat tap without bypassing capture admission',async()=>{
+test('Smart Start starts on the original disclosed Chat gesture, never before admission',async()=>{
  const {captureAfterCoachVoiceAdmission}=await import('../lib/coaching/native-voice-window.mjs')
  let captures=0,prepares=0
  const c=new AbortController(),scope={signal:c.signal,isCurrent:()=>true,prepare:async()=>{prepares++;return true},capture:()=>++captures}
@@ -226,7 +232,7 @@ test('Smart Start reuses a trusted disclosed Chat tap without bypassing capture 
    smartStartVoiceAllowed:allowed,document:{getElementById:id=>id==='hh-profile-smart-start-voice'?notice:null},
    standardVoiceNoticeVisible:element=>element===notice&&visible,
    flushSync:fn=>{actions.push('flush');fn()},
-   smartStartVoice:{current:{start:trusted=>actions.push(['voice',trusted])}},
+   smartStartRef:{current:{start:trusted=>actions.push(['voice',trusted])}},
    setSmartStartScope:s=>actions.push(['open',s.key])
   })
   open(false);assert.deepEqual(actions,[])
@@ -269,16 +275,43 @@ test('selecting a live suggestion waits for verified closure and cannot finish t
  const guide=read('my-coach-smart-guide')
  for(const verified of [false,true]){
   const calls=[],choice={id:'example'},noop=()=>{}
-  const scope={voice:true,closing:false,closure:{current:null},review:{current:null},deadlineAt:1000,
+  const scope={voice:true,directVoice:()=>false,closing:false,closure:{current:null},review:{current:null},deadlineAt:1000,
    speech:{current:{hasLiveSession:()=>true,finishAcquaintance:()=>{calls.push('finish');return true}}},
    alive:{current:true},admission:{current:true},setClosing:noop,setSpeaking:noop,setConsent:noop,
-   setDeadlineAt:noop,onVoicePhase:noop,setProblem:noop,setSuggestion:noop,w:{},onPick:row=>calls.push(row)}
-  const review=runInNewContext(part(guide,' function reviewChoice(choice)',' const reviewButton=')+'\nreviewChoice',scope)
-  const close=runInNewContext('('+part(guide,'  onClose:receipt=>','\n }\n // Menu').split('onClose:')[1]+')',scope)
+   setDeadlineAt:noop,onVoicePhase:noop,setProblem:noop,setSuggestion:noop,clearPreview:noop,liveChoiceKey:{current:null},phaseRef:{current:'listening'},w:{},onPick:row=>calls.push(row)}
+  const review=runInNewContext(part(guide,' function reviewChoice(choice,event)',' const describes=')+'\nreviewChoice',scope)
+  const close=runInNewContext('('+part(guide,'  onClose:receipt=>','\n }\n // A recommendation').split('onClose:')[1]+')',scope)
   review(choice);review({id:'other'})
   assert.deepEqual(calls,['finish'])
   close({terminalVerified:verified})
   assert.deepEqual(calls,verified?['finish',choice]:['finish'])
   assert.equal(scope.review.current,null)
  }
+})
+
+
+test('late standard voice confirmation cannot silently fail or start a different course',()=>{
+ const src=part(live,'    startFreshVoiceRef.current=(id,liveConsent,output)=>{','      if(liveConsent&&liveVoiceReady')
+ for(const [extra,audio,expected,presses,alerts] of [
+   [{},true,true,1,[false]],[{},false,false,1,[true]],
+   [{document:{visibilityState:'hidden'}},true,false,0,[true]],
+   [{speechRef:{current:null}},true,false,0,[true]],
+   [{standardVoiceOffer:false},true,false,0,[true]],
+   [{selectedCourseId:'module_new_year_dream_live_v1'},true,false,0,[]],
+ ]){
+   const actualAlerts=[],calls=[],id='module_tarot_session_v1'
+   const context={startFreshVoiceRef:{},setStandardHandoffFailed:v=>actualAlerts.push(v),
+     greetingAccepted:true,selectedCourseId:id,restoredDraft:false,privateTextOnly:false,courseGateRequired:false,
+     courseUnavailable:false,gateConflict:false,nameCorrectionRef:{current:false},busy:false,paused:false,
+     coachProfileOpen:false,replaying:false,document:{visibilityState:'visible'},standardModule:true,
+     standardModuleVoiceAdmitted:true,standardVoiceOffer:true,liveVoiceReady:true,protocolOwnerRef:{current:'owner'},
+     personaId:'mira',conversationLang:'ru',protocolIdRef:{current:'exact-protocol'},
+     speechRef:{current:{startStandardSession:(_output,scope)=>{calls.push({...scope});return audio}}},...extra}
+   runInNewContext(src+'}',context)
+   assert.equal(context.startFreshVoiceRef.current(id,true,{}),expected)
+   assert.equal(calls.length,presses)
+   assert.deepEqual(actualAlerts,alerts)
+   if(presses)assert.deepEqual(calls[0],{owner:'owner',personaId:'mira',locale:'ru',courseSessionId:id,protocolId:'exact-protocol'})
+ }
+ assert.match(live,/standardHandoffFailed&&standardModuleVoiceAdmitted&&voiceState.phase==='idle'[\s\S]*?data-coach-standard-retry/)
 })

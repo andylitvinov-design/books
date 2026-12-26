@@ -67,9 +67,9 @@
 /* The public business goal shares the personal-goal dark, route-backed navigation. */
 .goalNav .businessViewTabs{grid-template-columns:repeat(3,minmax(0,1fr))}
 .goalNav .businessViewTabs a{min-height:44px;padding:5px 4px;font-size:clamp(13px,3.6vw,18px);overflow-wrap:normal;hyphens:auto}
-.page[data-business-view="summary"] [data-business-format-hero="basic"] [data-business-hero-actions]{grid-template-columns:minmax(0,1fr);max-width:none;margin-top:10px}
-.page[data-business-view="summary"] [data-business-format-hero="basic"] [data-business-book-consultation]{min-height:48px;width:100%;max-width:none;font-size:clamp(17px,4.7vw,24px)!important}
-.page[data-business-view="summary"] [data-business-format-hero="basic"] [data-business-book-consultation] svg{display:block}
+.page[data-business-view="summary"] [data-business-format-hero="basic"] [data-business-hero-actions]{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:7px;max-width:none;margin-top:10px}
+.page[data-business-view="summary"] [data-business-format-hero="basic"] [data-business-book-consultation]{min-height:48px;width:100%;max-width:none;font-size:clamp(14px,4vw,19px)!important}
+@media(min-width:375px){.page[data-business-view="summary"] [data-business-format-hero="basic"] [data-business-book-consultation] svg{display:block}}
 .benefits{display:grid;gap:10px;min-width:0;color:#123e32;padding:3px 0 8px}
 .benefits h2{margin:3px 0 1px!important;text-align:center;font:700 clamp(24px,6.4vw,35px)/1.12 Georgia,serif!important;color:#123e32!important}
 .benefitGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}

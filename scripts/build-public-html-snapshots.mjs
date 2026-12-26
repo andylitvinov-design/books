@@ -50,7 +50,7 @@ if(process.env.HH_PUBLIC_HTML_STATIC_PILOT==='true') {
           const [{parse,serialize},{default:Beasties}]=await Promise.all([
             import('parse5'),import('beasties')
           ]);
-          heroSrc=assertPublicMyCoachFirstFrame(html,parse);
+          heroSrc=assertPublicMyCoachFirstFrame(html,parse,item.locale);
           html=await optimizePublicHomeCss({html,csp,item,staticDir,parse,serialize,
             extract:args=>extractCriticalSheet({...args,Beasties}),
             onBudgetFallback:bytes=>console.warn('Critical CSS budget miss; keeping original stylesheets:',item.path,bytes)});

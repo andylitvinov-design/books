@@ -5,6 +5,7 @@ import vm from 'node:vm'
 import {nativeCompletionCheckpoint} from '../lib/coaching/native-completion-consent.mjs'
 import {createAntiStressObservedTranscript,finalizedObservedInputBoundary} from '../lib/coaching/anti-stress-observed-transcript.mjs'
 import {createNativeRehearsalCapture,nativeRuntimeScenarioSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {parkNativeProviderTurn} from '../lib/coaching/native-parked-turn.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
 import {createNativeJournalSaver} from '../lib/coaching/native-journal-outbox.mjs'
 import {createNativeReviewedAutosave,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeReviewedPresentation,readNativeCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
@@ -90,7 +91,7 @@ function named(name){
 // Only browser/audio resources and the remote journal transport are fixtures.
 function host(r){
  const pause=source.slice(source.indexOf('const elapsedVoice='),source.indexOf('export function nativeVoiceStartNotice'))
- const code=['let nativeWindow=r;const pendingDraftWriters=new Set();',pause,...['publish','reviewedPresentation','saveNeutralProtocol','pendingDraftWriterCurrent','wakePendingDraftWriter','notifyPendingDraftWriter','retirePendingDraftWriter','finishDraftWriter','flushPendingDraftWriter','clean','stop','captureNativeDraftInput','publishCaptions'].map(named),'globalThis.invoke=(...args)=>stop(r,...args)'].join('\n')
+ const code=['let nativeWindow=r;const pendingDraftWriters=new Set();',pause,...['publish','clearReplyGrace','reviewedPresentation','saveNeutralProtocol','pendingDraftWriterCurrent','wakePendingDraftWriter','notifyPendingDraftWriter','retirePendingDraftWriter','finishDraftWriter','flushPendingDraftWriter','clean','stop','captureNativeDraftInput','publishCaptions'].map(named),'globalThis.invoke=(...args)=>stop(r,...args)'].join('\n')
  const context={r,Date,Promise,performance,clearTimeout,clearInterval,navigator:{},restoreCoachIos27LiveDuplex:()=>{},t:{},safeError:(_t,key)=>key,createAntiStressObservedTranscript,finalizedObservedInputBoundary,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeReviewedPresentation,nativeDraftPresentation,nativeCompletionCheckpoint}
  vm.runInNewContext(code,context)
  return context.invoke
@@ -202,8 +203,8 @@ test('pause and reconnect drain only explicitly final microphone input before re
   const saved=[],r={entryReady:true,tokenRequestStarted:true,started:true,ready:true,protocolCapture:cap,captureSpec:spec,inputGate:gate,captionCapture:captions,reviewedSave:{status:()=>({saved:[]}),setCursor:(snapshot)=>saved.push(snapshot),setElapsed:()=>{},flush:async()=>true},autoSaveProtocol:false,abort:new AbortController(),presentation:{turns:[]},attemptClock:{elapsed:()=>12,pause:()=>12,remaining:()=>88},view:{active:{current:null},waveRef:{current:null},setters:{}},socket:{readyState:1,send:()=>{},close:()=>{}}}
   r.view.active.current=r
   const pause=source.slice(source.indexOf('const elapsedVoice='),source.indexOf('export function nativeVoiceStartNotice'))
-  const code=['let nativeWindow=r;',pause,...['publish','reviewedPresentation','saveNeutralProtocol','captureNativeDraftInput','publishCaptions','preserveFinalNativeInput','clearSemanticNavigation','releaseCapture','clearPracticeHold',action].map(named),action+'(r)'].join('\n')
-  vm.runInNewContext(code,{r,Date,Promise,performance,clearTimeout,clearInterval,setTimeout:()=>0,navigator:{},restoreCoachIos27LiveDuplex:()=>{},canResumeNativePractice:()=>true,nativeDraftPresentation,nativeReviewedPresentation,createAntiStressObservedTranscript,finalizedObservedInputBoundary,nativeAutoSaveVerifiedProtocol})
+  const code=['let nativeWindow=r;',pause,...['publish','clearReplyGrace','reviewedPresentation','saveNeutralProtocol','captureNativeDraftInput','publishCaptions','preserveFinalNativeInput','clearSemanticNavigation','releaseCapture','clearPracticeHold',action].map(named),action+'(r)'].join('\n')
+  vm.runInNewContext(code,{r,parkNativeProviderTurn,Date,Promise,performance,clearTimeout,clearInterval,setTimeout:()=>0,navigator:{},restoreCoachIos27LiveDuplex:()=>{},canResumeNativePractice:()=>true,nativeDraftPresentation,nativeReviewedPresentation,createAntiStressObservedTranscript,finalizedObservedInputBoundary,nativeAutoSaveVerifiedProtocol})
   assert.equal(cap.snapshot().rows.length,final?1:0,action+' '+final)
   assert.equal(saved.length,final?1:0,action+' '+final)
   assert.equal(r.presentation.turns.length,final?1:0)

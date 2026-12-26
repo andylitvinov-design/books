@@ -308,7 +308,7 @@ export function CompactAssessmentReport({ result, previous = null, report, local
         {rangeReading.trait && conciseMeaning && <p className={styles.traitReading} data-personality-scale-characterization>
           <strong>{ru ? 'В каких особенностях это проявляется:' : 'How this trait may appear:'}</strong> {conciseMeaning}
         </p>}
-        <details className={styles.rangeDescriptions} data-score-range-descriptions open={section.recommendedReview || section.bandBasis === 'screening' || undefined}>
+        <details className={styles.rangeDescriptions} data-score-range-descriptions>
           <summary className={styles.rangeToggle}>{copy.ranges}</summary>
         <div className={styles.rangeHeader}>
           <h5>{rangeReading.rangeTitle}</h5>

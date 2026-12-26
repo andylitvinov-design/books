@@ -119,8 +119,8 @@ test('sanitize read errors and discard a result if authorization is aborted mid-
 
 test('owner-native direct entry uses only the old Free API key and never impersonates Cloud billing proof',async()=>{
  const {authorizeNativeOwnerDirectFreeProject,consumeNativeOwnerDirectAdmission,isVerifiedAcquaintanceFreeProject,consumeVerifiedAcquaintanceFreeProject}=await import('../lib/coaching/gemini-unbilled-project.mjs')
- const owner='fixture-owner',directEnv={HH_GEMINI_FREE_API_KEY:fixtureKey,HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true',HH_MY_COACH_ANTI_STRESS_PUBLIC_LIVE_ENABLED:'true',HH_MY_COACH_CLARITY_PUBLIC_LIVE_ENABLED:'true',HH_MY_COACH_ACQUAINTANCE_NATIVE_LIVE_ENABLED:'true'}
- for(const program of ['anti-stress','clarity','acquaintance']){
+ const owner='fixture-owner',directEnv={HH_GEMINI_FREE_API_KEY:fixtureKey,HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true',HH_MY_COACH_ANTI_STRESS_PUBLIC_LIVE_ENABLED:'true',HH_MY_COACH_CLARITY_PUBLIC_LIVE_ENABLED:'true',HH_MY_COACH_ACQUAINTANCE_NATIVE_LIVE_ENABLED:'true',HH_MY_COACH_STANDARD_MODULE_LIVE_ENABLED:'true'}
+ for(const program of ['anti-stress','clarity','acquaintance','standard']){
   const input={env:directEnv,country:'CA',program,owner}
   const receipt=authorizeNativeOwnerDirectFreeProject(input)
   assert.deepEqual(receipt,{apiKey:fixtureKey,model:GEMINI_FREE_LIVE_MODEL})
@@ -156,8 +156,8 @@ test('native readiness reports fixed reasons with identical fail-closed admissio
   assert.equal(configuredCoachNativeFreeProject(env,'CA',program).apiKey,free)
   for(const [patch,country,reason] of [
    [{HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'false'},'CA','feature_disabled'],
-   [{HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'false'},'CA','feature_disabled'],
-   [{HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'false'},'CA','feature_disabled'],
+   [{HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'false'},'CA',program==='standard'?'free_tier_unconfirmed':'feature_disabled'],
+   [{HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'false'},'CA',program==='standard'?'audio_processing_unapproved':'feature_disabled'],
    [{HH_GEMINI_FREE_API_KEY:undefined},'CA','free_key_unavailable'],
    [{HH_GEMINI_FREE_API_KEY:'invalid'},'CA','free_key_unavailable'],
    ...['HH_GEMINI_API_KEY_Paid','HH_GEMINI_API_KEY','HH_GEMINI_PAID_API_KEY'].map(alias=>[{[alias]:free},'CA','free_key_conflict']),

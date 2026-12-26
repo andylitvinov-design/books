@@ -11,7 +11,7 @@ const copy={
  ru:{choose:'Выбрать тип сессии',confirm:'Переключить сессию?',question:'Перейти к',note:'Текущий разговор остановится. Сохранённые ответы и история останутся. Выбранная сессия откроется через обычный вход.',cancel:'Остаться в сессии',yes:'Переключиться',current:'Текущая сессия'},
  es:{choose:'Elegir tipo de sesión',confirm:'¿Cambiar de sesión?',question:'Cambiar a',note:'La conversación actual se detendrá. Las respuestas guardadas y el historial se conservan. La sesión elegida se abrirá por su entrada habitual.',cancel:'Seguir en esta sesión',yes:'Cambiar',current:'Sesión actual'}
 }
-export default function NativeSessionTypePicker({locale,personaId,currentName,currentId,live,badgeClass,disabled,onConfirm,choices}){
+export default function NativeSessionTypePicker({locale,personaId,currentName,currentId,live,badgeClass,disabled,onConfirm,choices,voiceNotice=null,startsVoice}){
  const t=copy[locale]||copy.en
  const [open,setOpen]=useState(false),[target,setTarget]=useState(null)
  const root=useRef(null),trigger=useRef(null),dialog=useRef(null),cancel=useRef(null)
@@ -42,12 +42,12 @@ export default function NativeSessionTypePicker({locale,personaId,currentName,cu
   if(disabled||!row.href||row.id===currentId)return
   setOpen(false);setTarget(row)
  }
- function confirm(){
+ function confirm(event){
   if(disabled||!target)return
   const selected=target
   // Close confirmation before transport teardown; cancel never invokes the callback.
   dismiss()
-  onConfirm(selected)
+  onConfirm(selected,event)
  }
  return <div ref={root} className={styles.picker} data-native-session-type-picker>
   <button ref={trigger} type="button" className={badgeClass+' '+styles.trigger} data-native-session-type-trigger disabled={disabled} aria-expanded={open} aria-controls={menuId} aria-label={t.choose+' · '+current} onClick={()=>setOpen(value=>!value)}>
@@ -61,7 +61,7 @@ export default function NativeSessionTypePicker({locale,personaId,currentName,cu
   </div>}
   <dialog ref={dialog} className={styles.dialog} data-native-session-type-confirm aria-labelledby={confirmId} onCancel={event=>{event.preventDefault();dismiss()}} onClose={()=>setTarget(null)}>
    {target&&<><h2 id={confirmId}>{t.confirm}</h2><p><strong>{t.question} {target.title}?</strong></p><p>{t.note}</p>{target.status&&<p>{target.status}</p>}
-    <div className={styles.actions}><button type="button" ref={cancel} onClick={dismiss}>{t.cancel}</button><button type="button" data-native-session-type-confirm-yes disabled={disabled} onClick={confirm}>{t.yes}</button></div></>}
+    <div className={styles.actions}><button type="button" ref={cancel} onClick={dismiss}>{t.cancel}</button><button type="button" data-native-session-type-confirm-yes disabled={disabled} aria-describedby={startsVoice?.(target)&&voiceNotice?confirmId+"-voice":undefined} onClick={confirm}>{startsVoice?.(target)?({ru:'Начать голосовую сессию',en:'Start voice session',es:'Iniciar sesión de voz'})[locale]:t.yes}</button></div>{startsVoice?.(target)&&voiceNotice&&<p id={confirmId+"-voice"}>{voiceNotice}</p>}</>}
   </dialog>
  </div>
 }

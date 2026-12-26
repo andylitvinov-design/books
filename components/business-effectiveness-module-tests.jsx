@@ -117,7 +117,8 @@ export function ModulePracticeTests({locale,metricIds,includeHeld=false}){
    <h3>{x.title}</h3><p>{x.kind==='original'?t.original:t.standard}{x.items?' · '+x.items+' '+t.items:''}</p>
    {purpose[x.key]&&locale!=='es'&&<p>{purpose[x.key][locale==='ru'?0:1]}</p>}
    <small>{t.focus}: {x.relatedMetrics.map(id=>METRICS.find(m=>m.id===id)?.title[locale]).filter(Boolean).join(' · ')}</small>
-   {x.href?<Link className={styles.secondary} href={x.href} target="_blank" rel="noopener noreferrer" prefetch={false}>{t.open} ↗</Link>:<small>{t.held}</small>}
+   {x.mode==='account_personal_test'&&<p>Русская редакция HH, перевод не валидирован независимо. Необходим личный кабинет.</p>}
+   {x.href?<Link className={styles.secondary} href={x.href} target="_blank" rel="noopener noreferrer" prefetch={false}>{x.mode==='account_personal_test'?'Проверить доступ в кабинете':t.open} ↗</Link>:<small>{x.accountRestriction==='course_only'?'Только при допуске к соответствующему курсу.':t.held}</small>}
   </article>)}
  </details>
 }

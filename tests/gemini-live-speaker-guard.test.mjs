@@ -97,10 +97,10 @@ test('native voice safety uses final mic-admitted words only, before saving or p
  // coach output, then stop before protocol capture or any audible playback.
  const handleSafety=new Function('safety','r','inputObserved','publishCaptions','stop',
   source.slice(safetyStart,afterSafety)+"return 'continue'")
- const runtime={},events=[],input={inputTranscription:{text:'Стоп',finished:true},outputTranscription:{text:'withheld'},modelTurn:{parts:[]}}
+ const events=[],runtime={turnTiming:{discard:()=>events.push(['discard'])}},input={inputTranscription:{text:'Стоп',finished:true},outputTranscription:{text:'withheld'},modelTurn:{parts:[]}}
  const publish=(r,content)=>events.push(['raw',r,content]),stop=(...args)=>events.push(['stop',...args])
  assert.equal(handleSafety({notice:'stop notice'},runtime,input,publish,stop),undefined)
- assert.deepEqual(events,[['raw',runtime,{...input,outputTranscription:undefined,modelTurn:undefined}],['stop',runtime,'ended',null,'stop notice']])
+ assert.deepEqual(events,[['discard'],['raw',runtime,{...input,outputTranscription:undefined,modelTurn:undefined}],['stop',runtime,'ended',null,'stop notice']])
  assert.equal(input.outputTranscription.text,'withheld','does not mutate the received packet')
  events.length=0
  assert.equal(handleSafety(null,runtime,input,publish,stop),'continue')
