@@ -18,13 +18,13 @@ test('My Space remains a private header entry while seven compact public journey
   }
   const nav = read('components/site-navigation.tsx')
   const space = read('components/home-personal-space.tsx')
-  const layout = read('app/layout.tsx')
+  const shell = read('components/site-shell.tsx')
   assert.match(nav, /<HomePersonalSpaceNavEntry locale=\{activeLocale\}/)
   assert.doesNotMatch(nav, /cabinetEntryCopy|LayoutDashboard/)
   assert.match(space, /aria-haspopup="dialog"/)
   assert.match(space, /aria-expanded=\{space.open\}/)
   assert.match(space, /site-cabinet-entry__full/)
-  assert.match(layout, /<HomePersonalSpaceProvider locale=\{lang\}>/)
+  assert.match(shell, /<HomePersonalSpaceProvider locale=\{lang\}>/)
 })
 
 test('portrait-only guest welcome explains growth tools and practitioner publishing', () => {

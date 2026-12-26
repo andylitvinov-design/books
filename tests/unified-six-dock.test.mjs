@@ -161,10 +161,11 @@ test("public editorial journeys share the approved seven-item dock without priva
 
 test("one screenshot-1 style seven-button dock and protected old docks removed visually",()=>{
  const page=read("app/layout.tsx");
+ const shell=read("components/site-shell.tsx");
  const dock=read("components/unified-mobile-dock.tsx");
  const css=read("components/unified-mobile-dock.module.css");
  const hide=read("app/unified-mobile-dock.css");
- assert.match(page,/<UnifiedMobileDock initialLocale=\{lang\}/);
+ assert.match(shell,/<UnifiedMobileDock initialLocale=\{lang\}/);
  assert.match(page,/unified-mobile-dock.css/);
  assert.match(dock,/UNIFIED_DOCK_IDS.map/);
  assert.match(dock,/data-unified-dock-item=\{id\}/);

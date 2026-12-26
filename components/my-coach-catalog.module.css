@@ -488,3 +488,13 @@
 .directoryViewToggle button[aria-pressed=true]{background:#08755b;color:white}
 .directoryViewToggle button:focus-visible{outline:2px solid #85652b;outline-offset:2px}
 @media(max-width:540px){.directoryViewRow h2{font-size:clamp(22px,6vw,32px)}.directoryViewToggle button{padding:6px 9px;font-size:11px}.directoryViewRow{gap:5px}}
+
+
+/* Each offscreen directory card is independent. Remember its measured size
+   across scrolls. Keep the navigation, hero and controls fully laid out. */
+@media screen and (max-width: 540px) {
+  .cardGrid > article:not(:focus-within) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 344px;
+  }
+}

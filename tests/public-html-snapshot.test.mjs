@@ -116,3 +116,107 @@ test('performance CI isolates the static pilot and owns real Next processes',asy
  assert.ok(snapshot.includes('build-static-v1'),'actual snapshot response');
  assert.ok(snapshot.includes('node scripts/verify-public-html-snapshot-local.mjs'),'full audit retained');
 });
+
+test('catalogue loader pins both representations, starts once on paint or input and keeps canonical fallback',async t=>{
+ const {mkdtemp,readFile,rm}=await import('node:fs/promises')
+ const {tmpdir}=await import('node:os')
+ const {join}=await import('node:path')
+ const {brotliDecompressSync}=await import('node:zlib')
+ const {runInNewContext}=await import('node:vm')
+ const staticDir=await mkdtemp(join(tmpdir(),'hh-public-sri-'))
+ t.after(()=>rm(staticDir,{recursive:true,force:true}))
+ const chunk=Buffer.from('window.fixture=1;'.repeat(2400))
+ const src='/_next/static/chunks/123-456.js?dpl=fixture'
+ const compressed='/_next/static/hh-br/'+createHash('sha256').update(chunk).digest('hex')+'.js'
+ const html=doc('<main data-my-coach-catalog><link media="print" fetchpriority="low" data-hh-full-css="" rel="stylesheet" href="/a.css"></main>'+
+  '<script src="'+src+'" async="" nonce="'+nonce+'"></script>')
+ const args={html,item,csp:policy,staticDir,read:async()=>chunk}
+ const result=await securePublicSnapshot(args)
+ assert.deepEqual(brotliDecompressSync(await readFile(join(staticDir,compressed.slice('/_next/static/'.length)))),chunk)
+ const loader=result.html.match(/<script>([\s\S]+)<\/script><\/body>/)?.[1]
+ assert.ok(loader)
+ for(const payload of [chunk,loader])assert.ok(result.csp.includes("'"+sha(payload)+"'"))
+ assert.ok(result.html.includes('data-hh-full-css="" disabled=""'))
+ assert.ok(result.html.includes('type="application/x-hh-chunk" src="'+src+'"'))
+ assert.ok(result.html.includes('integrity="'+sha(chunk)+'"'))
+ for(const invalid of ['../outside','123-456.js?dpl=x&extra=1','123-456.js?dpl=bad%3C']){
+  await assert.rejects(securePublicSnapshot({...args,html:html.replace('123-456.js?dpl=fixture',invalid)}))
+ }
+ for(const [encoding,trigger] of [['br','frame'],['gzip','pointerdown'],[null,'keydown'],['br','beforeprint'],['br','timeout'],['identity','hidden']]){
+  const frames=[],events=new Map(),appended=[],link={disabled:true}
+  let timer
+  const document={hidden:trigger==='hidden',querySelector:()=>null,querySelectorAll:()=>[link],
+    createElement:tag=>{assert.equal(tag,'script');return {}},head:{appendChild:node=>appended.push(node)}}
+  const window={performance:{getEntriesByType:()=>[{contentEncoding:encoding}]}}
+  runInNewContext(loader,{document,window,requestAnimationFrame:fn=>frames.push(fn),setTimeout:fn=>{timer=fn},
+    addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:name=>events.delete(name)})
+  if(trigger!=='hidden'){
+   assert.equal(appended.length,0)
+   assert.equal(link.disabled,true)
+   if(trigger==='timeout')timer()
+   else if(trigger==='frame'){frames.shift()();assert.equal(appended.length,0);frames.shift()()}
+   else events.get(trigger)()
+  }
+  while(frames.length)frames.shift()()
+  timer()
+  assert.equal(events.size,0)
+  assert.equal(link.disabled,false)
+  assert.equal(appended.length,1)
+  assert.equal(appended[0].integrity,sha(chunk))
+  if(encoding==='br'){
+   assert.equal(appended[0].src,compressed+'?dpl=fixture')
+   appended[0].onerror()
+   assert.equal(appended.length,2)
+  }
+  assert.equal(appended.at(-1).src,src)
+  assert.equal(appended.at(-1).integrity,sha(chunk))
+  assert.equal(appended.at(-1).onerror,undefined)
+ }
+})
+
+test('only a trusted public portrait click queues a choice before hydration and listeners detach at handoff',async()=>{
+ const {loadCatalogueResources}=await import('../lib/public-snapshot-hydration.mjs')
+ const {runInNewContext}=await import('node:vm')
+ const listeners=new Map(),rail={}
+ const target=(persona,options={})=>{
+  const button={parentNode:rail,querySelector:()=>({dataset:{persona}}),
+   setAttribute(){this.pending=true},removeAttribute(){this.pending=false},...options}
+  return {button,closest:selector=>selector==='button[type="button"]'?button:null}
+ }
+ const a=target('mira'),b=target('merlin')
+ const doc={querySelector:()=>rail,querySelectorAll:()=>[]}
+ runInNewContext('('+loadCatalogueResources.toString()+')([])',{
+  document:doc,window:{},requestAnimationFrame:()=>{},setTimeout:()=>{},
+  addEventListener:(name,fn,options)=>{
+   assert.equal(options.capture,true)
+   assert.equal(options.passive,true)
+   if(!listeners.has(name))listeners.set(name,new Set())
+   listeners.get(name).add(fn)
+  },
+  removeEventListener:(name,fn,capture)=>{assert.equal(capture,true);listeners.get(name).delete(fn)}
+ })
+ function send(type,target,isTrusted=true){
+  let stops=0
+  for(const fn of listeners.get(type)||[])fn({target,type,isTrusted,stopPropagation(){stops++}})
+  return stops
+ }
+ assert.equal(send('click',a,false),0)
+ assert.equal(send('click',target('max',{parentNode:{}})),0)
+ assert.equal(send('click',target('max',{form:{}})),0)
+ assert.equal(send('click',target('max',{disabled:true})),0)
+ assert.equal(send('click',target('max',{querySelector:()=>null})),0)
+ assert.equal(send('click',{closest:()=>null}),0)
+ assert.equal(send('click',{closest:()=>a.button}),0)
+ assert.equal(send('keydown',a),0)
+ for(const type of ['pointerdown','touchstart','touchend','pointerup','mousedown','mouseup'])assert.equal(send(type,a),1)
+ assert.equal(a.button.pending,undefined)
+ assert.equal(send('click',a),1)
+ assert.equal(a.button.pending,true)
+ assert.equal(send('click',b),1)
+ assert.equal(a.button.pending,false)
+ assert.equal(rail.takePortraitSelection(),'merlin')
+ assert.equal(rail.takePortraitSelection,undefined)
+ assert.equal(b.button.pending,false)
+ for(const events of listeners.values())assert.equal(events.size,0)
+ assert.equal(send('click',b),0)
+})

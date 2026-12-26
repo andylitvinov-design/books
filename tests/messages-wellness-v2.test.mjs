@@ -10,7 +10,7 @@ test('the single authenticated Messages entry defaults to Orders / Clients, not 
  assert.match(page,/<MessagesOrdersClients locale=\{locale\}>/)
  assert.match(page,/<MessagesHub locale=\{locale\} embedded\/>/)
  assert.doesNotMatch(page,/MessagesBottomNavigation/)
- assert.ok(source('app/layout.tsx').includes('<UnifiedMobileDock initialLocale={lang}'))
+ assert.ok(source('components/site-shell.tsx').includes('<UnifiedMobileDock initialLocale={lang}'))
  assert.doesNotMatch(page,/showOrders\?/)
  assert.doesNotMatch(page,/hh-messages-context-nav/)
  assert.match(design,/Page identity gate/)

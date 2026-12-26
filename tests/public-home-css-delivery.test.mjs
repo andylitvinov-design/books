@@ -2,7 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-import {deferredTag,rebaseCssUrls,restoreScript,optimizePublicHomeCss,extractCriticalSheet,CRITICAL_CSS_MAX_BYTES} from '../lib/public-home-css-delivery.mjs';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {deferredTag,rebaseCssUrls,restoreScript,optimizePublicHomeCss,extractCriticalSheet,CRITICAL_CSS_MAX_BYTES,INLINE_CRITICAL_CSS_MAX_BYTES} from '../lib/public-home-css-delivery.mjs';
 
 function loc(tag,offset=0) {
   const attrs={};
@@ -31,24 +35,39 @@ function loader({loaded=false,failed=false,original=null}={}) {
  const nodes=[{media:'print',removed:false,events:{},sheet:loaded?{cssRules:[1]}:null,
   getAttribute:n=>n==='data-hh-original-media'?original:null,
   setAttribute(n,v){this[n]=v},removeAttribute(n){delete this[n]},addEventListener(n,f){this.events[n]=f}}];
- const style={removed:false,remove(){this.removed=true}};let timeout;const events={};
- vm.runInNewContext(restoreScript,{document:{querySelectorAll:q=>q.startsWith('link')?nodes:[style]},
+ const style={removed:false,remove(){this.removed=true}},criticalLink={removed:false,remove(){this.removed=true}};let timeout;const events={};
+ vm.runInNewContext(restoreScript,{document:{querySelectorAll:q=>q==='link[data-hh-full-css]'?nodes:[style,criticalLink]},
    setTimeout:f=>{timeout=f;return 1},clearTimeout:()=>{},addEventListener:(n,f)=>{events[n]=f}});
  if(failed)nodes[0].events.error();
- return {node:nodes[0],style,events,timeout:()=>timeout()};
+ return {node:nodes[0],style,criticalLink,events,timeout:()=>timeout()};
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 test('all full sheets loaded: restore media and remove duplicate critical rules',async()=>{
- const x=loader({loaded:true,original:'screen'});await flush();assert.equal(x.node.media,'screen');assert.equal(x.style.removed,true);
+ const x=loader({loaded:true,original:'screen'});await flush();assert.equal(x.node.media,'screen');assert.equal(x.style.removed,true);assert.equal(x.criticalLink.removed,true);
 });
 test('pending sheet is not render blocking; interaction restores it immediately',async()=>{
- const x=loader();assert.equal(x.node.media,'print');x.events.pointerdown();assert.equal(x.node.media,undefined);assert.equal(x.style.removed,false);x.node.events.load();await flush();assert.equal(x.style.removed,true);
+ const x=loader();assert.equal(x.node.media,'print');x.events.pointerdown();assert.equal(x.node.media,undefined);assert.equal(x.style.removed,false);assert.equal(x.criticalLink.removed,false);x.node.events.load();await flush();assert.equal(x.style.removed,true);assert.equal(x.criticalLink.removed,true);
 });
 test('failure and timeout retain critical fallback',async()=>{
- const x=loader({failed:true});await flush();assert.equal(x.node.media,undefined);assert.equal(x.style.removed,false);
- const y=loader();y.timeout();assert.equal(y.node.media,undefined);assert.equal(y.style.removed,false);
- y.node.events.load();await flush();assert.equal(y.style.removed,true,'late success must release the inline copy');
+ const x=loader({failed:true});await flush();assert.equal(x.node.media,undefined);assert.equal(x.style.removed,false);assert.equal(x.criticalLink.removed,false);
+ const y=loader();y.timeout();assert.equal(y.node.media,undefined);assert.equal(y.style.removed,false);assert.equal(y.criticalLink.removed,false);
+ y.node.events.load();await flush();assert.equal(y.style.removed,true,'late success must release the inline copy');assert.equal(y.criticalLink.removed,true,'late success must release the cached critical copy');
  const z=loader();z.timeout();z.node.events.error();await flush();assert.equal(z.style.removed,false,'keep fallback on real error');
+});
+test('one finished full sheet cannot remove critical copies while another is pending or failed',async()=>{
+ for(const secondSucceeds of [true,false]){
+  const sheets=Array.from({length:2},()=>({media:'print',sheet:null,events:{},
+   getAttribute:()=>null,removeAttribute(name){delete this[name]},setAttribute(name,value){this[name]=value},
+   addEventListener(name,callback){this.events[name]=callback}}));
+  const copies=Array.from({length:2},()=>({removed:false,remove(){this.removed=true}}));
+  vm.runInNewContext(restoreScript,{document:{querySelectorAll:selector=>selector==='link[data-hh-full-css]'?sheets:copies},setTimeout:()=>1,clearTimeout:()=>{},addEventListener:()=>{}});
+  sheets[0].events.load();await flush();
+  assert.ok(copies.every(copy=>!copy.removed));
+  assert.ok(sheets.every(sheet=>sheet.media==='print'));
+  sheets[1].events[secondSucceeds?'load':'error']();await flush();
+  assert.ok(sheets.every(sheet=>sheet.media===undefined));
+  assert.ok(copies.every(copy=>copy.removed===secondSucceeds));
+ }
 });
 // Fixture parser only models these known literal tags; real parse5/Beasties
 // and the actual Next markup must be tested in full build before merge.
@@ -64,7 +83,7 @@ const parseFixture=source=>{
  const img=node('img','<img src="/hero.webp" fetchpriority="high"/>');img.parentNode=hero;hero.childNodes.push(img);
  return {childNodes:[{tagName:'head',sourceCodeLocation:{endTag:{startOffset:source.indexOf('</head>')}},childNodes:[preload,a,b,imgPreload].filter(t=>source.includes(t)).map(t=>node('link',t))},hero]};
 };
-const args={html,csp:"default-src 'self'; script-src 'self' 'nonce-test123' 'strict-dynamic'",item:{page:'my-coach'},staticDir:'/tmp/.next/static',parse:parseFixture,serialize:()=>'',extract:async({href})=>href.endsWith('a.css')?'.x{color:blue}':'.x{color:green}'};
+const args={html,csp:"default-src 'self'; script-src 'self' 'nonce-test123' 'strict-dynamic'",item:{page:'my-coach'},staticDir:'/tmp/.next/static',parse:parseFixture,serialize:()=>'',extract:async({href})=>href.endsWith('a.css')?'.x{color:blue}':'.x{color:green}',emitCriticalAsset:async()=>{}};
 test('only CSS delivery changes; inline order, original hero and CSP nonce preserved',async()=>{
  const out=await optimizePublicHomeCss(args);
  assert.ok(out.includes(body));assert.equal((out.match(/data-hh-full-css=""/g)||[]).length,2);
@@ -123,6 +142,68 @@ test('critical CSS keeps its strict 100 KiB aggregate byte budget',async()=>{
  const overflow=await optimizePublicHomeCss({...args,extract:async({href})=>fill(href.endsWith('a.css')?51201:51200),onBudgetFallback:n=>sizes.push(n)});
  assert.equal(overflow,html);
  assert.deepEqual(sizes,[102401]);
+});
+
+test('large critical subsets are cached byte-for-byte in the original cascade positions',async()=>{
+ const large='.hero{--copy:"'+ 'й'.repeat(2200)+'";color:blue}';
+ const emitted=[];
+ const output=await optimizePublicHomeCss({...args,
+  extract:async({href})=>href.endsWith('a.css')?large:'.x{color:green}',
+  emitCriticalAsset:async asset=>emitted.push(asset)});
+ const filename='hh-critical-'+createHash('sha256').update(large).digest('hex')+'.css';
+ const link='<link rel="stylesheet" href="/_next/static/css/'+filename+'" data-hh-critical-css=""/>';
+ assert.deepEqual(emitted,[{staticDir:args.staticDir,filename,css:large}]);
+ assert.ok(output.includes(link));
+ assert.ok(output.indexOf(link)<output.indexOf(deferredTag(a,loc(a))));
+ assert.ok(output.indexOf(link)<output.indexOf('<style>.x{color:red}</style>'));
+ assert.ok(output.indexOf('<style>.x{color:red}</style>')<output.indexOf('.x{color:green}'));
+ assert.ok(output.includes('<style data-hh-critical-css="" media="screen">.x{color:green}</style>'));
+ assert.ok(!output.includes(large),'large critical bytes must not be duplicated in HTML');
+ assert.ok(!link.includes('data-precedence'),'generated subset is not a React stylesheet resource');
+ assert.ok(output.includes('<noscript>'+a+'</noscript>'));
+ assert.ok(output.includes('<noscript>'+b+'</noscript>'));
+ assert.equal((output.match(/data-hh-full-css=""/g)||[]).length,2);
+});
+
+test('inline cap is a separate aggregate UTF-8 budget; linked copies preserve source media',async()=>{
+ assert.equal(INLINE_CRITICAL_CSS_MAX_BYTES,4096);
+ const prefix='.x{--copy:"',suffix='"}',remaining=4096-prefix.length-suffix.length;
+ const inside=prefix+'й'.repeat(Math.floor(remaining/2))+'x'.repeat(remaining%2)+suffix;
+ assert.equal(Buffer.byteLength(inside),4096);
+ const assets=[];
+ const output=await optimizePublicHomeCss({...args,extract:async({href})=>href.endsWith('a.css')?inside:'.x{color:green}',emitCriticalAsset:async asset=>assets.push(asset)});
+ assert.ok(output.includes('<style data-hh-critical-css="">'+inside+'</style>'));
+ assert.equal(assets.length,1);
+ assert.equal(assets[0].css,'.x{color:green}');
+ assert.match(output,/<link rel="stylesheet" href="\/_next\/static\/css\/hh-critical-[a-f0-9]{64}\.css" data-hh-critical-css="" media="screen"\/>/);
+ const sizes=[];
+ const fallback=await optimizePublicHomeCss({...args,extract:async()=>'.x{color:red}'.repeat(10000),emitCriticalAsset:async()=>assert.fail('do not emit assets for a rejected extraction'),onBudgetFallback:n=>sizes.push(n)});
+ assert.equal(fallback,html);assert.equal(sizes.length,1);
+});
+
+test('cached critical assets retain deployment pinning and use escaped HTML attributes',async()=>{
+ const pinned=a.replace('a.css','a.css?dpl=previous-release&amp;v=1');
+ const source=html.replace(a,pinned);
+ const parse=value=>{
+  const doc=parseFixture(value),head=doc.childNodes[0];
+  head.childNodes.splice(1,0,{tagName:'link',attrs:[...pinned.matchAll(/([\w-]+)="([^"]*)"/g)].map(m=>({name:m[1].toLowerCase(),value:m[2].replace(/&amp;/g,'&')})),sourceCodeLocation:loc(pinned,value.indexOf(pinned))});
+  return doc;
+ };
+ const output=await optimizePublicHomeCss({...args,html:source,parse,extract:async()=>'.x{color:red}'.repeat(400)});
+ assert.match(output,/href="\/_next\/static\/css\/hh-critical-[a-f0-9]{64}\.css\?dpl=previous-release&amp;v=1" data-hh-critical-css/);
+ assert.ok(output.includes(deferredTag(pinned,loc(pinned))));
+});
+
+test('the default emitter writes a content-addressed Next static asset without changing CSS',async()=>{
+ const staticDir=await mkdtemp(join(tmpdir(),'hh-critical-css-'));
+ const css='.hero{background:url(/images/hero.webp);color:blue}'.repeat(100);
+ try{
+  const output=await optimizePublicHomeCss({...args,staticDir,extract:async()=>css,emitCriticalAsset:undefined});
+  const filename='hh-critical-'+createHash('sha256').update(css).digest('hex')+'.css';
+  assert.equal(await readFile(join(staticDir,'css',filename),'utf8'),css);
+  assert.equal(output.split('/_next/static/css/'+filename).length,3,'identical content reuses a stable asset URL');
+  await assert.rejects(optimizePublicHomeCss({...args,extract:async()=>css,emitCriticalAsset:async()=>{throw Error('asset write failed')}}),/asset write failed/);
+ }finally{await rm(staticDir,{recursive:true,force:true});}
 });
 
 test('closed known controls alone are narrowed; visible, findable and streamed nodes stay',async()=>{
@@ -282,4 +363,25 @@ test('move only the existing mobile Mira hint before critical CSS, once',async()
  assert.ok(other.indexOf(hint)>other.indexOf('data-hh-critical-css'));
  const absent=await optimizePublicHomeCss({...args,html:input.replace(hint,''),parse});
  assert.ok(!absent.includes(backdrop));
+});
+
+test('only adjacent compatible critical sheets share a request and keep both restoration targets',async()=>{
+ const {parse,serialize}=await import('parse5');
+ const blue='.x{color:blue}'.repeat(380),green='.x{color:green}'.repeat(380);
+ const same=b.replace(' media="screen"','');
+ for(const [between,next,first,count] of [
+  ['',same,blue,1],['<style>.x{color:red}</style>',same,blue,2],
+  ['',b,blue,2],['',same.replace('.css','.css?dpl=next'),blue,2],
+  ['',same,'@namespace svg url("https://example.org");'+blue,2]
+ ]){
+  const emitted=[];
+  const out=await optimizePublicHomeCss({...args,parse,serialize,
+   html:html.replace(a+'<style>.x{color:red}</style>'+b,a+between+next),
+   extract:async({href})=>href.endsWith('a.css')?first:green,
+   emitCriticalAsset:async asset=>emitted.push(asset.css)});
+  assert.deepEqual(emitted,count===1?[blue+'\n'+green]:[first,green]);
+  assert.equal((out.match(/data-hh-critical-css=""/g)||[]).length,count);
+  assert.equal((out.match(/data-hh-full-css=""/g)||[]).length,2);
+  assert.ok(out.includes('<noscript>'+a+'</noscript>')&&out.includes('<noscript>'+next+'</noscript>'));
+ }
 });

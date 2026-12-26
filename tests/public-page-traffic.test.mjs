@@ -98,9 +98,10 @@ test('empty aggregates are not called zero visitors and never include private pa
  const choice=readFileSync(new URL('../components/analytics-consent.tsx',import.meta.url),'utf8')
  const privacy=readFileSync(new URL('../app/privacy/page.tsx',import.meta.url),'utf8')
  const layout=readFileSync(new URL('../app/layout.tsx',import.meta.url),'utf8')
+ const shell=readFileSync(new URL('../components/site-shell.tsx',import.meta.url),'utf8')
  // A fresh browser must never see a sitewide analytics popup.
- assert.doesNotMatch(layout,/FirstPartyStatsNotice/)
- assert.match(layout,/<PublicPageTraffic\s*\/>/)
+ assert.doesNotMatch(layout+shell,/FirstPartyStatsNotice/)
+ assert.match(shell,/<PublicPageTraffic\s*\/>/)
  assert.match(tracker,/function countAllowed\(\)/)
  assert.match(tracker,/!countAllowed\(\)/)
  assert.match(tracker,/holistic-house:public-stats-consent/)
@@ -117,11 +118,16 @@ test('empty aggregates are not called zero visitors and never include private pa
 
 test('P0 nonessential popup policy: approved global shell only, no automatic request overlays',()=>{
  const layout=readFileSync(new URL('../app/layout.tsx',import.meta.url),'utf8')
+ const shell=readFileSync(new URL('../components/site-shell.tsx',import.meta.url),'utf8')
  const rules=readFileSync(new URL('../AGENTS.md',import.meta.url),'utf8')
  const privacy=readFileSync(new URL('../app/privacy/page.tsx',import.meta.url),'utf8')
  // Deliberate review gate: every new global JSX mount requires an owner-approved
  // noninterruptive UX review, not a silent addition of another popup.
- const mounted=[...layout.matchAll(/<([A-Z][A-Za-z0-9]*)\b/g)].map(match=>match[1])
+ const mounts=source=>[...source.matchAll(/<([A-Z][A-Za-z0-9]*)\b/g)].map(match=>match[1])
+ assert.deepEqual(mounts(layout),['SiteShell'],'Root may only mount the reviewed shell boundary')
+ assert.match(layout,/import \{ SiteShell \} from "@\/components\/site-shell"/)
+ assert.match(layout,/<SiteShell initialPathname=\{initialPathname\} locale=\{lang\} nonce=\{nonce\} privateAnalysis=\{privateAnalysis\}>\{children\}<\/SiteShell>/)
+ const mounted=mounts(shell)
  assert.deepEqual(mounted,[
   'DocumentPathProvider', // Context only: stable SSR state for existing navigation.
   'PwaRegistration',
@@ -151,7 +157,7 @@ test('P0 nonessential popup policy: approved global shell only, no automatic req
  assert.doesNotMatch(dock,/<(?:dialog|AlertDialog|Modal|Toast|BottomSheet)\b/,'Navigation must not introduce a popup')
  assert.equal(existsSync(new URL('../components/first-party-stats-notice.tsx',import.meta.url)),false,
    'Delete obsolete notice rather than remounting or renaming its popup')
- assert.doesNotMatch(layout,/FirstPartyStatsNotice|[<]dialog\b|[<](?:AlertDialog|Modal|Toast|BottomSheet)\b/,
+ assert.doesNotMatch(layout+shell,/FirstPartyStatsNotice|[<]dialog\b|[<](?:AlertDialog|Modal|Toast|BottomSheet)\b/,
    'No auto-open dialog or floating consent box in the shared site layout')
  assert.match(rules,/Sitewide UX policy — no unsolicited popup requests/)
  assert.match(rules,/Never automatically open or mount/)
@@ -160,10 +166,10 @@ test('P0 nonessential popup policy: approved global shell only, no automatic req
 })
 
 test('owner-invoked sitewide iHelp reuses the existing guest-safe agent and never auto-opens',()=>{
- const layout=readFileSync(new URL('../app/layout.tsx',import.meta.url),'utf8')
+ const shell=readFileSync(new URL('../components/site-shell.tsx',import.meta.url),'utf8')
  const trigger=readFileSync(new URL('../components/sitewide-ihelp.tsx',import.meta.url),'utf8')
  const chat=readFileSync(new URL('../components/holistic-agent-chat.tsx',import.meta.url),'utf8')
- assert.match(layout,/<SitewideIHelp\s*\/>/)
+ assert.match(shell,/<SitewideIHelp\s*\/>/)
  assert.match(trigger,/data-hh-ihelp-trigger/)
  assert.match(trigger,/setOpen\(true\)/)
  assert.match(trigger,/function show\(\)/)

@@ -3,11 +3,16 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {request as httpRequest} from 'node:http';
 import {request as httpsRequest} from 'node:https';
 import {gunzipSync,brotliDecompressSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
+import {INLINE_CRITICAL_CSS_MAX_BYTES,CRITICAL_CSS_MAX_BYTES} from '../lib/public-home-css-delivery.mjs';
 import {PUBLIC_DOCUMENTS} from '../lib/public-html-snapshot-policy.mjs';
 import {DIRECTORY_MEDIA_MARGIN_PX} from '../lib/public-coach-directory-media.mjs';
 import {MY_COACH_STATIC_ARTWORK} from '../lib/coaching/my-coach-static-artwork.mjs';
 const base=process.env.HH_SNAPSHOT_SMOKE_URL || 'http://127.0.0.1:3399';
 const critical=process.env.HH_VERIFY_CRITICAL_CSS==='true';
+const browserEngineNames=(process.env.HH_SNAPSHOT_BROWSER_ENGINES??'chromium,webkit').split(',').map(name=>name.trim());
+assert.ok(browserEngineNames.length>0&&browserEngineNames.every(name=>['chromium','webkit'].includes(name))&&new Set(browserEngineNames).size===browserEngineNames.length,
+ 'HH_SNAPSHOT_BROWSER_ENGINES must contain chromium, webkit, or both, without duplicates');
 const get=(path,headers={})=>fetch(base+path,{redirect:'manual',signal:AbortSignal.timeout(20000),headers:{accept:'text/html',...headers}});
 // Fetch transparently decompresses responses. Inspect actual wire bytes with
 // Node HTTP instead, including clients that explicitly refuse compression.
@@ -64,10 +69,30 @@ for(const item of PUBLIC_DOCUMENTS){
   const nodes=[...walk(parse(body))];
   const attrs=n=>Object.fromEntries((n.attrs||[]).map(a=>[a.name,a.value]));
   const css=nodes.filter(n=>n.tagName==='link'&&attrs(n).rel==='stylesheet');
+  const full=css.filter(n=>'data-hh-full-css' in attrs(n));
+  const linked=css.filter(n=>'data-hh-critical-css' in attrs(n));
   const inline=nodes.filter(n=>n.tagName==='style'&&'data-hh-critical-css' in attrs(n));
-  assert.ok(css.length>0&&inline.length>0,item.path+' critical CSS absent');
-  for(const n of css){const a=attrs(n);assert.equal(a.media,'print');assert.equal(a.fetchpriority,'low');assert.ok('data-hh-full-css' in a);}
-  assert.ok(!nodes.some(n=>n.tagName==='link'&&attrs(n).rel==='preload'&&attrs(n).as==='style'&&css.some(s=>attrs(s).href===attrs(n).href)),item.path+' deferred stylesheet eagerly preloaded');
+  assert.ok(full.length>0&&inline.length+linked.length>0,item.path+' critical CSS absent');
+  assert.equal(css.length,full.length+linked.length,item.path+' unclassified stylesheet');
+  for(const n of full){const a=attrs(n);assert.equal(a.media,'print');assert.equal(a.fetchpriority,'low');assert.ok(!('data-hh-critical-css' in a));}
+  const inlineCssBytes=inline.reduce((sum,n)=>sum+Buffer.byteLength((n.childNodes||[]).map(c=>c.value||'').join('')),0);
+  assert.ok(inlineCssBytes<=INLINE_CRITICAL_CSS_MAX_BYTES,item.path+' inline CSS budget');
+  let linkedCssBytes=0;
+  for(const n of linked){
+   const a=attrs(n),url=new URL(a.href,base);
+   assert.equal(url.origin,new URL(base).origin,item.path+' external critical CSS origin');
+   const hash=url.pathname.match(/^\/_next\/static\/css\/hh-critical-([a-f0-9]{64})\.css$/)?.[1];
+   assert.ok(hash,item.path+' invalid critical CSS asset');
+   assert.equal(a['data-precedence'],undefined,item.path+' critical CSS must not impersonate a React resource');
+   assert.equal(a['data-hh-full-css'],undefined);
+   const response=await get(url.pathname+url.search),asset=Buffer.from(await response.arrayBuffer());
+   assert.equal(response.status,200,item.path+' critical CSS unavailable');
+   assert.match(response.headers.get('content-type')||'',/^text\/css\b/i);
+   assert.equal(createHash('sha256').update(asset).digest('hex'),hash,item.path+' critical CSS content mismatch');
+   linkedCssBytes+=asset.length;
+  }
+  assert.ok(inlineCssBytes+linkedCssBytes<=CRITICAL_CSS_MAX_BYTES,item.path+' aggregate critical CSS budget');
+  assert.ok(!nodes.some(n=>n.tagName==='link'&&attrs(n).rel==='preload'&&attrs(n).as==='style'&&full.some(s=>attrs(s).href===attrs(n).href)),item.path+' deferred stylesheet eagerly preloaded');
   const hero=nodes.find(n=>n.tagName==='img'&&attrs(n).fetchpriority==='high'&&attrs(n.parentNode||{})['data-coach-motion-context']==='hero');
   assert.ok(hero,item.path+' eager hero missing');
   const src=attrs(hero).src;
@@ -92,7 +117,7 @@ for(const item of PUBLIC_DOCUMENTS){
    assert.ok(!(card.childNodes||[]).some(n=>n.tagName==='img'||n.tagName==='video'),item.path+' eager directory media');
   }
   assert.match(first.headers.get('cache-control')||'',/public/);
-  console.log(JSON.stringify({path:item.path,fullCss:css.length,blockingCss:0,inlineCssBytes:inline.reduce((sum,n)=>sum+Buffer.byteLength((n.childNodes||[]).map(c=>c.value||'').join('')),0),hero:src}));
+  console.log(JSON.stringify({path:item.path,fullCss:full.length,blockingCriticalCss:linked.length,inlineCssBytes,linkedCssBytes,hero:src}));
  }
  const second=await get(item.path);
  assert.equal(await second.text(),body,'static bytes changed');
@@ -116,6 +141,8 @@ assert.equal(internal.status,404);await internal.arrayBuffer();
 
 if(!process.env.HH_SNAPSHOT_PLAYWRIGHT)throw Error('Browser verification is required');
 const {chromium,webkit}=await import(process.env.HH_SNAPSHOT_PLAYWRIGHT);
+const browserEngines=browserEngineNames.map(name=>({chromium,webkit})[name]);
+console.log(JSON.stringify({check:'public-snapshot-browser-engines',engines:browserEngineNames,completeEngineCoverage:browserEngines.length===2}));
 if(critical)await mkdir('artifacts/my-coach-css',{recursive:true});
 const mobile={viewport:{width:390,height:844},isMobile:true,hasTouch:true};
 async function settledImage(page,selector){
@@ -136,7 +163,7 @@ async function settledImage(page,selector){
  });
 }
 async function restored(page){
- await page.waitForFunction(()=>document.querySelectorAll('link[data-hh-full-css]').length>0&&!document.querySelector('style[data-hh-critical-css]'),{},{timeout:15000});
+ await page.waitForFunction(()=>document.querySelectorAll('link[data-hh-full-css]').length>0&&!document.querySelector('[data-hh-critical-css]'),{},{timeout:15000});
 }
 async function openVisualReference(context,item){
  const page=await context.newPage();
@@ -217,6 +244,43 @@ async function visibleStyleSignature(page){
   });
  });
 }
+async function fixedVisualReference(context,item,browserName,prefix,preparePage=async()=>{}){
+ // Warm only the original full-CSS renderer, then capture two independent
+ // documents before opening the candidate. An unchanged-page mismatch is a
+ // failure, never a reason to choose another baseline or retry until it fits.
+ // The shared anonymous context fixes the asset/compositor history for this
+ // visual comparison only; privacy and cold-loading tests use their own contexts.
+ const captures=[];
+ for(const name of ['warmup','reference','control']){
+  const page=await context.newPage();
+  await preparePage(page,name);
+  const response=await page.goto(base+item.path+'?__hh_dynamic=1',{waitUntil:'load',timeout:30000});
+  assert.equal(response?.status(),200);
+  assert.notEqual(response?.headers()['x-hh-public-html'],'build-static-v1');
+  await settledImage(page,'['+item.marker+']');
+  assert.equal(await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches),true);
+  await page.waitForFunction(()=>[...document.querySelectorAll('[data-coach-motion-context="hero"] video')].every(v=>v.paused));
+  if(name==='warmup'){await page.close();continue;}
+  const rawPng=await page.screenshot({animations:'disabled'});
+  const png=await standardizedRedraw(page),styles=await visibleStyleSignature(page);
+  const controlName=prefix+'-control-'+(name==='reference'?'a':'b');
+  await writeFile(controlName+'-raw.png',rawPng);await writeFile(controlName+'.png',png);
+  captures.push({page,rawPng,png,styles});
+ }
+ const [reference,control]=captures;
+ const rawDiff=await pixelDiff(control.page,reference.rawPng,control.rawPng);
+ const diff=await pixelDiff(control.page,reference.png,control.png);
+ const stylesEqual=JSON.stringify(reference.styles)===JSON.stringify(control.styles);
+ const result={check:'public-visual-reference-self-control',path:item.path,browser:browserName,
+  method:'one original-full warmup, two independent full-CSS pages, fixed baseline A',rawDifferentPixels:rawDiff.differentPixels,stylesEqual,...diff};
+ console.log(JSON.stringify(result));
+ await writeFile(prefix+'-reference-controls.json',JSON.stringify(result,null,2));
+ if(!stylesEqual||diff.differentPixels!==0){
+  await writeFile(prefix+'-control-style-signatures.json',JSON.stringify({a:reference.styles,b:control.styles}));
+  visualFailures.push(item.path+' unchanged full-CSS reference controls differ in '+browserName);
+ }
+ return {...reference,controlPage:control.page};
+}
 async function measureColdPair(browser){
  // Diagnostic local performance only, never called LIVE PageSpeed/iPhone.
  // Use the same build and same HTTP transport, two fresh contexts per stage,
@@ -234,7 +298,7 @@ async function measureColdPair(browser){
     await page.addInitScript(()=>{
      window.__hhCold={lcp:[],cls:0};
      new PerformanceObserver(list=>{
-      for(const e of list.getEntries())window.__hhCold.lcp.push({ms:e.startTime,renderTime:e.renderTime,loadTime:e.loadTime,url:e.url,tag:e.element?.tagName||null,size:e.size,criticalPresent:!!document.querySelector('style[data-hh-critical-css]')});
+      for(const e of list.getEntries())window.__hhCold.lcp.push({ms:e.startTime,renderTime:e.renderTime,loadTime:e.loadTime,url:e.url,tag:e.element?.tagName||null,size:e.size,criticalPresent:!!document.querySelector('[data-hh-critical-css]')});
      }).observe({type:'largest-contentful-paint',buffered:true});
      new PerformanceObserver(list=>{
       for(const e of list.getEntries())if(!e.hadRecentInput)window.__hhCold.cls+=e.value;
@@ -290,15 +354,15 @@ async function compareCssDesign(browser,page,item,browserName){
   console.log(JSON.stringify({path:item.path,browser:browserName,mode:'natural-motion',geometryEqual,geometryBefore,geometryAfter,...diff}));
   if(!geometryEqual)visualFailures.push(item.path+' natural-motion layout differs in '+browserName);
  }finally{await naturalContext.close();}
- // Use the app's existing OS reduced-motion behavior in BOTH independent
- // contexts. This freezes the real approved poster without CSS overrides,
+ // Use the app's existing OS reduced-motion behavior in independent pages
+ // of one fresh visual context. This freezes the approved poster without CSS overrides,
  // masking, changing the source image, or modifying production behavior.
  const options={...mobile,reducedMotion:'reduce'};
- const referenceContext=await browser.newContext(options);
- const candidateContext=await browser.newContext(options);
+ const visualContext=await browser.newContext(options);
  try{
-  const reference=await openVisualReference(referenceContext,item);
-  const candidate=await candidateContext.newPage();
+  const baseline=await fixedVisualReference(visualContext,item,browserName,prefix);
+  const reference=baseline.page;
+  const candidate=await visualContext.newPage();
   const response=await candidate.goto(base+item.path,{waitUntil:'load'});
   assert.equal(response?.status(),200);
   assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');
@@ -308,21 +372,21 @@ async function compareCssDesign(browser,page,item,browserName){
    assert.equal(await p.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches),true);
    await p.waitForFunction(()=>[...document.querySelectorAll('[data-coach-motion-context="hero"] video')].every(v=>v.paused));
   }
-  const before=await reference.screenshot({animations:'disabled'});
+  const before=baseline.rawPng;
   const after=await candidate.screenshot({animations:'disabled'});
   await writeFile(prefix+'-before.png',before);
   await writeFile(prefix+'-after.png',after);
   const diff=await pixelDiff(candidate,before,after);
   console.log(JSON.stringify({path:item.path,browser:browserName,controlledViewport:'390x844',mode:'native-reduced-motion',reference:'same-build unoptimized dynamic renderer',...diff}));
-  // Preserve the unmodified settled captures and exact result above, then
-  // require an exact standardized redraw and identical visible CSS on BOTH.
-  // Raw compositor differences remain reported, not rounded or hidden.
-  const redrawBefore=await standardizedRedraw(reference);
+  // Compare raw and redrawn candidate captures with their matching baseline A
+  // captures from before candidate navigation. Never select control B or
+  // recapture a reference in response to a candidate mismatch.
+  const redrawBefore=baseline.png;
   const redrawAfter=await standardizedRedraw(candidate);
   await writeFile(prefix+'-redraw-before.png',redrawBefore);
   await writeFile(prefix+'-redraw-after.png',redrawAfter);
   const redraw=await pixelDiff(candidate,redrawBefore,redrawAfter);
-  const styleBefore=await visibleStyleSignature(reference),styleAfter=await visibleStyleSignature(candidate);
+  const styleBefore=baseline.styles,styleAfter=await visibleStyleSignature(candidate);
   const stylesEqual=JSON.stringify(styleBefore)===JSON.stringify(styleAfter);
   console.log(JSON.stringify({path:item.path,browser:browserName,mode:'standardized-redraw',rawDifferentPixels:diff.differentPixels,stylesEqual,...redraw}));
   if(!stylesEqual){
@@ -347,7 +411,211 @@ async function compareCssDesign(browser,page,item,browserName){
    visualFailures.push(item.path+' visible computed styles differ in '+browserName);
   }
   if(redraw.differentPixels!==0)visualFailures.push(item.path+' exact redrawn static-poster screenshot differs in '+browserName+': '+redraw.differentPixels+' pixels');
- }finally{await referenceContext.close();await candidateContext.close();}
+ }finally{await visualContext.close();}
+}
+
+async function settlePendingCriticalFrame(page,item){
+ await page.locator('['+item.marker+']').first().waitFor({state:'visible',timeout:15000});
+ await page.waitForFunction(()=>{
+  const critical=[...document.querySelectorAll('[data-hh-critical-css]')];
+  return critical.length>0&&critical.every(el=>{try{return el.sheet?.cssRules.length>0;}catch{return false;}});
+ },{},{timeout:15000});
+ return page.evaluate(async()=>{
+  let timer;
+  try{return await Promise.race([(async()=>{
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   const visible=el=>{const r=el.getBoundingClientRect(),css=getComputedStyle(el);return r.width>0&&r.height>0&&r.top<innerHeight&&r.bottom>0&&r.left<innerWidth&&r.right>0&&css.display!=='none'&&css.visibility==='visible';};
+   const fonts=new Map();
+   for(const el of document.body.querySelectorAll('*')){
+    if(!visible(el))continue;
+    const text=[...el.childNodes].filter(n=>n.nodeType===Node.TEXT_NODE).map(n=>n.textContent).join('').trim();
+    if(!text)continue;
+    const css=getComputedStyle(el),font=css.fontStyle+' '+css.fontWeight+' '+css.fontSize+' '+css.fontFamily;
+    fonts.set(font,(fonts.get(font)||'')+text);
+   }
+   // document.fonts.ready waits for the intentionally held stylesheets.
+   // Load/check every currently visible font against the declared critical
+   // faces instead; the full-CSS reference still uses normal fonts.ready.
+   await Promise.all([...fonts].map(([font,text])=>document.fonts.load(font,text)));
+   await Promise.all([...document.fonts].filter(face=>face.status==='loading').map(face=>face.loaded));
+   const checked=[...fonts].every(([font,text])=>document.fonts.check(font,text));
+   if(!checked)throw Error('visible critical font is not ready');
+   const images=[...document.images].filter(visible);
+   await Promise.all(images.map(img=>img.decode()));
+   if(images.some(img=>!img.complete||img.naturalWidth===0))throw Error('visible critical image is not ready');
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   return {visibleFonts:fonts.size,visibleFontsChecked:checked,declaredFontFaces:[...document.fonts].map(face=>({family:face.family,status:face.status})),visibleImages:images.length};
+  })(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('critical font/image readiness exceeded 15s')),15000);})]);}
+  finally{clearTimeout(timer);}
+ });
+}
+async function pendingCriticalScreenshot(page,item,{redraw=false}={}){
+ // Playwright normally waits on document.fonts.ready again inside screenshot.
+ // That document-wide barrier is deliberately unreachable in this fixture.
+ // Substitute the explicit face.loaded + visible-font check above only while
+ // full CSS is held; always restore the setting before normal/restored gates.
+ const previous=process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY;
+ try{
+  if(redraw){
+   await page.setViewportSize({width:391,height:844});await settlePendingCriticalFrame(page,item);
+   await page.setViewportSize({width:390,height:844});
+  }
+  await settlePendingCriticalFrame(page,item);
+  assert.equal(await page.evaluate(()=>[...document.querySelectorAll('link[data-hh-full-css]')].some(el=>{try{return el.sheet?.cssRules.length>0;}catch{return false;}})),false,'full CSS must remain held during the critical screenshot');
+  process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
+  return await page.screenshot({animations:'disabled',caret:'hide',scale:'css'});
+ }finally{
+  if(previous===undefined)delete process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY;
+  else process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY=previous;
+ }
+}
+async function criticalFirstScreenLayout(page){
+ return page.evaluate(()=>{
+  const selectors=['[data-my-coach-hero]','[data-my-coach-hero-start]','[data-my-coach-program-panel]','[data-my-coach-rail]'];
+  return Object.fromEntries(selectors.flatMap(selector=>{
+   const el=document.querySelector(selector);if(!el)throw Error('missing first-screen box '+selector);
+   const r=el.getBoundingClientRect();
+   return r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth?[[selector,[r.x,r.y,r.width,r.height]]]:[];
+  }));
+ });
+}
+async function compareCriticalOnlyDesign(browser,item,browserName){
+ // Compare the real SSR first frame while only the original full stylesheets
+ // are held. Next chunks are blocked in BOTH pages so hydration cannot make
+ // their content diverge. Inline scripts, strict CSP and generated critical
+ // styles remain intact; no stylesheet removal, masks or style overrides.
+ const raw=await rawDocument(item.path,'identity');
+ assert.equal(raw.status,200,item.path+' critical-only document');
+ assert.equal(raw.headers['x-hh-public-html'],'build-static-v1');
+ assert.equal(raw.headers['set-cookie'],undefined);
+ assert.equal(raw.headers['content-encoding']||'identity','identity');
+ assert.match(raw.headers['content-security-policy']||'',/'strict-dynamic'/);
+ const {parse}=await import('parse5');
+ function* walk(n){yield n;for(const child of n.childNodes||[])yield* walk(child);}
+ const source=raw.body.toString('utf8'),nodes=[...walk(parse(source,{sourceCodeLocationInfo:true}))];
+ const fullCssUrls=new Set(nodes.flatMap(n=>{
+  const a=Object.fromEntries((n.attrs||[]).map(field=>[field.name,field.value]));
+  return n.tagName==='link'&&'data-hh-full-css' in a?[new URL(a.href,base).href]:[];
+ }));
+ assert.ok(fullCssUrls.size>0,item.path+' critical-only fixture needs original CSS');
+ // The extraction intentionally omits below-viewport rules and contents of
+ // closed native details. Their unpainted boxes can have different CSSOM
+ // geometry even when every viewport pixel is identical. Test delivery's full
+ // computed-style equivalence against a lossless inline control, built ONLY
+ // from these same verified asset bytes at their original cascade positions.
+ // The control changes no script, CSP, media condition or original full sheet.
+ assert.match(raw.headers['content-security-policy']||'',/(?:^|;)\s*style-src\s+[^;]*'unsafe-inline'/);
+ const edits=[];
+ for(const n of nodes){
+  const a=Object.fromEntries((n.attrs||[]).map(field=>[field.name,field.value]));
+  if(n.tagName!=='link'||!('data-hh-critical-css' in a))continue;
+  const url=new URL(a.href,base),hash=url.pathname.match(/^\/_next\/static\/css\/hh-critical-([a-f0-9]{64})\.css$/)?.[1];
+  assert.ok(hash&&url.origin===new URL(base).origin);
+  const response=await get(url.pathname+url.search),bytes=Buffer.from(await response.arrayBuffer());
+  assert.equal(response.status,200);assert.match(response.headers.get('content-type')||'',/^text\/css\b/i);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),hash,'inline-control CSS must match its content hash');
+  const css=bytes.toString('utf8');assert.doesNotMatch(css,/<\/style/i);
+  const media=a.media?' media="'+a.media.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'"':'';
+  const loc=n.sourceCodeLocation;assert.ok(loc);
+  edits.push([loc.startOffset,loc.endOffset,'<style data-hh-critical-css=""'+media+'>'+css+'</style>']);
+ }
+ let inlineSource=source;
+ for(const [start,end,replacement] of edits.sort((a,b)=>b[0]-a[0]))inlineSource=inlineSource.slice(0,start)+replacement+inlineSource.slice(end);
+ const inlineBody=Buffer.from(inlineSource);
+ const options={...mobile,reducedMotion:'reduce',serviceWorkers:'block'};
+ const visualContext=await browser.newContext(options);
+ let releaseFullCss;
+ const fullCssGate=new Promise(resolve=>{releaseFullCss=resolve;});
+ const heldCss=new Set(),heldInlineCss=new Set(),blockedScripts={warmup:0,reference:0,control:0,candidate:0,inlineControl:0};
+ const prefix='artifacts/my-coach-css/'+browserName+'-'+item.locale+'-critical';
+ const preparePage=async(p,name)=>{
+   await p.addInitScript(()=>{window.__hhCriticalViolations=[];document.addEventListener('securitypolicyviolation',e=>{if(e.violatedDirective.startsWith('script-src'))window.__hhCriticalViolations.push(e.violatedDirective);});});
+   await p.route('**/_next/static/**',route=>{
+    if(route.request().resourceType()==='script'||/\.js(?:\?|$)/.test(route.request().url())){
+     blockedScripts[name]++;return route.abort();
+    }
+    return route.continue();
+   });
+ };
+ try{
+  const baseline=await fixedVisualReference(visualContext,item,browserName,prefix,preparePage);
+  const reference=baseline.page,candidate=await visualContext.newPage(),inlineControl=await visualContext.newPage();
+  await preparePage(candidate,'candidate');await preparePage(inlineControl,'inlineControl');
+  // Request routing may add Cache-Control:no-cache. Relay the actual raw
+  // anonymous snapshot bytes instead of weakening the snapshot cache policy.
+  for(const [p,body,held] of [[candidate,raw.body,heldCss],[inlineControl,inlineBody,heldInlineCss]]){
+   await p.route(base+item.path,route=>{
+    assert.ok(route.request().isNavigationRequest());
+    const headers=Object.fromEntries(Object.entries(raw.headers)
+     .filter(([key,value])=>value!==undefined&&!['connection','transfer-encoding','keep-alive'].includes(key))
+     .map(([key,value])=>[key,Array.isArray(value)?value.join(', '):value]));
+    headers['content-length']=String(body.length);
+    return route.fulfill({status:raw.status,headers,body});
+   });
+   await p.route(url=>fullCssUrls.has(url.href),async route=>{
+    held.add(route.request().url());await fullCssGate;await route.continue();
+   });
+  }
+  // Held CSS can also postpone DOMContentLoaded. Assert the visible frame
+  // directly instead of waiting for this deliberately unfinished document.
+  const candidateResponse=await candidate.goto(base+item.path,{waitUntil:'commit',timeout:30000});
+  assert.equal(candidateResponse?.headers()['x-hh-public-html'],'build-static-v1');
+  await inlineControl.goto(base+item.path,{waitUntil:'commit',timeout:30000});
+  await settledImage(reference,'['+item.marker+']');
+  const fontReadiness=await settlePendingCriticalFrame(candidate,item);
+  const inlineFontReadiness=await settlePendingCriticalFrame(inlineControl,item);
+  const criticalState=await candidate.evaluate(()=>{
+   const critical=[...document.querySelectorAll('[data-hh-critical-css]')];
+   const rules=link=>{try{return link.sheet?.cssRules.length||0;}catch{return 0;}};
+   const hero=document.querySelector('[data-coach-motion-context="hero"] img[fetchpriority="high"]'),r=hero?.getBoundingClientRect();
+   const hit=r?document.elementFromPoint(Math.max(1,Math.min(innerWidth-1,r.x+r.width/2)),Math.max(1,Math.min(innerHeight-1,r.y+r.height/3))):null;
+   let ancestorsVisible=!!hero;
+   for(let el=hero;el;el=el.parentElement){const css=getComputedStyle(el);if(el.hidden||css.display==='none'||css.visibility!=='visible'||Number(css.opacity)<=0)ancestorsVisible=false;}
+   return {copies:critical.length,linked:critical.filter(el=>el.tagName==='LINK').length,
+    loadedCritical:critical.every(el=>rules(el)>0),
+    loadedFull:[...document.querySelectorAll('link[data-hh-full-css]')].filter(el=>rules(el)>0).length,
+    heroInViewport:!!r&&r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth,
+    heroUncovered:!!hit&&!!hero?.closest('[data-my-coach-hero]')?.contains(hit),ancestorsVisible};
+  });
+  assert.ok(criticalState.copies>0&&criticalState.loadedCritical&&criticalState.loadedFull===0,
+   item.path+' critical-only CSS unavailable: '+JSON.stringify(criticalState));
+  assert.ok(criticalState.heroInViewport&&criticalState.heroUncovered&&criticalState.ancestorsVisible,item.path+' critical-only hero is covered or absent');
+  assert.equal(heldCss.size,fullCssUrls.size,item.path+' must hold every original stylesheet');
+  assert.equal(heldInlineCss.size,fullCssUrls.size,item.path+' inline control must hold every original stylesheet');
+  assert.ok(Object.values(blockedScripts).every(count=>count>0),'critical-only fixture must block every chunk set');
+  const before=baseline.rawPng,after=await pendingCriticalScreenshot(candidate,item);
+  await writeFile(prefix+'-reference.png',before);await writeFile(prefix+'-only.png',after);
+  const rawDiff=await pixelDiff(candidate,before,after);
+  const redrawnBefore=baseline.png,redrawnAfter=await pendingCriticalScreenshot(candidate,item,{redraw:true});
+  await writeFile(prefix+'-reference-redraw.png',redrawnBefore);await writeFile(prefix+'-only-redraw.png',redrawnAfter);
+  const inlineCapture=await pendingCriticalScreenshot(inlineControl,item,{redraw:true});
+  await writeFile(prefix+'-inline-control.png',inlineCapture);
+  const redraw=await pixelDiff(candidate,redrawnBefore,redrawnAfter);
+  const inlinePixels=await pixelDiff(candidate,inlineCapture,redrawnAfter);
+  const styleBefore=baseline.styles,styleAfter=await visibleStyleSignature(candidate);
+  const inlineStyles=await visibleStyleSignature(inlineControl),inlineStylesEqual=JSON.stringify(inlineStyles)===JSON.stringify(styleAfter);
+  const fullStylesEqualDiagnostic=JSON.stringify(styleBefore)===JSON.stringify(styleAfter);
+  const fullLayout=await criticalFirstScreenLayout(reference),criticalLayout=await criticalFirstScreenLayout(candidate);
+  const layoutEqual=JSON.stringify(fullLayout)===JSON.stringify(criticalLayout);
+  console.log(JSON.stringify({check:'public-critical-only-pixel-parity',path:item.path,browser:browserName,
+   heldFullCss:heldCss.size,blockedScripts,criticalState,fontReadiness,inlineFontReadiness,rawDifferentPixels:rawDiff.differentPixels,
+   inlineStylesEqual,inlineDifferentPixels:inlinePixels.differentPixels,fullStylesEqualDiagnostic,layoutEqual,...redraw}));
+  if(!inlineStylesEqual||!fullStylesEqualDiagnostic){
+   await writeFile(prefix+'-style-signatures.json',JSON.stringify({fullReference:styleBefore,inlineControl:inlineStyles,candidate:styleAfter}));
+  }
+  if(!inlineStylesEqual||inlinePixels.differentPixels!==0)visualFailures.push(item.path+' critical CSS delivery differs from its lossless inline control in '+browserName);
+  if(!layoutEqual){await writeFile(prefix+'-first-screen-layout.json',JSON.stringify({full:fullLayout,critical:criticalLayout}));visualFailures.push(item.path+' critical-only first-screen layout differs in '+browserName);}
+  if(redraw.differentPixels!==0)visualFailures.push(item.path+' critical-only exact screenshot differs in '+browserName+': '+redraw.differentPixels+' pixels');
+  releaseFullCss();
+  await restored(candidate);await settledImage(candidate,'['+item.marker+']');
+  const restoredCapture=await standardizedRedraw(candidate);
+  await writeFile(prefix+'-restored.png',restoredCapture);
+  const restoredDiff=await pixelDiff(candidate,redrawnBefore,restoredCapture);
+  const restoredStylesEqual=JSON.stringify(styleBefore)===JSON.stringify(await visibleStyleSignature(candidate));
+  console.log(JSON.stringify({check:'public-critical-full-restoration-parity',path:item.path,browser:browserName,stylesEqual:restoredStylesEqual,...restoredDiff}));
+  if(!restoredStylesEqual||restoredDiff.differentPixels!==0)visualFailures.push(item.path+' full CSS restoration differs in '+browserName);
+  for(const p of [reference,baseline.controlPage,candidate,inlineControl])assert.deepEqual(await p.evaluate(()=>window.__hhCriticalViolations),[],item.path+' critical-only CSP violation');
+ }finally{releaseFullCss();await visualContext.close();}
 }
 
 async function verifyFirstHeroNetwork(browser,browserName){
@@ -728,8 +996,10 @@ async function verifyHeroWithoutHydration(browser,browserName){
   }finally{releasePoster?.();await context.close();}
  }
 }
-for(const browserType of [chromium,webkit]){
- const browser=await browserType.launch({headless:true});
+for(const browserType of browserEngines){
+ const launchOptions={headless:true};
+ if(browserType===chromium&&process.env.HH_CHROMIUM_EXECUTABLE_PATH)launchOptions.executablePath=process.env.HH_CHROMIUM_EXECUTABLE_PATH;
+ const browser=await browserType.launch(launchOptions);
  try{
   if(critical){await verifyHeroWithoutHydration(browser,browserType.name());await verifyFirstHeroNetwork(browser,browserType.name());}
   // Test the initial Relax snapshot without JS and open Business with a real click.
@@ -749,6 +1019,7 @@ for(const browserType of [chromium,webkit]){
     await page.locator('['+item.marker+']').first().waitFor({state:'visible'});
     if(item.page==='my-coach'){
       if(critical){
+        await compareCriticalOnlyDesign(browser,item,browserType.name());
         await compareCssDesign(browser,page,item,browserType.name());
         await verifyDirectoryMedia(page,item,browserType.name(),imageRequests);
       }

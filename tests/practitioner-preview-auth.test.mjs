@@ -9,6 +9,7 @@ const css = read('components/practice-showcase.module.css')
 const auth = read('app/api/app/[...path]/route.js')
 const editor = read('components/app/practice-workspace.jsx')
 const rootLayout = read('app/layout.tsx')
+const siteShell = read('components/site-shell.tsx')
 const middleware = read('middleware.ts')
 const promoBanner = read('components/sitewide-review-ribbon.tsx')
 const siteBottomNavigation = read('components/mobile-bottom-navigation.tsx')
@@ -63,7 +64,7 @@ test('guest actions prompt for Google and return to the same showroom after OAut
 test('approved practice keeps functional internal actions and uses the shared seven-destination dock', () => {
   // The root uses the lightweight ribbon directly, not the contextual-offer
   // module. Exercise its actual suppression predicate instead of an old file.
-  assert.match(rootLayout, /import \{ SitewideAntistressBanner \} from "@\/components\/sitewide-review-ribbon";/)
+  assert.match(siteShell, /import \{ SitewideAntistressBanner \} from "@\/components\/sitewide-review-ribbon";/)
   const start = promoBanner.indexOf('const isDistractionSensitivePage =')
   const end = promoBanner.indexOf('export function SitewideAntistressBanner', start)
   assert.ok(start >= 0 && end > start)
@@ -80,7 +81,7 @@ test('approved practice keeps functional internal actions and uses the shared se
   assert.ok(siteBottomNavigation.includes('The shared seven-destination app dock owns Home, Practice, Studio,'))
   assert.ok(siteBottomNavigation.includes('isUnifiedMobileDockPath(pathname)'))
   assert.ok(siteBottomNavigation.includes('practice|mytube|temple-insights'))
-  assert.ok(rootLayout.includes('<UnifiedMobileDock initialLocale={lang} />'))
+  assert.ok(siteShell.includes('<UnifiedMobileDock initialLocale={lang} />'))
   assert.ok(read('app/unified-mobile-dock.css').includes('data-legacy-practice-bottom-nav'))
   assert.ok(showcase.includes('data-legacy-practice-bottom-nav'))
   assert.ok(showcase.includes('TABS.map('))

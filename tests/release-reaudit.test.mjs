@@ -1109,8 +1109,9 @@ test('shared first-paint navigation and locale read the original document during
   const component=read(path);assert.match(component,/useDocumentPathname\(\)/,path);
   assert.doesNotMatch(component,/\busePathname\(\)/,path);
  }
- const root=read('app/layout.tsx');
- assert.match(root,/<DocumentPathProvider pathname=\{initialPathname\}>/);
+ const root=read('app/layout.tsx'),shell=read('components/site-shell.tsx');
+ assert.match(root,/<SiteShell initialPathname=\{initialPathname\}/);
+ assert.match(shell,/<DocumentPathProvider pathname=\{initialPathname\}>/);
  assert.ok(read('components/sitewide-antistress-banner.tsx').includes('export { SitewideAntistressBanner } from "./sitewide-review-ribbon";'));
  const verifier=read('scripts/verify-release-reaudit.mjs');
  assert.match(verifier,/\['rapid-history', 'loaded-history'\]/);

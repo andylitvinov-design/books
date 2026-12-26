@@ -10,7 +10,7 @@ test('screenshot-matched free-review banner stays separate from the quick-entry 
   const lowerRibbon = banner.slice(banner.indexOf('export function TestSelectionCourseBanner'))
   const entry = read('components/app/my-course.jsx')
   assert.ok(globalRibbon.includes('data-sitewide-personal-review-banner'))
-  assert.ok(read('app/layout.tsx').includes('SitewideAntistressBanner'))
+  assert.ok(read('components/site-shell.tsx').includes('SitewideAntistressBanner'))
   assert.ok(globalRibbon.includes('Get free review'))
   assert.ok(globalRibbon.includes('services/free-situation-review'))
   assert.ok(lowerRibbon.includes('data-tests-course-banner'))

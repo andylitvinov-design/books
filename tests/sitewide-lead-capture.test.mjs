@@ -51,12 +51,12 @@ test("training enquiry still identifies the correct programme on existing direct
 });
 
 test("global fallback is a short consented footer after page content and preserves provider ownership", () => {
-  const root = read("app/layout.tsx");
+  const shell = read("components/site-shell.tsx");
   const component = read("components/sitewide-lead-capture.tsx");
   const css = read("components/sitewide-lead-capture.module.css");
   const suppress = read("app/sitewide-capture.css");
-  assert.ok(root.indexOf("{children}") < root.indexOf("<SitewideLeadCapture"));
-  assert.ok(root.indexOf("<SitewideLeadCapture") < root.indexOf("<MobileBottomNavigation"));
+  assert.ok(shell.indexOf("{children}") < shell.indexOf("<SitewideLeadCapture"));
+  assert.ok(shell.indexOf("<SitewideLeadCapture") < shell.indexOf("<MobileBottomNavigation"));
   assert.match(component, /clientPath \? classifyPublicLead\(clientPath\) : null/);
   assert.match(component, /setClientPath\(pathname\)/);
   assert.match(component, /setLegacyBookLocale/);

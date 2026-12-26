@@ -24,13 +24,13 @@ test('original navy and burgundy free-review banner stays distinct from contextu
   const bar = read('components/sitewide-review-ribbon.tsx')
   const offers = read('components/sitewide-antistress-banner.tsx')
   const style = read('components/sitewide-antistress-banner.module.css')
-  const layout = read('app/layout.tsx')
+  const shell = read('components/site-shell.tsx')
   const home = read('components/holistic-house-home.tsx')
   const picker = read('app/[locale]/client/tests/page.tsx')
   const publicExplorer = read('components/app/public-test-explorer.jsx')
   const client = read('components/app/cabinet-landing.jsx')
   const course = offers.slice(offers.indexOf('export function TestSelectionCourseBanner'))
-  assert.match(layout, /<SitewideAntistressBanner initialLocale=\{lang\} \/>/)
+  assert.match(shell, /<SitewideAntistressBanner initialLocale=\{lang\} \/>/)
   assert.match(bar, /export function SitewideAntistressBanner/)
   assert.match(bar, /data-sitewide-personal-review-banner/)
   // The global marketing ribbon must never appear above Video Studio.
@@ -107,11 +107,11 @@ test('all public course banners and landing pages lead to the Anti-Stress option
 
 
 test('global review ribbon and iHelp route checks do not import contextual media/catalogue modules',()=>{
- const root=read('app/layout.tsx'), ribbon=read('components/sitewide-review-ribbon.tsx');
+ const shell=read('components/site-shell.tsx'), ribbon=read('components/sitewide-review-ribbon.tsx');
  const offers=read('components/sitewide-antistress-banner.tsx'), help=read('components/sitewide-ihelp.tsx');
  const routes=read('lib/shamanica-route-scope.ts'), catalog=read('lib/shamanica-personal-catalog.ts');
- assert.match(root,/from "@\/components\/sitewide-review-ribbon"/);
- assert.doesNotMatch(root,/from "@\/components\/sitewide-antistress-banner"/);
+ assert.match(shell,/from "@\/components\/sitewide-review-ribbon"/);
+ assert.doesNotMatch(shell,/from "@\/components\/sitewide-antistress-banner"/);
  assert.doesNotMatch(ribbon,/next\/image|static-portrait|public-card-artwork|course-catalog|TestSelectionCourseBanner|shamanica-personal-catalog/);
  assert.match(offers,/export \{ SitewideAntistressBanner \} from "\.\/sitewide-review-ribbon"/);
  assert.match(ribbon,/from "@\/lib\/shamanica-route-scope"/);

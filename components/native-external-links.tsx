@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 
-import { classifyNativeLink } from '@/lib/native/deep-link-policy'
+import { classifyNativeLink } from '@/lib/native/navigation-policy'
 import { isNativePsiAlchemy, isNativeHolisticHouse, openExternalNativeUrl } from '@/lib/native/client'
 
 const publicHost = 'codex-public-book-library.vercel.app'
