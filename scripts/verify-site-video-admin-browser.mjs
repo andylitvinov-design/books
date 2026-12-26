@@ -327,7 +327,10 @@ try{
   await once(storeServer,'listening')
 
   const log=createWriteStream(evidence+'/admin-dev.log')
-  app=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','-p','3100','-H','127.0.0.1'],{
+  // Keep the long-lived development worker below Next's restart threshold
+  // across locale and editor navigations. Skip Node's server stack map cache
+  // only. Browser source maps, the memory watchdog and all actions stay on.
+  app=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--disable-source-maps','-p','3100','-H','127.0.0.1'],{
     env:{...process.env,NODE_ENV:'development',
       PRESCRIPTIONS_ADMIN_TOKEN:testToken,PRESCRIPTIONS_ADMIN_PIN:'',
       PRESCRIPTIONS_KV_REST_API_URL:'https://127.0.0.1',
