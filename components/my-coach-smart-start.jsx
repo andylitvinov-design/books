@@ -140,8 +140,13 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
       onBack={exit} onHangup={exit} hangupDisabled={closing} hangupLabel={guideLabels.stop}
       openNativeChat={onChat} pending={closing||connecting} waveRef={wave} timer={timer} status={terms}
       microphone={microphone||<button type="button" className={styles.nativeCallMic} aria-label={w.chooseProgram} onClick={focusChoices}><ListChecks size={24}/></button>}>
-      {overlay}
+      {(expanded||guide!=='voice')&&overlay}
     </CoachCallPortrait>
+    {!expanded&&guide==='voice'&&<section className={styles.smartGuide} data-smart-start-inline-selector aria-label={guideLabels.ask}>
+      <p role="status">{({ru:'В голосовом подборе расшифровка не включена. Вы можете продолжать говорить или выбрать программу по названию.',en:'Live voice selection has no transcript. You can keep talking or choose a program by name.',es:'La selección por voz no transcribe el diálogo. Puedes seguir hablando o elegir un programa por su nombre.'})[lang]}</p>
+      <button type="button" className={styles.topicChoice} onClick={onChat}>{w.chooseProgram}</button>
+      {overlay&&<div data-smart-start-inline-controls>{overlay}</div>}
+    </section>}
     {content&&<div className={styles.topicGroups} data-smart-start-step={step}>
      <strong ref={title} tabIndex={-1} id={heading}>{SMART_START_DESCRIPTOR.subtitle[lang]}</strong>
      {content}
