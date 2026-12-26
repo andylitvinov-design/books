@@ -64,7 +64,8 @@ import {coachOpeningTurn} from '@/lib/coaching/coach-opening-entry.mjs'
 import {coachGoalTurn} from '@/lib/coaching/goal-turn.mjs'
 import {understandCoachingTurn} from '@/lib/personal-coaching/coaching-turn-understanding.mjs'
 import styles from './my-coach-live-dialogue.module.css'
-import CoachCallPortrait from './coach-call-portrait'
+import CoachCallPortrait,{DionCallVideoSelector} from './coach-call-portrait'
+import {dionCallVideoOptions,dionCallVideoChoice} from '@/lib/coaching/dion-call-video-variants.mjs'
 import {CoachCallPanel} from './coach-call-portrait'
 import NativeSessionTypePicker from './native-session-type-picker'
 import nativeStyles from './my-coach-greeting-gate.module.css'
@@ -414,6 +415,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   useEffect(()=>{setSpeechReviews([]);setLastSpeechReviewModel('');setSpeechReviewConsent(false);setSpeechReviewAll(false);setSpeechReviewProvider('groq')},[personaId,locale])
   const [moduleExpanded,setModuleExpanded]=useState(true)
   const [modulePortrait,setModulePortrait]=useState(true)
+  const [legacyDionVideoStyle,setLegacyDionVideoStyle]=useState('seated')
   const [viewExpanded,setViewExpanded]=useState(true)
   // Public greeting remains a separate, free pre-session screen. No Google
   // token, microphone or coaching clock starts until the user opts in.
@@ -4425,6 +4427,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           />:standardModuleVoiceUnavailable&&liveVoiceSelected?<button type="button" className={styles.keyboardControl} data-coach-standard-live-retry disabled={busy||protocolOpen} onClick={()=>setEngineAttempt(attempt=>attempt+1)}>{({ru:"Проверить голосовую связь",en:"Retry live voice",es:"Volver a comprobar la voz"})[lang]}</button>:standardModuleVoiceUnavailable?<button type="button" className={styles.keyboardControl} data-coach-standard-text-fallback disabled={busy||paused||protocolOpen||courseGateRequired} onClick={toggleComposer} aria-label={moduleVoiceNotice}>{({ru:'Текст',en:'Text',es:'Texto'})[lang]}</button>:<span data-coach-free-live-unavailable role="status" aria-label={courseVoiceOffline}>{({ru:'Нет связи',en:'Offline',es:'Sin conexión'})[lang]}</span>
   const preparingModule=entryRecoveryVisible&&pendingStandardModule
   const callModule=!writtenChatEntry&&(greetingAccepted?standardModule:preparingModule)
+  const legacyDionOptions=!callModule&&!writtenChatEntry&&liveVoiceSelected&&liveVoiceReady&&!entryRecoveryVisible&&!trainingEntry?dionCallVideoOptions(personaId):[]
+  const legacyDionChoice=dionCallVideoChoice(legacyDionOptions,legacyDionVideoStyle)
   const moduleRemaining=Math.max(0,STANDARD_SCENARIO_SECONDS-Math.floor(greetingAccepted?activeSessionSeconds:0))
   const moduleTitle=callModule?coachCourseFocusLabel(callModule.id,conversationLang):''
   const moduleBusy=Boolean(protocolOpen||earlyExit||protocolSaving||courseGateBusy||busy)
@@ -4611,7 +4615,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         controls until the cinematic greeting is explicitly accepted. */}
     {callModule?<div className={nativeStyles.screen} data-standard-call-screen>
       <CoachCallPanel>
-        <CoachCallPortrait locale={conversationLang} name={name} sessionName={moduleTitle}
+        <CoachCallPortrait locale={conversationLang} personaId={personaId} name={name} sessionName={moduleTitle}
           seconds={STANDARD_SCENARIO_SECONDS} unit={conversationLang==='ru'?'мин':'min'}
           expanded={moduleExpanded} setExpanded={setModuleExpanded} portraitVisible={modulePortrait} setPortraitVisible={setModulePortrait}
           onBack={preparingModule?closeFreshRecovery:()=>void leaveCoachSession(coachFeedBackHref(lang,goalCoachHref('/'+lang+'/my-coach',selectedCourseId),feedOrigin,false))}
@@ -4619,7 +4623,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           pending={Boolean(preparingModule)} waveRef={micWaveRef}
           hangupDisabled={!preparingModule&&Boolean(protocolOpen||earlyExit)}
           onHangup={preparingModule?closeFreshRecovery:openHangupMenu} hangupLabel={hangupLabel}
-          media={modulePortrait?<MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={emotionRelease}/>:
+          media={dionVideoStyle=>modulePortrait?<MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={emotionRelease} dionVideoStyle={dionVideoStyle}/>:
             <div className={nativeStyles.nativePortraitOff}><UserRound size={36}/></div>}
           picker={<NativeSessionTypePicker key={personaId+'|'+conversationLang+'|'+callModule.id} locale={conversationLang} personaId={personaId} currentName={moduleTitle}
             currentId={callModule.id} live={['listening','speaking'].includes(voiceState.phase)}
@@ -4660,7 +4664,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       <div className={styles.sessionPortrait} data-persona={personaId}
         data-coach-motion-video={['mira','max','sofia','alex','merlin','harry','genie'].includes(personaId)?'true':undefined}
         role="img" aria-label={name}>
-        <MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={trainingEntry?null:emotionRelease} />
+        <MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={trainingEntry?null:emotionRelease} dionVideoStyle={legacyDionChoice?.style} />
       </div>
       <div className={styles.sessionHeroShade} aria-hidden="true"/>
       <button type="button" className={styles.heroViewToggle} data-coach-view-toggle
@@ -4671,6 +4675,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         }}>
         {viewExpanded?<Minimize2 size={21} aria-hidden="true"/>:<Maximize2 size={21} aria-hidden="true"/>}
       </button>
+      {legacyDionChoice&&<DionCallVideoSelector locale={conversationLang} options={legacyDionOptions} selected={legacyDionChoice} onSelect={setLegacyDionVideoStyle} className={styles.heroDionVideoOptions}/>}
       <div className={styles.sessionHeroCopy}>
         <span className={styles.sessionHeroBadge}><Sparkles size={14} aria-hidden="true"/>{entryRecoveryVisible?({ru:'Подготовка разговора',en:'Conversation setup',es:'Preparar la conversación'})[lang]:acquaintanceEntry?sessionContract.title:standardModule?coachCourseFocusLabel(selectedCourseId,conversationLang):ui.mode}</span>
         <h1>{name}</h1>

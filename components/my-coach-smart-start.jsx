@@ -128,9 +128,9 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
    const exit=()=>{if(!closing)onDismiss()}
    return <CoachCallPanel className={styles.smartStartSession} data-coach-smart-start-session
      data-smart-guide={guide||undefined} aria-label="Smart Start">
-    <CoachCallPortrait locale={lang} name={name} sessionName="Smart Start" programLabel={w.free}
+    <CoachCallPortrait locale={lang} personaId={personaId} name={name} sessionName="Smart Start" programLabel={w.free}
       expanded={expanded} setExpanded={setExpanded} portraitVisible={portrait} setPortraitVisible={setPortrait}
-      media={portrait?<MyCoachMotionMedia personaId={personaId} phase={['speaking','listening','thinking'].includes(voicePhase)?voicePhase:'idle'} context="session"/>:
+      media={dionVideoStyle=>portrait?<MyCoachMotionMedia personaId={personaId} phase={['speaking','listening','thinking'].includes(voicePhase)?voicePhase:'idle'} context="session" dionVideoStyle={dionVideoStyle}/>:
        <div className={styles.nativePortraitOff}><UserRound size={36}/></div>}
       picker={<NativeSessionTypePicker locale={lang} personaId={personaId} currentName="Smart Start"
         currentId={SMART_START_DESCRIPTOR.id} choices={entries} live={['speaking','listening','thinking'].includes(voicePhase)}

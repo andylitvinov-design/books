@@ -2458,3 +2458,6 @@
 .root[data-coach-written-chat="true"] [data-coach-chat-protocol-cards]>details{
  background:#103326;color:var(--written-chat-ink);border-color:var(--written-chat-edge)
 }
+
+.root[data-session-visual-v4] .heroDionVideoOptions{top:65px;right:14px;z-index:12}
+@media(max-width:699px){.root[data-session-visual-v4] .heroDionVideoOptions{top:61px;right:11px}}
