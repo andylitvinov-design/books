@@ -169,7 +169,7 @@ test('failed Commander save or queue write rejects without successful receipt; c
  await assert.rejects(queue(fakeDotDb(pending(),{failCreate:true})),/DOT_TASK_NOT_SAVED/)
  await assert.rejects(queue(fakeDotDb(pending(),{missingWrite:true})),/DOT_QUEUE_NOT_SAVED/)
  const service=readFileSync(new URL('../lib/practitioners/owner-telegram-router-service.js',import.meta.url),'utf8')
- assert.match(service,/routerTx\(config,db=>queueOwnerDotTask/)
+ assert.match(service,/routerTx\(config,async db=>\{\s*const queued=await queueOwnerDotTask\(db,[\s\S]*?const admitted=await admitNewPrivateTelegramTask\(db,[\s\S]*?if\(!admitted\)throw Error\('DOT_PRIVATE_ADMISSION_NOT_SAVED'\)/)
  assert.ok(service.indexOf("if(event.target==='dots')")<service.indexOf('const reserved=await reserveDestination'))
  assert.match(service,/registered:result.status==='queued'/)
 })
@@ -282,4 +282,13 @@ test('the native task menu opens a guided reply, without automatically enqueuing
     {from:{is_bot:true,username:'DifferentBot'}}]){
    assert.equal(parse({...viaMenu,message:{...viaMenu.message,reply_to_message:{...parent,...replacement}}}),null);
  }
+});
+
+test('a real start and an unconfirmed message are different private statuses',()=>{
+ const one=(extra)=>formatOwnerDotStatus({total:1,rows:[{dot_reference:ref,task_linked:true,...extra}]});
+ assert.match(one({started:true,dot_start_notice:'posting'}),/Взято в работу · доставка уведомления не подтверждена/);
+ assert.match(one({started:true,dot_start_notice:'unknown'}),/Взято в работу · доставка уведомления не подтверждена/);
+ assert.doesNotMatch(one({started:true,dot_start_notice:'sent'}),/доставка уведомления не подтверждена/);
+ assert.doesNotMatch(one({private_admitted:true,started:false}),/Взято в работу/);
+ assert.match(one({private_admitted:true,started:false}),/Ожидает начала работы/);
 });
