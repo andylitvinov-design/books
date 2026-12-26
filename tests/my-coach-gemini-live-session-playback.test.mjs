@@ -133,7 +133,7 @@ function session(sampleRate=48000,environment={}, {allowAcousticBargeIn=acoustic
     geminiLiveAudioRms,geminiLivePcmMessage,geminiLiveTextMessage,Float32Array,Uint8Array,coachCharacterObservedIds,
     Date:class extends Date{static now(){return 100000+clock.context.currentTime*1000}},
     performance:{now:()=>clock.context.currentTime*1000},
-    propsRef,runtime,isExplicitReflectionRequest,advanceCoachConversationNeeds,
+    propsRef,runtime,clearTurnAccounting(){},isExplicitReflectionRequest,advanceCoachConversationNeeds,
     phaseChange:phase=>events.phases.push(phase),
     notify:notice=>events.notices.push(notice),
     setNotice:notice=>events.notices.push(notice),
@@ -463,7 +463,7 @@ test('transport boundaries archive actual final client words without a model rep
     const result=runInNewContext(source+'\n'+(boundary==='stop'?'stop':boundary==='pause'?'pauseSession':boundary==='park'?'parkPausedSocket':'connect'),{
       ordinaryIdleParkedTurn,runtime:h.runtime,generation:{current:0},starting:{current:false},propsRef:h.propsRef,
       retainFinalizedInput:h.retainFinalizedInput,commitOutput(){assert.fail('no coach reply exists')},
-      teardown:state=>{state.ended=true},setAudioNeedsGesture(){},phaseChange(){},notify(){},
+      teardown:state=>{state.ended=true},clearTurnAccounting(){},setAudioNeedsGesture(){},phaseChange(){},notify(){},
       clearTimeout(){},releasePausedCapture(){},GeminiLiveBargeDetector,sendSocket:()=>true,
       t:{resumeUnavailable:'unavailable'},interrupt(){assert.fail('no audio to interrupt')},
       Date,WebSocket:class{constructor(){return socket}},geminiLiveSocketUrl:()=>'/synthetic',
