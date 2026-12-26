@@ -18,7 +18,7 @@ function archivedGreetingWav(){
  return body
 }
 
-// Provider denial leaves only the protocol's disabled status indicators.
+// Admission denial leaves only the protocol's disabled status indicators.
 async function expectPendingProtocolChecks(protocol){
  const fields=protocol.locator('[data-native-protocol-field]')
  await expect(fields.first()).toBeAttached()
@@ -115,8 +115,9 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   const gate=coachPage.locator('[data-my-coach-greeting-gate="merlin"]')
   // Approved unbound portrait has four quick offers, not the legacy course
   // selector. Verify the real signed-in surface before entering the selected
-  // course. The disclosed Relax action opens the existing native entry; an
-  // unavailable provider must still deny voice before microphone acquisition.
+  // course. The disclosed Relax action opens the existing native entry.
+  // The isolated fixture leaves the shared allowance disabled; admission must
+  // deny voice before microphone acquisition.
   const quick=gate.locator('[data-coach-approved-quick-actions]')
   await expect(quick).toBeAttached()
   await expect(quick).toHaveAttribute('aria-hidden','true')
@@ -127,7 +128,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   const relaxCoaches=expressRelaxCatalogIds('en')
   assert.ok(relaxCoaches.includes('merlin')&&relaxCoaches.includes('caesar'))
   assert.equal(new Set(relaxCoaches).size,relaxCoaches.length)
-  await expect(quick.locator('[data-coach-greeting-relax]')).toContainText(relaxCoaches.length+' × 5 min')
+  await expect(quick.locator('[data-coach-greeting-relax]')).toContainText(relaxCoaches.length+' × '+(expressRelaxCatalogDurationSeconds('en')/60)+' min')
   await expect(quick.locator('[data-coach-quick-goal]')).toContainText('Basic Coaching')
   await expect(quick.locator('[data-coach-quick-pro-relax]')).toContainText('Pro: Relax Program')
   await expect(quick.locator('[data-coach-quick-pro-dreams]')).toContainText('Pro: Dreams Coaching')
@@ -158,7 +159,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   const voiceNotice=quick.locator('[data-coach-quick-voice-notice]')
   await expect(voiceNotice).toBeVisible()
   await expect(voiceNotice).toHaveAttribute('id','hh-quick-native-voice')
-  await expect(voiceNotice).toContainText('Choosing live voice consents to sending audio to Google Gemini Free')
+  await expect(voiceNotice).toHaveText('For adults. You send microphone audio to Google Gemini Free (may train models). No personal data. Draft saved in your account.')
   await expect(quickRelax).toHaveAttribute('aria-describedby','hh-quick-native-voice')
   await expect(quick.locator('[data-coach-quick-voice-consent]')).toHaveCount(0)
   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
@@ -167,7 +168,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   const quickNativePanel=coachPage.locator('[data-coach-native-entry-panel]')
   const quickNative=quickNativePanel.locator('[data-coach-native-rehearsal="anti-stress"]')
   await expect(quickNative).toBeVisible({timeout:15000})
-  await expect(quickNative.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
+  await expect(quickNative.getByRole('status')).toHaveText('The shared Free Live allowance is unavailable.')
   await expect(quickNative.locator('[data-coach-microphone-icon]')).toBeDisabled()
   await verifyDeniedPortraitProtocol(coachPage,quickNative)
   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
@@ -180,7 +181,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   const quickUrl=coachPage.url(),quickDocument=await coachPage.evaluate(()=>performance.timeOrigin)
   const quickGreetingRequests=greetingRequests
   // A real Basic Coaching tap enters day 1 directly in the same document.
-  // The real disabled-provider response must still prevent microphone and writes.
+  // The real disabled-allowance response must still prevent microphone and writes.
   await quickCoaching.click()
   const quickClarity=quickNativePanel.locator('[data-coach-native-rehearsal="clarity"]')
   await expect(quickClarity).toBeVisible({timeout:15000})
@@ -237,7 +238,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(nativeHero).toHaveAttribute('data-native-hero-expanded','false')
   await nativeExpand.click()
   await expect(nativeHero).toHaveAttribute('data-native-hero-expanded','true')
-  await expect(quickClarity.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
+  await expect(quickClarity.getByRole('status')).toHaveText('The shared Free Live allowance is unavailable.')
   await expect(quickClarity.locator('[data-coach-microphone-icon]')).toBeDisabled()
   await verifyDeniedPortraitProtocol(coachPage,quickClarity)
   await expect(coachPage.locator('[data-coach-greeting-cinema], [data-coach-greeting-main-actions], [data-coach-greeting-tiles]')).toHaveCount(0)
@@ -296,7 +297,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await button.click()
    const rehearsal=nativePanel.locator('[data-coach-native-rehearsal="'+program+'"]')
    await expect(rehearsal).toBeVisible({timeout:15000})
-   await expect(rehearsal.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
+   await expect(rehearsal.getByRole('status')).toHaveText('The shared Free Live allowance is unavailable.')
    await expect(rehearsal.locator('a[href*="google-free-proof"]')).toHaveCount(0)
    // Provider denial keeps the restored native call UI idle and provisional.
    // No verified course, automatic text fallback, or example save on denial.

@@ -181,6 +181,11 @@ const nextConfig: NextConfig = {
         source,
         headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
       })),
+      // The owner audition document alone can request the microphone.
+      ...["/admin/my-coach/coaches/audition"].map((source) => ({
+        source,
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
+      })),
       // Explicit Express Analysis document only, never the ordinary intake or API.
       ...["/en/coaching/intake", "/ru/coaching/intake", "/es/coaching/intake"].map((source) => ({
         source,
@@ -233,6 +238,11 @@ const nextConfig: NextConfig = {
     ],
   },
   outputFileTracingIncludes: {
+    // Studio uploads run inside the editor's Server Action.
+    "/admin/my-coach/coaches/*": [
+      "./node_modules/@img/sharp-linux-x64/**/*",
+      "./node_modules/@img/sharp-libvips-linux-x64/**/*",
+    ],
     // Only the internal public document reader traces build-generated HTML.
     "/internal-public-html/*/*": ["./assets/public-html-snapshots/*.json"],
     // Reuse the pinned encoder only when recording a missing public greeting.

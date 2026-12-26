@@ -36,3 +36,9 @@ test('projection regenerates from the canonical registry without hand-copying ca
  assert.deepEqual(featuredArtworkProjection(component,{...full.images,[source]:{responsive:change}},MY_COACH_STATIC_ARTWORK.reikiWeek)[source],change)
  assert.throws(()=>featuredArtworkProjection('const art= { arbitrary: dynamicValue }',full.images,MY_COACH_STATIC_ARTWORK.reikiWeek),/map not found|not static/)
 })
+test('compact artwork keeps the protected document navigation for the actual course CTA',()=>{
+ assert.match(component,/import CoachSessionDocumentLink from '\.\/app\/coach-session-document-link'/)
+ assert.match(component,/<CoachSessionDocumentLink[^>]+href=\{href\}[^>]+data-my-coach-featured-direct/)
+ assert.match(component,/<CoachSessionDocumentLink[^>]+href=\{href\}[^>]+data-my-coach-featured-details/)
+ assert.match(component,/<Link[^>]+href=\{'\/'\+lang\+'\/my-coach\/programs'\}/)
+})

@@ -57,7 +57,12 @@ test('owner tabs are linked, accessible and URL-backed without unmounting chat s
   assert.match(source,/aria-selected=\{tab===id\}/)
   assert.match(source,/role="tabpanel"/)
   assert.match(source,/aria-controls="hh-simple-list-panel"/)
-  assert.match(source,/setTab\(normalizeMessagesTab\(query.get\('tab'\)\)\)/)
+  // Browser back/forward and Next URL updates must restore the canonical
+  // folder without overriding an explicitly selected request's own folder.
+  assert.match(source,/const routeParams=useSearchParams\(\)/)
+  assert.match(source,/const routeTab=normalizeMessagesTab\(routeParams.get\('tab'\)\)/)
+  assert.match(source,/if\(!routeRequestId\)setTab\(routeTab\)/)
+  assert.match(source,/\},\[accountId,routeTab,routeRequestId\]\)/)
   assert.match(source,/url.searchParams.set\('tab','requests'\)/)
   assert.match(source,/url.searchParams.delete\('tab'\)/)
   assert.match(source,/setOpenDetail\(false\)/)

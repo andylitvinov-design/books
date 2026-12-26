@@ -509,3 +509,21 @@ test('localized skip markers cannot enter the reviewed journal as literal answer
   assert.equal(row?.status,'skipped');assert.equal(row.value,'')
  }
 })
+
+test('a repeated saved reply cannot hide an earlier unmatched late reply',async()=>{
+ for(const locale of ['ru','en']){
+  const spec=specFor('mira',locale), entry=note(spec), closed=await discover(spec,entry)
+  const field=nativeRequiredProtocolFields(spec).find(f=>f.kind==='text')
+  assert.ok(field)
+  const confirmed=valueFor(spec,field)
+  const extra=locale==='ru'?'Позднее уточнение без привязки к полю.':'A later clarification without a matching field.'
+  const review=nativeClosedDraftReview(closed,spec,[raw(spec,[{coach:field.question},{client:confirmed},{client:extra},{client:confirmed}])])
+  assert.ok(review?.unresolvedRaw)
+  assert.deepEqual(review.changedRows,[])
+  assert.deepEqual(review.snapshot.rows,readNativeCheckpoint(entry,spec).rows)
+  assert.equal(review.reviewOnly,true)
+  assert.equal(review.remaining,0)
+  assert.equal(nativeCheckpointClosed(entry,spec),true)
+  assert.equal(nativeClosedDraftReview(closed,spec,[raw(spec,[{coach:field.question},{client:confirmed},{client:confirmed}])]),null)
+ }
+})

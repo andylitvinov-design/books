@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import sharp from 'sharp'
-import {coachGreetingLoop,coachGreetingPoster} from '../lib/coaching/coach-greeting-loops.mjs'
+import {coachGreetingLoop,coachGreetingPoster,coachSessionPortrait} from '../lib/coaching/coach-greeting-loops.mjs'
 import {coachPresentationMetadataMatches} from '../lib/coaching/coach-reaction-v4-registry.mjs'
 
 const videos={
@@ -42,4 +42,26 @@ test('greeting cuts cannot select live reactions, directory videos or substitute
   assert.equal(coachGreetingLoop(id,context),null)
  for(const id of ['mira','caesar','unknown','constructor','__proto__',null])
   assert.equal(coachGreetingLoop(id,'greeting'),null)
+})
+
+test('calls use the same verified silent portrait only for its own admitted coach',()=>{
+ const sources=new Set()
+ for(const id of Object.keys(videos)){
+  const clip=coachSessionPortrait(id,'session')
+  assert.equal(clip,coachGreetingLoop(id,'greeting'))
+  assert.equal(clip.id,id+'-portrait')
+  sources.add(clip.src)
+  for(const context of ['hero','greeting','avatar','card',undefined])assert.equal(coachSessionPortrait(id,context),null)
+ }
+ assert.equal(sources.size,3)
+ for(const id of ['diana','unknown','mira','constructor','__proto__',null])assert.equal(coachSessionPortrait(id,'session'),null)
+})
+
+test('session portrait stays behind the camera lock and uses the muted presence player',()=>{
+ const source=readFileSync(new URL('../components/my-coach-motion-media.jsx',import.meta.url),'utf8')
+ const player=readFileSync(new URL('../components/coach-presentation-layers.jsx',import.meta.url),'utf8')
+ assert.match(source,/if\(cameraGroup\)return null\s+return qualityScreenedPublicPresence[^\n]+\?\?sessionPortrait/)
+ assert.match(source,/reserveActive=sessionContext&&!protectedHold&&Boolean\(sessionReserve\)/)
+ assert.match(source,/reserveActive\?<CoachPresentationLayers[^>]+presence=\{sessionReserve\}[^>]+enabled=\{shouldPlay\}/)
+ assert.match(player,/muted loop=\{videoRole==='presence'\} playsInline/)
 })

@@ -23,7 +23,7 @@ test('preview maps only graph metadata and never authorizes execution',async()=>
  assert.doesNotMatch(JSON.stringify(r),/SECRET_NOT_RETURNED|github\.com/);
 });
 test('partial view is unknown, not an empty successful plan',async()=>{
- assert.deepEqual(await read(db(fixture([],[],false))),{status:'unknown',reason:'INCOMPLETE_SNAPSHOT',executionAllowed:false,ready:[],blocked:[]});
+ assert.deepEqual(await read(db(fixture([],[],false))),{status:'unknown',reason:'INCOMPLETE_SNAPSHOT',executionAllowed:false,ready:[],blocked:[],taskLabels:[]});
 });
 test('requires source-bound evidence and does not select the same resource as a running task',async()=>{
  const tasks=[row(1,{state:'completed_verified',verified_evidence:false}),row(2),row(3,{state:'running',source_ref:source}),row(4,{source_ref:source})];
@@ -51,4 +51,15 @@ test('bound GitHub read proof may unblock audit-only work but never a release pr
  const r=await read(db(fixture(tasks,edges)));
  assert.deepEqual(r.ready,[{id:id(2),impact:0}]);
  assert.deepEqual(r.blocked,[{id:id(3),reason:'WAITING_DEPENDENCY_EVIDENCE',dependencies:[id(1)],dependencyRequirements:{[id(1)]:'live'}}]);
+});
+
+test('owner preview returns display names for every bounded node from the same metadata snapshot',async()=>{
+ const tasks=Array.from({length:125},(_,i)=>row(i+1,{title:'Task '+(i+1),description:'PRIVATE_DESCRIPTION'}));
+ const result=await read(db(fixture(tasks)));
+ assert.equal(result.taskLabels.length,125);
+ assert.deepEqual(result.taskLabels[124],{id:id(125),title:'Task 125'});
+ assert.doesNotMatch(JSON.stringify(result),/PRIVATE_DESCRIPTION/);
+ assert.equal(result.executionAllowed,false);
+ const invalid=await read(db(fixture([row(1,{title:'Do not show',state:'invalid'})])));
+ assert.deepEqual(invalid.taskLabels,[]);
 });

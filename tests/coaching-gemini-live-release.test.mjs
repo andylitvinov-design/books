@@ -52,3 +52,9 @@ import './acquaintance-free-pilot-availability.test.mjs'
 import './express-analysis-intake.test.mjs'
 import './express-analysis-voice.test.mjs'
 import './express-analysis-messenger.test.mjs'
+
+// Standard voice entry, retry and the closed audition share the release build.
+import './coach-standard-module-live.test.mjs'
+import './coach-standard-module-session-entry.test.mjs'
+import './coach-relay-playback-drain.test.mjs'
+import './coach-module-diana.test.mjs'

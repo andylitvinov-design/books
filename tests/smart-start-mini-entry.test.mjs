@@ -1,5 +1,7 @@
+import {standardVoicePracticeEntry} from '../lib/coaching/meditation-live-entry.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {usableSmartStartPlayback} from '../lib/coaching/smart-start-playback-grant.mjs';
 import {publicCoachOffers} from '../lib/coaching/public-coach-offers.mjs';
 import {coachCoursePriceDisplay} from '../lib/coaching/coach-course-price-display.mjs';
 import {smartStartFullEntries,smartStartProgramTree,smartStartTreeInstruction} from '../lib/coaching/scenario-modules/smart-start-program-tree.mjs';
@@ -218,7 +220,7 @@ test('actual confirmation dispatch requires a trusted tap, current account, exac
  const run=Function('scope','id','sessionId','trusted','with(scope){'+code+';return navigateSmartStart(id,sessionId,trusted)}')
  const invoke=(params,...args)=>{
   const visit={key:params.smartStartScope}
-  return run({...params,smartStartScope:visit,smartStartVisit:{current:visit},card:{runId:null},allowNewLife:true,clarityLiveReady:true,resumeLookupReady:true,
+  return run({standardVoicePracticeEntry,lang:'ru',personaId:'mira',...params,usableSmartStartPlayback,smartStartScope:visit,smartStartVisit:{current:visit},card:{runId:null},allowNewLife:true,clarityLiveReady:true,resumeLookupReady:true,
     resumeError:false,ACTIVE_CLARITY_DIALOGUE_RELEASE:'measured',BASIC_GOAL_MEASURED_RELEASE:'measured',clarityCourseId:()=>params.selectedTopic,
     ANTI_STRESS_MINI_SESSION_ID:'mini',openNativeVoice:(program,topic,voice,handoff)=>{calls.push([program,topic,voice,typeof handoff]);return true}},...args)
  }

@@ -1,0 +1,20 @@
+[data-course-landing="personal-boundaries"] #practice{scroll-margin-top:20px}
+[data-course-landing="personal-boundaries"] summary:focus-visible,[data-course-landing="personal-boundaries"] a:focus-visible{outline:3px solid #bd8c35;outline-offset:3px}
+[data-course-landing="personal-boundaries"] .hpb3-program ol{padding-block:8px}
+[data-course-landing="personal-boundaries"] .hpb3-program .hpb3-takeaway{margin:0;padding:0 14px 14px;font-size:1rem;color:#204d3b}
+[data-course-landing="personal-boundaries"] .hpb3-chevron{display:grid;place-items:center;width:24px;height:24px;background:#fae9bb;color:#855420;border-radius:50%;font-size:19px;line-height:1}
+[data-course-landing="personal-boundaries"] .hpb3-preview-langs{display:flex;gap:4px;justify-content:flex-end}
+[data-course-landing="personal-boundaries"] .hpb3-preview-langs a{display:grid;place-items:center;min-width:44px;min-height:44px;border-radius:44px;color:#fff9e8;font-size:14px;text-decoration:none}
+[data-course-landing="personal-boundaries"] .hpb3-preview-langs a[aria-current]{background:#f3d28d;color:#153c30;font-weight:800}
+[data-course-landing="personal-boundaries"] .hpb3-program .hpb3-motif{font-size:14px;line-height:1.32}
+[data-course-landing="personal-boundaries"] .hpb3-program .hpb3-practice-copy{font-size:1rem;line-height:1.52;margin:0}
+/* Eight photographs in one optimized atlas. Each visible card uses a unique crop. */
+[data-course-landing="personal-boundaries"] .hpb5-photo{display:block;width:100%;max-width:84px;aspect-ratio:3/4;justify-self:start;border-radius:10px;background-image:url('/images/holistic-house/personal-boundaries/boundaries-motifs-v1.webp');background-repeat:no-repeat;background-size:400% 200%;background-color:#e9e3cd}
+[data-course-landing="personal-boundaries"] [data-motif-photo="1"]{background-position:0 0}
+[data-course-landing="personal-boundaries"] [data-motif-photo="2"]{background-position:33.333333% 0}
+[data-course-landing="personal-boundaries"] [data-motif-photo="3"]{background-position:66.666667% 0}
+[data-course-landing="personal-boundaries"] [data-motif-photo="4"]{background-position:100% 0}
+[data-course-landing="personal-boundaries"] [data-motif-photo="5"]{background-position:0 100%}
+[data-course-landing="personal-boundaries"] [data-motif-photo="6"]{background-position:33.333333% 100%}
+[data-course-landing="personal-boundaries"] [data-motif-photo="7"]{background-position:66.666667% 100%}
+[data-course-landing="personal-boundaries"] [data-motif-photo="8"]{background-position:100% 100%}

@@ -21,7 +21,7 @@ export function BusinessEffectivenessInstruments({locale,scope}){
    {additional.map(x=>{const href=employeeTestHref(x.key,locale);return <article key={x.key} className={styles.result} data-be-method={x.key} data-be-method-mode={x.mode}>
     <h3>{x.title}</h3>{x.items&&<p>{x.items} {t.items}</p>}
     {x.key==='cbi-client'&&<p>{t.client}</p>}
-    {href?<a className="hh-design-primary-action" href={href} target="_blank" rel="noopener noreferrer">{t.available} ↗</a>:<p>{x.sourceReviewedWording?t.sourceES:t.held}</p>}
+    {href?x.mode==='account_personal_test'?<><p>Русская редакция Holistic House. Перевод не валидирован независимо. Только личный кабинет, без замены английской версией.</p><a className="hh-design-primary-action" href={href} data-be-cbi-account-route>Проверить доступ в кабинете</a></>:<a className="hh-design-primary-action" href={href} target="_blank" rel="noopener noreferrer">{t.available} ↗</a>:<p>{x.accountRestriction==='course_only'?'Эта русская редакция доступна только при допуске к соответствующему курсу. Отдельное прохождение не открыто.':x.sourceReviewedWording?t.sourceES:t.held}</p>}
     <a className={styles.secondary} href={x.source} target="_blank" rel="noopener noreferrer">{t.source}</a>
     {href&&<small>{CBI_ATTRIBUTION}</small>}
    </article>})}

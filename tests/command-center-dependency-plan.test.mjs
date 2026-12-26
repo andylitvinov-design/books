@@ -6,7 +6,7 @@ const row=(n,x={})=>({id:id(n),state:'ready',priority:50,created_at:'2026-12-17T
 const edge=(n,p,requires)=>({task_id:id(n),blocked_by_task_id:id(p),requires});
 const snapshot=(tasks,edges=[],extra={})=>({snapshotComplete:true,observedAt:'2026-12-17T12:00:00Z',tasks,edges,activeResources:[],...extra});
 const ids=r=>r.ready.map(x=>x.id);
-test('diamond counts unique descendants and orders by priority, dependency impact, age, cost, ID',()=>{
+test('diamond counts unique descendants and orders by priority, dependency impact, newest, cost, ID',()=>{
  const tasks=[row(5),row(4),row(2),row(3),row(1),row(6,{priority:51})];
  const edges=[edge(2,1),edge(3,1),edge(4,2),edge(4,3)];
  const r=plan(snapshot(tasks,edges));
@@ -52,14 +52,14 @@ test('invalid or timezone-less clock inputs cannot make a delayed retry eligible
  const r=plan(snapshot([row(1,{state:'retry_wait',next_attempt_at:offset})],[],{observedAt:'2026-12-17T12:00:00.124Z'}));
  assert.deepEqual(ids(r),[id(1)]);
 });
-test('PostgreSQL microseconds preserve the retry boundary and queue age ordering',()=>{
+test('PostgreSQL microseconds preserve the retry boundary and newest-first queue ordering',()=>{
  const task=row(1,{state:'retry_wait',next_attempt_at:'2026-12-17T12:00:00.123456Z'});
  for(const [fraction,due] of [['123455',false],['123456',true],['123457',true]]){
   const result=plan(snapshot([task],[],{observedAt:'2026-12-17T12:00:00.'+fraction+'Z'}));
   assert.equal(result.ready.length===1,due);
  }
  const ordered=plan(snapshot([row(1,{created_at:'2026-12-17T11:00:00.123456Z'}),row(2,{created_at:'2026-12-17T06:00:00.123455-05:00'})]));
- assert.deepEqual(ids(ordered),[id(2),id(1)]);
+ assert.deepEqual(ids(ordered),[id(1),id(2)]);
 });
 
 test('verified intermediate task breaks the dependency impact path, but an alternate unresolved path still counts',()=>{
@@ -69,4 +69,14 @@ test('verified intermediate task breaks the dependency impact path, but an alter
  assert.deepEqual(result.ready,[{id:id(2),impact:1},{id:id(1),impact:0},{id:id(4),impact:0}]);
  const alternate=plan(snapshot(tasks,[...edges,edge(4,1)]));
  assert.deepEqual(alternate.ready,[{id:id(1),impact:1},{id:id(2),impact:1}]);
+});
+
+test('verified audit with impossible LIVE edge blocks descendants, but preserves unrelated verified edges and incomplete evidence',()=>{
+ const tasks=[row(1,{state:'completed_verified',verifiedEvidence:true}),row(2),row(3),row(4),
+  row(5,{state:'completed_verified',verifiedEvidence:false}),row(6),row(7)];
+ const r=plan(snapshot(tasks,[edge(2,1,'live'),edge(3,2),edge(4,1,'verified'),edge(6,5,'live')]));
+ assert.deepEqual(ids(r),[id(4),id(7)]);
+ assert.deepEqual(r.blocked.map(x=>[x.id,x.reason,x.dependencies]),[
+   [id(2),'FAILED_DEPENDENCY',[id(1)]],[id(3),'FAILED_DEPENDENCY',[id(2)]],
+   [id(6),'WAITING_DEPENDENCY_EVIDENCE',[id(5)]]]);
 });

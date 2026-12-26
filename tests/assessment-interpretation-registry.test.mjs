@@ -1,6 +1,7 @@
 import { syntheticTraumaContext } from './helpers/trauma-context-fixtures.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 
 import { MONITORING_CATALOG } from '../data/assessments/catalog.js'
 import { ASSESSMENT_DEFINITIONS, getAssessmentDefinition } from '../lib/assessments/definitions.js'
@@ -288,3 +289,23 @@ test('item-level PHQ-9 safety remains independent from total-score interpretatio
   assert.equal(signal?.type, 'self_harm')
   assert.equal(signal?.questionId, item.id)
 })
+
+const rangeDisclosureSource=readFileSync(new URL('../components/app/compact-assessment-report.jsx',import.meta.url),'utf8');
+const details=rangeDisclosureSource.match(/<details[^>]*data-score-range-descriptions[^>]*>[\s\S]*?<\/details>/u)?.[0];
+assert.ok(details);
+test('all ranges are collapsed until the user opens the existing disclosure',()=>{
+ assert.doesNotMatch(details.slice(0,details.indexOf('>')),/\sopen(?:\s|=|$)/u);
+ assert.match(details,/<summary[^>]*>\{copy\.ranges\}<\/summary>/u);
+});
+test('both score bands and existing meanings are still present on expand',()=>{
+ assert.match(details,/band\.displayRange/u);
+ assert.match(details,/band\.note/u);
+ assert.match(details,/data-selected-score-description/u);
+});
+test('the current range, recommendation context, and evidence warning stay outside the collapsed list',()=>{
+ const before=rangeDisclosureSource.slice(0,rangeDisclosureSource.indexOf(details));
+ const after=rangeDisclosureSource.slice(rangeDisclosureSource.indexOf(details)+details.length);
+ assert.match(before,/rangeReading\.current\.displayRange/u);
+ assert.match(before,/rangeReading\.contextual && section\.recommendedReview/u);
+ assert.match(after,/data-range-evidence-status/);
+});

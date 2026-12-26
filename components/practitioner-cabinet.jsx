@@ -105,6 +105,7 @@ export function PractitionerCabinet({appRequestsEnabled=false}) {
         <p>{ru?'Всё основное — в «Моей практике». Ниже — только дополнительные инструменты; данные и права остались прежними.':'Your main workspace is My Practice. These are specialized tools; existing data and permissions stay unchanged.'}</p>
         <nav className={styles.navigation} aria-label={ru?'Вернуться в кабинет':'Back to My Practice'}>
           <Link href={'/'+locale+'/app/practice'} prefetch={false}>{ru?'← Моя практика':'← My Practice'}</Link>
+          <Link href="/admin/my-coach/coaches" prefetch={false}>{ru?'My Coach → Коучи':'My Coach → Coaches'}</Link>
           <Link href={'/'+locale+'/app/practice?panel=marketing'} prefetch={false}>{ru?'Маркетинг →':'Marketing →'}</Link>
         </nav>
       </div>

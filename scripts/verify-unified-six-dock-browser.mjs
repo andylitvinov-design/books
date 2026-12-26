@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {getDiscoverableCoachPrograms} from "../lib/coach-program-comparison.mjs";
 import {coachCourseLaunchHref} from "../lib/coach-course-launch.mjs";
+import {COACH_PRACTICE_VIDEO_CSP} from "../lib/coaching/coach-practice-videos.mjs";
 import {mkdirSync,writeFileSync} from "node:fs";
 import {createRequire} from "node:module";
 const require=createRequire(import.meta.url);
@@ -716,22 +717,40 @@ async function inspect(browserType,locale,width){
       const link=document.querySelector('[data-unified-dock-item="business"]');
       return link && Object.keys(link).some(key=>key.startsWith("__reactProps$"));
     },null,{timeout:15000});
-    const initialDocument=await page.evaluate(()=>performance.timeOrigin);
+    await expect(page.locator("body")).toHaveAttribute("data-csp-class","public-video");
+    const coachMedia=COACH_PRACTICE_VIDEO_CSP.split(" ");
     let popups=0;
     page.on("popup",()=>{popups++});
-    for(const [tab,path] of [
-      ["business","/ru/business"],
-      ["coach","/ru/my-coach"],
-      ["services","/ru/services"],
-      ["practice","/ru/shamanica"],
+    for(const [tab,path,cspClass,crossesPolicy] of [
+      ["business","/ru/business","public-video",false],
+      ["coach","/ru/my-coach","coach-practice-media",true],
+      ["services","/ru/services","public-video",true],
+      ["practice","/ru/shamanica","public-video",false],
     ]){
-      await page.locator('[data-unified-dock-item="'+tab+'"]').click();
+      const before=await page.evaluate(()=>performance.timeOrigin);
+      const navigation=crossesPolicy? page.waitForResponse(response=>
+        response.request().isNavigationRequest() && response.frame()===page.mainFrame() &&
+        new URL(response.url()).pathname.replace(/\/$/,"")===path,{timeout:45000}) : null;
+      const [,response]=await Promise.all([page.locator('[data-unified-dock-item="'+tab+'"]').click(),navigation]);
       await page.waitForURL(url=>url.pathname===path||url.pathname===path+"/",{timeout:45000});
-      assert.equal(await page.evaluate(()=>performance.timeOrigin),initialDocument,
-        tab+" standalone public navigation must stay in the same document");
+      await expect(page.locator("body")).toHaveAttribute("data-csp-class",cspClass);
+      const after=await page.evaluate(()=>performance.timeOrigin);
+      if(!crossesPolicy){
+        assert.equal(after,before,tab+" standalone navigation within one CSP must retain the document");
+        continue;
+      }
+      assert.notEqual(after,before,tab+" must receive a fresh document when its CSP changes");
+      assert.equal(response.status(),200);
+      const media=(response.headers()["content-security-policy"]||"").split(";")
+        .map(directive=>directive.trim().split(/\s+/u)).find(([name])=>name==="media-src");
+      assert.ok(media?.includes("'self'"),tab+" needs an explicit media policy");
+      for(const source of coachMedia){
+        assert.equal(media.includes(source),tab==="coach",tab+" coach media permission for "+source);
+      }
     }
     assert.equal(popups,0,"standalone public tabs must not open another page");
-    results.push({journey:"Simulated iOS standalone Practice → Business → My Coach → Services → Practice",sameDocument:true});
+    results.push({journey:"Simulated iOS standalone Practice → Business → My Coach → Services → Practice",
+      sameDocumentWithinPolicy:true,freshDocumentAcrossPolicy:true});
   }
  }finally{
   // WebKit may dispose a context as part of a crash/teardown race after the
@@ -1528,8 +1547,25 @@ try{
  await page.goto(origin+reikiBase,{waitUntil:"domcontentloaded",timeout:75000});
  await page.locator('[data-academy-primary="myvideo"]').click();
  await expect(page.locator('[data-academy-video]')).toBeVisible();
- await expect(page.locator('[data-academy-secondary]')).toHaveCount(0);
- await expect(page.locator('[data-mytube-format-tabs]')).toBeVisible();
+ assert.deepEqual(await page.locator('[data-academy-video-topic]').evaluateAll(nodes=>nodes.map(node=>node.dataset.academyVideoTopic)),['energy','money','egypt','greek']);
+ await expect(page.locator('[data-academy-video-mode="practices"]')).toHaveAttribute('aria-current','page');
+ await expect(page.locator('[data-mytube-format-tabs]')).toHaveCount(0);
+ await expect(page.locator('[data-mytube-category-rail]')).toHaveCount(0);
+ await page.locator('[data-academy-video-mode="courses"]').click();
+ await expect(page.locator('[data-academy-video-courses]')).toBeVisible();
+ for(const topic of ['energy','money','egypt','greek']){
+   await page.locator('[data-academy-video-topic="'+topic+'"]').click();
+   await expect(page.locator('[data-academy-video-mode="courses"]')).toHaveAttribute('aria-current','page');
+   const cards=page.locator('[data-academy-video-course]');
+   await expect(cards.first()).toBeVisible();
+   const ids=await cards.evaluateAll(nodes=>nodes.map(node=>node.dataset.academyVideoCourse));
+   assert.equal(ids.length,new Set(ids).size,'one card per whole course: '+topic);
+   assert.equal(await cards.locator('img').count(),ids.length);
+   assert.equal(await cards.locator('h2').count(),ids.length);
+ }
+ await page.locator('[data-academy-video-mode="practices"]').click();
+ await expect(page.locator('[data-academy-video-courses]')).toHaveCount(0);
+ await expect(page.locator('[data-academy-video-topic="greek"]')).toHaveAttribute('aria-current','page');
  await page.goto(origin+'/ru/shamanica',{waitUntil:'domcontentloaded',timeout:75000});
  await expect(shamanicaHome.locator('[data-academy-primary="diagnostics"]')).toBeVisible();
  await shamanicaHome.locator('[data-shamanic-business-link]').click();

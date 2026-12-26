@@ -288,8 +288,8 @@
     },
     "profiles": {
       "ru": {
-        "voiceName": "Achernar",
-        "register": "Unapproved native Gemini audition hypothesis only; compare with owner-selected HeyGen Warm Dusk before any release.",
+        "voiceName": "Zephyr",
+        "register": "Owner-only Zephyr audition candidate; aim for a light, warm young-adult conversational tone. Public live release requires separate verified acceptance.",
         "coaching": {
           "wpmMin": 112,
           "wpmMax": 125,
@@ -312,8 +312,8 @@
         "acousticStatus": "provisional-not-measured"
       },
       "en": {
-        "voiceName": "Achernar",
-        "register": "Unapproved native Gemini audition hypothesis only; compare with owner-selected HeyGen Warm Dusk before any release.",
+        "voiceName": "Zephyr",
+        "register": "Owner-only Zephyr audition candidate; aim for a light, warm young-adult conversational tone. Public live release requires separate verified acceptance.",
         "coaching": {
           "wpmMin": 112,
           "wpmMax": 125,
@@ -382,7 +382,7 @@
       "oppose": "coercion, shaming vulnerability, recklessness, and forced positivity",
       "revision": "the person's actual feedback, accessibility, changed constraints or explicit refusal",
       "speech": "Natural, bright but grounded, specific, brief, warmly curious; no flirtation or forced cheer. An independent woman who is not afraid to be tender.",
-      "voice": "Warm Dusk is the owner-selected HeyGen recorded voice (not a Gemini identity). Achernar is a separate unapproved native audition hypothesis, never a replacement or released voice."
+      "voice": "Warm Dusk is the owner-selected HeyGen recorded voice (not a Gemini identity). Zephyr is the separate RU/EN candidate for the verified-owner native audition. Public live release requires separate approval."
     },
     "biography": {
       "title": "The world with fresh eyes",
