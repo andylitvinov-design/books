@@ -266,16 +266,38 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(r?.nativeAcquaintance){stopAcquaintanceMedia(r,'idle');return}
     runtime.current=null
     clearTurnAccounting()
+    let localFailure=false
+    const attempt=fn=>{try{fn();return true}catch{localFailure=true;return false}}
     // Keep partial recognition as an editable draft, never as confirmed client evidence.
     // A truncated reply remains visible but is not counted as heard.
     if(r&&!r.ended){
-      retainFinalizedInput(r)
-      if(r.outputText){r.interrupted=true;commitOutput(r)}
+      attempt(()=>retainFinalizedInput(r))
+      if(r.outputText){r.interrupted=true;attempt(()=>commitOutput(r))}
     }
-    teardown(r)
-    setAudioNeedsGesture(false)
-    phaseChange('idle')
-    propsRef.current.onInputInterim?.('')
+    if(!attempt(()=>teardown(r))&&r){
+      // A callback may fail before teardown stops hardware. Retire all local
+      // capture and socket state independently; no fabricated server receipt.
+      r.ended=true;r.ready=false
+      attempt(()=>r.abort?.abort())
+      attempt(()=>{if(r.socket&&r.socket.readyState<2)r.socket.close(1000,'coach-stop')})
+      attempt(()=>releasePausedCapture(r))
+      attempt(()=>{for(const track of r.stream?.getTracks?.()||[])if(track.readyState!=='ended'){
+        attempt(()=>{track.enabled=false});attempt(()=>track.stop())
+      }})
+      attempt(()=>r.player?.stop())
+      r.pendingMic=[];r.pendingAudio=[];r.pendingAudioChars=0;r.speaking=false;r.outputText=''
+      attempt(()=>{if(r.context)r.context.onstatechange=null;void r.context?.close?.().catch?.(()=>{})})
+      attempt(()=>r.screenWakeLock?.release())
+      attempt(()=>r.replyWatch?.clear());attempt(()=>r.privateGreeting?.cancel())
+      attempt(()=>restoreCoachIos27LiveDuplex(navigator))
+      for(const timer of ['micPermissionTimer','timer','expressClosingTimer','reconnectTimer','greetingTimer','sidebandTimer'])attempt(()=>clearTimeout(r[timer]))
+      attempt(()=>r.cancelAllowanceNotices?.());attempt(()=>r.cancelRelayPlaybackDrain?.())
+      r.pendingDirectorHint='';r.latestDirectorHint='';r.liveToken=null
+    }
+    attempt(()=>setAudioNeedsGesture(false))
+    attempt(()=>phaseChange('idle'))
+    attempt(()=>propsRef.current.onInputInterim?.(''))
+    if(localFailure)attempt(()=>notify(t.connection))
   }
 
   // A background pause is not an end or a new coaching session. The original
@@ -1632,9 +1654,26 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(!r||r.ended)return false
     const relay=r.clarityRelay
     if(relay)relayClosing.current=r
-    finishCourseMedia(r,nextPhase)
-    if(relay){if(changeCoach)relay.changeCoach();else relay.pause()}
-    else r.resolveCourseStop?.(true)
+    let mediaFailed=false
+    try{finishCourseMedia(r,nextPhase)}
+    catch{
+      mediaFailed=true;r.ended=true;r.ready=false
+      if(runtime.current===r){runtime.current=null;clearTurnAccounting()}
+      try{releasePausedCapture(r)}catch{}
+      try{r.player?.stop()}catch{}
+      try{notify(t.connection)}catch{}
+    }finally{
+      // The course relay owns the server reservation. A local renderer or
+      // capture error must never skip the real terminal request.
+      if(relay){
+        try{if(changeCoach)relay.changeCoach();else relay.pause()}
+        catch{
+          relayStopUnverified.current=true
+          if(relayClosing.current===r)relayClosing.current=null
+          try{r.resolveCourseStop?.(false)}catch{}
+        }
+      }else r.resolveCourseStop?.(!mediaFailed)
+    }
     return true
   }
   function finishCourseSegment(changeCoach=false){
