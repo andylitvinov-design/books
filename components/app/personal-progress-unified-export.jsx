@@ -9,9 +9,9 @@ import {unifiedProgressPdfOptions} from '@/lib/app/personal-progress-unified-pdf
 import {downloadCoachingSessionPdf} from '@/lib/personal-coaching/session-pdf'
 import styles from './personal-progress.module.css'
 const copy={
- en:{prepare:'Prepare combined PDF',download:'Download combined PDF',loading:'Verifying private results…',retry:'Retry combined report',error:'Could not verify all connected sources or the report is too large. No combined file was prepared. Try a shorter period or the separate reports.',scope:'Includes Express Relax, Deep Anti-Stress, Express Coaching and saved journal results. Other courses are not included.',ready:'Verified report ready to download.'},
- ru:{prepare:'Подготовить общий PDF',download:'Скачать общий PDF',loading:'Проверяем личные результаты…',retry:'Повторить подготовку отчёта',error:'Не удалось проверить все подключённые источники или отчёт слишком большой. Общий файл не подготовлен. Выберите более короткий период или отдельные отчёты.',scope:'Экспресс-антистресс, Deep Anti-Stress, Экспресс-коучинг и сохранённые результаты дневника. Другие курсы не включены.',ready:'Проверенный отчёт готов к скачиванию.'},
- es:{prepare:'Preparar PDF combinado',download:'Descargar PDF combinado',loading:'Verificando resultados privados…',retry:'Reintentar el informe combinado',error:'No se pudieron verificar todas las fuentes o el informe es demasiado grande. No se preparó un archivo combinado. Elige un periodo más corto o informes separados.',scope:'Incluye antiestrés exprés, Deep Anti-Stress, coaching exprés y el diario guardado. No incluye otros cursos.',ready:'Informe verificado listo para descargar.'}
+ en:{prepare:'Prepare combined PDF',download:'Download combined PDF',loading:'Verifying private results…',retry:'Retry combined report',error:'Could not verify all connected sources or the report is too large. No combined file was prepared. Try a shorter period or the separate reports.',rateLimited:'The private read limit was reached. No combined file was prepared. Please retry later.',scope:'Includes Express Relax, Deep Anti-Stress, Express Coaching and saved journal results. Other courses are not included.',ready:'Verified report ready to download.'},
+ ru:{prepare:'Подготовить общий PDF',download:'Скачать общий PDF',loading:'Проверяем личные результаты…',retry:'Повторить подготовку отчёта',error:'Не удалось проверить все подключённые источники или отчёт слишком большой. Общий файл не подготовлен. Выберите более короткий период или отдельные отчёты.',rateLimited:'Достигнут лимит чтения личных результатов. Общий PDF не подготовлен. Повторите попытку позже.',scope:'Экспресс-антистресс, Deep Anti-Stress, Экспресс-коучинг и сохранённые результаты дневника. Другие курсы не включены.',ready:'Проверенный отчёт готов к скачиванию.'},
+ es:{prepare:'Preparar PDF combinado',download:'Descargar PDF combinado',loading:'Verificando resultados privados…',retry:'Reintentar el informe combinado',error:'No se pudieron verificar todas las fuentes o el informe es demasiado grande. No se preparó un archivo combinado. Elige un periodo más corto o informes separados.',rateLimited:'Se alcanzó el límite de lectura privada. No se preparó un archivo combinado. Inténtalo más tarde.',scope:'Incluye antiestrés exprés, Deep Anti-Stress, coaching exprés y el diario guardado. No incluye otros cursos.',ready:'Informe verificado listo para descargar.'}
 }
 // Use the same owner-scoped goal catalogue as the cabinet. Fail closed if a
 // non-empty source is malformed; keep current/active goals separate from history.
@@ -40,7 +40,9 @@ export default function PersonalProgressUnifiedExport({accountId,locale='en',tod
   active.current?.abort();active.current=c;busy.current=true
   setState({key,sourceVersion,phase:'loading'})
   const check=()=>{if(c.signal.aborted||active.current!==c)throw Error('ABORTED')}
-  const fetcher=(path,body,method,opts)=>appFetch(path,body,method,{...opts,accountId,signal:c.signal})
+  // Clarity owns a child controller linked to this export; preserve its
+  // cancellation so a failed detail read aborts the actual sibling requests.
+  const fetcher=(path,body,method,opts)=>appFetch(path,body,method,{...opts,accountId,signal:opts?.signal??c.signal})
   try{
    const journal=await collectJournalExport(fetcher,accountId,()=>!c.signal.aborted&&active.current===c);check()
    const plan=await fetcher('coaching-life-plan?locale='+lang,undefined,'GET');check()
@@ -51,7 +53,7 @@ export default function PersonalProgressUnifiedExport({accountId,locale='en',tod
    // On-device PDF options only: keep no copy of raw dialogue or provider state.
    const options=unifiedProgressPdfOptions({model,deep,clarity},{locale:lang,today,period,fromDay,goals,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'})
    check();setState({key,sourceVersion,phase:'ready',options})
-  }catch{if(!c.signal.aborted&&active.current===c)setState({key,sourceVersion,phase:'error'})}
+  }catch(error){if(!c.signal.aborted&&active.current===c)setState({key,sourceVersion,phase:'error',rateLimited:error?.status===429})}
   finally{if(active.current===c){active.current=null;busy.current=false}}
  }
  function download(){
@@ -60,6 +62,6 @@ export default function PersonalProgressUnifiedExport({accountId,locale='en',tod
  }
  return <section data-unified-progress-pdf><p className={styles.note}>{t.scope}</p>
  <button type="button" className={styles.action} disabled={disabled||current?.phase==='loading'} onClick={current?.phase==='ready'?download:()=>void prepare()}>{current?.phase==='loading'?t.loading:current?.phase==='ready'?t.download:current?.phase==='error'?t.retry:t.prepare}</button>
- {current?.phase==='ready'&&<p role="status">{t.ready}</p>}{current?.phase==='error'&&<p role="alert">{t.error}</p>}
+ {current?.phase==='ready'&&<p role="status">{t.ready}</p>}{current?.phase==='error'&&<p role="alert">{current.rateLimited?t.rateLimited:t.error}</p>}
  </section>
 }
