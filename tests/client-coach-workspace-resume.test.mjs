@@ -184,3 +184,24 @@ test('exact pending-save readback updates an earlier owner-list snapshot, but ne
   }
  }
 })
+
+test('retained create control cannot discard an unresolved save or replace newer unsaved work',async()=>{
+ const h=harness();h.render();await h.settle()
+ const staleCreate=h.button('Create coach')
+ staleCreate.props.onClick();h.render()
+ h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Private unsaved coach'}});h.render()
+ h.find('form').props.onSubmit({preventDefault(){}});h.render();h.loseSave();await h.settle()
+ staleCreate.props.onClick();h.render()
+ assert.equal(h.find('input',p=>p.maxLength===80)?.props.value,'Private unsaved coach')
+ assert.ok(h.button('Retry previous save'))
+ h.button('Retry previous save').props.onClick();h.render()
+ assert.equal(h.saveCount(),2);assert.deepEqual(h.payloads[0],h.payloads[1]);h.finishSave();await h.settle()
+});
+test('retained create control from a previous owner cannot open a private editor for another account',async()=>{
+ const h=harness();h.render();await h.settle()
+ const staleCreate=h.button('Create coach')
+ h.hide();h.setOwner('owner-b');await h.show()
+ assert.equal(h.find('input',p=>p.maxLength===80),undefined)
+ staleCreate.props.onClick();h.render()
+ assert.equal(h.find('input',p=>p.maxLength===80),undefined)
+});

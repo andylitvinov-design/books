@@ -147,8 +147,14 @@ export default function ClientCoachWorkspace({locale='en'}){
   if(!window.confirm(L('Закрыть ожидание? Это не отменяет уже выполненное сохранение.','Close pending confirmation? This does not undo a completed save.')))return
   g.pendingSave=null;setNotice(L('Ожидание подтверждения закрыто.','Pending confirmation closed.'));setError('')
  }
- const pendingSave=guard.current.pendingSave
- const canReplace=()=>!dirty||window.confirm(L('Отменить несохранённые изменения?','Discard unsaved changes?'))
+ const pendingSave=guard.current.pendingSave,viewEpoch=guard.current.epoch
+ const canReplace=()=>{
+  const g=guard.current
+  // Disabled UI is not a transaction guard: a retained event can run after
+  // a save, a photo read or a new owner/epoch. Keep the exact retry intact.
+  if(!owner||g.owner!==owner||g.epoch!==viewEpoch||g.busy||g.pendingSave)return false
+  return !editorState.current?.dirty||window.confirm(L('Отменить несохранённые изменения?','Discard unsaved changes?'))
+ }
  const change=(key,value)=>{setDraft(old=>({...old,[key]:value}));setDirty(true);setPreview(null)}
  async function choosePhoto(event){
   const file=event.target.files?.[0];event.target.value=''
@@ -168,7 +174,7 @@ export default function ClientCoachWorkspace({locale='en'}){
   {!owner?<><button disabled={busy} onClick={refresh}>{L('Обновить','Refresh')}</button><Link href={'/'+locale+'/app'}>{L('Мой дом','My House')}</Link></>:<>
    <section className={styles.panel}><h2>{L('Мои коучи','My coaches')}</h2>
     {coaches.map(c=><button key={c.id} disabled={busy||Boolean(pendingSave)} onClick={()=>{if(canReplace())action({action:'read',id:c.id})}}>{c.name}</button>)}
-    <button disabled={busy||Boolean(pendingSave)} onClick={()=>{if(canReplace()){guard.current.pendingSave=null;setDraft(blank());setDirty(true);setPreview(null)}}}>{L('Создать коуча','Create coach')}</button>
+    <button disabled={busy||Boolean(pendingSave)} onClick={()=>{if(canReplace()){setDraft(blank());setDirty(true);setPreview(null)}}}>{L('Создать коуча','Create coach')}</button>
    </section>
    {draft&&<form className={styles.panel} onSubmit={e=>{e.preventDefault();action({action:'save',draft})}}>
     <label>{L('Имя','Name')}<input required maxLength={80} value={draft.name} disabled={busy} onChange={e=>change('name',e.target.value)}/></label>
