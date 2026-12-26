@@ -7,7 +7,7 @@ import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
 import {coachVisualClip,normalizeCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {coachNaturalTake,coachNaturalVideoPath,coachVideoPosterPath} from '@/lib/coaching/coach-natural-motion.mjs'
 import styles from './my-coach-motion-media.module.css'
-import {hasDirectoryArtwork,observeDirectoryMedia,publicHeroPoster,schedulePublicHeroMotionAfterPaint} from '@/lib/public-coach-directory-media.mjs'
+import {hasDirectoryArtwork,observeDirectoryMedia,publicHeroPoster,coachMotionRequested} from '@/lib/public-coach-directory-media.mjs'
 import SamirMotionVideos from './samir-motion-videos'
 import {samirMotionTake} from '@/lib/coaching/samir-motion.mjs'
 import {releasedReactionMedia,protectedCoachPresence,isCoachPresentationContext,coachPresentationOpening,releasedCoachPresentationLoop} from '@/lib/coaching/coach-reaction-v4-registry.mjs'
@@ -30,7 +30,7 @@ const MEDIA_ROOT='/images/holistic-house/my-coach-motion/'
 // Samir's third, no-speech MP4 is owner-approved, not the rejected talking clip.
 
 // Decorative silent video. Never synthesizes facial movement or reads audio.
-export default function MyCoachMotionMedia({personaId,phase='idle',context='card',className='',scene,reactionIntent,emotionRelease=null,presentationLoop=false,pilotActivated=true,deferDirectoryPoster=false,deferHiddenHeroMedia=false}){
+export default function MyCoachMotionMedia({personaId,phase='idle',context='card',className='',scene,reactionIntent,emotionRelease=null,presentationLoop=false,pilotActivated=context!=='hero',deferDirectoryPoster=false,deferHiddenHeroMedia=false}){
   const containerRef=useRef(null)
   const videoRef=useRef(null)
   const modulePlayRef=useRef(null)
@@ -45,8 +45,6 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     return observeDirectoryMedia(containerRef.current,()=>setDirectoryRequested(true))
   },[deferPoster,directoryRequested])
   const [motionAllowed,setMotionAllowed]=useState(false)
-  const deferPassiveHero=context==='hero'&&deferHiddenHeroMedia&&!pilotActivated
-  const [publicHeroPaintReady,setPublicHeroPaintReady]=useState(false)
   const [inViewport,setInViewport]=useState(false)
   const [pageVisible,setPageVisible]=useState(true)
   const [videoReady,setVideoReady]=useState(false)
@@ -205,14 +203,10 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   },[personaId,supported,sessionContext,context,requestPoster])
   useEffect(()=>{setVideoReady(false)},[mediaIdentity,personaId])
   useEffect(()=>{setOpeningDone(null);setReturnDone(null);setUnavailableCamera(null)},[personaId,presentationActive])
-  useEffect(()=>{
-    if(!deferPassiveHero||publicHeroPaintReady||!motionAllowed||!inViewport)return
-    return schedulePublicHeroMotionAfterPaint(window,document,()=>setPublicHeroPaintReady(true))
-  },[deferPassiveHero,publicHeroPaintReady,motionAllowed,inViewport])
   const reserveActive=sessionContext&&!protectedHold&&Boolean(sessionReserve)&&(!released||unavailableCamera===personaId+':'+cameraGroup)
   const carmenPair=reserveActive&&carmenSession&&!cameraGroup&&sessionReserve===sessionPortrait&&Boolean(carmenListeningPortrait)
   const shouldPlay=requestPoster&&supported&&hasVideo&&motionAllowed&&(sessionContext||inViewport)&&pageVisible&&
-    (!deferPassiveHero||publicHeroPaintReady)&&
+    coachMotionRequested(context,pilotActivated)&&
     (isModuleMotion?Boolean(src):presentationActive?Boolean(opening||presentation):sessionContext?Boolean(released||reserveActive):(!protectedHold&&(isGenie||Boolean(src))))
   const modulePlaybackRetry=isModuleMotion?phaseState+':'+Boolean(pilotActivated):null
   useEffect(()=>{
