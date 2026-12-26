@@ -30,9 +30,9 @@ async function registrationHarness({mode='retry',responsePatch={},historyPatch={
  const jsx=(type,props)=>({type,props:props||{}})
  const actions={studioScenarioHistory:async input=>{const snapshot=status.active?{...status,active:{...status.active,...historyPatch}}:status;if(deferHistory&&started)return new Promise(resolve=>historyPending.push(()=>resolve(snapshot)));return snapshot},reviewStudioDynamicScenario:async input=>{reviewId=input.reviewId;return {...input,sessionId,templateVersion:'fixture-v1'}},
  registerStudioDynamicScenario:async input=>{calls.push(input);assert.equal(input.reviewId,reviewId);if(mode==='retry'&&failOnce){failOnce=false;throw Error('interrupted')}
-  status={...status,activeReleaseId:input.releaseId,activeRevision:1,releases:[{releaseId:input.releaseId,revision,sessionId,templateVersion:'fixture-v1'}],active:{sessionId,templateVersion:'fixture-v1',admitted:false}}
+  status={...status,activeReleaseId:input.releaseId,activeRevision:input.expectedActiveRevision+1,releases:[{releaseId:input.releaseId,revision,sessionId,templateVersion:'fixture-v1'}],active:{sessionId,templateVersion:'fixture-v1',admitted:false}}
   if(mode==='lost')throw Error('response lost after commit')
-  return {releaseId:input.releaseId,sourceId,revision,activeRevision:1,sessionId,templateVersion:'fixture-v1',admitted:false,...responsePatch}},
+  return {releaseId:input.releaseId,sourceId,revision,activeRevision:input.expectedActiveRevision+1,sessionId,templateVersion:'fixture-v1',admitted:false,...responsePatch}},
  changeStudioDynamicScenario:async input=>{assert.ok(pointerMode);pointerCalls.push(input);if(pointerCalls.length===1){
   assert.equal(input.expectedActiveReleaseId,firstRelease);assert.equal(input.expectedActiveRevision,2);assert.equal(input.slug,slug)
   assert.equal(input.targetReleaseId,pointerMode==='rollback'?secondRelease:null)
@@ -197,4 +197,41 @@ test('scenario editor retries the previous authorized save and keeps later edits
  assert.equal(calls[2].revision,2);assert.equal(calls[2].source.title.ru,'RU Later')
  assert.match(status().props.children,/Ревизия 3/)
  assert.equal(walk(tree).some(x=>x.type==='dynamic-panel'),true)
+})
+
+test('uncertain registration blocks competing release actions and retries original identity',async()=>{
+ const h=await registrationHarness({mode:'retry',pointerMode:'rollback'})
+ await h.button('Подтвердить сохранённую ревизию').props.onClick();h.render()
+ await h.button('Зарегистрировать версию').props.onClick();h.render()
+ assert.equal(h.calls.length,1);assert.equal(h.refreshes(),0)
+ for(const label of ['Подтвердить сохранённую ревизию','Переключить','Снять с регистрации']){
+  const button=h.button(label)
+  assert.equal(button.props.disabled,true,label)
+  await button.props.onClick();h.render()
+ }
+ assert.equal(h.pointerCalls.length,0)
+ await h.button('Зарегистрировать версию').props.onClick();h.render()
+ assert.equal(h.calls.length,2);assert.deepEqual(h.calls[0],h.calls[1])
+ assert.equal(h.refreshes(),1);assert.equal(h.status().activeRevision,3)
+ assert.equal(h.button('Опубликовать для посетителей').props.disabled,true)
+})
+test('closing uncertain registration does not issue any new mutation',async()=>{
+ const h=await registrationHarness({mode:'retry',pointerMode:'rollback'})
+ await h.button('Подтвердить сохранённую ревизию').props.onClick();h.render()
+ await h.button('Зарегистрировать версию').props.onClick();h.render()
+ await h.button('Закрыть ожидание регистрации').props.onClick();await h.tick()
+ assert.equal(h.calls.length,1);assert.equal(h.pointerCalls.length,0)
+ assert.equal(h.button('Зарегистрировать версию').props.disabled,true)
+ assert.equal(h.button('Подтвердить сохранённую ревизию').props.disabled,false)
+})
+test('failed history read does not make exact pending registration retry unavailable',async()=>{
+ const h=await registrationHarness({mode:'retry'})
+ await h.button('Подтвердить сохранённую ревизию').props.onClick();h.render()
+ await h.button('Зарегистрировать версию').props.onClick();h.render()
+ h.replaceStatus({...h.status(),error:'temporary history outage'})
+ await h.button('Обновить состояние').props.onClick();h.render()
+ assert.equal(h.button('Зарегистрировать версию'),undefined)
+ await h.button('Повторить подтверждение регистрации').props.onClick();h.render()
+ assert.deepEqual(h.calls[0],h.calls[1]);assert.equal(h.refreshes(),1)
+ assert.equal(h.button('Повторить подтверждение регистрации'),undefined)
 })
