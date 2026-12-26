@@ -2,6 +2,7 @@ import {Fragment} from 'react'
 import Link from 'next/link'
 import {Target,Flame,ClipboardList,Leaf,ShieldCheck,Compass,Rocket,Gem} from 'lucide-react'
 import {getGoalLanding,getPersonalGoalLanding} from '@/lib/goal-landing.mjs'
+import {egyptianGoalReportPdf} from '@/lib/goal-program-pdf.mjs'
 import {getGoalChannelPhotos,goalChannelPhotoPath,goalChannelPhotoSource,goalChannelPhotoLicense} from '@/lib/goal-channel-photos.mjs'
 import styles from './goal-landing-sections.module.css'
 
@@ -35,7 +36,7 @@ export default function GoalLandingSections({locale='en',showHeading=true,stageS
   {t.program&&<div className={styles.includes} data-egyptian-program-downloads>
     <h3>{{ru:'Скачать программу (PDF)',en:'Download the program (PDF)',es:'Descargar el programa (PDF)'}[locale] || 'Download the program (PDF)'}</h3>
     {(locale==='ru'?['ru','en']:['en','ru']).map(lang=><a key={lang} className={styles.stageStart}
-      href={'/reports/egyptian-goal-program/'+lang+'.pdf'} download={'egyptian-coaching-program-'+lang+'.pdf'} hrefLang={lang}>
+      href={egyptianGoalReportPdf(lang)} download={'egyptian-coaching-program-'+lang+'-20261225.pdf'} hrefLang={lang}>
       {lang==='ru'?'Русский (PDF)':'English (PDF)'}
     </a>)}
   </div>}

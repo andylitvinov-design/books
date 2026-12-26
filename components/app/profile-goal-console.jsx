@@ -137,7 +137,7 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
     {showLanding && <header className={css.programHero} id={supportFormat==='pro'?'temple-mysteries-request':undefined} data-goal-program-landing data-profile-space-scenic data-approach-hero={compactLanding&&guided?.tradition!=='talisman'?'goal':approachHero||undefined}>
       <p className={css.programEyebrow}><Target size={20} aria-hidden="true"/>{supportLabel?((supportContext==='consulting'?{en:'CONSULTING',ru:'КОНСАЛТИНГ',es:'CONSULTORÍA'}:{en:'SUPPORT',ru:'ПОДДЕРЖКА',es:'APOYO'})[lang]+' · '+supportLabel):landing.label}</p>
       <h1>{personalAbout?approachTitle:compactLanding?compact.title:supportTitle||coachCourseTitle('goal',lang)}</h1>{compactLanding && <p className={css.heroTagline}>{personalAbout?approachTagline:compact.tagline}</p>}<p className={css.programIntro}>{guided?.compact.intro||supportIntro||landing.intro}</p>
-      <ProfileProgramRequest locale={lang} program="goal" detailsOnly={compactLanding} request={guided?.request||supportRequest} option={guided?guided.compact.tagline:supportLabel ? (supportTitle||coachCourseTitle('goal',lang))+' · '+supportLabel : undefined}/>
+      <ProfileProgramRequest locale={lang} program="goal" detailsOnly={compactLanding} downloadPersonalGoal={Boolean(personalAbout||(compactLanding&&guided?.tradition==='egyptian'))} request={guided?.request||supportRequest} option={guided?guided.compact.tagline:supportLabel ? (supportTitle||coachCourseTitle('goal',lang))+' · '+supportLabel : undefined}/>
     </header>}
     {showLanding && (personalAbout||presentation) && <AuthorApproachIntro approach={personalAbout?'goal':presentation} locale={lang}/>}
     {showLanding && supportFormat && !compactLanding && formatCards}
