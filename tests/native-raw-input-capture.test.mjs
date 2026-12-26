@@ -240,14 +240,27 @@ test('native one-shot background correction survives backpressure, partial noise
  for(const mode of ['backpressure','partial_noise','send_failure','closure_cue']){
   const f=correctionHost(),send=f.r.socket.send
   if(mode==='backpressure')f.r.socket.bufferedAmount=200001
-  if(mode==='partial_noise')f.r.inputGate.noteSentFrame(.02,16)
+  if(mode==='partial_noise')f.r.inputGate.noteSentFrame(.02,16,1000)
   if(mode==='send_failure')f.r.socket.send=()=>{throw Error('synthetic transient send failure')}
   if(mode==='closure_cue')f.r.completionRepairPending=true
   f.tick()
   assert.equal(backgroundPackets(f).length,0,mode)
   assert.ok(f.r.pendingBackgroundAccent,mode)
   assert.equal(f.r.protocolCapture.nextCorrection(),null,'the authored one-shot reducer was already consumed')
-  f.r.socket.bufferedAmount=0;f.r.socket.send=send;f.r.inputGate.noteSentFrame(0,16)
+  f.r.socket.bufferedAmount=0;f.r.socket.send=send
+  if(mode==='partial_noise'){
+   // A brief gap may be a consonant within a short word. Do not deliver an
+   // application cue while the bounded candidate is still eligible for speech.
+   for(const elapsed of [16,32]){
+    f.r.inputGate.noteSentFrame(0,16,1000+elapsed);f.tick()
+    assert.equal(backgroundPackets(f).length,0,'partial-noise grace must defer the accent')
+    assert.equal(f.r.inputGate.voicedMs,16)
+    assert.equal(f.r.inputGate.userSpeech,false)
+   }
+   f.r.inputGate.noteSentFrame(0,16,1048)
+   assert.equal(f.r.inputGate.voicedMs,0,'continued quiet retires the candidate')
+   assert.equal(f.r.inputGate.userSpeech,false,'quiet must never create human evidence')
+  }else f.r.inputGate.noteSentFrame(0,16)
   if(mode==='closure_cue'){
    assert.equal(f.sent.length,1)
    assert.match(f.sent[0].realtimeInput.text,/APPLICATION CLOSURE CHECK/)
@@ -260,6 +273,21 @@ test('native one-shot background correction survives backpressure, partial noise
   assert.equal(f.r.protocolCapture.canPractice(),false)
   assert.deepEqual(f.failures,[])
  }
+})
+
+test('a pending background accent yields to a fragmented real short microphone reply',()=>{
+ const f=correctionHost()
+ f.r.inputGate.noteSentFrame(.02,24,1000);f.tick()
+ assert.equal(backgroundPackets(f).length,0)
+ f.r.inputGate.noteSentFrame(0,16,1016);f.tick()
+ assert.equal(backgroundPackets(f).length,0)
+ assert.equal(f.r.inputGate.userSpeech,false)
+ f.r.inputGate.noteSentFrame(.02,24,1040);f.tick()
+ assert.equal(f.r.inputGate.userSpeech,true)
+ assert.equal(backgroundPackets(f).length,0)
+ assert.equal(f.r.pendingBackgroundAccent,null)
+ assert.equal(f.r.protocolCapture.canPractice(),false)
+ assert.deepEqual(f.failures,[])
 })
 
 test('a delivered closure question clears the stale repair, prevents competing application cues and preserves a declined answer',()=>{
