@@ -110,7 +110,11 @@ export default function ClientCoachWorkspace({locale='en'}){
   return ()=>{const g=guard.current;g.epoch++;g.controller?.abort();g.owner=null;g.suspended=null;g.pendingSave=null;document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',hide);window.removeEventListener('pageshow',resume)}
  },[locale])
  async function action(cmd){
-  const g=guard.current;if(!g.owner||g.busy)return
+  const g=guard.current;if(!viewIsCurrent()||g.busy)return
+  const current=editorState.current?.draft
+  if(cmd.action==='save'&&(cmd.draft!==g.pendingSave&&cmd.draft!==current))return
+  if(['discard','preview'].includes(cmd.action)&&(cmd.id!==current?.id||cmd.revision!==current?.revision))return
+  if(cmd.action==='preview'&&editorState.current?.dirty)return
   // Do not replace an unconfirmed save with a later edit. Only an explicit
   // retry may send the original in-memory snapshot until readback resolves it.
   if(g.pendingSave&&(cmd.action!=='save'||cmd.draft!==g.pendingSave))return
@@ -143,22 +147,24 @@ export default function ClientCoachWorkspace({locale='en'}){
   finally{if(epoch===g.epoch){g.busy=false;setBusy(false)}}
  }
  function closePendingSave(){
-  const g=guard.current;if(g.busy||!g.pendingSave)return
+  const g=guard.current;if(!viewIsCurrent()||g.busy||!g.pendingSave)return
   if(!window.confirm(L('Закрыть ожидание? Это не отменяет уже выполненное сохранение.','Close pending confirmation? This does not undo a completed save.')))return
   g.pendingSave=null;setNotice(L('Ожидание подтверждения закрыто.','Pending confirmation closed.'));setError('')
  }
  const pendingSave=guard.current.pendingSave,viewEpoch=guard.current.epoch
+ const viewIsCurrent=()=>Boolean(owner&&guard.current.owner===owner&&guard.current.epoch===viewEpoch)
+ const draftIsCurrent=()=>viewIsCurrent()&&Boolean(draft&&editorState.current?.draft?.id===draft.id&&editorState.current?.draft?.revision===draft.revision)
  const canReplace=()=>{
   const g=guard.current
   // Disabled UI is not a transaction guard: a retained event can run after
   // a save, a photo read or a new owner/epoch. Keep the exact retry intact.
-  if(!owner||g.owner!==owner||g.epoch!==viewEpoch||g.busy||g.pendingSave)return false
+  if(!viewIsCurrent()||g.busy||g.pendingSave)return false
   return !editorState.current?.dirty||window.confirm(L('Отменить несохранённые изменения?','Discard unsaved changes?'))
  }
- const change=(key,value)=>{setDraft(old=>({...old,[key]:value}));setDirty(true);setPreview(null)}
+ const change=(key,value)=>{if(!draftIsCurrent())return;setDraft(old=>old&&old.id===draft.id&&old.revision===draft.revision?{...old,[key]:value}:old);setDirty(true);setPreview(null)}
  async function choosePhoto(event){
   const file=event.target.files?.[0];event.target.value=''
-  const g=guard.current,epoch=g.epoch;if(!file||!g.owner||g.busy)return
+  const g=guard.current,epoch=g.epoch;if(!file||!draftIsCurrent()||g.busy)return
   g.busy=true;setBusy(true);setError('')
   try{const jpeg=await localPortrait(file);if(epoch===g.epoch)change('photoJpeg',jpeg)}
   catch{if(epoch===g.epoch)setError(L('Не удалось открыть фото. Используйте JPEG, PNG или WebP до 5 МБ.','Could not open photo. Use JPEG, PNG, or WebP up to 5 MB.'))}
@@ -181,8 +187,8 @@ export default function ClientCoachWorkspace({locale='en'}){
     <label>{L('Стиль и характер (без личных данных)','Style and character (no personal data)')}<textarea maxLength={600} value={draft.description} disabled={busy} onChange={e=>change('description',e.target.value.replace(/[\r\n]/g,' '))}/></label>
     <label>{L('Фото (необязательно)','Photo (optional)')}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={choosePhoto}/></label>
     {draft.photoJpeg&&<div><img width="128" height="128" className={styles.portrait} src={'data:image/jpeg;base64,'+draft.photoJpeg} alt={L('Портрет личного коуча','Personal coach portrait')}/><button type="button" disabled={busy} onClick={()=>change('photoJpeg',null)}>{L('Убрать фото','Remove photo')}</button></div>}
-    <label>{L('Язык голоса','Voice language')}<select value={voiceLocale} onChange={e=>{setVoiceLocale(e.target.value);setGroup('all');setPreview(null)}} disabled={busy}><option value="ru">Русский</option><option value="en">English</option></select></label>
-    <label>{L('Тембр','Voice register')}<select value={group} onChange={e=>setGroup(e.target.value)} disabled={busy}><option value="all">{L('Все','All')}</option><option value="feminine">{L('Женский','Feminine')}</option><option value="masculine">{L('Мужской','Masculine')}</option></select></label>
+    <label>{L('Язык голоса','Voice language')}<select value={voiceLocale} onChange={e=>{if(!draftIsCurrent())return;setVoiceLocale(e.target.value);setGroup('all');setPreview(null)}} disabled={busy}><option value="ru">Русский</option><option value="en">English</option></select></label>
+    <label>{L('Тембр','Voice register')}<select value={group} onChange={e=>{if(draftIsCurrent())setGroup(e.target.value)}} disabled={busy}><option value="all">{L('Все','All')}</option><option value="feminine">{L('Женский','Feminine')}</option><option value="masculine">{L('Мужской','Masculine')}</option></select></label>
     <label>{L('Голос Gemini','Gemini voice')}<select value={selectedVoice} onChange={e=>{const next={...draft.voices};if(e.target.value)next[voiceLocale]=e.target.value;else delete next[voiceLocale];change('voices',next)}} disabled={busy}><option value="">{L('Выберите голос','Choose a voice')}</option>{voiceOptions.map(v=><option key={v.name} value={v.name}>{v.name} · {v.register}</option>)}{selectedVoice&&!voiceOptions.some(v=>v.name===selectedVoice)&&<option value={selectedVoice}>{selectedVoice}</option>}</select></label>
     <label>{L('Тон','Tone')}<select value={draft.tone} onChange={e=>change('tone',e.target.value)} disabled={busy}>{CLIENT_COACH_TONES.map((x,i)=><option key={x} value={x}>{ru?['Тёплый','Спокойный','Прямой','Энергичный'][i]:x}</option>)}</select></label>
     <label>{L('Темп','Pace')}<select value={draft.pace} onChange={e=>change('pace',e.target.value)} disabled={busy}>{CLIENT_COACH_PACES.map((x,i)=><option key={x} value={x}>{ru?['Медленный','Средний','Быстрый'][i]:x}</option>)}</select></label>
