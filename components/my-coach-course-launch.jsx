@@ -2,6 +2,7 @@
 
 import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
+import CoachSessionDocumentLink from './app/coach-session-document-link'
 import dynamic from 'next/dynamic'
 import {GOAL_V2_GROUP,goalV2Blueprint} from '@/lib/coaching/my-goal-v2.mjs'
 import {CLARITY_COURSE_SECONDS} from '@/lib/coaching/clarity-course.mjs'
@@ -128,7 +129,7 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
      {course.id==='clarity'&&<SessionProgressRing progress={progress} lang={lang}/>}
      <div className={heroStyles.stageGreeting}><h2>{name}</h2><p>{selected.id==='mira'?copy.mira:localCoachText(selected.role,lang)}</p></div>
      <div className={[heroStyles.stageActions,styles.action].join(' ')}>
-      {startHref&&<Link href={startHref} data-course-greeting-start data-course-selected-coach={selected.id} prefetch={false} className={[heroStyles.talkButton,styles.start].join(' ')}><PlayCircle size={22} aria-hidden="true"/><span>{actionLabel}</span><ArrowRight size={19} aria-hidden="true"/></Link>}
+      {startHref&&<CoachSessionDocumentLink href={startHref} data-course-greeting-start data-course-selected-coach={selected.id} className={[heroStyles.talkButton,styles.start].join(' ')}><PlayCircle size={22} aria-hidden="true"/><span>{actionLabel}</span><ArrowRight size={19} aria-hidden="true"/></CoachSessionDocumentLink>}
       {paidOffer&&<CourseCartButton sku={paidOffer.id} locale={lang} className={[heroStyles.talkButton,styles.start].join(' ')}/>}
       {!startHref&&!paidOffer&&<p className={styles.unavailable} role="status">{copy.unavailable}</p>}
      </div>
