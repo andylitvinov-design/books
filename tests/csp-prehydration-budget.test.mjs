@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parse} from 'acorn';
-import {CSP_PREHYDRATION_SOURCE} from '../lib/csp-prehydration-source.mjs';
-import {CSP_PREHYDRATION_SCRIPT} from '../lib/csp-prehydration.js';
+import {CSP_PREHYDRATION_SOURCE,CSP_PREHYDRATION_SCRIPT} from '../lib/csp-prehydration.js';
 
 function executableTree(source){
   return JSON.parse(JSON.stringify(parse(source,{ecmaVersion:'latest'}),

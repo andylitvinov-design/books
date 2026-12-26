@@ -1,4 +1,4 @@
-import { assertCabinetPortrait, openCabinetMyTests } from './helpers/cabinet-navigation-verifier.mjs'
+import { assertCabinetPortrait, finishCabinetAssessmentSignIn, openCabinetMyTests, startCabinetGoogleSignIn } from './helpers/cabinet-navigation-verifier.mjs'
 import { assertQuestionnaireMode, enterGuestQuestionnaireMode } from './helpers/direct-questionnaire-verifier.mjs'
 import { guestFinishLabel, assertGuestScaleResult, assertAccountScaleReport } from './helpers/guest-scale-verifier.mjs'
 // Prepared synthetic loopback-only ASRS6 browser checks. Never run against production.
@@ -227,15 +227,9 @@ try {
   passed('ASRS-18 remains a non-selectable reference in both languages and audiences')
   const account = await isolatedContext()
   page = await account.newPage(); observe(page)
-  await navigate(page, origin + '/en/app')
-  await page.getByRole('button', { name: 'Open my Cabinet with Google', exact: true }).click()
-  const onboarding = page.getByRole('heading', { name: 'Create my private space', exact: true })
-  await expect(onboarding.or(page.locator('[data-profile-domains]')).first()).toBeVisible({ timeout: 60000 })
-  if (await onboarding.isVisible()) {
-    await page.getByLabel('I am 18 or older.').check()
-    await page.getByLabel('I agree to private processing', { exact: false }).check()
-    await page.getByRole('button', { name: 'Create my private space', exact: true }).click()
-  }
+  await navigate(page, origin + '/en/app/portrait')
+  await startCabinetGoogleSignIn(page, expect)
+  await finishCabinetAssessmentSignIn(page, expect)
   await assertCabinetPortrait(page, expect, { origin })
   await openCabinetMyTests(page, expect, { origin })
   for (const definition of definitions) for (const mode of ['quick', 'guided']) {

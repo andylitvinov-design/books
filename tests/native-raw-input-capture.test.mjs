@@ -2,7 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
+import {nativeLiveReplyGrace} from '../lib/coaching/native-live-reply-grace.mjs'
+import {parkNativeProviderTurn,observeParkedProviderTurn,waitForParkedProviderTurn} from '../lib/coaching/native-parked-turn.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
+import {createNativeTurnTiming} from '../lib/coaching/native-turn-timing.mjs'
 import {createNativePhaseZeroSpeechGate} from '../lib/coaching/native-phase-zero-speech.mjs'
 import {resumeChoiceText,chooseResume,resumeContinueQuestion,createResumeAcknowledgement,reuseNativeNavigationAcknowledgement,directResumeAcknowledgementText} from '../lib/coaching/native-resume-voice-choice.mjs'
 import {nativeSemanticNavigationEnabled,nativeExplicitNavigationFallback,completeNativeNavigation,NATIVE_SEMANTIC_NAVIGATION} from '../lib/coaching/native-semantic-navigation.mjs'
@@ -51,13 +54,13 @@ function host({personaId='mira',locale='en',expectCompletion=false}={}){
  const writer=()=>({append(rows,options={}){events.push({rows:plain(rows),options:plain(options)});return true},
   state:()=>({recheck:{rows:[]}}),settleLocal:async()=>[],flush:async()=>true,close:()=>{}})
  const r={accountId:'synthetic-raw-owner',personaId,locale,program:'anti-stress',courseSessionId:'anti_stress_mini',ready:true,started:true,entryReady:true,entrySaved:true,tokenRequestStarted:true,closed:false,parked:false,expiresAtMs:Date.now()+60000,
-  inputGate:new NativeCoachInputGate(),bargeFence:new NativeBargeFence(),captionCapture:createAntiStressObservedTranscript(),safetyGuard:createNativeVoiceSafetyGuard(locale),protocolCapture:createNativeRehearsalCapture(id,spec),captureSpec:spec,
+  turnTiming:createNativeTurnTiming(),inputGate:new NativeCoachInputGate(),bargeFence:new NativeBargeFence(),captionCapture:createAntiStressObservedTranscript(),safetyGuard:createNativeVoiceSafetyGuard(locale),protocolCapture:createNativeRehearsalCapture(id,spec),captureSpec:spec,
   completionGate:{confirmed:()=>false,awaitingConfirmation:()=>false,filterClosingReply:reply=>reply,observe:()=>{},reset:()=>{},discardInterruptedReply:()=>{}},attemptClock:{elapsed:()=>1,remaining:()=>200,pause:()=>1,exhausted:()=>false},draftRecorder:writer(),
   reviewedSave:{status:()=>({saved:[]}),setCursor:()=>true,setElapsed:()=>true,flush:async()=>true},abort:new AbortController(),
   player:{playing:false,append(data){played.push(data);return true},stop:()=>{},setVolume:()=>{}},socket:{readyState:1,bufferedAmount:0,send:packet=>sent.push(JSON.parse(packet)),close:()=>{}},
   view:{active:{current:null},waveRef:{current:null},setters:{}},presentation:{turns:[],drafts:{user:'',assistant:''}}}
  r.view.active.current=r
- const declarations=['publish','reviewedPresentation','saveNeutralProtocol','captureNativeDraftInput','publishCaptions','preserveFinalNativeInput','navigationChoiceNotice','clearSemanticNavigation','releaseCapture','clearPracticeHold','park','reconnect','stop','clean','pendingDraftWriterCurrent','wakePendingDraftWriter','notifyPendingDraftWriter','retirePendingDraftWriter','finishDraftWriter','flushPendingDraftWriter','stopForNativeDraftLimit','resumeParked'].map(named)
+ const declarations=['publish','clearReplyGrace','reviewedPresentation','saveNeutralProtocol','captureNativeDraftInput','publishCaptions','preserveFinalNativeInput','navigationChoiceNotice','clearSemanticNavigation','releaseCapture','clearPracticeHold','park','reconnect','stop','clean','pendingDraftWriterCurrent','wakePendingDraftWriter','notifyPendingDraftWriter','retirePendingDraftWriter','finishDraftWriter','flushPendingDraftWriter','stopForNativeDraftLimit','resumeParked'].map(named)
  declarations.push(named('retireStalledReply'),named('chooseRecoveryManually'))
  const pause=source.slice(source.indexOf('const elapsedVoice='),source.indexOf('export function nativeVoiceStartNotice'))
  const handler=source.slice(source.indexOf('  const settleInputCompletion=()=>{'),source.indexOf('  // WebSocket error is opaque in Safari.'))
@@ -67,7 +70,7 @@ function host({personaId='mira',locale='en',expectCompletion=false}={}){
  assert.ok(notification.includes('stopForNativeDraftLimit(r,status)'))
  const tick=source.slice(source.indexOf('   const tick=()=>{'),source.indexOf('   tick();r.interval=setInterval(tick,1000)'))
  assert.ok(tick.includes('nextCorrection'))
- const context={r,createNativePhaseZeroSpeechGate,resumeChoiceText,chooseResume,resumeContinueQuestion,createResumeAcknowledgement,reuseNativeNavigationAcknowledgement,
+ const context={r,parkNativeProviderTurn,observeParkedProviderTurn,waitForParkedProviderTurn,nativeLiveReplyGrace,createNativePhaseZeroSpeechGate,resumeChoiceText,chooseResume,resumeContinueQuestion,createResumeAcknowledgement,reuseNativeNavigationAcknowledgement,
   nativeSemanticNavigationEnabled,nativeExplicitNavigationFallback,completeNativeNavigation,accountId:r.accountId,Date,Promise,ArrayBuffer,TextDecoder,createAntiStressObservedTranscript,finalizedObservedInputBoundary,markMissingNativeCaption,filterGeminiSessionInput,readGeminiLiveServerMessage,updateNativeResumeCheckpoint,geminiLiveDirectorMessage,nativeBackgroundAccent,nativeAutoSaveVerifiedProtocol,nativeProtocolReviewState,nativeReviewedPresentation,nativeDraftPresentation,nativeCompletionCheckpoint,isDeepRestSpec,appendObservedCaption,token:{sessionSeconds:180},document:{visibilityState:'visible'},
   viewRef:{current:r.view},boundView:r.view,setDraftSaveStatus:status=>Object.assign(r.presentation,{draftSaveStatus:status}),setSampleProtocol:snapshot=>Object.assign(r.presentation,{sampleProtocol:snapshot}),
   performance:{now:()=>now},queueMicrotask:fn=>microtasks.push(fn),setTimeout:(fn,delay)=>{const token=++nextTimer;timers.set(token,{fn,delay});return token},clearTimeout:token=>timers.delete(token),clearInterval:()=>{},navigator:{},restoreCoachIos27LiveDuplex:()=>{},
@@ -237,14 +240,27 @@ test('native one-shot background correction survives backpressure, partial noise
  for(const mode of ['backpressure','partial_noise','send_failure','closure_cue']){
   const f=correctionHost(),send=f.r.socket.send
   if(mode==='backpressure')f.r.socket.bufferedAmount=200001
-  if(mode==='partial_noise')f.r.inputGate.noteSentFrame(.02,16)
+  if(mode==='partial_noise')f.r.inputGate.noteSentFrame(.02,16,1000)
   if(mode==='send_failure')f.r.socket.send=()=>{throw Error('synthetic transient send failure')}
   if(mode==='closure_cue')f.r.completionRepairPending=true
   f.tick()
   assert.equal(backgroundPackets(f).length,0,mode)
   assert.ok(f.r.pendingBackgroundAccent,mode)
   assert.equal(f.r.protocolCapture.nextCorrection(),null,'the authored one-shot reducer was already consumed')
-  f.r.socket.bufferedAmount=0;f.r.socket.send=send;f.r.inputGate.noteSentFrame(0,16)
+  f.r.socket.bufferedAmount=0;f.r.socket.send=send
+  if(mode==='partial_noise'){
+   // A brief gap may be a consonant within a short word. Do not deliver an
+   // application cue while the bounded candidate is still eligible for speech.
+   for(const elapsed of [16,32]){
+    f.r.inputGate.noteSentFrame(0,16,1000+elapsed);f.tick()
+    assert.equal(backgroundPackets(f).length,0,'partial-noise grace must defer the accent')
+    assert.equal(f.r.inputGate.voicedMs,16)
+    assert.equal(f.r.inputGate.userSpeech,false)
+   }
+   f.r.inputGate.noteSentFrame(0,16,1048)
+   assert.equal(f.r.inputGate.voicedMs,0,'continued quiet retires the candidate')
+   assert.equal(f.r.inputGate.userSpeech,false,'quiet must never create human evidence')
+  }else f.r.inputGate.noteSentFrame(0,16)
   if(mode==='closure_cue'){
    assert.equal(f.sent.length,1)
    assert.match(f.sent[0].realtimeInput.text,/APPLICATION CLOSURE CHECK/)
@@ -257,6 +273,21 @@ test('native one-shot background correction survives backpressure, partial noise
   assert.equal(f.r.protocolCapture.canPractice(),false)
   assert.deepEqual(f.failures,[])
  }
+})
+
+test('a pending background accent yields to a fragmented real short microphone reply',()=>{
+ const f=correctionHost()
+ f.r.inputGate.noteSentFrame(.02,24,1000);f.tick()
+ assert.equal(backgroundPackets(f).length,0)
+ f.r.inputGate.noteSentFrame(0,16,1016);f.tick()
+ assert.equal(backgroundPackets(f).length,0)
+ assert.equal(f.r.inputGate.userSpeech,false)
+ f.r.inputGate.noteSentFrame(.02,24,1040);f.tick()
+ assert.equal(f.r.inputGate.userSpeech,true)
+ assert.equal(backgroundPackets(f).length,0)
+ assert.equal(f.r.pendingBackgroundAccent,null)
+ assert.equal(f.r.protocolCapture.canPractice(),false)
+ assert.deepEqual(f.failures,[])
 })
 
 test('a delivered closure question clears the stale repair, prevents competing application cues and preserves a declined answer',()=>{
@@ -894,4 +925,82 @@ test('rejected replacement text and recovery choices never become retained chat 
   f.publishCaptions(r,phaseZero?{interrupted:true}:{inputRejected:true,turnComplete:true,inputTranscription:{text:'replacement',finished:true}})
   assert.equal(r.presentation.turns.some(t=>t.role==='user'),false)
  }
+})
+
+test('Express Relax returning to an older checkpoint retains a short partial reply without replaying the last coach question',()=>{
+ const f=host({locale:'ru'}),{r}=f;
+ r.checkpointCurrent=false;r.pauseGeneration=7;r.pendingParkedContinuation=7;
+ f.ask();f.voiced();
+ f.emit({interimInputTranscription:{text:'ну давай'}});
+ r.attunedRelax=true;
+ f.reconnect(r);
+ assert.deepEqual(clients(f),[{text:'ну давай',inputIncomplete:true}]);
+ assert.equal(r.protocolCapture.snapshot().rows.length,0);
+ assert.equal(r.pendingParkedContinuation,null);
+ assert.equal(r.inputGate.stalledAwaitInput,true);
+ assert.equal(r.presentation.phase,'reconnecting');
+ assert.equal(f.sent.length,0);
+ assert.deepEqual(f.failures,[]);
+});
+
+test('Express Relax clean checkpoint reconnect keeps its existing one-shot continuation',()=>{
+ const f=host(),{r}=f;
+ r.attunedRelax=true;r.checkpointCurrent=true;r.pauseGeneration=7;
+ f.reconnect(r);
+ assert.equal(r.pendingParkedContinuation,7);
+ assert.equal(r.inputGate.stalledAwaitInput,false);
+ assert.deepEqual(f.failures,[]);
+});
+
+test('native socket keeps an already audible Express answer while the independently delayed final caption settles',()=>{
+ const f=informationalHost(),text=f.field.options[0].answers[0],before=completedClients(f).length
+ f.r.attunedRelax=true
+ // This host uses the historical capture for verifying raw journal writes;
+ // supply the current module's ordinary-dialogue predicate at this boundary.
+ f.r.protocolCapture.liveDialogue=()=>true
+ f.voiced()
+ f.emit({interimInputTranscription:{text,finished:false},turnComplete:true})
+ f.r.player.playing=true
+ f.r.inputGate.playbackStart()
+ f.expire()
+ assert.equal(f.r.inputGate.awaitingInputCompletion(),true)
+ assert.equal(completedClients(f).length,before)
+ f.emit({inputTranscription:{text,finished:true}})
+ assert.equal(f.r.inputGate.awaitingInputCompletion(),false)
+ assert.deepEqual(completedClients(f).slice(before),[{text}])
+ assert.equal(f.r.inputCompletionTimer,null)
+ assert.deepEqual(f.failures,[])
+})
+
+test('an open ordinary Express call keeps its recognized turn during a short reply stall',()=>{
+ const f=host({personaId:'harry',locale:'ru'}),{r}=f
+ r.attunedRelax=true
+ r.protocolCapture.liveDialogue=()=>true
+ f.ask();f.voiced();f.emit({inputTranscription:{text:'Мне хочется немного отдохнуть.',finished:true}})
+ const socket=r.socket
+ f.advance(8000)
+ assert.equal(r.socket,socket)
+ assert.equal(r.ready,true)
+ assert.equal(r.presentation.notice,'Коуч готовит ответ…')
+ f.advance(2999)
+ assert.equal(r.socket,socket)
+ f.advance(1)
+ assert.equal(r.presentation.phase,'reconnecting')
+ assert.ok(f.events.some(event=>event.rows.some(row=>event.options.inputFinal===true&&row.role==='client'&&row.text==='Мне хочется немного отдохнуть.')))
+})
+
+test('parked provider tails never enter real input, audio or journal reducers',()=>{
+ const f=host()
+ f.ask();f.voiced();f.emit({inputTranscription:{text:'unfinished',finished:false}})
+ f.park(f.r)
+ const counts=[f.events.length,f.played.length,f.r.protocolCapture.snapshot().rows.length]
+ const pending=f.r.parkedProviderTurn
+ assert.equal(pending?.socket,f.r.socket)
+ f.emit({inputTranscription:{text:'discarded stale input',finished:true},modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data:'AAE='}}]},outputTranscription:{text:'discarded stale output'}})
+ assert.equal(pending.pending,true)
+ assert.deepEqual([f.events.length,f.played.length,f.r.protocolCapture.snapshot().rows.length],counts)
+ assert.equal(f.r.inputGate.coachPending,false,'parked provider tail does not arm the new input gate')
+ f.emit({turnComplete:true})
+ assert.equal(pending.pending,false)
+ assert.deepEqual([f.events.length,f.played.length,f.r.protocolCapture.snapshot().rows.length],counts)
 })

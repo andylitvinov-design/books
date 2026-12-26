@@ -333,9 +333,6 @@
   display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;min-width:44px;
   padding:0;border:0;border-radius:8px;background:transparent;color:#f1f1f1;cursor:pointer;text-decoration:none}
 .mytube .mytubeHeader .compactMoreButton[aria-expanded=true],.mytube .mytubeIconButton[aria-expanded=true]{background:#303030}
-.mytube .mytubeBrand{display:flex;align-items:center;gap:6px;min-width:0;flex:0 1 auto;color:#f1f1f1;white-space:nowrap}
-.mytube .mytubeBrand strong{font-size:clamp(19px,5vw,26px);font-weight:850;letter-spacing:-.05em}
-.mytube .mytubePlayMark{display:grid;place-items:center;flex:0 0 32px;width:32px;height:23px;border-radius:7px;background:#ff0033;color:white}
 .mytube .mytubeHeaderControls{display:flex;align-items:center;gap:1px;margin-left:auto;flex:none}
 .mytube .mytubeLanguageSelect{display:flex;align-items:center;gap:3px;min-height:44px;color:#f1f1f1}
 .mytube .mytubeLanguageSelect select{min-height:44px;width:54px;padding:0 2px;border:0;color:inherit;background:#0f0f0f;font:750 13px/1 Arial,Helvetica,sans-serif;cursor:pointer}
@@ -347,29 +344,35 @@
 @media(max-width:640px){
   .mytube .mytubeHeader{margin-inline:-10px;padding-inline:4px;gap:3px}
   .mytube .mytubeHeaderControls{gap:0}
-  .mytube .mytubeBrand{gap:5px}
   .mytube > :global([data-video-layout="mytube"]){width:calc(100% + 20px);max-width:none;margin-inline:-10px}
 }
 @media(max-width:350px){
-  .mytube .mytubePlayMark{width:26px;flex-basis:26px;height:20px}
-  .mytube .mytubeBrand strong{font-size:18px}
   .mytube .mytubeLanguageSelect>svg{display:none}
   .mytube .mytubeLanguageSelect select{width:49px}
 }
 
-/* Embedded Academy presentation; same MyTube filtering and playback engine. */
-.mytube.academyEmbedded{color:#133c29;color-scheme:light;padding:0 0 10px;}
-.mytube.academyEmbedded .mytubeHeader{position:static;background:transparent;border-color:#dfc69a;margin:0 0 6px;padding:2px 0;min-height:48px;}
-.mytube.academyEmbedded :is(.mytubeBrand,.mytubeIconButton,.mytubeLanguageSelect,.mytubeLibraryLink,.mytubeHeader .compactMoreButton){color:#133c29;}
-.mytube.academyEmbedded .mytubePlayMark{background:#067a67;}
-.mytube.academyEmbedded .mytubeLanguageSelect select{background:transparent;color:#133c29;}
-.mytube.academyEmbedded .mytubeIntroBar p{color:#526454;}
-.mytube.academyEmbedded :is(.panel,.topSearch,.filterToggle,.taxonomyPrimary,.mytubeCourseNavigation,.empty){background:#fffcf7;border-color:#dfc69a;color:#133c29;}
-.mytube.academyEmbedded :is(.groupHeading strong,.filterToggleText strong,.filterSelection,.mytubeCollectionHeading,.mytubeCourseLevel>strong,.controls label,.advancedControls label,.note,.advanced summary,.results,.mytubeLibraryLink,.reset button){color:#355344;}
-.mytube.academyEmbedded .topSearch input,.mytube.academyEmbedded .topSearch input::placeholder{color:#355344;}
-.mytube.academyEmbedded :is(.topSearch button,.mytubeHeader .compactMoreButton[aria-expanded=true],.mytubeIconButton[aria-expanded=true],.controls select,.advancedControls select,.clearFilters,.saved,.goals button,.lifeAreas button,.mytubeCategoryRail button,.mytubeSubcategoryRail button,.mytubeCourseChoices button,.mytubeCollectionGrid button,.mytubeLanguages button,.mytubeFormatTabs button){background:#fff3d9;border-color:#dfc69a;color:#133c29;}
-.mytube.academyEmbedded :is(.saved,.goals button,.lifeAreas button,.mytubeCategoryRail button,.mytubeSubcategoryRail button,.mytubeCourseChoices button,.mytubeCollectionGrid button,.mytubeLanguages button,.mytubeFormatTabs button)[aria-pressed=true]{background:#067a67;border-color:#067a67;color:#fff;}
-.mytube.academyEmbedded .mytubeFormatTabs button[data-mytube-format-mode="all"][aria-pressed=true]{background:#067a67;color:#fff;}
-.mytube.academyEmbedded .mytubeCollectionCount,.mytube.academyEmbedded .results span:last-child{background:#e8efe3;color:#133c29;}
-.mytube.academyEmbedded :is(button,a,select):focus-visible{outline:3px solid #176e6e;outline-offset:2px;}
-.mytube.academyEmbedded > :global([data-video-layout="mytube"]){width:100%;max-width:none;margin-inline:0;}
+/* MyVideo only: keep the Academy shell and control the embedded feed locally. */
+.mytube.academyEmbedded{color:#f0eadc;color-scheme:dark;padding:0;min-width:0}
+.mytube.academyEmbedded .mytubeHeader{position:static;background:transparent;border:0;margin:0 0 8px;padding:0;min-height:44px}
+.mytube.academyEmbedded .mytubeBrand{display:flex;align-items:center;gap:7px;min-width:0;color:#f4e3b8;white-space:nowrap}
+.mytube.academyEmbedded .mytubeBrand strong{font:700 clamp(18px,5vw,22px)/1.1 var(--font-serif,Georgia,serif)}
+.mytube.academyEmbedded .mytubePlayMark{display:grid;place-items:center;width:26px;height:25px;flex:0 0 26px;border-radius:7px;background:#006251;color:#fff8e5}
+.mytube.academyEmbedded .mytubeHeaderControls{gap:4px}
+.mytube.academyEmbedded .mytubeLanguageSelect{color:#f4e3b8;border:1px solid #4c4230;border-radius:9px;padding:0 3px}
+.mytube.academyEmbedded .mytubeLanguageSelect>svg{display:none}
+.mytube.academyEmbedded .mytubeLanguageSelect select{background:transparent;color:inherit;min-height:42px}
+.mytube.academyEmbedded .mytubeLanguageSelect option{background:#191815;color:#f4e3b8}
+.mytube.academyEmbedded :is(.mytubeIconButton,.mytubeHeader .compactMoreButton){color:#f4e3b8;border:1px solid #4c4230;background:#191815}
+.mytube.academyEmbedded .mytubeFormatTabs{gap:5px;border:0;margin:0 0 5px}
+.mytube.academyEmbedded .mytubeFormatTabs button{background:#211f1b;border:1px solid #4c4230;border-radius:8px;color:#f0eadc;font-size:clamp(9px,2.8vw,13px);min-height:44px;padding:4px 2px;overflow-wrap:anywhere}
+.mytube.academyEmbedded .mytubeFormatTabs button[aria-pressed=true]{background:#f0ddb1;border-color:#f0ddb1;color:#16362c}
+.mytube.academyEmbedded [data-myvideo-category-rail]{gap:3px;margin-bottom:9px}
+.mytube.academyEmbedded [data-myvideo-category-rail] button{min-height:44px;border-color:transparent;border-radius:8px;background:transparent;color:#ddd4bf;padding:4px 2px}
+.mytube.academyEmbedded [data-myvideo-category-rail] button[aria-pressed=true]{background:#103b2e;border-color:#2c6249;color:#f4e3b8}
+.mytube.academyEmbedded .panel[hidden]{display:none!important}
+.mytube.academyEmbedded .panel [data-mytube-category-row]{margin:8px 0}
+.mytube.academyEmbedded .embeddedCollections{border-top:1px solid #40382b;border-bottom:1px solid #40382b;color:#e3c890}
+.mytube.academyEmbedded .embeddedCollections summary{min-height:44px;padding-block:12px;cursor:pointer;font-weight:700}
+.mytube.academyEmbedded .embeddedCollections .mytubeCollectionHeading{display:none}
+.mytube.academyEmbedded :is(button,a,select,summary):focus-visible{outline:2px solid #efd49d;outline-offset:2px}
+.mytube.academyEmbedded > :global([data-video-layout="mytube"]){width:100%;max-width:none;margin-inline:0}

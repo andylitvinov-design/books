@@ -46,7 +46,7 @@ test('every compact branch budgets entrance, actual words, pauses, replies and r
    assert.equal(plan.beats.length,10)
    const seconds=plan.beats.reduce((v,b)=>v+words([b.text])*60/plan.timing.voiceTargetWpm[1]+b.quietAfterMs/1000,0)
    assert.ok(seconds>=plan.timing.minPracticeSeconds,tag+' minimum unhurried delivery')
-   assert.ok(plan.beats.every(b=>!/[?¿{}]/u.test(b.text)))
+   assert.ok(plan.beats.every(b=>!/[?¿{}]/u.test(b.text)));assert.ok(words(plan.beats.map(b=>b.text))>=240,tag+' written guidance')
    const text=plan.beats.map(b=>b.text).join(' ')
    if(id!=='rest')assert.ok(text.includes(s.focusLines[id]))
    else assert.ok(Object.values(s.focusLines).every(x=>!text.includes(x)))
@@ -62,7 +62,7 @@ function attempt(coach='mira',locale='ru'){
  assert.deepEqual(spec,nativeAttunedRelaxReviewSpec(coach,locale,edition))
  assert.deepEqual(spec.stages.slice(0,5).map(x=>x.id),['contact','state','need','resource','baseline'])
  assert.deepEqual(spec.stages.slice(0,5).map(x=>x.label),spec.fields.slice(0,5).map(x=>x.label))
- assert.equal(spec.voicePlan.stages.at(-1).to,300)
+ assert.equal(spec.voicePlan.stages.at(-1).to,480)
  assert.equal(spec.voicePlan.minPracticeSeconds,s.timing.minPracticeSeconds)
  assert.equal(spec.voicePlan.targetPracticeSeconds,s.timing.targetPracticeSeconds)
  const cap=createNativeRehearsalCapture(scope.sessionId,spec,{attunedScope:scope})
@@ -73,7 +73,7 @@ function attempt(coach='mira',locale='ru'){
   p.observe(content,now)
   return sample
  }
- function speak(text,{drain=true,audio=true,duration=9000}={}){
+ function speak(text,{drain=true,audio=true,duration=10000}={}){
   if(audio){p.noteAudio();p.playbackStart(now)}
   now+=duration
   observe({outputTranscription:{text},turnComplete:true})
@@ -100,7 +100,7 @@ function attempt(coach='mira',locale='ru'){
   const assessment=cap.assessmentCheckpoint()
   assert.equal(submitAttunedRating({spec,snapshot:cap.snapshot(),assessment,when:assessment.when,value,skip:value===null,controller,onDecision:r=>cap.submitAssessmentDecision(r)}),true)
  }
- const pace=(seconds=220)=>p.nextCue(now,300-seconds,seconds)
+ const pace=(seconds=400)=>p.nextCue(now,480-seconds,seconds)
  return {s,spec,scope,cap,p,gate,step,speak,say,start,rate,pace,now:()=>now,wait:ms=>{now+=ms}}
 }
 
@@ -122,16 +122,26 @@ test('every admitted-language coach follows the actual selected branch and the c
    const skip=choice.id==='rest'
    rate(skip?null:7,controller)
    assert.equal(cap.takeContinuation(),null)
-   let remaining=210
+   let remaining=390
    for(const b of plan.beats){
+    if(b.id===plan.checkIn.afterBeat+1){
+     assert.ok(pace(remaining)?.realtimeInput.text.includes(plan.checkIn.question),tag)
+     assert.equal(pace(remaining),null)
+     speak(plan.checkIn.question)
+     assert.equal(pace(remaining),null)
+     say(ru?'продолжим':'continue')
+     assert.equal(cap.practiceCheckIn(),'continued')
+     remaining-=10
+    }
     const wire=pace(remaining)
     assert.deepEqual(Object.keys(wire),['realtimeInput'])
     assert.ok(wire.realtimeInput.text.endsWith(b.text),tag+' #'+b.id)
     assert.equal(pace(remaining),null)
-    speak(b.text)
+    const duration=Math.ceil(b.text.match(/[\p{L}\p{N}]+/gu).length*60000/79)
+    speak(b.text,{duration})
     wait(b.quietAfterMs-1)
     assert.equal(pace(remaining),null)
-    wait(1);remaining-=9+b.quietAfterMs/1000
+    wait(1);remaining-=(duration+b.quietAfterMs)/1000
    }
    const back=pace(remaining)
    assert.ok(back.realtimeInput.text.includes(s.closure.returnText))
@@ -177,7 +187,7 @@ test('every admitted-language coach follows the actual selected branch and the c
    assert.equal(readNativeProtocolDetails(entry).identity.scenarioReleaseId,edition)
    assert.equal(readNativeCheckpoint({...entry,text:entry.text+' extra'},spec),null)
    assert.throws(()=>nativeRehearsalJournalDraft({...shot,rows:[{...shot.rows[0],value:'unapproved'}]}))
-   assert.equal(resolveExpressScenarioRelease(id,locale,edition).durationSeconds,300)
+   assert.equal(resolveExpressScenarioRelease(id,locale,edition).durationSeconds,480)
    assert.equal(assertNativeJournalScenarioMarker(entry),entry)
    assert.equal(assertNativeJournalScopeUnchanged(entries[0],entry),entry)
    assert.ok(entry.tags.includes('express_relax_'+id))
@@ -245,7 +255,7 @@ test('late, missing, wrong or interrupted playback cannot unlock a later fragmen
   const {s,cap,speak,start,rate,pace,wait,p}=attempt()
   start('пол');rate(null);cap.takeContinuation()
   const plan=projection(s,'floor')
-  const cue=pace(problem==='low'?70:210)
+  const cue=pace(problem==='low'?70:390)
   if(problem!=='low'){
    assert.ok(cue.realtimeInput.text.endsWith(plan.beats[0].text))
    speak(plan.beats[problem==='wrong'?1:0].text,{audio:problem!=='caption-only',drain:problem!=='undrained'})
@@ -323,7 +333,7 @@ test('private live selection cannot be bypassed by a guided cue or copied retry'
   const memory=mode==='missing'?null:{complete:true,discomfortPracticeIds:mode==='discomfort'?[spec.protocolSessionId]:[],avoidRepeatPracticeIds:mode==='avoid'?[spec.protocolSessionId]:[]}
   const gate=createExpressLivePracticeGate({spec,capture:cap,memory})
   const d=createFreeTurnDirector({capture:cap,coachId:id,practiceGate:gate})
-  const cue=nextAttunedRelaxCue(cap,d,now(),90,210)
+  const cue=nextAttunedRelaxCue(cap,d,now(),90,390)
   assert.ok(cue)
   if(mode!=='accepted'){
    assert.doesNotMatch(cue.realtimeInput.text,/VERIFIED GUIDED PRACTICE/)
@@ -346,12 +356,12 @@ test('streaming PCM, one watchdog retry and parked silence preserve a single dra
  const {s,start,cap,p,rate,now}=attempt()
  start();rate(null)
  const d=createFreeTurnDirector({capture:cap,coachId:s.id})
- const cue=nextAttunedRelaxCue(cap,d,now(),90,210),t=now()
+ const cue=nextAttunedRelaxCue(cap,d,now(),90,390),t=now()
  const beat=projection(s,s.choices[0].id).beats[0]
  d.appTurn(cue)
- p.observe({turnComplete:true},t+100,90,210,false,true);d.complete()
+ p.observe({turnComplete:true},t+100,90,390,false,true);d.complete()
  assert.ok(p.ownsCue(cue))
- assert.equal(p.nextCue(t+200,90,210),null)
+ assert.equal(p.nextCue(t+200,90,390),null)
  d.appTurn(cue)
  for(let i=0;i<40;i++){p.noteAudio();p.playbackStart(t+1000+i*20)}
  assert.equal(p.ownsCue(cue),false)
@@ -365,8 +375,8 @@ test('streaming PCM, one watchdog retry and parked silence preserve a single dra
  assert.equal(p.resumeAfterPause(t+32300),true)
  assert.equal(p.quietRemainingMs(t+32300),beat.quietAfterMs-500)
  const due=t+31800+beat.quietAfterMs
- assert.equal(p.nextCue(due-1,100,200),null)
- const second=nextAttunedRelaxCue(cap,d,due,100,200)
+ assert.equal(p.nextCue(due-1,100,380),null)
+ const second=nextAttunedRelaxCue(cap,d,due,100,380)
  assert.ok(p.ownsCue(second))
  d.appTurn(second)
  assert.equal(cap.snapshot().incompletePractice,undefined)
@@ -448,5 +458,35 @@ test('transcript replay cannot erase live permission, grant consent or advance a
   a.rate(null)
   assert.equal(rail().position,6)
   assert.ok(!rail().blockedByProtocol)
+ }
+})
+
+test('the midpoint requires audible delivery and a new complete human choice, with no rating or second-half on refusal',()=>{
+ for(const [speech,decision] of [['продолжим','continued'],['лучше завершить','ended']]){
+  const {s,cap,p,start,rate,pace,speak,say,wait}=attempt()
+  const plan=projection(s,s.choices[0].id)
+  start();rate(null)
+  for(const b of plan.beats.slice(0,plan.checkIn.afterBeat)){
+   assert.ok(pace()?.realtimeInput.text.endsWith(b.text))
+   speak(b.text);wait(b.quietAfterMs)
+  }
+  const midpoint=pace()
+  assert.ok(midpoint?.realtimeInput.text.includes(plan.checkIn.question))
+  assert.equal(cap.assessmentCheckpoint(),null)
+  say('продолжим') // not attributable before the spoken question
+  assert.equal(cap.practiceCheckIn(),'waiting')
+  speak(plan.checkIn.question)
+  p.cancelActive() // the real mic-start path must not cancel a midpoint reply
+  assert.ok(p.isActive())
+  say('«продолжим»') // quotation is not a choice
+  assert.equal(cap.practiceCheckIn(),'waiting')
+  // A clarification cue is the same question, never a new stage.
+  const clarification=pace()
+  if(clarification)speak(plan.checkIn.question)
+  say(speech)
+  assert.equal(cap.practiceCheckIn(),decision)
+  const next=(cap.takeContinuation()||pace())?.realtimeInput.text
+  if(decision==='continued')assert.ok(next?.endsWith(plan.beats[plan.checkIn.afterBeat].text))
+  else{assert.ok(next?.includes(s.closure.returnText));assert.equal(cap.snapshot().incompletePractice,true)}
  }
 })

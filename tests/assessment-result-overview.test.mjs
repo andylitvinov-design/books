@@ -88,6 +88,11 @@ test('result page offers a real per-scale selector instead of a duplicated previ
 
   assert.match(css, /\.scaleTabs\{/)
   assert.match(css, /\.scaleTab\[aria-pressed=true\]/)
+  assert.match(jsx, /data-assessment-recommendations/)
+  assert.match(jsx, /data-professional-review-priority/)
+  assert.match(jsx, /data-recommendation-observation/)
+  assert.match(css, /\.recommendationPlan\{/)
+  assert.match(css, /\.recommendationGrid\{/)
   assert.match(css, /@media\(max-width:570px\)/)
   assert.match(page, /<PersonalResultReport result=\{result\}/)
   assert.doesNotMatch(page, /Your score and two practical next steps for this week\./)

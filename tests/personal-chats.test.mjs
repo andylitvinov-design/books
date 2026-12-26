@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {projectCoachChats,projectJournalCoachChats,emptyChatOffer,selectPersonalCoachChatDraft} from '../lib/app/personal-chats.mjs'
+import {projectCoachChats,projectJournalCoachChats,emptyChatOffer,selectPersonalCoachChatDraft,personalCoachChatMatches} from '../lib/app/personal-chats.mjs'
 const id='b671cbe1-c42c-4cc8-99bf-933c8a3f56de',id2='017609da-954d-4f40-99e2-8ba2d334b7cc',at='2026-12-09T21:00:00Z',later='2026-12-09T22:00:00Z'
 test('real saved and started conversations grouped by coach, with handoff and no transcript',()=>{
  const result=projectCoachChats([{id,personaId:'max',provenance:'client_reviewed_dialogue',savedAt:at,turns:[{role:'assistant',authorPersonaId:'mira',content:'private text'}]}],[{id,personaId:'max',updatedAt:later,turnCount:5},{id:id2,personaId:'max',updatedAt:later,turnCount:1}],['max','mira'])
@@ -63,4 +63,13 @@ test('bounded journal projection preserves partial flags and reviewed structured
  assert.equal(native.groups[0].cards.length,25)
  assert.equal(native.groups[1].cards[0].state,'reviewed')
  assert.equal(emptyChatOffer({ready:true,partial:native.partial,count:0}),false)
+})
+
+test('inbox search is local, case/accent insensitive, and unread filtering requires an actual unread receipt',()=>{
+ const row={name:'Samir the Genie',preview:'Una meditación · Привет',readStatus:'unread'}
+ for(const [query,unread,expected] of [['',false,true],['  SAMIR  ',false,true],['meditacion',false,true],['ПРИВЕТ',true,true],['none',false,false]])
+  assert.equal(personalCoachChatMatches(row,query,unread),expected)
+ for(const readStatus of ['read','unknown',null,undefined])
+  assert.equal(personalCoachChatMatches({...row,readStatus},'',true),false)
+ assert.equal(personalCoachChatMatches({...row,preview:null},'meditacion'),false)
 })

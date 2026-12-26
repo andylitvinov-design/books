@@ -1,5 +1,7 @@
+import {standardVoicePracticeEntry} from '../lib/coaching/meditation-live-entry.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {usableSmartStartPlayback} from '../lib/coaching/smart-start-playback-grant.mjs';
 import {publicCoachOffers} from '../lib/coaching/public-coach-offers.mjs';
 import {coachCoursePriceDisplay} from '../lib/coaching/coach-course-price-display.mjs';
 import {smartStartFullEntries,smartStartProgramTree,smartStartTreeInstruction} from '../lib/coaching/scenario-modules/smart-start-program-tree.mjs';
@@ -19,7 +21,7 @@ function runCases(){
  check(smartStartInstruction(locale).includes("60–120 seconds"),"short prompt");
  check(smartStartInstruction(locale).includes("allow up to 180 seconds")&&smartStartInstruction(locale).includes("not a cutoff"),"flexible timing");
  check(smartStartInstruction(locale).includes("respect pauses, do not interrupt")&&smartStartInstruction(locale).includes("Never rush a reply"),"client-paced delivery");
- check(smartStartInstruction(locale).includes("immediately ask the session-choice question")&&smartStartInstruction(locale).includes("Do not routinely ask how they feel"),"choice-first prompt");
+ check(smartStartInstruction(locale).includes("immediately ask the session-choice question")&&smartStartInstruction(locale).includes("brief first-person introduction")&&smartStartInstruction(locale).includes("Do not routinely ask how they feel"),"warm introduction then choice; no personal intake");
  check(send(s,"intent",{intent:"both",finalUserEvidence:true})===s,"unclear");
  const f=send(s,"intent",{intent:"relax",finalUserEvidence:true});check(f.phase==="offer","intent");
  const direct={scenarioId:"tarot-session",scenarioVerified:true,finalUserEvidence:true};
@@ -218,7 +220,7 @@ test('actual confirmation dispatch requires a trusted tap, current account, exac
  const run=Function('scope','id','sessionId','trusted','with(scope){'+code+';return navigateSmartStart(id,sessionId,trusted)}')
  const invoke=(params,...args)=>{
   const visit={key:params.smartStartScope}
-  return run({...params,smartStartScope:visit,smartStartVisit:{current:visit},card:{runId:null},allowNewLife:true,clarityLiveReady:true,resumeLookupReady:true,
+  return run({standardVoicePracticeEntry,lang:'ru',personaId:'mira',...params,usableSmartStartPlayback,smartStartScope:visit,smartStartVisit:{current:visit},card:{runId:null},allowNewLife:true,clarityLiveReady:true,resumeLookupReady:true,
     resumeError:false,ACTIVE_CLARITY_DIALOGUE_RELEASE:'measured',BASIC_GOAL_MEASURED_RELEASE:'measured',clarityCourseId:()=>params.selectedTopic,
     ANTI_STRESS_MINI_SESSION_ID:'mini',openNativeVoice:(program,topic,voice,handoff)=>{calls.push([program,topic,voice,typeof handoff]);return true}},...args)
  }
@@ -279,7 +281,7 @@ test('no ambiguous coach, fragment, wrong locale, wrong module or conflicting pr
 import {portraitCoachChatHref} from '../lib/coaching/scenario-modules/smart-start.mjs'
 import {smartStartCatalog} from '../lib/coaching/smart-start-guide.mjs'
 
-test('Caesar and every current RU/EN coach use the common free five-minute portrait and Smart Start route',()=>{
+test('Caesar and every current RU/EN coach use the common free eight-minute portrait and Smart Start route',()=>{
  for(const locale of ['ru','en','es'])for(const coachId of ['mira','max','harry','genie','alex','sofia','merlin','caesar']){
   const entry=coachCourseMenuEntries(locale,coachId,getVisibleCoachPrograms(locale).programs).find(e=>e.id==='express-relax')
   const relaxHref=expressRelaxSessionHref(locale,coachId)
@@ -294,7 +296,7 @@ test('Caesar and every current RU/EN coach use the common free five-minute portr
    assert.equal(row.href,relaxHref)
    assert.equal(row.credits,0)
    assert.equal(row.kind,'session')
-   assert.match(row.duration,/^5 /)
+   assert.match(row.duration,/^8 /)
   }else assert.equal(row.kind,'practice')
   assert.equal(portraitCoachChatHref(args),relaxHref)
   assert.equal(portraitCoachChatHref({...args,entry:{...entry,status:'Held'}}),null)
@@ -305,7 +307,17 @@ test('Caesar and every current RU/EN coach use the common free five-minute portr
   assert.equal(privateChoice.href,expressRelaxExercisesHref(locale,coachId))
   if(coachId==='caesar')assert.equal(privateChoice.credits,null)
  }
- for(const [locale,coachId] of [['es','caesar'],['en','dion'],['ru','not-registered']]){
+ for(const locale of ['ru','en'])for(const coachId of ['dion','cleopatra','carmen']){
+  const entry=coachCourseMenuEntries(locale,coachId,getVisibleCoachPrograms(locale).programs).find(e=>e.id==='express-relax')
+  const relaxHref=expressRelaxSessionHref(locale,coachId)
+  const url=new URL(relaxHref,'https://example.test')
+  assert.equal(url.pathname,'/'+locale+'/coaching/sessions')
+  assert.deepEqual(url.searchParams.getAll('coach'),[coachId])
+  assert.deepEqual(url.searchParams.getAll('expressRelax'),[coachId])
+  assert.equal(portraitCoachChatHref({locale,coachId,entry,relaxHref}),relaxHref)
+  assert.equal(portraitCoachChatHref({locale,coachId,entry:{...entry,status:'Held'},relaxHref}),null)
+ }
+ for(const [locale,coachId] of [['es','caesar'],['en','diana'],['ru','not-registered']]){
   const entry={id:'express-relax',title:'Relax',program:{amount:0,available:true}}
   assert.equal(portraitCoachChatHref({locale,coachId,entry,relaxHref:'/'+locale+'/coaching/sessions?coach='+coachId+'&expressRelax='+coachId}),null)
  }

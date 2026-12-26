@@ -153,27 +153,32 @@ export default function CoachRecoveryActions({locale,choices,onChoose,facts,pend
       {status==='unavailable'&&<p role="status">{copy.unavailable}</p>}
     </>}
   </>
+  const voiceChoice=canUseMic&&<button type="button" disabled={disabled} onClick={status==='listening'?stop:recognize}>
+    {status==='listening'?copy.stopMic:copy.mic}
+  </button>
+  const choiceButtons=choices.map(({id,label,className})=><button key={id} type="button" className={className} disabled={disabled}
+    onClick={()=>choose(id)}>{label}</button>)
   return <>
     {compact?<p>{decision||({ru:'Продолжим прежний разговор или начнём заново?',en:'Continue the conversation or start again?',es:'¿Continuamos la conversación o empezamos de nuevo?'})[locale]||''}</p>:recap}
-    {choices.map(({id,label,className})=><button key={id} type="button" className={className} disabled={disabled}
-      onClick={()=>choose(id)}>{label}</button>)}
+    {compact?<div data-coach-first-screen-suggestions data-coach-recovery-hints>
+      {choiceButtons}{voiceChoice}
+    </div>:choiceButtons}
+    {compact&&(status==='listening'||commandStatus)&&<p role="status">{status==='listening'?copy.listening:copy[commandStatus]}</p>}
     {compact&&<details onToggle={event=>{if(!event.currentTarget.open&&status==='playing')stop()}}>
       <summary>{({ru:'Контекст прошлой сессии',en:'Previous session context',es:'Contexto de la sesión anterior'})[locale]||'Previous session context'}</summary>{recap}
     </details>}
     {canCommand&&<details onToggle={event=>{
-      if(!event.currentTarget.open&&status==='listening')stop()
+      if(!compact&&!event.currentTarget.open&&status==='listening')stop()
     }}>
       <summary>{copy.command}</summary>
       <form onSubmit={submit}>
         <label>{copy.entry}<input type="text" value={command} maxLength={80} disabled={disabled||status==='listening'}
           autoComplete="off" onChange={event=>{setCommand(event.target.value);setCommandStatus('')}}/></label>
         <button type="submit" disabled={disabled||!command.trim()||status==='listening'}>{copy.submit}</button>
-        {canUseMic&&<button type="button" disabled={disabled} onClick={status==='listening'?stop:recognize}>
-          {status==='listening'?copy.stopMic:copy.mic}
-        </button>}
+        {!compact&&voiceChoice}
       </form>
-      {status==='listening'&&<p role="status">{copy.listening}</p>}
-      {commandStatus&&<p role="status">{copy[commandStatus]}</p>}
+      {!compact&&status==='listening'&&<p role="status">{copy.listening}</p>}
+      {!compact&&commandStatus&&<p role="status">{copy[commandStatus]}</p>}
     </details>}
   </>
 }

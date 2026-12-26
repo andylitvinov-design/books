@@ -163,10 +163,11 @@ export async function verifyDirectCoachingGuestEntry(browser,origin,locale){
 // Only the exact current portrait and its explicit next destination may read
 // the synthetic Clarity draft during the arrow transition. Never authorize
 // a POST, different lesson, account, or arbitrary persona through this rule.
-function greetingDraftReadScope(selected, requestedCoach, activeCoach, pendingCoach) {
+function greetingDraftReadScope(selected, requestedCoach, activeCoach, pendingCoach, practice=false) {
+  const otherCoach=practice?'mira':'harry'
   return selected==='clarity_day_1'&&(requestedCoach===activeCoach||(
     pendingCoach!==null&&requestedCoach===pendingCoach&&
-    ((activeCoach==='merlin'&&pendingCoach==='harry')||(activeCoach==='harry'&&pendingCoach==='merlin'))
+    ((activeCoach==='merlin'&&pendingCoach===otherCoach)||(activeCoach===otherCoach&&pendingCoach==='merlin'))
   ))
 }
 
@@ -179,11 +180,13 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
   const starts = []
   const sessionAudioRequests=[]
   const practiceAudioRequests=[]
+  const practiceVideoRequests=[]
+  const merlinPracticeUrl='https://carmen-diaries-media.pages.dev/practice/ru/merlin-c4374a0d.mp4'
   const acquaintancePreviews=[]
   const voice = []
   const errors = []
   const personaId = 'merlin'
-  let activeDraftCoach=personaId,pendingDraftCoach=null
+  let activeDraftCoach=personaId,pendingDraftCoach=null,practiceDraftRead=false
   let page
   let savedView = null
   let releaseRecording
@@ -214,6 +217,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     await context.route('**/*', async route=>{
       const request = route.request()
       const url = new URL(request.url())
+      if (url.href===merlinPracticeUrl) practiceVideoRequests.push(url.href)
       if (url.origin!==origin) return route.abort()
       if (url.pathname.startsWith('/api/coaching/intro/')) {
         if (['7','8','9','11','12','13','14'].includes(url.searchParams.get('v'))&&url.searchParams.get('archive')==='1') sessionAudioRequests.push(url.pathname+url.search)
@@ -222,8 +226,6 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       }
       if(url.pathname.startsWith('/api/coaching/profile-meditation/')){
         practiceAudioRequests.push(url.pathname+url.search)
-        assert.equal(url.searchParams.get('cached'),'1','Automatic practice navigation may only request stored audio')
-        assert.equal(url.searchParams.get('edition'),'profile-meditation-v2')
         return route.fulfill({status:404,json:{error:'PRACTICE_AUDIO_UNAVAILABLE'}})
       }
       if (!url.pathname.startsWith('/api/')) return request.method()==='GET'?route.continue():route.abort()
@@ -270,7 +272,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       if (url.pathname==='/api/app/my-coach/draft' && request.method()==='GET') {
         assert.equal(request.headers()['x-hh-account-id'],account)
         const selected=url.searchParams.get('courseSessionId')
-        if(selected)assert.ok(greetingDraftReadScope(selected,url.searchParams.get('personaId'),activeDraftCoach,pendingDraftCoach),'Draft GET must bind to the current or explicitly requested adjacent portrait')
+        if(selected)assert.ok(greetingDraftReadScope(selected,url.searchParams.get('personaId'),activeDraftCoach,pendingDraftCoach,practiceDraftRead),'Draft GET must bind to the current or explicitly requested adjacent portrait')
         return route.fulfill({json:url.searchParams.get('view')==='summary'?{
           drafts:[],nextCursor:null,...(selected?{clarityRegistryRequired:true,clarityProtocolTemplate:clarityTemplate}:{}),
         }:{}})
@@ -429,30 +431,42 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         },{dx,dy})
       }
       await profile.locator('[data-coach-portrait-view="practice"]:enabled').click()
-      await profile.locator('[data-coach-practice-panel]').waitFor()
+      const practiceMode=page.locator('[data-coach-portrait-mode="practice"]')
+      await practiceMode.waitFor()
       assert.equal(await profile.locator('[data-coach-portrait-view="practice"]').getAttribute('aria-pressed'),'true')
       assert.equal(await profile.locator('[data-coach-profile-chat]').count(),0)
-      const practiceAudio=profile.locator('[data-coach-practice-panel] audio')
-      if(profileLanguage!=='es'){
-        await practiceAudio.waitFor({state:'attached'})
-        await page.waitForFunction(()=>document.querySelector('[data-coach-practice-panel] audio')?.getAttribute('src')?.includes('/merlin/rest-01?edition=profile-meditation-v2&cached=1'))
+      const practiceVideo=practiceMode.locator('[data-coach-greeting-media-frame] video')
+      if(profileLanguage==='ru'){
+        await practiceVideo.waitFor({state:'attached'})
+        assert.equal(await practiceVideo.getAttribute('src'),null)
+        assert.equal(await practiceVideo.getAttribute('preload'),'none')
+        assert.deepEqual(practiceVideoRequests,[])
+        const request=page.waitForRequest(req=>req.url()===merlinPracticeUrl)
+        await profile.locator('[data-coach-practice-play]:enabled').click()
+        await request
+        assert.equal(await practiceVideo.getAttribute('src'),merlinPracticeUrl)
+        assert.equal(await practiceVideo.evaluate(video=>video.muted),false)
       }else assert.equal(await profile.locator('[data-coach-practice-play]').isDisabled(),true)
-      for(const destination of ['harry',personaId]){
+      if(profileLanguage!=='ru')assert.equal(await practiceMode.getAttribute('data-coach-feed-empty'),'true')
+      practiceDraftRead=profileLanguage==='ru'
+      for(const destination of practiceDraftRead?['mira',personaId]:[]){
         const current=page.locator('[data-coach-portrait-mode="practice"]')
         pendingDraftCoach=destination
-        await dispatchSwipe(current.locator('[data-coach-greeting-portrait-space]'),8,destination==='harry'?-120:120)
+        await dispatchSwipe(current.locator('[data-coach-greeting-portrait-space]'),8,destination==='mira'?-120:120)
         await page.waitForURL(url=>url.searchParams.get('coach')===destination&&url.hash.includes('practice'))
         const next=page.locator('[data-my-coach-greeting-gate="'+destination+'"] [data-coach-portrait-mode="practice"]')
-        await next.locator('[data-coach-practice-panel]').waitFor()
-        assert.equal(await next.locator('[data-coach-practice-panel] audio').count(),1)
-        if(profileLanguage!=='es')await page.waitForFunction(id=>document.querySelector('[data-coach-practice-panel] audio')?.getAttribute('src')?.includes('/'+id+'/rest-01?edition=profile-meditation-v2&cached=1'),destination)
-        else assert.equal(await next.locator('[data-coach-practice-play]').isDisabled(),true)
+        await next.waitFor()
+        const nextVideo=next.locator('[data-coach-greeting-media-frame] video')
+        await nextVideo.waitFor({state:'attached'})
+        assert.equal(await nextVideo.getAttribute('src'),null)
+        assert.equal(await nextVideo.getAttribute('poster'),'/images/my-coach/practice/ru/'+destination+'.webp')
         activeDraftCoach=destination;pendingDraftCoach=null
       }
-      assert.ok(practiceAudioRequests.every(path=>path.includes('cached=1')))
+      practiceDraftRead=false
+      assert.deepEqual(practiceAudioRequests,[])
       await profile.locator('[data-coach-portrait-view="coach"]').click()
       await profile.locator('[data-coach-greeting-play]').waitFor()
-      assert.equal(await profile.locator('[data-coach-practice-panel] audio').count(),0)
+      assert.equal(await practiceMode.count(),0)
       let activeCoach=personaId
       for(const [mode,direction,destination] of [['arrow','next','harry'],['arrow','previous',personaId],['swipe','next','harry'],['swipe','previous',personaId],['vertical','next','harry'],['vertical','previous',personaId]]){
         const portrait=page.locator('[data-my-coach-greeting-gate="'+activeCoach+'"]')
@@ -530,7 +544,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.ok(Math.abs((await menuTrigger.boundingBox()).y-buttonBefore.y)<=1,'Course CTA must remain fixed during disclosure')
       assert.ok(Math.abs((await talk.boundingBox()).y-talkBefore.y)<=1,'Talk must remain fixed during disclosure')
       await menu.locator('[data-coach-session-option="new-year-dream-session"] [data-coach-session-option-details]').click()
-      assert.ok(await menu.locator('[data-coach-session-option="new-year-dream-session"] [data-coach-session-option-choose]').isEnabled(),'Registered guided meditation can be selected')
+      assert.ok(await menu.locator('[data-coach-session-option="new-year-dream-session"] [data-coach-session-option-choose]').isEnabled(),'Registered New Year practice can be selected')
       assert.equal((await menu.locator('[data-coach-session-option="new-year-dream-session"] [data-coach-session-option-price]').textContent()).trim(),({en:'Free',ru:'Бесплатно',es:'Gratis'})[profileLanguage])
       await menu.locator('[data-coach-session-option="life-coaching"] [data-coach-session-option-details]').click()
       assert.equal(await menuGate.locator('[data-coach-profile-write]').count(),1,'Details preserves the separate written fallback for this verified non-owner')
@@ -547,7 +561,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await menu.waitFor({state:'hidden'})
       assert.equal(await talk.getAttribute('data-coach-selected-format'),'new-year-dream-session')
       assert.ok(await talk.isEnabled())
-      assert.equal((await talk.innerText()).trim(),({ru:'Практика',en:'Practice',es:'Práctica'})[profileLanguage])
+      assert.equal((await talk.innerText()).trim(),({ru:'Чат',en:'Chat',es:'Práctica'})[profileLanguage],'New Year RU/EN goes to standard voice admission; ES retains language options')
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
       await menuTrigger.click()
       await menu.locator('[data-coach-session-option="life-coaching"] [data-coach-session-option-choose]').click()
@@ -612,9 +626,21 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
       assert.equal(starts.length,beforeLifeStarts,'Entering the direct Basic Coaching route preserves explicit session start')
       assert.equal(voice.length,beforeLifeVoice,'Entering Basic Coaching preserves explicit voice admission')
-      await page.goto(origin+'/'+routeLocale+'/my-coach/programs/new-year-dream-session?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
+      const meditationEntry=origin+'/'+routeLocale+'/my-coach/programs/new-year-dream-session?coach='+personaId
+      await page.goto(meditationEntry,{waitUntil:'domcontentloaded',timeout:90000})
+      if(routeLocale==='es'){
+        await page.locator('[data-coach-module-voice-unavailable]').waitFor({state:'visible'})
+      }else{
+        const exactVoice=new URL(page.url())
+        assert.equal(exactVoice.pathname,'/'+routeLocale+'/coaching/sessions')
+        assert.equal(exactVoice.searchParams.get('coach'),personaId)
+        assert.equal(exactVoice.searchParams.get('goalCourse'),'module_new_year_dream_live_v1')
+        await page.locator('[data-coach-direct-coaching]').waitFor({state:'visible'})
+      }
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0,'Navigation cannot grant microphone access')
+      await page.goto(meditationEntry+'&view=archive',{waitUntil:'domcontentloaded',timeout:90000})
       await page.locator('[data-new-year-dream-practice]').waitFor({state:'visible'})
-      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0,'Guided entry does not request the microphone')
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0,'Private archive does not request the microphone')
       await page.goto(origin+'/'+routeLocale+'/my-coach/programs/erotic-fantasies?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
       const loveLanding=page.locator('[data-course-landing="erotic-fantasies"]')
       const chooseCoach=loveLanding.locator('[data-course-landing-start]').first()
@@ -835,6 +861,20 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     assert.ok(recordingUrl.pathname.includes('/'+locale+'/'))
     await assertCleanPortrait()
     assert.equal(await meet.isVisible(),false,'A Play tap while audio is loading cannot reveal actions')
+    await assertStableGreetingGeometry()
+    // The real visible-height variable can change when iOS browser chrome
+    // hides during playback. Keep the frame and spacer dimensions at the
+    // captured preview size; explicit expand remains a separate action.
+    const lockedCard=gate.locator('[data-coach-greeting-cinema]')
+    assert.equal(await lockedCard.getAttribute('data-coach-greeting-frame-locked'),'true')
+    const priorVisibleHeight=await lockedCard.evaluate((card,height)=>{
+      const prior={value:card.style.getPropertyValue('--hh-coach-visible-height'),priority:card.style.getPropertyPriority('--hh-coach-visible-height')}
+      card.style.setProperty('--hh-coach-visible-height',(height+90)+'px')
+      return prior
+    },previewGeometry[0][3])
+    const changedChromeGeometry=await greetingGeometry()
+    for(let i=0;i<changedChromeGeometry.length;i++)for(const j of [2,3])assert.ok(Math.abs(changedChromeGeometry[i][j]-previewGeometry[i][j])<=1.5,'Browser chrome change must not resize the locked portrait '+JSON.stringify({preview:previewGeometry,actual:changedChromeGeometry}))
+    await lockedCard.evaluate((card,prior)=>{if(prior.value)card.style.setProperty('--hh-coach-visible-height',prior.value,prior.priority);else card.style.removeProperty('--hh-coach-visible-height')},priorVisibleHeight)
     await assertStableGreetingGeometry()
     releaseRecording()
     await page.waitForFunction(()=>Number(document.querySelector('[data-coach-greeting-player] input')?.value)>=2)
@@ -1164,12 +1204,24 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       })
       await page.goto(origin+'/en/coaching/sessions?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
       const smartChat=page.locator('[data-coach-profile-chat][data-coach-smart-start="true"]')
-      const smartNotice=page.locator('#hh-smart-start-entry-notice')
-      await smartNotice.waitFor()
-      assert.equal(await smartChat.getAttribute('aria-describedby'),'hh-smart-start-entry-notice')
-      assert.equal(await smartNotice.getByRole('checkbox').count(),0)
+      await smartChat.waitFor()
+      const profileDisclosure=page.locator('#hh-profile-smart-start-voice')
+      await profileDisclosure.waitFor({state:'visible'})
+      assert.equal(await smartChat.getAttribute('aria-describedby'),'hh-profile-smart-start-voice')
+      assert.match(await profileDisclosure.innerText(),/microphone audio to Google Gemini Free/)
+      await smartChat.scrollIntoViewIfNeeded()
+      assert.ok(await profileDisclosure.evaluate(element=>{
+        const {top,bottom,left,right,width,height}=element.getBoundingClientRect()
+        const viewport=document.documentElement
+        const x=left+width/2
+        return width>0&&height>0&&top>=0&&left>=0&&bottom<=viewport.clientHeight&&right<=viewport.clientWidth&&
+          [top+1,bottom-1].every(y=>element.contains(document.elementFromPoint(x,y)))
+      }),'The original Chat voice disclosure is fully visible and not clipped')
+      assert.equal(readinessChecks,0,'Mount does not request voice readiness')
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
       await smartChat.evaluate(button=>button.click())
       assert.equal(readinessChecks,0,'Synthetic Chat click cannot consent')
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
       await smartChat.click()
       const smartGuide=page.locator('[data-coach-smart-start-session][data-smart-guide="voice"]')
       const dock=smartGuide.locator('[data-native-immersive-call] [data-coach-call-dock]')
@@ -1181,17 +1233,46 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         assert.ok(await smartGuide.locator('['+marker+']').isVisible(),marker)
       }
       await smartGuide.getByRole('alert').filter({hasText:'Gemini is unavailable'}).waitFor()
-      assert.equal(readinessChecks,1,'Chat starts Smart Start in one tap')
+      assert.equal(readinessChecks,1,'One fully disclosed trusted Chat tap starts voice preflight, without a second Play')
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0,'Busy voice window blocks capture')
-      assert.equal(await smartGuide.getByRole('checkbox').count(),0)
+      assert.equal(await smartGuide.locator('[data-coach-first-screen-suggestions]').count(),0,'No premature suggestions before a recommendation or manual chat')
       const smartPlay=smartGuide.getByRole('button',{name:'Start live conversation',exact:true})
-      assert.ok(await smartPlay.isEnabled())
+      await smartPlay.waitFor({state:'visible'})
+      const disclosureId=await smartPlay.getAttribute('aria-describedby')
+      assert.ok(disclosureId,'Voice retry names its disclosure')
+      const disclosure=smartGuide.locator('[id='+JSON.stringify(disclosureId)+']')
+      assert.ok(await disclosure.isVisible(),'Consent disclosure is visible next to voice retry')
+      assert.match(await disclosure.innerText(),/microphone audio to Google Gemini Free/)
       await smartPlay.evaluate(button=>button.click())
-      assert.equal(readinessChecks,1,'Synthetic Start click cannot consent')
+      assert.equal(readinessChecks,1,'Synthetic microphone click cannot consent')
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+      assert.equal(await smartGuide.getByRole('checkbox').count(),0)
+      assert.ok(await smartPlay.isEnabled())
       await smartPlay.click()
       await page.waitForFunction(()=>window.__hhCaptureAttempts===1)
       assert.equal(readinessChecks,2)
       assert.deepEqual(voice,[],'Denied capture cannot open the provider relay')
+
+      // Simulate an actually clipped/hidden notice. A Chat tap must still
+      // open the guide, but may not grant voice until the guide discloses it.
+      await page.goto(origin+'/en/coaching/sessions?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
+      await profileDisclosure.waitFor({state:'visible'})
+      await profileDisclosure.evaluate(element=>{element.style.visibility='hidden'})
+      const beforeHidden=readinessChecks
+      await smartChat.click()
+      await dock.waitFor()
+      const fallbackPlay=smartGuide.getByRole('button',{name:'Start live conversation',exact:true})
+      await fallbackPlay.waitFor({state:'visible'})
+      assert.equal(readinessChecks,beforeHidden,'Hidden portrait disclosure cannot authorize a voice connection')
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+      assert.equal(await smartGuide.locator('[data-coach-first-screen-suggestions]').count(),0,'Idle fallback does not show premature hints')
+      const fallbackId=await fallbackPlay.getAttribute('aria-describedby')
+      assert.ok(fallbackId)
+      assert.ok(await smartGuide.locator('[id='+JSON.stringify(fallbackId)+']').isVisible())
+      await fallbackPlay.click()
+      await page.waitForFunction(()=>window.__hhCaptureAttempts===1)
+      assert.equal(readinessChecks,beforeHidden+1,'Explicit disclosed fallback Play authorizes exactly one preflight')
+      assert.deepEqual(voice,[],'Denied fallback capture cannot open the provider relay')
     }
     if(routeLocale===locale&&!explicit){
       await verifyDirectCoachingGuestEntry(browser,origin,locale)

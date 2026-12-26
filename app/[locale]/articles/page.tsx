@@ -5,6 +5,7 @@ import { isPublicLocale } from "@/data/academy/catalog";
 import { metadataBaseFor } from "@/data/site-metadata";
 import { getAppConfig } from "@/lib/app/config";
 import { createArticleRepository } from "@/lib/practitioners/article-repository";
+import { createArticleSocialRepository } from "@/lib/practitioners/article-social-repository";
 import { createPractitionerRepository } from "@/lib/practitioners/repository";
 import type { PublicService } from "@/lib/practitioners/public-types";
 import { CommunityServiceHighlights } from "@/components/community-service-highlights";
@@ -27,6 +28,8 @@ type PublicArticle = {
     excerpt: string;
     coverPath?: string;
     tags?: string[];
+    kind?: "note" | "article";
+    locale?: "en" | "ru" | "es";
   };
 };
 
@@ -53,11 +56,22 @@ export default async function Articles({ params }: Props) {
   let services: PublicService[] = [];
   const config = getAppConfig();
   const [articleResult, serviceResult] = await Promise.allSettled([
-    createArticleRepository(config).publicList(locale),
+    createArticleRepository(config).publicFeed(),
     createPractitionerRepository(config).listPublicServices(locale),
   ]);
   if (articleResult.status === "fulfilled") articles = articleResult.value as PublicArticle[];
   if (serviceResult.status === "fulfilled") services = serviceResult.value as PublicService[];
+  let social: Record<string, { likes: number; comments: number }> = {};
+  let socialAvailable = false;
+  if (config && articles.length) {
+    try {
+      social = await createArticleSocialRepository(config).publicStats(articles.map(article => article.id));
+      socialAvailable = true;
+    } catch {
+      // Keep the public feed available when the reactions store is unavailable.
+    }
+  }
+
   return (
     <main className="services-shell services-shell--studio" lang={locale}>
       <PublicSiteHeader locale={locale} />
@@ -74,7 +88,7 @@ export default async function Articles({ params }: Props) {
       </section>
       {serviceResult.status === "rejected" && <p className={styles.readError} role="alert">{ru ? "Каталог услуг временно недоступен." : es ? "Los servicios no están disponibles temporalmente." : "Services are temporarily unavailable."}</p>}
       {articleResult.status === "rejected" && <p className={styles.readError} role="alert">{ru ? "Статьи временно недоступны." : es ? "Los artículos no están disponibles temporalmente." : "Articles are temporarily unavailable."}</p>}
-      {articles.length > 0 && <ArticleDirectory locale={locale} articles={articles.map((a) => ({
+      {articles.length > 0 && <ArticleDirectory locale={locale} social={social} socialAvailable={socialAvailable} articles={articles.map((a) => ({
         id: a.id,
         slug: a.slug,
         practitionerName: a.practitionerName,
@@ -84,6 +98,8 @@ export default async function Articles({ params }: Props) {
         excerpt: a.published.excerpt,
         coverPath: a.published.coverPath || "",
         tags: Array.isArray(a.published.tags) ? a.published.tags : [],
+        kind: a.published.kind === "note" ? "note" : "article",
+        language: a.published.locale || locale,
       }))} />}
       <CommunityServiceHighlights locale={locale} services={services} articlesAvailable={articles.length > 0 || articleResult.status === "rejected"} />
       {articleResult.status === "fulfilled" && serviceResult.status === "fulfilled" && !articles.length && !services.length && <p className={styles.empty}>{ru ? "Публикации готовятся. Напишите свою статью через My Practice." : es ? "Aún no hay publicaciones aprobadas. Escribe desde My Practice." : "No approved publications yet. Submit an article through My Practice."}</p>}

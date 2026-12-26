@@ -4,13 +4,13 @@ import {join} from 'node:path'
 import {createCoachPackageIndex,collectCoachRuntimePackages} from '../lib/coaching/coach-modules/package-contract.mjs'
 import {createFixedCoachModuleAudio} from '../lib/coaching/coach-modules/fixed-audio.mjs'
 import {createCoachModuleRegistry} from '../lib/coaching/coach-module-registry.mjs'
-import {COACH_SKILL_KEYS} from '../lib/coaching/coach-skill-catalog.mjs'
+import {validCoachModuleSkillScores} from '../lib/coaching/coach-modules/skill-scores-contract.mjs'
 const locales=["en","ru","es"]
 const plain=v=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v))
 const loc=(v,max=1200)=>plain(v)&&Object.keys(v).length===3&&locales.every(l=>typeof v[l]==="string"&&v[l].trim().length>0&&v[l].length<=max)
 const genMarker="// Generated from module.json by scripts/compile-coach-module-manifest.mjs. Do not hand-edit.\n"
 function validateManifestPackage(descriptor,skillScores,audio,coreContent,dialogueContent,openingContent){
- if(COACH_SKILL_KEYS.some(k=>!Object.hasOwn(skillScores,k)))throw Error('COACH_MANIFEST_INVALID:canonical skill keys')
+ if(!validCoachModuleSkillScores(skillScores))throw Error('COACH_MANIFEST_INVALID:canonical skill keys')
  // Validate a detached data snapshot: do not freeze the author's input object.
  const p=structuredClone({...descriptor,skillScores})
  const index=createCoachPackageIndex([{...p,...createFixedCoachModuleAudio(audio)}],[p.id])
@@ -21,7 +21,7 @@ function renderCoachManifest(manifest,expectedId,validatePackage){
  const fail=detail=>{throw Error("COACH_MANIFEST_INVALID:"+detail)};
  const exact=(obj,keys)=>plain(obj)&&Object.keys(obj).length===keys.length&&keys.every(k=>Object.hasOwn(obj,k));
  const required=["id","version","presentationVersion","publicContent","skillScores","speechStyle","voice","media","coreContent","dialogueContent","openingContent"];
- const allowed=[...required,"gates","archivedGreetingVoices","writtenChat"];
+ const allowed=[...required,"gates","archivedGreetingVoices","writtenChat","ownerAudition"];
  if(!plain(manifest)||required.some(k=>!Object.hasOwn(manifest,k))||Object.keys(manifest).some(k=>!allowed.includes(k))||
   typeof expectedId!=="string"||!/^[a-z][a-z0-9-]{1,63}$/.test(expectedId)||["constructor","prototype","__proto__"].includes(expectedId)||manifest.id!==expectedId||
   typeof manifest.version!=="string"||!manifest.version.trim()||typeof manifest.presentationVersion!=="string"||!/^v(?:1[5-9]|[2-9][0-9]|[1-9][0-9]{2,3})$/.test(manifest.presentationVersion))fail("identity");
@@ -32,6 +32,7 @@ function renderCoachManifest(manifest,expectedId,validatePackage){
   Object.values(v).forEach(checkData);
  }
  checkData(manifest);
+ if(Object.hasOwn(manifest,"ownerAudition")&&typeof manifest.ownerAudition!=="boolean")fail("owner audition");
  const {id,version,presentationVersion,publicContent,skillScores,speechStyle,voice,media,coreContent,dialogueContent,openingContent}=manifest;
  if(publicContent?.persona?.id!==id||!plain(skillScores)||Object.keys(skillScores).length!==49||Object.values(skillScores).some(v=>!Number.isInteger(v)||v<1||v>10))fail("profile");
  if(!exact(coreContent,["core","biography","memory","memoryIndex","personalExample","matrix","earlyContact","audio"])||
@@ -55,7 +56,7 @@ function renderCoachManifest(manifest,expectedId,validatePackage){
  const preview={greeting:voice.greetings,mediaStaged:gates.mediaStaged,portrait:gates.mediaStaged?media.motion.poster.path:null,
   directoryPortrait:media.staticMedia?.directory?.path??null,motion:gates.mediaStaged?{opening:media.motion.opening.path,listening:media.motion.listening.path}:null,
   ...(media.staticMedia?{staticMedia:media.staticMedia}:{})};
- const descriptor={id,kind:"new",speechStyle,admission:{id,version,presentationVersion,voices,gates},publicContent,motion:media.motion,preview,voiceProfiles,...(manifest.archivedGreetingVoices?{archivedGreetingVoices:manifest.archivedGreetingVoices}:{}),...(manifest.writtenChat?{writtenChat:manifest.writtenChat}:{})};
+ const descriptor={id,kind:"new",speechStyle,admission:{id,version,presentationVersion,voices,gates},publicContent,motion:media.motion,preview,voiceProfiles,...(manifest.archivedGreetingVoices?{archivedGreetingVoices:manifest.archivedGreetingVoices}:{}),...(manifest.writtenChat?{writtenChat:manifest.writtenChat}:{}) ,...(Object.hasOwn(manifest,"ownerAudition")?{ownerAudition:manifest.ownerAudition}:{})};
  const audio={voices,greetings:voice.greetings,styles:voice.styles,directions:voice.directions};
  validatePackage(descriptor,skillScores,audio,coreContent,dialogueContent,openingContent);
  const js=v=>JSON.stringify(v,null,2);

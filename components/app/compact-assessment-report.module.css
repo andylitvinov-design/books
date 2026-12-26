@@ -406,3 +406,102 @@
 .report .care{font-size:16px!important;line-height:1.5!important}
 @media(max-width:350px){.report .measure{gap:7px;padding:8px}.report .summary{padding-inline-start:7px}.report .summary h3{font-size:18px!important}.report .summary .scale{font-size:14px!important}.report .currentScoreRange{font-size:15px!important}.report .measure>figure>strong{font-size:25px}.report .measure>figure>strong>span{font-size:12px}}
 @media print{.detailPage{border:0!important;padding:0!important;background:#fff!important}.detailDisclosure{break-inside:auto}.report .measure{break-inside:avoid}}
+
+
+/* Assessment recommendations: an openly readable, source-bound personal plan.
+   The first actionable step is never hidden behind the technical-scale details. */
+.recommendationPlan{
+  margin:17px 0 8px;padding:clamp(16px,3vw,23px);min-width:0;
+  border:1px solid #d9c49e;border-radius:22px;
+  background:linear-gradient(145deg,#fffaf0 0%,#fffcf7 54%,#f4f8f0 100%);
+  box-shadow:0 10px 24px #38533c10;color:#204735;
+}
+.recommendationHeader{display:flex;align-items:center;gap:12px;min-width:0}
+.recommendationEmblem{
+  display:grid;place-items:center;flex:none;width:44px;height:44px;
+  border-radius:16px;background:#e6efe7;color:#28614c;font-size:25px;
+}
+.recommendationEyebrow{
+  display:block;font:800 11px/1.35 system-ui,sans-serif!important;
+  letter-spacing:.095em;color:#8e6740;margin:0 0 4px;
+}
+.recommendationHeader h4{
+  margin:0!important;color:#194f3a!important;
+  font:600 clamp(21px,3.5vw,27px)/1.2 Georgia,serif!important;
+}
+.recommendationLead{
+  margin:12px 0 16px!important;font:400 16px/1.56 system-ui,sans-serif!important;
+  color:#4e6052!important;max-width:72ch;
+}
+.recommendationFirst,.recommendationClinical{
+  display:flex;gap:13px;align-items:flex-start;min-width:0;padding:16px;
+  border:1px solid #d0dfcf;border-left:4px solid #267454;
+  border-radius:15px;background:#edf5ea;
+}
+.recommendationFirst>div{min-width:0}
+.recommendationStepNumber{
+  display:grid;place-items:center;flex:none;width:33px;height:33px;border-radius:11px;
+  background:#d4e5d7;color:#245e46;font:800 14px/1 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+.recommendationFirst h5,.recommendationOptions h5,.recommendationReflection h5{
+  margin:0 0 7px!important;color:#245840!important;
+  font:750 16px/1.35 system-ui,sans-serif!important;
+}
+.recommendationFirst p,.recommendationClinical p{
+  margin:0!important;color:#2b4434!important;
+  font:450 16px/1.55 system-ui,sans-serif!important;
+}
+.recommendationClinical{display:block;background:#fcf1e8;border-color:#e1c8aa;border-left-color:#a56f50}
+.recommendationClinical strong{
+  display:block;margin:0 0 8px;color:#78503b;font:780 16px/1.3 system-ui,sans-serif;
+}
+.recommendationOptions{margin:16px 0 0}
+.recommendationGrid{
+  margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;list-style:none;
+}
+.recommendationOption{
+  min-width:0;display:flex;align-items:flex-start;gap:10px;
+  padding:13px;border:1px solid #e0ddcd;border-radius:14px;
+  background:#fffefa;break-inside:avoid;
+}
+.recommendationOption p{
+  flex:1;min-width:0;margin:0!important;color:#35483b!important;
+  font:400 16px/1.51 system-ui,sans-serif!important;
+}
+.recommendationReflection{
+  margin-top:16px;padding:14px 15px;border:1px solid #d7e6df;
+  border-radius:14px;background:#f2f7f1;
+}
+.recommendationReflection p{
+  margin:0!important;color:#3b5847!important;
+  font:400 16px/1.56 system-ui,sans-serif!important;
+}
+.recommendationAftercare{
+  margin:13px 0 0!important;color:#65584a!important;
+  font:400 15px/1.52 system-ui,sans-serif!important;
+}
+.recommendationAftercare strong{color:#5e513e;font-weight:750}
+.recommendationLanguageNote{display:block;margin-top:8px;color:#685d51;font-size:13px;line-height:1.45}
+@media(max-width:570px){
+  .recommendationPlan{border-radius:17px;padding:15px 12px}
+  .recommendationGrid{grid-template-columns:minmax(0,1fr)}
+  .recommendationHeader{gap:10px}
+  .recommendationEmblem{width:38px;height:38px;border-radius:13px}
+  .recommendationFirst,.recommendationClinical{padding:13px 11px;gap:10px}
+  .recommendationOption{padding:12px 11px}
+  .recommendationLead,.recommendationFirst p,.recommendationClinical p,
+  .recommendationOption p,.recommendationReflection p{font-size:16px!important}
+}
+@media print{
+  .recommendationPlan{background:#fff!important;box-shadow:none;break-inside:auto}
+  .recommendationFirst,.recommendationClinical,.recommendationOption,.recommendationReflection{break-inside:avoid}
+}
+
+.report .rangeDescriptions>summary.rangeToggle{display:flex;justify-content:space-between;gap:10px;
+ min-height:44px;margin:8px 0;padding:8px 11px;border:1px solid #b8ceae;border-radius:12px;
+ background:#e6eedf;color:#164b38;list-style:none;line-height:1.3;box-sizing:border-box}
+.rangeToggle::-webkit-details-marker{display:none}
+.report .rangeDescriptions>summary.rangeToggle::after{content:'';flex:none;display:block;width:8px;height:8px;box-sizing:border-box;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.report .rangeDescriptions[open]>summary.rangeToggle::after{transform:translateY(2px) rotate(225deg)}

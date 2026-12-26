@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {wellbeingAnswerTransition, safety} from '../lib/app/wellbeing-golden.mjs'
+import { PERSONALITY_ASSESSMENT_V13_MODULES } from '../lib/app/personality-assessment-v13.mjs'
 const steps=[{kind:'intro'},...Array.from({length:9},(_,i)=>({kind:'question',stage:0,i})),{kind:'impact'},{kind:'intro'},...Array.from({length:7},(_,i)=>({kind:'question',stage:1,i})),{kind:'who'}]
 const fresh=()=>[Array(9).fill(null),Array(7).fill(null)]
 test('one answer advances PHQ and GAD, records the exact value and does not mutate prior answers',()=>{
@@ -60,8 +61,7 @@ test('canonical guided Discovery saves answer and next cursor atomically, retain
 
 test('V13 professional lesson inventory preserves all 31 canonical slots and never treats missing tests as measured',()=>{
  const player=readFileSync(new URL('../components/app/personality-v13-lesson-player.jsx',import.meta.url),'utf8')
- const curriculum=readFileSync(new URL('../lib/app/personality-assessment-v13.mjs',import.meta.url),'utf8')
- const modules=JSON.parse(curriculum.slice(curriculum.indexOf('['),curriculum.lastIndexOf('\n]')+2))
+ const modules=PERSONALITY_ASSESSMENT_V13_MODULES
  const lessons=modules.flatMap(m=>m.lessons)
  assert.equal(modules.length,4);assert.equal(lessons.length,16)
  assert.equal(lessons.flatMap(l=>l.tests).length,31)
@@ -131,4 +131,27 @@ test('approved completion is shared by cabinet and guest, without bypassing subm
  assert.match(guest,/persistedAnswersComplete.*<TestCompletionCelebration/)
  assert.match(guest,/saveContextAndFinish\('report'\)/)
  for(const text of ['Поздравляем!','Congratulations!','¡Felicidades!','data-test-completion-state','remainingLessonTests','100%'])assert.ok(component.includes(text),text)
+})
+
+
+test('mobile celebration compacts spacing and keeps safe save, exit and source disclosures',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
+ const ui=read('components/app/app-workspace.jsx')
+ const card=read('components/app/test-completion-celebration.jsx')
+ const css=read('components/app/test-completion-celebration.module.css')
+ const frame=read('components/app/discovery-golden-frame.module.css')
+ assert.match(ui,/const compactCompletion=compactV13&&completionOnly/)
+ assert.ok(ui.indexOf('!compactCompletion&&compactFinishAction')<ui.indexOf('compactCompletion&&compactFinishAction',ui.indexOf('onClick={exit}',ui.indexOf('const runnerActions='))))
+ assert.ok(ui.includes('completionOnly&&!compactCompletion&&translated&&<AssessmentTranslationNote'))
+ assert.ok(ui.includes('compactCompletion&&translated&&<p className="hh-fine"'))
+ assert.ok(ui.includes('data-completion-safety'))
+ assert.ok(ui.includes("run.safetySignal && !safetyAcknowledged"))
+ assert.ok(card.includes('Результаты — в конце занятия.'))
+ assert.ok(card.includes('Results at the end of the lesson.'))
+ assert.ok(card.includes('Resultados al final de la lección.'))
+ const compact=css.slice(css.indexOf('/* Compact mobile completion:'))
+ assert.doesNotMatch(compact,/font-size|\bfont\s*:/)
+ assert.match(compact,/position:relative;top:auto;left:auto;transform:none/)
+ assert.match(frame,/data-completion-actions=true[^{}]*\.primary\{grid-column:1\/-1;grid-row:2\}/)
+ assert.match(frame,/data-course-test-completion=true[^{}]*\.runnerBody\{[^}]*overflow-y:auto/)
 })

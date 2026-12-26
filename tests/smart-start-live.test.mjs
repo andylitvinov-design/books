@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {EventEmitter} from 'node:events'
 import {smartStartLiveDirector,smartStartEntry} from '../lib/coaching/smart-start-live.mjs'
-import {smartStartCatalog,smartStartSuggestion} from '../lib/coaching/smart-start-guide.mjs'
-import {SMART_START_DESCRIPTOR as scenario} from '../lib/coaching/scenario-modules/smart-start.mjs'
+import {smartStartCatalog,smartStartOpeningProfile,smartStartIntroduction,smartStartSuggestion} from '../lib/coaching/smart-start-guide.mjs'
+import {SMART_START_DESCRIPTOR as scenario,smartStartCopy} from '../lib/coaching/scenario-modules/smart-start.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {prepareDirectCoachRecovery,confirmDirectCoachRecovery} from '../lib/coaching/coach-session-recovery.mjs'
@@ -41,6 +41,10 @@ test('every eligible coach receives the actual localized tree and only open card
   const {setup,handle}=smartStartLiveDirector(select(),model)
   const prompt=setup.systemInstruction.parts[0].text
   assert.equal(inspectCoachLivePrompt(prompt).sectionCount,9)
+  const profile=smartStartOpeningProfile(locale,id)
+  assert.ok(profile.name&&profile.approach,id+' '+locale)
+  assert.ok(prompt.includes('PUBLIC COACH PROFILE FOR INTRODUCTION:')&&prompt.includes(profile.name)&&prompt.includes(profile.approach))
+  assert.ok(prompt.includes('then ask exactly: '+smartStartCopy(locale).intent)&&prompt.includes('Do not repeat the introduction on later turns'))
   assert.equal(setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,lockedCoachSessionVoice(id,locale))
   assert.equal(setup.inputAudioTranscription,undefined)
   assert.equal(setup.outputAudioTranscription,undefined)
@@ -53,11 +57,13 @@ test('every eligible coach receives the actual localized tree and only open card
   }
   const seasonal=choices.find(row=>row.id==='new-year-dream-session')
   assert.equal(seasonal.price.access,'free')
-  assert.equal(seasonal.kind,'guided-meditation')
+  assert.equal(seasonal.kind,'session')
+  assert.equal(seasonal.sessionId,'module_new_year_dream_live_v1')
   assert.equal(seasonal.credits,0)
-  assert.equal(seasonal.href,'/'+locale+'/my-coach/programs/new-year-dream-session?coach='+id)
-  assert.equal(smartStartSuggestion(choices,seasonal.id),seasonal)
-  assert.equal(smartStartSuggestion([{...seasonal,href:null,credits:null}],seasonal.id),null)
+  assert.equal(seasonal.href,'/'+locale+'/coaching/sessions?coach='+id+'&goalCourse=module_new_year_dream_live_v1')
+  assert.equal(smartStartSuggestion(choices,seasonal.sessionId),seasonal)
+  assert.equal(smartStartSuggestion(choices,seasonal.id),null)
+  assert.equal(smartStartSuggestion([{...seasonal,href:null,credits:null}],seasonal.sessionId),null)
   const [tool]=setup.tools[0].functionDeclarations
   for(const choice of choices){
    const key=choice.sessionId||choice.id
@@ -73,6 +79,16 @@ test('every eligible coach receives the actual localized tree and only open card
    assert.equal(smartStartSuggestion([choice,choice],key),null)
   }
  }
+})
+test('every registered public coach has a localized, friendly written introduction matching the Live profile',()=>{
+ for(const locale of ['ru','en','es'])for(const id of PUBLIC_COACH_PERSONA_IDS){
+  const profile=smartStartOpeningProfile(locale,id),intro=smartStartIntroduction(locale,id)
+  assert.ok(profile.name&&profile.approach,id+' '+locale)
+  assert.ok(intro.startsWith(smartStartCopy(locale).welcome))
+  assert.ok(intro.includes(profile.name)&&intro.includes(profile.approach))
+  assert.ok(!intro.includes(smartStartCopy(locale).intent))
+ }
+ assert.notEqual(smartStartIntroduction('ru','mira'),smartStartIntroduction('ru','caesar'))
 })
 for(const timeout of [false,true])test('browser → authenticated relay → simulated Gemini → corrected choice → verified '+(timeout?'timeout':'stop')+' before independent course',async()=>{
  const {entry,auth}=fixture()
@@ -132,4 +148,23 @@ for(const timeout of [false,true])test('browser → authenticated relay → simu
  await new Promise(resolve=>setImmediate(resolve))
  assert.deepEqual(states.slice(-2),[['settled',timeout?180000:95000],['closed',true]])
  assert.equal(reservations.length,1)
+})
+
+test('seasonal Smart Start keeps locale and coach, and never creates Spanish voice admission',()=>{
+ for(const locale of ['ru','en','es']){
+  const {choices}=smartStartCatalog(locale,'mira',null,{nativeOwner:true})
+  const row=choices.find(row=>row.id==='new-year-dream-session')
+  assert.ok(row)
+  if(locale==='es'){
+   assert.equal(row.sessionId,null)
+   assert.equal(row.kind,'guided-meditation')
+   assert.match(row.href,/^\/es\/my-coach\/programs\/new-year-dream-session\?coach=mira$/)
+  }else{
+   const u=new URL(row.href,'https://fixture.invalid')
+   assert.equal(u.pathname,'/'+locale+'/coaching/sessions')
+   assert.equal(u.searchParams.get('coach'),'mira')
+   assert.equal(u.searchParams.get('goalCourse'),row.sessionId)
+   assert.equal(row.kind,'session')
+  }
+ }
 })

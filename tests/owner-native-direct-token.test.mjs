@@ -93,7 +93,7 @@ test('private ordinary mint stays closed; new owner direct route uses same-origi
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const legacy=readFileSync(new URL('../app/api/app/[...path]/route.js',import.meta.url),'utf8')
  assert.match(legacy,/const eligibleTrainingEntry=false/)
- for(const word of ['requireSameOrigin(request,config)','verifiedCoachingQuotaOwner(actor)','readAntiStressNativeEntry','consumeNativeOwnerDirectAdmission','reserveUnlimitedOwnerCoachingTime','lockCourseOwner','directCoachingWindowActive'])assert.ok(source.includes(word),word)
+ for(const word of ['requireSameOrigin(request,config)','nativeCoachAccessReason(config,actor,program)','readAntiStressNativeEntry','consumeNativeOwnerDirectAdmission','reserveUnlimitedOwnerCoachingTime','lockCourseOwner','directCoachingWindowActive'])assert.ok(source.includes(word),word)
  assert.doesNotMatch(source,/clarityNativeProtocolIds|authorizedCoachNativeFreeProject|googleFreeProjectReader/)
  assert.match(panel,/new WebSocket\(geminiLiveSocketUrl\(r.token.token\)\)/)
  assert.match(panel,/socket.binaryType='arraybuffer'/)
@@ -351,23 +351,25 @@ test('park and resume the same bounded microphone session after the view is unmo
  const vm=await import('node:vm')
  const {createNativeAttemptClock}=await import('../lib/coaching/native-attempt-clock.mjs')
  const {createNativeRecoveryFence,nativePendingChoiceAction,nativeInterruptedAttemptId}=await import('../lib/coaching/native-practice-resume.mjs')
+ const {parkNativeProviderTurn,observeParkedProviderTurn,waitForParkedProviderTurn}=await import('../lib/coaching/native-parked-turn.mjs')
  const helpers=panel.slice(panel.indexOf('let nativeWindow=null'),panel.indexOf('export function nativeVoiceStartNotice'))
  const finalizer=panel.slice(panel.indexOf(' function preserveFinalNativeInput(r)'),panel.indexOf(' async function retryDraftSave()'))
  assert.ok(finalizer.includes('publishCaptions(r,boundary)'))
+ const replyGrace=panel.slice(panel.indexOf(' function clearReplyGrace('),panel.indexOf(' function retireStalledReply('))
  const rawCapture=panel.slice(panel.indexOf(' function captureNativeDraftInput('),panel.indexOf(' function publishCaptions('))
  const lifecycle=panel.slice(panel.indexOf(" function stop(r,next='ended'"),panel.indexOf(' function toggleMic()'))
  assert.ok(helpers.includes('function attachView'))
  assert.ok(lifecycle.includes('async function resumeParked'))
  const events=[],sent=[],history=[{role:'user',text:'fictional example'}],protocol={id:'same-protocol'}
  let now=30000,permission=true,nextMic=null,deadlineCallback=null
- const track=()=>({enabled:true,stop(){events.push('track stopped')}})
+ const track=()=>({enabled:true,readyState:'live',muted:false,stop(){this.readyState='ended';events.push('track stopped')}})
  const stream=()=>{const mic=track();return {getTracks:()=>[mic],getAudioTracks:()=>[mic]}}
  const view=()=>({active:{current:null},waveRef:{current:null},setTopic:()=>{},setters:{phase:value=>events.push(value)}})
  const r={accountId:'owner',personaId:'harry',locale:'ru',program:'acquaintance',courseSessionId:'acquaintance_public',started:true,entryReady:true,entrySaved:true,ready:true,closed:false,tokenRequestStarted:true,parked:false,token:{token:'test credential'},expiresAtMs:Date.now()+90000,attemptClock:createNativeAttemptClock(180),pauseGeneration:0,reconnectTimer:77,micMuted:false,inputGate:new NativeCoachInputGate(),presentation:{turns:history,sampleProtocol:protocol,phase:'listening'},view:view(),abort:new AbortController(),
-  stream:stream(),source:{disconnect:()=>events.push('source disconnected')},node:{},socket:{readyState:1,send:value=>sent.push(JSON.parse(value))},player:{stop:()=>events.push('playback stopped')},context:{suspend:async()=>events.push('context suspended'),resume:async()=>events.push('context resumed'),createMediaStreamSource:()=>({connect:()=>events.push('source connected'),disconnect:()=>{}})}}
+  stream:stream(),source:{disconnect:()=>events.push('source disconnected')},node:{},socket:{readyState:1,send:value=>sent.push(JSON.parse(value))},player:{stop:()=>events.push('playback stopped')},context:{state:'running',suspend:async()=>events.push('context suspended'),resume:async()=>events.push('context resumed'),createMediaStreamSource:()=>({connect:()=>events.push('source connected'),disconnect:()=>{}})}}
  r.attemptClock.start(10000)
- const context={r,Date,createNativeRecoveryFence,nativePendingChoiceAction,nativeInterruptedAttemptId,setTimeout:(callback,delay)=>{assert.equal(typeof callback,'function');if(delay===8000){deadlineCallback=callback;return 79}assert.equal(delay,600000);events.push('pause timeout scheduled');return 78},clearTimeout:id=>{if(id===79)deadlineCallback=null;if(id!=null)events.push('cancel reconnect:'+id)},performance:{now:()=>now},document:{visibilityState:'visible'},navigator:{mediaDevices:{getUserMedia:async()=>{events.push('mic requested');return nextMic?nextMic():stream()}}},path:'/api/app/my-coach/live-relay?mode=acquaintance-native',fetch:async url=>{events.push(url);return {ok:true,json:async()=>({available:permission,model:'gemini-3.1-flash-live-preview'})}},t:{},safeError:(_,code)=>code,prepareCoachIos27LiveDuplex:()=>{},activateCoachIos27LiveDuplex:()=>{},restoreCoachIos27LiveDuplex:()=>{},clean:runtime=>{runtime.closed=true;events.push('cleaned')},geminiLiveStartMessage:()=>({greeting:true}),geminiLiveContinueMessage}
- const api=vm.runInNewContext(helpers+'\n'+rawCapture+'\n'+finalizer+'\n'+lifecycle+'\nnativeWindow=r;({park,resumeParked,attachView,matchesWindow,elapsedVoice})',context)
+ const context={r,Date,createNativeRecoveryFence,nativePendingChoiceAction,nativeInterruptedAttemptId,parkNativeProviderTurn,observeParkedProviderTurn,waitForParkedProviderTurn,setTimeout:(callback,delay)=>{assert.equal(typeof callback,'function');if(delay===8000){deadlineCallback=callback;return 79}assert.equal(delay,600000);events.push('pause timeout scheduled');return 78},clearTimeout:id=>{if(id===79)deadlineCallback=null;if(id!=null)events.push('cancel reconnect:'+id)},performance:{now:()=>now},document:{visibilityState:'visible'},navigator:{mediaDevices:{getUserMedia:async()=>{events.push('mic requested');return nextMic?nextMic():stream()}}},path:'/api/app/my-coach/live-relay?mode=acquaintance-native',fetch:async url=>{events.push(url);return {ok:true,json:async()=>({available:permission,model:'gemini-3.1-flash-live-preview'})}},t:{},safeError:(_,code)=>code,prepareCoachIos27LiveDuplex:()=>{},activateCoachIos27LiveDuplex:()=>{},restoreCoachIos27LiveDuplex:()=>{},clean:runtime=>{runtime.closed=true;events.push('cleaned')},geminiLiveStartMessage:()=>({greeting:true}),geminiLiveContinueMessage}
+ const api=vm.runInNewContext(helpers+'\n'+rawCapture+'\n'+finalizer+'\n'+replyGrace+'\n'+lifecycle+'\nnativeWindow=r;({park,resumeParked,attachView,matchesWindow,elapsedVoice})',context)
  const originalSocket=r.socket,originalToken=r.token
  const oldView=r.view
  oldView.active.current=r
@@ -398,6 +400,9 @@ test('park and resume the same bounded microphone session after the view is unmo
  assert.equal(newView.active.current,r)
  await api.resumeParked(r,false)
  assert.equal(r.parked,true)
+ assert.equal(r.parkedProviderTurn.pending,true,'the interrupted user turn must settle before resume')
+ observeParkedProviderTurn(r.parkedProviderTurn,originalSocket,{turnComplete:true})
+ assert.equal(r.parkedProviderTurn.pending,false)
  await api.resumeParked(r,true)
  assert.equal(r.parked,false)
  assert.ok(events.includes('cancel reconnect:78'),'trusted resume cancels the parked expiry timer')
@@ -434,11 +439,40 @@ test('park and resume the same bounded microphone session after the view is unmo
  for(let i=0;i<8;i++)await Promise.resolve()
  assert.equal(lateStopped,1,'retired permission stream is released')
  assert.equal(r.stream,null)
+ for(const loss of ['ended','muted','suspended']){
+  const replacement=stream(),mic=replacement.getAudioTracks()[0]
+  nextMic=()=>replacement
+  r.prepareReentry=async()=>{
+   if(loss==='ended')mic.readyState='ended'
+   if(loss==='muted')mic.muted=true
+   if(loss==='suspended')r.context.state='suspended'
+  }
+  observeParkedProviderTurn(r.parkedProviderTurn,originalSocket,{turnComplete:true})
+  const before=events.length
+  await api.resumeParked(r,true,true)
+  assert.equal(r.parked,true,loss)
+  assert.equal(r.presentation.phase,'paused')
+  assert.equal(r.stream,null)
+  assert.equal(mic.readyState,'ended')
+  assert.ok(!events.slice(before).includes('listening'))
+  assert.equal(sent.filter(packet=>packet.clientContent).length,priorSent)
+  assert.equal(r.token,originalToken)
+  assert.equal(r.socket,originalSocket)
+ }
+ r.context.state='running'
+ r.prepareReentry=null
  nextMic=null
+ observeParkedProviderTurn(r.parkedProviderTurn,originalSocket,{turnComplete:true})
+ await api.resumeParked(r,true)
+ assert.equal(r.parked,false,'healthy retry resumes the retained session')
+ assert.equal(r.socket,originalSocket)
+ assert.equal(r.token,originalToken)
+ assert.equal(sent.filter(packet=>packet.clientContent).length,priorSent+1)
+ api.park(r)
  permission=false
  await api.resumeParked(r,true)
  assert.equal(r.closed,true)
- assert.equal(events.filter(value=>value==='mic requested').length,2,'no microphone after owner access is revoked')
+ assert.equal(events.filter(value=>value==='mic requested').length,6,'no microphone after owner access is revoked')
 })
 
 test('native Russian dialogue keeps the same single language in token, initial and resumed socket',async()=>{
@@ -578,7 +612,13 @@ test('private tension is outside dialogue/protocol and Deep Rest may rate before
  const {liveRelaxRatingWindow,isAttunedRelaxRatingRelease}=await import('../lib/coaching/express-relax-private-rating.mjs')
  const {GUIDED_IMMERSION_RELEASE}=await import('../lib/coaching/express-relax-guided-immersion.mjs')
  assert.ok(panel.includes('const liveRating=mini&&running?liveRelaxRatingWindow(spec,sampleProtocol,matchedStageId,assessment):null'))
- assert.match(panel.slice(transcriptStart),/\{liveRating&&<ExpressRelaxTension[^>]*beforeOpen=\{liveRating==='before'\} afterOpen=\{liveRating==='after'\} finished=\{false\}/)
+ const liveRenderer=panel.slice(panel.indexOf('const renderLiveRating='),panel.indexOf('const renderChatTurn='))
+ assert.match(liveRenderer,/liveRating\?<ExpressRelaxTension[^]*?beforeOpen=\{liveRating==='before'\} afterOpen=\{liveRating==='after'\} finished=\{false\}/)
+ const portraitOpen=panel.indexOf('<CoachCallPortrait')
+ const portraitClose=panel.indexOf('</CoachCallPortrait>')
+ assert.ok(portraitOpen>=0&&portraitClose>portraitOpen&&portraitClose<transcriptStart)
+ assert.match(panel.slice(portraitOpen,portraitClose),/liveRating&&!chatOpen&&[^\n]+renderLiveRating\('portrait',true\)/)
+ assert.match(panel.slice(portraitClose),/liveRating&&[^\n]+renderLiveRating\('chat',true\)/)
  const deepSpec={releaseId:DEEP_REST_RELEASE,coachId:'mira'}
  const guided={releaseId:GUIDED_IMMERSION_RELEASE,coachId:'mira',locale:'ru'}
  const shot={...guided,id:'window'}
@@ -598,7 +638,11 @@ test('private tension is outside dialogue/protocol and Deep Rest may rate before
  const rating=readFileSync(new URL('../components/express-relax-tension.jsx',import.meta.url),'utf8')
  assert.ok(rating.includes('controller.current.setTension(snapshot,when,value,selectedTopic)'))
  assert.doesNotMatch(rating,/socket\.send|geminiLiveTextMessage/)
- assert.match(panel,/\(phase==='ended'\|\|phase==='paused'\|\|phase==='error'\)&&endActionsOpen&&<MyCoachEarlyExit[^\n]+expressFeedback=\{nextLessonCoachId&&sampleProtocol\?\.id&&accountId\?<ExpressRelaxTension[^>]*beforeOpen=\{false\} afterOpen finished compact/)
+ assert.match(panel,/\(phase==='ended'\|\|phase==='paused'\|\|phase==='error'\)&&endActionsOpen&&createPortal\(<MyCoachEarlyExit[^\n]+expressFeedback=\{nextLessonCoachId&&sampleProtocol\?\.id&&accountId\?<ExpressRelaxTension[^>]*beforeOpen=\{false\} afterOpen finished compact/)
+ const terminal=panel.indexOf("&&endActionsOpen&&createPortal(<MyCoachEarlyExit")
+ assert.ok(terminal>panel.lastIndexOf('</dialog>,document.body)'))
+ assert.equal((panel.match(/<MyCoachEarlyExit\b/g)||[]).length,1)
+ assert.match(panel.slice(terminal),/<MyCoachEarlyExit[^\n]+\/>\s*,document\.body\)\}/)
  assert.match(panel.slice(transcriptStart),/\{mini&&!nextLessonCoachId&&spec\.coachId&&sampleProtocol&&phase==='ended'&&<ExpressRelaxTension[^>]*beforeOpen=\{false\} afterOpen finished\/>\}/)
  assert.match(modal,/const expressModal=!canContinue&&Boolean\(nextLessonCoachId\)/)
  assert.match(modal,/expressModal&&\(expressFeedback\|\|<ExpressRelaxNextLesson/)
@@ -809,7 +853,7 @@ test('every owner-native format reserves setup/recovery margin without increasin
  assert.match(panel,/r\.attemptClock\.exhausted\(performance\.now\(\)\)/)
 })
 
-test('fresh Express locks the same five-minute clock, voice, prompt and socket for every admitted RU/EN coach',async()=>{
+test('fresh Express locks the same eight-minute clock, voice, prompt and socket for every admitted RU/EN coach',async()=>{
  const {FRESH_EXPRESS_SCENARIO_RELEASE:scenarioReleaseId,resolveExpressScenarioRelease}=await import('../lib/coaching/express-scenario-releases.mjs')
  const {GUIDED_IMMERSION_EXISTING_COURSE_IDS,GUIDED_IMMERSION_RELEASE}=await import('../lib/coaching/express-relax-guided-immersion.mjs')
  const {lockedCoachSessionVoice}=await import('../lib/coaching/gemini-voice-catalog.mjs')
@@ -823,10 +867,10 @@ test('fresh Express locks the same five-minute clock, voice, prompt and socket f
   assert.equal(spec.releaseId,scenarioReleaseId)
   assert.equal(spec.version,release.protocolEdition+'-'+personaId)
   assert.equal(spec.protocolSessionId,'express_relax_'+personaId)
-  assert.equal(spec.voicePlan.durationSeconds,300)
-  assert.equal(geminiOwnerPracticeWindow(program,courseSessionId,personaId,scenarioReleaseId),300)
+  assert.equal(spec.voicePlan.durationSeconds,480)
+  assert.equal(geminiOwnerPracticeWindow(program,courseSessionId,personaId,scenarioReleaseId),480)
   const transportSeconds=geminiOwnerTransportWindow(program,courseSessionId,personaId,scenarioReleaseId)
-  assert.equal(transportSeconds,390)
+  assert.equal(transportSeconds,570)
   const expiresAtMs=now+transportSeconds*1000
   let calls=0,locked
   const fetcher=async(_url,options)=>{
@@ -842,13 +886,15 @@ test('fresh Express locks the same five-minute clock, voice, prompt and socket f
   assert.equal(calls,1)
   assert.equal(token.voiceName,lockedCoachSessionVoice(personaId,locale))
   assert.equal(token.scenarioReleaseId,scenarioReleaseId)
-  assert.equal(token.sessionSeconds,300)
-  assert.equal(token.transportSeconds,390)
+  assert.equal(token.sessionSeconds,480)
+  assert.equal(token.transportSeconds,570)
   assert.deepEqual(locked.tools,[])
   assert.deepEqual(locked.contextWindowCompression,{slidingWindow:{}})
   const prompt=locked.systemInstruction.parts[0].text
   assert.match(prompt,/FIVE VERIFIED OPENING CHECKPOINTS/)
-  assert.match(prompt,/APPLICATION-TIMED RELAX/)
+  assert.match(prompt,/LIVE RELAX\. Reply immediately in ordinary conversation without waiting for the application/)
+  assert.match(prompt,/Only application cues authorize private rating prompts, exercise fragments and closure/)
+  assert.doesNotMatch(prompt,/Hold until that cue|Listen until that cue|The application authorizes the next spoken turn/)
   assert.doesNotMatch(prompt,/STANDALONE ANTI-STRESS MINI|RELAX CHAT DELIVERY|Never wait for a Director cue|without waiting for a Director, tool or new app cue/)
   for(const handle of [null,'fixture-resume']){
    const {setup}=geminiOwnerPracticeSetup(token.model,token.voiceName,locale,program,courseSessionId,handle,null,personaId,null,null,token.scenarioReleaseId)
@@ -864,10 +910,20 @@ test('guided release cannot expand other scopes, skip admission or change Caesar
  const {ATTUNED_DEPTH_RELEASE}=await import('../lib/coaching/express-relax-attuned-depth.mjs')
  const program='anti-stress',courseSessionId='anti_stress_mini',now=Date.now()
  const entry={type:'hh_anti_stress_native_enter',accountId:'owner',adult:true,nonpersonalOnly:true,voiceConsent:true,personaId:'caesar',locale:'ru',courseSessionId,scenarioReleaseId}
- for(const patch of [{scenarioReleaseId:ACTIVE_EXPRESS_SCENARIO_RELEASE},{scenarioReleaseId:ATTUNED_DEPTH_RELEASE},{locale:'es'},{voiceConsent:false},{nonpersonalOnly:false},{adult:false},{courseSessionId:'anti_stress_ground'},{accountId:'other'},{personaId:'dion'},{personaId:'cleopatra'},{personaId:'carmen'},{personaId:'diana'},{personaId:'unknown'}]){
+ for(const patch of [{scenarioReleaseId:ACTIVE_EXPRESS_SCENARIO_RELEASE},{scenarioReleaseId:ATTUNED_DEPTH_RELEASE},{locale:'es'},{voiceConsent:false},{nonpersonalOnly:false},{adult:false},{courseSessionId:'anti_stress_ground'},{accountId:'other'},{personaId:'diana'},{personaId:'unknown'}]){
   assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...entry,...patch}),'owner',program))
  }
- for(const persona of ['dion','carmen','diana','cleopatra','unknown'])assert.throws(()=>geminiOwnerPracticeWindow(program,courseSessionId,persona,scenarioReleaseId))
+ for(const persona of ['diana','unknown'])assert.throws(()=>geminiOwnerPracticeWindow(program,courseSessionId,persona,scenarioReleaseId))
+ for(const personaId of ['dion','cleopatra','carmen']){
+  for(const locale of ['ru','en']){
+   const fresh={...entry,personaId,locale}
+   assert.equal(readAntiStressNativeEntry(JSON.stringify(fresh),'owner',program).personaId,personaId)
+   for(const patch of [{locale:'es'},{voiceConsent:false},{scenarioReleaseId:ACTIVE_EXPRESS_SCENARIO_RELEASE},{scenarioReleaseId:ATTUNED_DEPTH_RELEASE},{courseSessionId:'anti_stress_ground'}]){
+    assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...fresh,...patch}),'owner',program))
+   }
+  }
+  assert.equal(geminiOwnerPracticeWindow(program,courseSessionId,personaId,scenarioReleaseId),480)
+ }
  assert.throws(()=>geminiOwnerPracticeWindow(program,'anti_stress_ground','caesar',scenarioReleaseId))
  for(const legacy of [undefined,CAESAR_MINI_PROTOCOL.version]){
   const selection=readAntiStressNativeEntry(JSON.stringify({...entry,scenarioReleaseId:legacy}),'owner',program)
@@ -878,7 +934,7 @@ test('guided release cannot expand other scopes, skip admission or change Caesar
    calls++
    const locked=JSON.parse(options.body).bidiGenerateContentSetup
    assert.equal(locked.contextWindowCompression,undefined)
-   assert.doesNotMatch(locked.systemInstruction.parts[0].text,/FIVE VERIFIED OPENING CHECKPOINTS|APPLICATION-TIMED RELAX/)
+   assert.doesNotMatch(locked.systemInstruction.parts[0].text,/FIVE VERIFIED OPENING CHECKPOINTS|APPLICATION-TIMED RELAX|LIVE RELAX\. Reply immediately/)
    return {ok:true,json:async()=>({name:credential})}
   }
   await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,now+390000,{now,fetcher,transportSeconds:390}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
@@ -1002,9 +1058,11 @@ test('staged audition route uses verified owner, exact mode and existing reserva
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
  assert.match(route,/verifiedCoachingQuotaOwner\(actor\)/)
  assert.match(route,/search==='\?mode=coach-audition'/)
- assert.ok(server.indexOf('if(!verifiedCoachingQuotaOwner(actor))')<server.indexOf('readStagedCoachAuditionEntry(JSON.stringify(body)'))
- assert.match(server,/if\(!stagedAudition\)\{/)
- assert.match(server,/stagedAudition\?null:issueExpressReviewGrant/)
+ const admission=readFileSync(new URL('../lib/app/native-coach-admission.js',import.meta.url),'utf8')
+ assert.match(admission,/if\(!verifiedCoachingQuotaOwner\(actor\)\)return 'owner_required'/)
+ assert.match(server,/const denied=nativeCoachAccessReason\(config,actor,program\)[\s\S]*?if\(denied==='owner_required'\)throw new AppError\('NATIVE_TOKEN_OWNER_REQUIRED',403\)[\s\S]*?readStagedCoachAuditionEntry\(JSON.stringify\(body\)/)
+ assert.match(server,/if\(!audition\)\{/)
+ assert.match(server,/audition\?null:issueExpressReviewGrant/)
  assert.match(server,/await reserve\(config,actor,project,program,transportSeconds\)/)
 })
 

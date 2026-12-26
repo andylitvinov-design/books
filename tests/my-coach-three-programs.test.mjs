@@ -1,3 +1,4 @@
+import {FRESH_EXPRESS_SCENARIO_RELEASE,resolveExpressScenarioRelease} from '../lib/coaching/express-scenario-releases.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {STANDARD_SCENARIO_GROUP,ADDITIONAL_PROGRAM_GROUPS} from '../lib/coaching/standard-scenario-public.mjs'
 import test from 'node:test'
@@ -37,7 +38,7 @@ test('seven public products show owner-approved formats, preserve historical rou
   assert.deepEqual(programs.map(p=>p.id),COACH_VISIBLE_PROGRAM_IDS)
   assert.deepEqual(programs.map(p=>p.count),[lang==='es'?7:8,1,6,4,8,16,8])
   assert.deepEqual(programs.map(p=>p.rows.length),[lang==='es'?7:8,1,6,4,8,16,8])
-  assert.deepEqual(programs.map(p=>p.durationMinutes),[5,20,20,30,20,null,25])
+  assert.deepEqual(programs.map(p=>p.durationMinutes),[lang==='es'?5:8,20,20,30,20,null,25])
   assert.deepEqual(programs.map(p=>p.amount),[0,0,0,50,20,0,40])
   assert.deepEqual(programs.map(p=>p.available),[true,true,true,false,false,true,false])
   assert.equal(programs[0].title,({en:'Express Relax',ru:'Экспресс-релакс',es:'Relax exprés'})[lang])
@@ -93,7 +94,7 @@ test('Express Relax preserves the chosen lesson through both start links without
 
 test('every catalog card is a direct keyboard-accessible localized course link',()=>{
  const jsx=readFileSync(new URL('../components/my-coach-program-comparison.jsx',import.meta.url),'utf8')
- assert.match(jsx,/<Link href=\{coachCourseLaunchHref\(lang,p\.id,coach\)\}[^>]+data-coach-comparison-launch=\{p\.id\}/)
+ assert.match(jsx,/<CoachSessionDocumentLink href=\{coachCourseLaunchHref\(lang,p\.id,coach\)\}[^>]+data-coach-comparison-launch=\{p\.id\}/)
  assert.doesNotMatch(jsx,/useState|onSelect/)
 })
 
@@ -215,7 +216,8 @@ test('coach course sheet has the seven owner-approved compact offers and fail-cl
    assert.deepEqual(rows.map(r=>r.id),[...expected,...additionalGuidedIds,...STANDARD_SCENARIO_GROUP.sessions.map(s=>s.id),...ADDITIONAL_PROGRAM_GROUPS.map(g=>g.id)])
    assert.ok(rows.every(r=>r.title&&r.description&&r.art))
    assert.match(rows[0].duration,/^20 /)
-   assert.match(rows[1].duration,/^5 /)
+   const release=resolveExpressScenarioRelease(coach,lang,FRESH_EXPRESS_SCENARIO_RELEASE)
+   assert.match(rows[1].duration,lang==='es'||!release?/^5 /:/^8 /)
    assert.equal(rows[1].title,programs.find(p=>p.id==='express-relax').title)
    assert.deepEqual(rows.map(r=>r.count),[1,lang==='es'?7:8,1,1,6,8,8,...additionalGuidedIds.map(()=>1),...STANDARD_SCENARIO_GROUP.sessions.map(()=>1),...ADDITIONAL_PROGRAM_GROUPS.map(g=>g.sessions.length)])
    assert.ok(rows.every(r=>r.summary.split(' · ').length===3))
@@ -229,7 +231,9 @@ test('coach course sheet has the seven owner-approved compact offers and fail-cl
    assert.equal(rows[5].variants[0].durationMinutes,30)
    assert.match(rows[5].variants[0].summary,/30/)
    assert.equal(rows[0].href,'/'+lang+'/coaching/intake?express=1&coach='+coach)
-   assert.equal(rows[1].href,coachCourseLaunchHref(lang,'express-relax',coach))
+   const expressAvailable=lang==='es'||Boolean(release)
+   assert.equal(rows[1].href,expressAvailable?coachCourseLaunchHref(lang,'express-relax',coach):null)
+   assert.equal(Boolean(rows[1].status),!expressAvailable)
    assert.equal(rows[2].href,'/'+lang+'/my-coach/programs/new-year-dream-session?coach='+coach)
    assert.equal(rows[2].status,null)
    assert.match(rows[3].duration,/^20 /)

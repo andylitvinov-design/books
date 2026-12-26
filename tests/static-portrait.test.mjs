@@ -32,7 +32,7 @@ test('approved live Home uses real static portraits without restoring oversized 
  const services=readFileSync("app/es/services/page.tsx","utf8");
  const programs=services.match(/<main data-support-luxe="true" data-support-programs-only[\s\S]*?<\/main>/)?.[0];
  assert.ok(programs,'Spanish Support keeps its current default program screen');
- assert.ok(programs.includes('<ServicesSupportPrograms locale="es" />'));
+ assert.ok(programs.includes('<ServicesSupportProgramsDocument locale="es" query={query} />'));
  assert.doesNotMatch(programs,/ServicesConversionHero|offerStyles\.photo/);
 });
 

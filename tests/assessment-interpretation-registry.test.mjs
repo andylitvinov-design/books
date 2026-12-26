@@ -1,6 +1,8 @@
+import {syntheticInterpretationPoint} from '../lib/assessments/interpretation-synthetic-fixture.mjs'
 import { syntheticTraumaContext } from './helpers/trauma-context-fixtures.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 
 import { MONITORING_CATALOG } from '../data/assessments/catalog.js'
 import { ASSESSMENT_DEFINITIONS, getAssessmentDefinition } from '../lib/assessments/definitions.js'
@@ -117,9 +119,10 @@ test('synthetic scores across instrument ranges have an unambiguous supported or
         for (let value = min; value <= max; value++) values.push(value)
       }
       for (const value of new Set(values)) {
-        const dimension = { ...d, value }
+        const cdcPoint = def.key === 'cdc-hrqol-4' ? syntheticInterpretationPoint(def,scored,d.key,value,scoreAssessment) : null
+        const dimension = cdcPoint?.dimension || { ...d, value }
         for (const locale of ['en','ru']) {
-          const interpretationResult = def.administration ? {...scored, dimensions: scored.dimensions.map(item => item.key === dimension.key ? dimension : item)} : scored
+          const interpretationResult = cdcPoint?.result || (def.administration ? {...scored, dimensions: scored.dimensions.map(item => item.key === dimension.key ? dimension : item)} : scored)
           const info = interpretationForDimension(interpretationResult, dimension, locale)
           assert.ok(info.code && info.meaning && info.label, def.key + '/' + d.key + '/' + value)
           assert.ok(['screening','published-reference','descriptive','unavailable'].includes(info.basis))
@@ -288,3 +291,23 @@ test('item-level PHQ-9 safety remains independent from total-score interpretatio
   assert.equal(signal?.type, 'self_harm')
   assert.equal(signal?.questionId, item.id)
 })
+
+const rangeDisclosureSource=readFileSync(new URL('../components/app/compact-assessment-report.jsx',import.meta.url),'utf8');
+const details=rangeDisclosureSource.match(/<details[^>]*data-score-range-descriptions[^>]*>[\s\S]*?<\/details>/u)?.[0];
+assert.ok(details);
+test('all ranges are collapsed until the user opens the existing disclosure',()=>{
+ assert.doesNotMatch(details.slice(0,details.indexOf('>')),/\sopen(?:\s|=|$)/u);
+ assert.match(details,/<summary[^>]*>\{copy\.ranges\}<\/summary>/u);
+});
+test('both score bands and existing meanings are still present on expand',()=>{
+ assert.match(details,/band\.displayRange/u);
+ assert.match(details,/band\.note/u);
+ assert.match(details,/data-selected-score-description/u);
+});
+test('the current range, recommendation context, and evidence warning stay outside the collapsed list',()=>{
+ const before=rangeDisclosureSource.slice(0,rangeDisclosureSource.indexOf(details));
+ const after=rangeDisclosureSource.slice(rangeDisclosureSource.indexOf(details)+details.length);
+ assert.match(before,/rangeReading\.current\.displayRange/u);
+ assert.match(before,/rangeReading\.contextual && section\.recommendedReview/u);
+ assert.match(after,/data-range-evidence-status/);
+});

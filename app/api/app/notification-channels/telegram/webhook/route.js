@@ -50,10 +50,27 @@ export async function POST(request){
      return NextResponse.json({ok:true},{headers:PRIVATE_HEADERS})
    }
    // A plain owner text or Telegram voice is kept as a private, encrypted
-   // routing draft. No model or Commander task runs until one of two buttons
+   // routing draft. No model or Commander task runs until a destination button
    // is explicitly selected. Existing video and active audio /combine have
    // their own earlier or fallback handlers.
-   if(parseOwnerRouterUpdate(update)){
+   const ownerRoute=parseOwnerRouterUpdate(update)
+   // The Dots button only does durable intake and bounded acknowledgement.
+   // Unlike model calls, confirm its database transaction before returning 200.
+   if(ownerRoute?.target==='dots'){
+     const routed=await receiveOwnerTelegramRouterWebhook(config,update)
+     if(routed.handled)return NextResponse.json({ok:!routed.retry},{
+       status:routed.retry?503:200,headers:PRIVATE_HEADERS
+     })
+   }
+   // Explicit owner /task intake must durably save before returning 200.
+   // On an uncommitted error the outer catch gives Telegram a retryable 503.
+   if(ownerRoute?.durableTask===true){
+     const routed=await receiveOwnerTelegramRouterWebhook(config,update)
+     if(routed.handled)return NextResponse.json({ok:!routed.retry},{
+       status:routed.retry?503:200,headers:PRIVATE_HEADERS
+     })
+   }
+   if(ownerRoute){
      after(async()=>{
        try{
          const routed=await receiveOwnerTelegramRouterWebhook(config,update)

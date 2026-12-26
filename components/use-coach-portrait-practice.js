@@ -1,84 +1,104 @@
 'use client'
 import {useCallback,useEffect,useRef,useState} from 'react'
-import {profileMeditations} from '@/lib/coaching/coach-profile-meditations.mjs'
+import {coachPracticeVideos} from '@/lib/coaching/coach-practice-videos.mjs'
 import {coachPortraitMode,coachPortraitCategory,coachPortraitModeHref,isCoachFeedOrigin} from '@/lib/coaching/coach-feed-navigation.mjs'
 import {feedPracticeMatchesCategory} from '@/lib/coaching/coach-feed-categories.mjs'
-let pending=null
+
 const currentHref=()=>window.location.pathname+window.location.search+window.location.hash
 export function useCoachPortraitPractice(enabled,personaId,locale){
  const [mode,setMode]=useState('coach'),[status,setStatus]=useState('idle'),[category,setCategory]=useState(null)
- const audio=useRef(null),run=useRef(0),source=useRef('')
- const track=enabled?profileMeditations(locale,personaId).find(item=>feedPracticeMatchesCategory(item,category))||null:null
- const audioHref=track?.audioHref||null
- const active=enabled&&mode==='practice'
+ const [selected,setSelected]=useState(null)
+ const video=useRef(null),run=useRef(0),source=useRef(''),loadTimer=useRef(null)
+ const clearLoad=useCallback(()=>{if(loadTimer.current!==null){clearTimeout(loadTimer.current);loadTimer.current=null}},[])
+ const tracks=enabled?coachPracticeVideos(locale,personaId).filter(item=>feedPracticeMatchesCategory(item,category)): []
+ const trackScope=JSON.stringify([personaId,locale,category])
+ const chosen=selected?.scope===trackScope?tracks.findIndex(item=>item.id===selected.id):-1
+ const trackIndex=tracks.length?Math.max(0,chosen):-1
+ const track=tracks[trackIndex]||null
+ const src=track?.src||null,active=enabled&&mode==='practice'
  const stop=useCallback(()=>{
-  run.current++
-  const el=audio.current
+  run.current++;clearLoad()
+  const el=video.current,hadSource=Boolean(source.current)
   source.current=''
-  if(el){el.pause();el.removeAttribute('src');el.load()}
+  if(el&&hadSource){el.pause();el.removeAttribute('src');el.load()}
   setStatus('idle')
- },[])
- const play=useCallback((cachedOnly=false)=>{
-  const el=audio.current
-  if(!el||!audioHref||document.visibilityState==='hidden')return
-  const id=++run.current,href=audioHref+(cachedOnly?'&cached=1':'')
-  if(!source.current||el.error||source.current!==href){source.current=href;el.src=href}
-  if(!cachedOnly)setStatus('loading')
-  try{
-   const result=el.play()
-   if(result?.catch)void result.catch(error=>{if(run.current===id&&!cachedOnly)setStatus(error?.name==='NotAllowedError'?'blocked':'unavailable')})
-  }catch{if(run.current===id&&!cachedOnly)setStatus('unavailable')}
- },[audioHref])
+ },[clearLoad])
  useEffect(()=>{
-  if(!enabled){setMode('coach');setCategory(null);return}
+  if(!enabled){setMode('coach');setCategory(null);setSelected(null);return}
   const sync=()=>{const href=currentHref();setMode(coachPortraitMode(href));setCategory(coachPortraitCategory(href))}
   sync();window.addEventListener('hashchange',sync)
   return()=>window.removeEventListener('hashchange',sync)
  },[enabled,personaId,locale])
  useEffect(()=>{
   if(!active)return
-  const el=audio.current,next=pending
+  const el=video.current
   setStatus('idle')
-  if(next?.personaId===personaId&&next.locale===locale){
-   pending=null
-   if(next.expiresAt>Date.now()&&audioHref)play(true)
-  }
   const visibility=()=>{if(document.visibilityState==='hidden')stop()}
+  window.addEventListener('pagehide',stop)
   document.addEventListener('visibilitychange',visibility)
-  return()=>{document.removeEventListener('visibilitychange',visibility);run.current++;source.current='';if(el){el.pause();el.removeAttribute('src');el.load()}}
- },[active,personaId,locale,audioHref,play,stop])
+  return()=>{
+   window.removeEventListener('pagehide',stop)
+   document.removeEventListener('visibilitychange',visibility)
+   run.current++;clearLoad()
+   const hadSource=Boolean(source.current)
+   source.current=''
+   if(el&&hadSource){el.pause();el.removeAttribute('src');el.load()}
+  }
+ },[active,personaId,locale,src,stop,clearLoad])
  function choose(next){
   if(!enabled||next===mode)return
   stop()
-  pending=next==='practice'?{personaId,locale,expiresAt:Date.now()+15000}:null
-  const href=currentHref()
-  window.history.replaceState(window.history.state,'',coachPortraitModeHref(href,next,isCoachFeedOrigin(href),category))
+  window.history.replaceState(window.history.state,'',coachPortraitModeHref(currentHref(),next,isCoachFeedOrigin(currentHref()),category))
   setMode(next)
  }
  function chooseCategory(next){
   if(!enabled||next===category)return
-  stop();pending=null
-  const href=currentHref()
-  window.history.replaceState(window.history.state,'',coachPortraitModeHref(href,mode,isCoachFeedOrigin(href),next))
-  setCategory(next)
- }
- function nextHref(href,nextId,nextMode=mode,nextCategory=category){
   stop()
-  pending=nextMode==='practice'?{personaId:nextId,locale,expiresAt:Date.now()+15000}:null
+  window.history.replaceState(window.history.state,'',coachPortraitModeHref(currentHref(),mode,isCoachFeedOrigin(currentHref()),next))
+  setCategory(next);setSelected(null)
+ }
+ function nextHref(href,_nextId,nextMode=mode,nextCategory=category){
+  stop()
   return coachPortraitModeHref(href,nextMode,isCoachFeedOrigin(currentHref()),nextCategory)
  }
- function toggle(){
-  const el=audio.current
-  if(!el||!audioHref)return
-  if(status==='playing'){el.pause();setStatus('paused');return}
-  if(status==='loading'){stop();return}
-  if(status==='paused'&&source.current&&!el.error){
-   const id=++run.current;setStatus('loading')
-   try{const result=el.play();if(result?.catch)void result.catch(()=>{if(run.current===id)setStatus('blocked')})}catch{setStatus('blocked')}
-   return
-  }
-  play(false)
+ function moveTrack(direction){
+  if(!active||![-1,1].includes(direction)||trackIndex<0)return false
+  const next=tracks[trackIndex+direction]
+  if(!next)return false
+  stop()
+  setSelected({scope:trackScope,id:next.id})
+  return true
  }
- const events={onPlaying:()=>{if(source.current)setStatus('playing')},onEnded:()=>{if(source.current)setStatus('ended')},onError:()=>{if(source.current&&!source.current.endsWith('&cached=1'))setStatus('unavailable')}}
- return {active,mode,category,track,status,audio,events,choose,chooseCategory,nextHref,toggle,stop}
+ function toggle(){
+  const el=video.current
+  if(!active||!el||!src||document.visibilityState==='hidden')return
+  if(status==='playing'&&!el.paused){el.pause();setStatus('paused');return}
+  if(status==='loading'){stop();return}
+  const id=++run.current;clearLoad()
+  if(source.current!==src||el.error){source.current=src;el.src=src}
+  el.muted=false
+  setStatus('loading')
+  const current=()=>run.current===id&&source.current===src&&video.current===el
+  const failed=error=>{
+   if(!current())return
+   if(error?.name==='NotAllowedError'){clearLoad();setStatus('blocked')}
+   else{stop();setStatus('unavailable')}
+  }
+  // A hung CDN/media connection cannot leave the portrait loading forever.
+  // Cancel only this explicit attempt; never auto-fetch or switch language.
+  loadTimer.current=setTimeout(()=>{if(current()){stop();setStatus('unavailable')}},12000)
+  try{void el.play()?.catch(failed)}
+  catch(error){failed(error)}
+ }
+ const ownedEvent=event=>active&&source.current===src&&Boolean(src)&&event.currentTarget===video.current&&
+  (!event.currentTarget.currentSrc||event.currentTarget.currentSrc===src)
+ const events={
+  onPlaying:event=>{if(ownedEvent(event)){clearLoad();setStatus('playing')}},
+  // OS audio focus, hardware controls and Safari can pause playback.
+  // Never auto-start sound. Reflect the real state and let a single tap resume.
+  onPause:event=>{if(ownedEvent(event)&&status==='playing'&&event.currentTarget.paused&&!event.currentTarget.ended)setStatus('paused')},
+  onEnded:event=>{if(ownedEvent(event)){clearLoad();setStatus('ended')}},
+  onError:event=>{if(ownedEvent(event)){stop();setStatus('unavailable')}},
+ }
+ return {active,mode,category,track,trackIndex,trackCount:tracks.length,status,video,events,choose,chooseCategory,nextHref,moveTrack,toggle,stop}
 }

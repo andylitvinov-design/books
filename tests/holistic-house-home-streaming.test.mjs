@@ -9,7 +9,8 @@ test("EN/RU homepage uses only the newly approved presentation and keeps withdra
   const home = read("components/holistic-house-home.tsx");
   for(const page of [en,ru,es])
     assert.doesNotMatch(page,/HomeIntroVideoSection|introVideoContent|service-home-video|getPublishedSiteVideo/);
-  assert.match(en,/<HolisticHouseHome locale="en"/);
+  assert.match(en,/redirect\(resolveHomeEntry/);
+  assert.doesNotMatch(en,/HomeQuickStart|HolisticHouseLoadingScene|<HolisticHouseHome/);
   assert.match(ru,/<HolisticHouseHome locale="ru"/);
   assert.match(es,/<HomeDialogueEntry locale="es"/);
   assert.match(home,/<HomeDialogueEntry locale=\{locale\}/);

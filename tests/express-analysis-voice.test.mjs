@@ -465,3 +465,38 @@ test('Express intake, account return and draft recovery preserve each published 
  }
  assert.throws(()=>newAnalysisProtocol({id,personaId:'not-admitted',locale:'en'}),/PROTOCOL_INVALID/)
 })
+
+test('Express interview starts from the consented gesture only after the exact draft is saved',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const {runInNewContext}=await import('node:vm')
+ const panel=readFileSync(new URL('../components/express-analysis-voice-panel.jsx',import.meta.url),'utf8')
+ const player=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ assert.match(panel,/onClick=\{event=>void prepare\(event\.nativeEvent\.isTrusted\)\}/)
+ const a=panel.slice(panel.indexOf(' async function prepare('),panel.indexOf(' function record(turn)'))
+ const b=player.slice(player.indexOf('  function startPreparedAnalysis('),player.indexOf('  function startPreparedSession('))
+ for(const [trusted,voiceConsent,storageConsent,result,want] of [
+  [false,true,true,true,[]],[true,false,true,true,[]],[true,true,false,true,[]],
+  [true,true,true,false,['draft','prime','save','release']],
+  [true,true,true,true,['draft','prime','save','connect','release']]
+ ]){
+  const order=[]
+  const props={expressIntro:true,analysisSelection:{mode:'analysis',consent:true,voiceConsent:true,storageConsent:true,
+   accountId:'test',sessionId:'draft-1',personaId:'mira',locale:'ru'}}
+  const begin=runInNewContext(b+'\nstartPreparedAnalysis',{
+   propsRef:{current:props},startPreparedSession:(_,scope,analysis)=>{assert.equal(scope.protocolId,'draft-1');assert.equal(analysis,true);order.push('connect');return true}
+  })
+  const prep=runInNewContext(a+'\nprepare',{
+   busy:{current:false},recorder:{current:null},owner:'test',ready:true,voice:'test-voice',voiceConsent,storageConsent,
+   coach:'mira',lang:'ru',attemptId:null,restored:null,ANALYSIS_SESSION_ID:'analysis',alive:{current:true},setSaveState:()=>assert.fail('unexpected error'),setConnectionEnded:()=>assert.fail('unexpected voice retry'),
+   installRecord:()=>{order.push('draft');return {id:'draft-1'}},
+   primeStandardVoiceOutput:()=>{order.push('prime');return {cancel:()=>order.push('release')}},
+   persist:()=>{order.push('save');return Promise.resolve(result)},flushSync:fn=>fn(),voiceRef:{current:{startPreparedAnalysis:begin}}
+  })
+  await prep(trusted)
+  assert.deepEqual(order,want)
+  order.length=0
+  assert.equal(begin({}, {owner:'wrong',protocolId:'draft-1',personaId:'mira',locale:'ru'}),false)
+  assert.equal(begin({}, {owner:'test',protocolId:'stale',personaId:'mira',locale:'ru'}),false)
+  assert.deepEqual(order,[])
+ }
+})

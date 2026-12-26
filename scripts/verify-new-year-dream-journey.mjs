@@ -9,8 +9,8 @@ import {NEW_YEAR_DREAM_ID} from '../lib/coaching/new-year-dream-session.mjs'
 const account='12345678-1234-4234-8234-123456789012'
 const anotherAccount='22345678-1234-4234-8234-123456789012'
 const labels={
- en:{start:'Start practice',next:'Continue',resume:'Continue practice',restart:'Start again',skip:'Skip this question',skipGuide:'Skip this stage',stop:'Stop practice',saved:'Your progress is saved on this device.'},
- ru:{start:'Начать практику',next:'Продолжить',resume:'Продолжить практику',restart:'Начать заново',skip:'Пропустить вопрос',skipGuide:'Пропустить этот этап',stop:'Остановить практику',saved:'Ход практики сохранён на этом устройстве.'},
+ en:{start:'Continue on your own, without a microphone',next:'Continue',resume:'Continue practice',restart:'Start again',skip:'Skip this question',skipGuide:'Skip this stage',stop:'Stop practice',saved:'Your progress is saved on this device.'},
+ ru:{start:'Пройти самостоятельно, без микрофона',next:'Продолжить',resume:'Продолжить практику',restart:'Начать заново',skip:'Пропустить вопрос',skipGuide:'Пропустить этот этап',stop:'Остановить практику',saved:'Ход практики сохранён на этом устройстве.'},
  es:{start:'Iniciar práctica',next:'Continuar',resume:'Continuar la práctica',restart:'Comenzar de nuevo',skip:'Omitir la pregunta',skipGuide:'Omitir esta etapa',stop:'Detener práctica',saved:'El progreso está guardado en este dispositivo.'},
 }
 
@@ -79,19 +79,21 @@ export async function verifyNewYearGuidedJourney(browser,origin,locale){
    },{expected,account})
    await page.waitForFunction(text=>document.querySelector('[data-guided-progress] [role="status"]')?.textContent===text,t.saved)
   }
-  const begin=async()=>{await button(shell,t.start).click();await shell.locator('[data-guided-welcome], [data-guided-recovery]').waitFor()}
+  const startButton=()=>button(shell,t.start)
+  const begin=async()=>{await startButton().click();await shell.locator('[data-guided-welcome], [data-guided-recovery]').waitFor()}
   const readyAfterServerEntry=async()=>{
-   await button(shell,t.start).waitFor()
-   assert.equal(await button(shell,t.start).isDisabled(),true,'Server-rendered Start must wait for its real React handler')
+   await startButton().waitFor()
+   assert.equal(await startButton().isDisabled(),true,'Server-rendered Start must wait for its real React handler')
    releaseScripts()
   }
   const reload=async()=>{holdScripts=true;await page.reload({waitUntil:'commit'});await readyAfterServerEntry();await begin();await shell.locator('[data-guided-recovery]').waitFor()}
   const resume=async()=>{await button(shell.locator('[data-guided-recovery]'),t.resume).click()}
 
   // A shared URL must become a bound canonical entry before the auth action.
-  await page.goto(origin+'/'+locale+'/my-coach/programs/new-year-dream-session',{waitUntil:'commit',timeout:90000})
+  await page.goto(origin+'/'+locale+'/my-coach/programs/new-year-dream-session?view=archive',{waitUntil:'commit',timeout:90000})
   await shell.waitFor()
   assert.equal(new URL(page.url()).searchParams.get('coach'),'mira')
+  assert.equal(new URL(page.url()).searchParams.get('view'),'archive','Coach canonicalization keeps the private archive path')
   await readyAfterServerEntry()
   await begin()
   assert.ok((await shell.locator('[data-guided-welcome]').textContent()).includes(localCoachText(getCoachPersona('mira').approach,locale)))
@@ -146,7 +148,7 @@ export async function verifyNewYearGuidedJourney(browser,origin,locale){
    currentAccount=account;await reload()
    currentAccount=anotherAccount
    await button(shell.locator('[data-guided-recovery]'),action).click()
-   await button(shell,t.start).waitFor()
+   await startButton().waitFor()
    assert.equal(await shell.locator('[data-guided-recovery], [data-guided-welcome], textarea').count(),0)
   }
   // Finish the stopped practice and reopen its canonical archive. The browser
@@ -180,7 +182,7 @@ export async function verifyNewYearGuidedJourney(browser,origin,locale){
 
   // A different coach must survive the complete guided client path into the
   // archive. The client deliberately adapts by skipping optional guidance.
-  await page.goto(origin+'/'+locale+'/my-coach/programs/new-year-dream-session?coach=dion',{waitUntil:'domcontentloaded',timeout:90000})
+  await page.goto(origin+'/'+locale+'/my-coach/programs/new-year-dream-session?coach=dion&view=archive',{waitUntil:'domcontentloaded',timeout:90000})
   await begin();await button(shell.locator('[data-guided-welcome]'),t.next).click()
   for(const step of dreamLocalSteps(locale)){
    if(step.kind==='finish')break

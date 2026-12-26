@@ -4,14 +4,16 @@ import test from "node:test";
 
 const source = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
 
-test("only public homepage routes show branded loading; private admin/auth routes never get global streaming boundaries", async () => {
+test("direct root has no branded loading; existing locale pages and private boundaries remain scoped", async () => {
   const [en, ru, es, scene] = await Promise.all([
     source("app/page.tsx"),
     source("app/[locale]/page.tsx"),
     source("app/es/page.tsx"),
     source("components/holistic-house-loading-scene.tsx"),
   ]);
-  for (const page of [en, ru, es]) {
+  assert.match(en, /redirect\(resolveHomeEntry/);
+  assert.doesNotMatch(en, /Suspense|HolisticHouseLoadingScene/);
+  for (const page of [ru, es]) {
     assert.match(page, /Suspense fallback=\{<HolisticHouseLoadingScene \/>\}/);
     assert.match(page, /HolisticHouseLoadingScene/);
   }

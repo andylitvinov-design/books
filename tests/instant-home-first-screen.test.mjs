@@ -12,9 +12,9 @@ const choose=(pathname,opts={})=>instantHomeLocale({
 });
 
 test('only full EN/RU Home documents get the fast public HTML; ES is manual',()=>{
- for(const path of ['/','/en','/en/','/ru','/ru/'])
-  assert.equal(choose(path),path==='/'||path.startsWith('/en')?'en':'ru');
- for(const path of ['/es','/en/app','/ru/app','/en/client','/api/app','/admin','/ru/about','/en/mytube'])
+ for(const path of ['/en','/en/','/ru','/ru/'])
+  assert.equal(choose(path),path.startsWith('/en')?'en':'ru');
+ for(const path of ['/','/welcome','/es','/en/app','/ru/app','/en/client','/api/app','/admin','/ru/about','/en/mytube'])
   assert.equal(choose(path),null,path);
  assert.equal(choose('/',{search:'_rsc=abc'}),null);
  assert.equal(choose('/',{search:'full=1'}),null);
@@ -91,10 +91,10 @@ test('middleware preserves protected CSP and source App Router RSC path',()=>{
  assert.match(middleware,/privatePath\(request\.nextUrl\.pathname\)/);
 });
 
-test('React full mode survives the Russian language redirect without static fallback',()=>{
+test('direct root sends the full-mode query to My Coach without the legacy static fallback',()=>{
  const route=read('app/page.tsx');
- assert.match(route,/const \{ lang, full \} = await searchParams/);
- assert.match(route,/requestedFull === "1" \? "\?full=1" : ""/);
+ assert.match(route,/redirect\(resolveHomeEntry\(await searchParams\)\.redirectTo\)/);
+ assert.doesNotMatch(route,/HolisticHouseLoadingScene/);
  // Existing locale routes still handle Next React requests normally.
  const policy=read('lib/instant-home-policy.mjs');
  assert.match(policy,/searchParams\?\.get\("full"\)==="1"/);
@@ -106,7 +106,7 @@ test('IA smoke test keeps full React Home while CDN Home has independent browser
  assert.match(ia,/locale === 'es' \? '\/es' : '\/\?full=1&lang='/);
 });
 
-test('approved persona-first React Home is the default on EN/RU/ES — static shell is explicit opt-in only',()=>{
+test('root redirects to My Coach; legacy home implementations remain source-scoped',()=>{
   // Strict opt-in: the old static page must never replace approved React Home
   // unless the new legacy flag is exactly the string 'true'.
   const explicitLegacy = value => value === 'true';
@@ -123,7 +123,8 @@ test('approved persona-first React Home is the default on EN/RU/ES — static sh
   const en=read('app/page.tsx');
   const ru=read('app/[locale]/page.tsx');
   const es=read('app/es/page.tsx');
-  assert.match(en,/<HolisticHouseHome locale="en"/);
+  assert.match(en,/redirect\(resolveHomeEntry/);
+  assert.doesNotMatch(en,/<HolisticHouseHome/);
   assert.match(ru,/<HolisticHouseHome locale="ru"/);
   assert.match(es,/<HomeDialogueEntry locale="es"/);
   assert.match(home,/<HomeDialogueEntry locale=\{locale\}/);

@@ -541,3 +541,54 @@ test('Director-approved audio with a settled microphone turn has the same half-s
   assert.equal(g.filterOpeningReplay(pcm,[a,b]).audio.length,0,'application cue has no new microphone evidence')
  }
 })
+
+test('a delayed final ASR may finish a held turn under audible ordinary speech without replay or interim promotion',()=>{
+ const gate=new NativeCoachInputGate({streamOrdinaryAudio:true})
+ gate.noteSentFrame(.03,70,0)
+ gate.playbackStart()
+ const boundary=gate.reconcileInputCompletion({turnComplete:true,interimInputTranscription:{text:'да'}},100)
+ assert.equal(boundary.turnComplete,undefined)
+ assert.equal(gate.audibleInputCompletionGrace(1299),0)
+ assert.equal(gate.audibleInputCompletionGrace(1300),800)
+ assert.equal(gate.audibleInputCompletionGrace(1600),500)
+ const final=gate.reconcileInputCompletion({inputTranscription:{text:'да',finished:true}},1700)
+ assert.equal(final.turnComplete,true)
+ assert.equal(gate.audibleInputCompletionGrace(1700),0)
+ assert.equal(gate.expireInputCompletion(2100),null)
+})
+
+test('audible late-ASR grace never applies to silence, held model audio, a drained reply or a fresh human interruption',()=>{
+ function held(streamOrdinaryAudio=true){
+  const gate=new NativeCoachInputGate({streamOrdinaryAudio})
+  gate.noteSentFrame(.03,70,0)
+  gate.reconcileInputCompletion({turnComplete:true},100)
+  return gate
+ }
+ assert.equal(held().audibleInputCompletionGrace(1300),0)
+ const blocked=held(false);blocked.playbackStart();assert.equal(blocked.audibleInputCompletionGrace(1300),0)
+ const drained=held();drained.playbackStart();drained.playbackEnd(1400);assert.equal(drained.audibleInputCompletionGrace(1400),0)
+ const interrupt=held();interrupt.playbackStart();interrupt.beginHumanInterruption(1400);assert.equal(interrupt.audibleInputCompletionGrace(1500),0)
+ const capped=held();capped.playbackStart()
+ assert.equal(capped.audibleInputCompletionGrace(2099),1)
+ assert.equal(capped.audibleInputCompletionGrace(2100),0)
+ assert.deepEqual(capped.expireInputCompletion(2100),{turnComplete:true,inputRejected:true})
+})
+
+
+test('short coach clause is not a new client answer after a settled turn',()=>{
+ for(const [locale,first,echo] of [['en','I prefer a slower pace.','No rush.'],['ru','Мне удобен медленный темп.','Не спешите.'],['es','Prefiero hablar despacio.','Sin prisa.']]){
+  const gate=new NativeCoachInputGate();gate.noteSentFrame(.02,64,100)
+  const final={inputTranscription:{text:first,finished:true}}
+  gate.reconcileInputCompletion(final,150);assert.equal(gate.completionEvidence.explicitFinalInput(),first)
+  gate.beginCoachTurn(200);gate.playbackStart()
+  const packet={inputTranscription:{text:echo,finished:true},outputTranscription:{text:echo}}
+  assert.equal(gate.observedContent(packet,echo).inputTranscription,undefined,locale+' stale flag cannot attribute coach speech to the client')
+  gate.reconcileInputCompletion(packet,250,echo)
+  assert.equal(gate.completionEvidence.explicitFinalInput(),first,locale+' real client answer remains unchanged')
+  assert.equal(gate.observedContent(final,echo).inputTranscription.text,first,'duplicate final remains available to the existing deduper')
+  const untouched=new NativeCoachInputGate();untouched.noteSentFrame(.02,64,100);untouched.beginCoachTurn(200);untouched.playbackStart()
+  assert.equal(untouched.observedContent(packet,echo).inputTranscription.text,echo,'late first short client answer is not vetoed')
+  gate.beginHumanInterruption(300,echo);gate.noteSentFrame(.02,64,350)
+  assert.equal(gate.observedContent(packet,echo).inputTranscription.text,echo,'fresh microphone-proven barge-in may repeat short words')
+ }
+})

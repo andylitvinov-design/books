@@ -816,7 +816,10 @@ test('CSP journey follows the Resources health consultation and About in both hi
   const s = read('scripts/verify-release-reaudit.mjs');
   for (const marker of [
     '[data-alchemy-track-tab="wu-xing"]',
-    "await expect(healthTab).toHaveAttribute('aria-pressed', 'true')",
+    "await expect(healthTab).toHaveAttribute('aria-current', 'page')",
+    "await expect(healthTab).toHaveAttribute('href', healthPath)",
+    "historyPhase = 'back-to-health-track'",
+    "historyPhase = 'forward-to-health-track'",
     "toHaveAttribute('data-alchemy-track', 'wu-xing')",
     'details[data-support-individual-therapy]',
     "await expect(individualServices).toHaveAttribute('open', '')",
@@ -842,7 +845,7 @@ test('About page links opt out of speculative RSC prefetch without changing dest
   assert.ok(source.includes('href={current.cabinet.href}'));
   const boundary = read('scripts/verify-release-reaudit.mjs');
   assert.ok(boundary.includes("No unexplained JavaScript diagnostics during CSP navigation"));
-  assert.ok(boundary.includes("No uncaught browser errors during CSP navigation"));
+  assert.ok(boundary.includes("No unexplained uncaught browser errors during CSP navigation"));
 });
 
 test('active Soul Alchemy landing retains localized links without speculative RSC', () => {
@@ -862,7 +865,7 @@ test('active Soul Alchemy landing retains localized links without speculative RS
   assert.equal(links.filter(link => link.includes('href={freeReview}')).length, 2);
   const verifier = read('scripts/verify-release-reaudit.mjs');
   assert.ok(verifier.includes('No unexplained JavaScript diagnostics during CSP navigation'));
-  assert.ok(verifier.includes('No uncaught browser errors during CSP navigation'));
+  assert.ok(verifier.includes('No unexplained uncaught browser errors during CSP navigation'));
 });
 
 test('optional therapy catalogue settles once and cannot insert late content above a usable link', async () => {
@@ -927,7 +930,7 @@ test('core service detail links keep explicit navigation without speculative RSC
   const verifier = read('scripts/verify-release-reaudit.mjs');
   assert.match(verifier, /\['rapid-history', 'loaded-history'\]/);
   assert.ok(verifier.includes('No unexplained JavaScript diagnostics during CSP navigation'));
-  assert.ok(verifier.includes('No uncaught browser errors during CSP navigation'));
+  assert.ok(verifier.includes('No unexplained uncaught browser errors during CSP navigation'));
 });
 
 
@@ -1077,7 +1080,10 @@ test('actual CSP failure finally keeps failure, artifact and cleanup if formatti
     assert.equal(logs.length, mode === 'normal' ? 1 : 0);
     if (logs.length) assert.match(logs[0], /^\[release-reaudit\] CSP_FAILURE_EVIDENCE /);
   }
-  assert.ok(source.includes("assert.deepEqual(lifecycleTrace.filter(event => ['window-error', 'unhandled-rejection'].includes(event.type)), [], 'No uncaught browser errors during CSP navigation')"));
+  assert.ok(source.includes("if (!['window-error', 'unhandled-rejection'].includes(event.type)) return false;"));
+  assert.ok(source.includes("classifyRetiredLayoutChunk(event, { engine, readiness, origin, lifecycle: lifecycleTrace, failedRequests })"));
+  assert.ok(source.includes("if (evidence) navigationCancellations.push(evidence);"));
+  assert.match(source, /return !evidence;\s*\}\);\s*assert\.deepEqual\(unexplainedWindowErrors, \[\], 'No unexplained uncaught browser errors during CSP navigation'\)/);
   assert.ok(source.includes("assert.deepEqual(unexpectedErrors, [], 'No unexplained JavaScript diagnostics during CSP navigation')"));
   assert.ok(source.includes("if (readiness === 'loaded-history') assert.deepEqual(cspErrors, [], 'No page errors in the fully loaded navigation journey')"));
 });
@@ -1109,7 +1115,7 @@ test('shared first-paint navigation and locale read the original document during
  assert.ok(read('components/sitewide-antistress-banner.tsx').includes('export { SitewideAntistressBanner } from "./sitewide-review-ribbon";'));
  const verifier=read('scripts/verify-release-reaudit.mjs');
  assert.match(verifier,/\['rapid-history', 'loaded-history'\]/);
- assert.ok(verifier.includes('No uncaught browser errors during CSP navigation'));
+ assert.ok(verifier.includes('No unexplained uncaught browser errors during CSP navigation'));
 });
 
 // Keep explicit click navigation; do not start optional viewport RSC requests.
@@ -1124,7 +1130,7 @@ test('About and core service links never prefetch speculative RSC on history res
  const source=read('scripts/verify-release-reaudit.mjs');
  assert.match(source,/\['rapid-history', 'loaded-history'\]/);
  assert.ok(source.includes('No unexplained JavaScript diagnostics during CSP navigation'));
- assert.ok(source.includes('No uncaught browser errors during CSP navigation'));
+ assert.ok(source.includes('No unexplained uncaught browser errors during CSP navigation'));
 });
 
 
@@ -1314,4 +1320,24 @@ test('public finally persists host evidence, bounds both resource closes and pre
     await assert.rejects(successPath.finish(), /cleanup did not complete|evidence write failure/);
     assert.ok(successPath.order.includes(failure === 'browser' ? 'context-close' : 'browser-close'));
   }
+});
+
+test('a therapy catalogue opened before hydration loads exactly like a normal open',()=>{
+ const source=read('components/app/profile-space-dashboard.jsx');
+ const start=source.indexOf('  useEffect(()=>{\n    // Native details');
+ const end=source.indexOf('  const dreamsActive',start);
+ assert.ok(start>=0&&end>start);
+ assert.match(source,/ref=\{therapyCatalogueDetails\} data-support-individual-therapy/);
+ const hydrate=new Function('useEffect','therapyCatalogueDetails','alchemyActive','alchemyTrack','goalFormat','setTherapyCatalogueRequested',source.slice(start,end));
+ for(const [node,alchemy,track,expected] of [
+  [{open:true},true,'wu-xing',[true]],
+  [{open:false},true,'wu-xing',[]],
+  [{open:true},true,'personality',[]],
+  [{open:true},false,'about',[true]],
+  [null,false,'about',[]],
+ ]){
+  const calls=[];
+  hydrate(callback=>callback(),{current:node},alchemy,track,'advanced',value=>calls.push(value));
+  assert.deepEqual(calls,expected);
+ }
 });

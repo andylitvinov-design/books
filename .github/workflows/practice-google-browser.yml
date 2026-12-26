@@ -12,6 +12,13 @@ on:
       - 'components/app/app-workspace.jsx'
       - 'components/app/my-services-dashboard.jsx'
       - 'components/app/practice-inner-navigation.jsx'
+      - 'components/app/simple-service-editor.jsx'
+      - 'components/app/simple-service-editor.module.css'
+      - 'components/app/my-services-dashboard.module.css'
+      - 'components/app/practice-dashboard.css'
+      - 'components/app/practice-workspace.jsx'
+      - 'components/practice-showcase.jsx'
+      - '.github/workflows/practice-google-browser.yml'
       - 'components/practice-showcase.module.css'
       - 'app/*/practice/page.jsx'
       - 'tests/practice-google-return-and-services-v5.test.mjs'
@@ -59,6 +66,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -80,15 +88,28 @@ jobs:
           else
             echo 'Full TypeScript delegated to required Core release-ready'
           fi
+      - name: Detect changes to the protected service editor
+        id: editor-impact
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- \
+            components/app/simple-service-editor.jsx \
+            components/app/simple-service-editor.module.css \
+            components/app/my-services-dashboard.jsx \
+            components/app/my-services-dashboard.module.css \
+            scripts/verify-practice-post-google-browser.mjs; then
+            echo 'browser=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'browser=true' >> "$GITHUB_OUTPUT"
+          fi
       - name: Install Chromium and WebKit
-        # PR keeps auth/source contracts; full browser coverage runs after merge or manually.
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' || steps.editor-impact.outputs.browser == 'true'
         run: |
           mkdir -p /tmp/holistic-practice-browser
           npm install --prefix /tmp/holistic-practice-browser --no-audit --no-fund playwright@1.63.0
           /tmp/holistic-practice-browser/node_modules/.bin/playwright install --with-deps chromium webkit
       - name: Render signed-in Practice and verify OAuth intent
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' || steps.editor-impact.outputs.browser == 'true'
         run: |
           mkdir -p artifacts/practice-after-google
           npx next dev --hostname 127.0.0.1 --port 3121 > /tmp/practice-after-google-next.log 2>&1 &
@@ -101,7 +122,7 @@ jobs:
           done
           node scripts/verify-practice-post-google-browser.mjs
       - name: Upload synthetic screenshots and geometry only
-        if: always() && github.event_name != 'pull_request'
+        if: always() && (github.event_name != 'pull_request' || steps.editor-impact.outputs.browser == 'true')
         uses: actions/upload-artifact@v4
         with:
           name: practice-post-google-browser

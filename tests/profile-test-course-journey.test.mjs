@@ -9,8 +9,8 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 test('five-step profile lets people choose nested scales, then launch tests or save via Google', () => {
   const source = read('components/personality-profiles-builder.tsx')
   const css = read('components/personality-profiles-builder.module.css')
-  const testsStart = source.indexOf('{step === 3 && <section')
-  const readyStart = source.indexOf('{step === 4 && <section')
+  const testsStart = source.indexOf('id={"profile-inline-stage-3"}')
+  const readyStart = source.indexOf('id={"profile-inline-stage-4"}')
   const readyEnd = source.indexOf('      </section>}', readyStart)
   assert.ok(testsStart > 0 && readyStart > testsStart && readyEnd > readyStart)
   const testsPanel = source.slice(testsStart, readyStart)

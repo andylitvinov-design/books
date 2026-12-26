@@ -9,7 +9,7 @@ import {getCoachCourseLaunch,coachCourseLaunchHref,normalizeLaunchCoach,courseLa
 import {coachGreetingIntent,projectCourseSession,resolveSavedCoachSession,validBoundClarityStart,projectClarityCard,resolvePrimaryCoachEntry,projectPrimarySessionProgress} from '../lib/coach-course-session-progress.mjs'
 import {courseCoachChoice,verifyCourseCoachChoice} from '../lib/app/coach-course-choice.mjs'
 import {isUnifiedMobileDockAppPath,unifiedMobileDockActive} from '../lib/unified-mobile-dock.mjs'
-import {greetingSwipeDirection,greetingFeedSwipeDirection,greetingFeedWheelDirection,greetingCoachNeighbor} from '../lib/coaching/coach-greeting-swipe.mjs'
+import {greetingSwipeDirection,greetingFeedSwipeDirection,greetingFeedWheelDirection,greetingCoachNeighbor,greetingPortraitNeighbor} from '../lib/coaching/coach-greeting-swipe.mjs'
 import {coachPresentationHref,coachPresentationFormat,coachProfileHref,coachPresentationFormatForSource,resolveCoachPresentationFormat} from '../lib/coaching/coach-profile-navigation.mjs'
 import {STANDARD_SCENARIO_GROUP,STANDARD_PROGRAM_GROUPS} from '../lib/coaching/standard-scenario-public.mjs'
 import {safePageAuthReturnPath,pageAuthReturnPath} from '../lib/app/page-auth-continuation.mjs'
@@ -69,7 +69,7 @@ test('course entry, selector, details below rail and private Daybook handoff are
  assert.match(view,/data-course-coach-choice=\{id\}/)
  assert.match(view,/course\.available&&course\.id==='clarity'/)
  assert.match(view,/coachCourseEntryHref\(lang,course.id,selected.id\)/)
- assert.match(view,/<Link href=\{startHref\} data-course-greeting-start/)
+ assert.match(view,/<CoachSessionDocumentLink href=\{startHref\} data-course-greeting-start/)
  assert.match(view,/data-course-greeting-start data-course-selected-coach=\{selected\.id\}/)
  assert.doesNotMatch(view,/<ClarityStartLink/)
  const greeting=read('components/my-coach-greeting-gate.jsx')
@@ -241,10 +241,10 @@ test('the introductory start never turns an unrelated draft into the selected co
  assert.equal(resolvePrimaryCoachEntry({...input,items:[mine],cursor:{before:'page'}}).kind,'choose')
  assert.equal(resolvePrimaryCoachEntry({...input,ready:false}).kind,'lookup')
  const gate=read('components/my-coach-greeting-gate.jsx')
- const action=gate.split('function choosePrimarySession(startVoice=false){')[1].split('function showTopics')[0]
+ const action=gate.split('function choosePrimarySession(startVoice=false,fromStandardDialog=false){')[1].split('function showTopics')[0]
  assert.match(action,/chooseSession\(selectedTopic,\{startVoice\},mainEntry\)/)
  assert.match(gate,/if\(entry.kind==='resume'&&onResumeSession\)\{void onResumeSession\(entry.item\);return\}/)
- assert.match(gate,/data-coach-greeting-start disabled=\{primaryDisabled\} onClick=\{event=>choosePrimarySession\(nativeClarityEntry&&event\.nativeEvent\.isTrusted\)\}/)
+ assert.match(gate,/data-coach-greeting-start disabled=\{primaryDisabled\} aria-describedby=\{modularScenario&&disclosedModuleId\?'hh-topic-direct-module-voice':undefined\} onClick=\{event=>\{if\(modularScenario\)\{if\(!event\.nativeEvent\.isTrusted\)return;[^\n]+choosePrimarySession\(true,true\);return\}choosePrimarySession\(nativeClarityEntry&&event\.nativeEvent\.isTrusted\)\}\}/)
  assert.match(gate,/freshIntroduction:id===INTRODUCTORY_COACH_SESSION_ID/)
  assert.match(gate,/options\?\.privateProfile\?\{kind:'new'\}/)
  assert.match(gate,/Start introductory session/)
@@ -393,14 +393,14 @@ test('portrait Talk starts the selected Express Relax coach without Play or a la
   assert.equal(fallback.calls[0].startVoice,true)
  }
  assert.match(greeting,/const quickActionLabel=\(\{ru:'Чат',en:'Chat',es:'Chat'\}\)\[lang\]/)
- assert.match(greeting,/<span>\{guidedSelected\?guidedActionLabel:writtenIntake\?'Escribir':quickActionLabel\}<\/span>/)
+ assert.match(greeting,/<span>\{guidedSelected\?guidedActionLabel:writtenIntake\?'Escribir':quickEntry\?\.id==='express-relax'&&nativeOwner\?\(\{ru:'Чат голосом',en:'Voice chat',es:'Chat de voz'\}\)\[lang\]:quickActionLabel\}<\/span>/)
  // The default opens the Smart Start voice session screen; no other service is launched.
  let opened=0
- const scope={quickEntry:{id:'smart-start'},quickHref:'/ru/coaching/sessions?coach=mira&coachFormat=smart-start',entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},smartStartVoiceAllowed:false,openSmartStart:(trusted,startVoice)=>{assert.equal(trusted,true);assert.equal(startVoice,false);opened++},openRelax:()=>assert.fail('Smart Start must not launch Relax'),selectModule:()=>assert.fail('Smart Start must not launch a module'),router:{push:()=>assert.fail('Smart Start must not navigate before confirmation')}}
+ const scope={quickEntry:{id:'smart-start'},quickHref:'/ru/coaching/sessions?coach=mira&coachFormat=smart-start',entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},openSmartStart:(...args)=>{assert.deepEqual(args,[true]);opened++},openRelax:()=>assert.fail('Smart Start must not launch Relax'),selectModule:()=>assert.fail('Smart Start must not launch a module'),router:{push:()=>assert.fail('Smart Start must not navigate before confirmation')}}
  const run=Function(...Object.keys(scope),actual+'\nreturn startQuickFormat')(...Object.values(scope))
  run(false);assert.equal(opened,0);run(true);assert.equal(opened,1)
  const guided='/ru/my-coach/programs/new-year-dream-session?coach=mira',navigations=[]
- const guidedScope={...scope,quickEntry:{id:'new-year-dream-session',execution:'local-authored-guidance'},quickHref:guided,router:{push:href=>navigations.push(href)},openSmartStart:()=>assert.fail('guided is independent')}
+ const guidedScope={...scope,quickEntry:{id:'new-year-dream-session',execution:'local-authored-guidance'},quickHref:guided,quickVoiceModule:null,guidedSelected:true,router:{push:href=>navigations.push(href)},openSmartStart:()=>assert.fail('guided is independent')}
  const click=(overrides={},trusted=true)=>{const values={...guidedScope,...overrides};return Function(...Object.keys(values),actual+'\nreturn startQuickFormat')(...Object.values(values))(trusted)}
  click({},false);click({quickHref:null});click({entryPending:true});assert.deepEqual(navigations,[])
  click();assert.deepEqual(navigations,[guided])
@@ -513,7 +513,7 @@ test('approved compact quick landing and legacy bound-session actions preserve d
  const approved=greeting.slice(quick,visible)
  const miniPosition=approved.indexOf('data-coach-greeting-relax'),goal=approved.indexOf('data-coach-quick-goal'),proRelax=approved.indexOf('data-coach-quick-pro-relax'),dreams=approved.indexOf('data-coach-quick-pro-dreams')
  assert.ok(miniPosition>0&&goal>miniPosition&&proRelax>goal&&dreams>proRelax)
- assert.match(approved,/Express Relax<\/strong><small>\{expressRelaxCatalogIds\(lang\)\.length\} × 5 /)
+ assert.match(approved,/Express Relax<\/strong><small>\{expressRelaxCatalogIds\(lang\)\.length\} × \{expressRelaxCatalogDurationSeconds\(lang\)\/60\} /)
  assert.match(approved,/<strong>\{BASIC_COACHING_TITLE\}<\/strong><small>20 min/)
  assert.match(approved,/coachCourseLaunchHref\(lang,'advanced-anti-stress',personaId\)/)
  assert.match(approved,/coachCourseLaunchHref\(lang,'dreams-coaching',personaId\)/)
@@ -640,12 +640,15 @@ test('greeting portrait leaves identity and action row unobstructed without drop
  const allowance=greeting.indexOf('data-coach-greeting-allowance-below',fieldsetEnd)
  assert.ok(name>=0&&quick>name&&legacy>quick&&stack>legacy&&main>stack&&nativeNotice>main&&privateNotice>nativeNotice&&fieldsetEnd>privateNotice&&allowance>fieldsetEnd)
  assert.doesNotMatch(greeting.slice(name,quick),/CoachingDailyAllowance|entryVoiceNotice|nativeVoiceStartNotice/)
- assert.match(greeting.slice(name,quick),/data-coach-profile-chat[^>]*aria-describedby=\{!smartStartSelected&&!separateEntry&&nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.match(greeting.slice(name,quick),/data-coach-profile-chat[^>]*aria-describedby=\{smartStartSelected&&smartStartVoiceAllowed\?'hh-profile-smart-start-voice':!smartStartSelected&&!separateEntry&&nativeOwner\?'hh-profile-live-voice-notice'/)
  assert.match(greeting.slice(quick,legacy),/id="hh-profile-live-voice-notice"[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
  const approved=greeting.slice(quick,legacy)
  assert.doesNotMatch(greeting,/type="checkbox"|smartStartConsentKey/)
- assert.match(greeting.slice(name,quick),/smartStartSelected&&smartStartVoiceAllowed\?'hh-smart-start-entry-notice'/)
- assert.match(approved,/<p[^>]*id="hh-smart-start-entry-notice">\{smartGuideLabels\(lang\)\.portraitNotice\}<\/p>/)
+ assert.doesNotMatch(greeting.slice(name,quick),/hh-smart-start-entry-notice/)
+ assert.doesNotMatch(approved,/hh-smart-start-entry-notice|portraitNotice/)
+ const smartGuide=read('components/my-coach-smart-guide.jsx')
+ assert.doesNotMatch(smartGuide,/portraitNotice:/)
+ assert.match(smartGuide,/!speaking&&<p id=\{notice\} className=\{styles\.callVoiceDisclosure\}>\{w\.voiceNotice\}<\/p>/)
  const disclosure=approved.indexOf('data-coach-quick-voice-notice')
  assert.ok(disclosure>approved.indexOf('data-coach-quick-goal'))
  assert.match(approved,/aria-describedby=\{nativeOwner\?'hh-quick-native-voice':undefined\} onClick=\{event=>void openRelax\(event.nativeEvent.isTrusted\)\}/)
@@ -758,6 +761,11 @@ test('greeting browser draft reads follow only the current and explicit adjacent
    }
  }
  assert.ok(browser.includes("assert.equal(body.personaId,'merlin')"))
+ assert.equal(readScope('clarity_day_1','mira','merlin','mira',true),true)
+ assert.equal(readScope('clarity_day_1','merlin','mira','merlin',true),true)
+ assert.equal(readScope('clarity_day_1','harry','merlin','harry',true),false)
+ assert.equal(readScope('clarity_day_1','mira','merlin','mira'),false)
+ assert.equal(readScope('clarity_day_2','mira','merlin','mira',true),false)
  assert.ok(browser.includes("assert.deepEqual(acquaintancePreviews,['prepare-text'])"))
  assert.ok(browser.includes("assert.deepEqual(acquaintancePreviews,[])"))
  assert.ok(browser.includes("pendingDraftCoach=destination"))
@@ -846,6 +854,9 @@ test('immersive quick profile preserves the archived greeting and independent co
  assert.match(journey,/localStorage\.getItem\('hh-my-coach-favorites-v1'\)/)
  assert.match(css,/\.profileTalk\{border:1px solid #f7e1a0;background:#f7df9b/)
  assert.match(css,/\.profileRail button\{[^}]*width:44px;height:44px/)
+ assert.match(gate,/<\/div>\s*\{profilePresentation&&<div className=\{styles\.profileRail\} data-coach-profile-rail>/)
+ assert.match(css,/\.profileRail\{position:absolute;right:12px;top:44%;bottom:auto;z-index:3;/)
+ assert.match(css,/\.cinema\[data-coach-profile-v2='true'\]\[data-expanded='false'\] \.profileRail\{top:clamp\(220px,calc\(var\(--hh-coach-profile-height\) \* \.45\),390px\)/)
 })
 
 test('portrait feed accepts vertical and horizontal gestures while course presentations stay horizontal',()=>{
@@ -1047,7 +1058,7 @@ test('Basic Coaching portrait Chat starts the exact admitted voice on its first 
   const calls=[]
   const mainEntry={kind:'new'}
   const href='/'+lang+'/coaching/sessions?coach='+personaId+'&greetingProgram=clarity&start=life-coaching'
-  const scope={quickEntry:{id:'life-coaching'},quickHref:href,quickSession:null,
+  const scope={quickEntry:{id:'life-coaching'},quickHref:href,quickVoiceModule:null,guidedSelected:false,
    entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
    entryRecoveryVisible:false,nativeOwnerPending:false,accountSaving:true,accountId:'owner',
    launchIntent:{kind:'session'},mainEntry,primaryDisabled:false,nativeClarityEntry:true,
@@ -1085,15 +1096,15 @@ test('Basic Coaching portrait Chat starts the exact admitted voice on its first 
  assert.match(greeting,/data-coach-profile-private-live-voice-notice>\{liveNotice\}/)
 })
 
-test('portrait practice uses the existing meditation library with cache-only automatic playback',()=>{
+test('portrait practice uses published video after a deliberate tap; the legacy audio API preserves cache-only protection',()=>{
  const gate=read('components/my-coach-greeting-gate.jsx')
  const hook=read('components/use-coach-portrait-practice.js')
  const route=read('app/api/coaching/profile-meditation/[locale]/[coach]/[track]/route.js')
  assert.match(gate,/data-coach-portrait-mode-switch/)
  assert.match(gate,/!directCoaching&&!portraitFeed&&<div className=\{styles.profileBelow\}/)
- assert.match(hook,/profileMeditations\(locale,personaId\)/)
- assert.match(hook,/if\(next.expiresAt>Date.now\(\)&&audioHref\)play\(true\)/)
- assert.match(hook,/cachedOnly\?'&cached=1':''/)
+ assert.match(hook,/coachPracticeVideos\(locale,personaId\)/)
+ assert.match(hook,/function toggle\(\)[\s\S]*el\.src=src[\s\S]*el\.play\(/)
+ assert.doesNotMatch(hook,/cachedOnly|profileMeditations|autoPlay/)
  const missGuard=route.indexOf("if(cachedOnly)throw")
  const reserve=route.indexOf("await consumeRate(")
  const synth=route.indexOf("inputs.map(input=>synthesizeGeminiCoachTts(")
@@ -1121,10 +1132,10 @@ test('filtered portrait switch follows actual category roster, carries mode, and
   [['merlin','sofia'],null,null,true],
  ]){
   const events=[]
-  const scope={URL,canSwitch:true,portraitFeed:true,categoryRoster:(category,mode)=>{assert.equal(category,'love');assert.equal(mode,'coach');return ids},
+  const scope={URL,canSwitch:true,portraitFeed:true,categoryRoster:(category,mode)=>{assert.equal(category,'love');return mode==='coach'?ids:[]},
    chosen:ref(false),switching:ref(false),gate:{busy:false},categoryDialog:ref({open:drawerOpen}),
    practice:{mode:'coach',category:'love',nextHref:(href,id,mode,category)=>{events.push('practice-stop');assert.equal(mode,'coach');assert.equal(category,'love');return href+'#coach-category:'+category}},
-   PUBLIC_COACH_RAIL_IDS:['merlin','mira','sofia'],personaId:'merlin',lang:'ru',greetingCoachNeighbor,
+   PUBLIC_COACH_RAIL_IDS:['merlin','mira','sofia'],personaId:'merlin',lang:'ru',greetingCoachNeighbor,greetingPortraitNeighbor,
    coachSessionHref:(lang,id)=>'/'+lang+'/coaching/sessions?coach='+id,clarityCoachHref:href=>href,
    clarityDay:null,courseRunId:null,goalTopic:null,businessLesson:null,businessRunId:null,
    touchOrigin:ref(null),shortGreetingReveal:ref(null),clearTimeout:()=>{},audioRun:ref(0),
@@ -1136,5 +1147,60 @@ test('filtered portrait switch follows actual category roster, carries mode, and
   }
   run(scope,1,target,'coach','love')
   assert.deepEqual(events,expected?['detach','cancel','practice-stop','/ru/coaching/sessions?coach='+expected+'&coachFormat=life-coaching#coach-category:love']:[])
+ }
+})
+
+test('portrait sequence traverses all coaches then published practices, in both directions',()=>{
+ const coaches=['merlin','harry','mira','sofia','alex'],videos=['merlin','mira','sofia']
+ const items=[...coaches.map(id=>({id,mode:'coach'})),...videos.map(id=>({id,mode:'practice'}))]
+ for(const [i,item] of items.entries()){
+  assert.deepEqual(greetingPortraitNeighbor(coaches,videos,item.id,item.mode,1),items[(i+1)%items.length])
+  assert.deepEqual(greetingPortraitNeighbor(coaches,videos,item.id,item.mode,-1),items[(i+items.length-1)%items.length])
+ }
+ assert.deepEqual(greetingPortraitNeighbor(coaches,[],'alex','coach',1),{id:'merlin',mode:'coach'})
+ assert.deepEqual(greetingPortraitNeighbor([],videos,'sofia','practice',1),{id:'merlin',mode:'practice'})
+ assert.equal(greetingPortraitNeighbor(['mira'],[],'mira','coach',1),null)
+ assert.equal(greetingPortraitNeighbor(coaches,videos,'missing','coach',1),null)
+ assert.equal(greetingPortraitNeighbor(coaches,videos,'merlin','coach',0),null)
+ assert.deepEqual(greetingPortraitNeighbor(['mira'],['mira'],'mira','coach',1),{id:'mira',mode:'practice'})
+ assert.deepEqual(greetingPortraitNeighbor(['mira'],['mira'],'mira','practice',1),{id:'mira',mode:'coach'})
+})
+
+test('portrait boundary switches public URL mode, or in-place for the same coach',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const source=greeting.slice(greeting.indexOf(' function switchCoach('),greeting.indexOf(' function beginSwipe('))
+ const run=Function('scope','direction','with(scope){'+source+';switchCoach(direction)}')
+ const ref=current=>({current})
+ for(const [personaId,mode,direction,coachIds,practiceIds,expected] of [
+  ['alex','coach',1,['merlin','alex'],['merlin','mira'],['merlin','practice']],
+  ['mira','practice',1,['merlin','alex'],['merlin','mira'],['merlin','coach']],
+  ['merlin','coach',-1,['merlin','alex'],['merlin','mira'],['mira','practice']],
+  ['merlin','practice',-1,['merlin','alex'],['merlin','mira'],['alex','coach']],
+  ['mira','coach',1,['mira'],['mira'],['mira','practice']],
+  ['mira','practice',1,['mira'],['mira'],['mira','coach']],
+ ]){
+  const events=[]
+  const scope={URL,canSwitch:true,portraitFeed:true,categoryRoster:(category,selected)=>{assert.equal(category,'relax');return selected==='coach'?coachIds:practiceIds},
+   chosen:ref(false),switching:ref(false),gate:{busy:false},categoryDialog:ref(null),
+   practice:{mode,category:'relax',choose:next=>events.push(['mode',next]),nextHref:(href,id,next,category)=>{events.push(['route',id,next,category]);return href}},
+   PUBLIC_COACH_RAIL_IDS:coachIds,personaId,lang:'ru',greetingCoachNeighbor,greetingPortraitNeighbor,
+   coachSessionHref:(lang,id)=>'/'+lang+'/coaching/sessions?coach='+id,clarityCoachHref:href=>href,
+   clarityDay:null,courseRunId:null,goalTopic:null,businessLesson:null,businessRunId:null,
+   touchOrigin:ref(null),shortGreetingReveal:ref(null),clearTimeout:()=>{},audioRun:ref(0),
+   detachAudio:ref(()=>events.push('detach')),player:ref({cancel:()=>events.push('cancel')}),
+   setGreetingStarted:()=>{},setPhase:()=>{},setError:()=>{},setAudioActive:()=>{},
+   stopPortraitGreeting:()=>events.push('stop'),flushSync:fn=>fn(),
+   window:{location:{origin:'https://example.test'}},expressIntent:null,quickLanding:true,catalogIntroEntry:false,
+   coachPresentationHref,selectedPresentationFormat:null,
+   router:{push:href=>events.push(href)}
+  }
+  run(scope,direction)
+  if(expected[0]===personaId){
+   assert.deepEqual(events,['stop',['mode',expected[1]]])
+   assert.equal(scope.switching.current,false)
+  }else{
+   assert.deepEqual(events,['detach','cancel',['route',expected[0],expected[1],'relax'],'/ru/coaching/sessions?coach='+expected[0]])
+   assert.equal(scope.switching.current,true)
+  }
  }
 })

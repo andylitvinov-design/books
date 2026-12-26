@@ -1,10 +1,11 @@
 "use client";
+import { HolisticHouseBrand } from "./holistic-house-brand";
 import Image from "next/image";
 import Link from "next/link";
 import {usePathname, useRouter} from "next/navigation";
 import {useEffect, useRef, useState, useSyncExternalStore} from "react";
 import {inlineHelpReady, subscribeInlineHelp} from "@/lib/ihelp/inline-help-readiness.mjs";
-import {ArrowLeft, ArrowRight, BookOpen, BriefcaseBusiness, ChevronDown, CircleHelp, Coins, GraduationCap, Heart, Leaf, Menu, MessageCircle, Mic, Play, Send, Search, Shield, Sparkles, Sprout, TrendingUp, UserRound, WandSparkles, Zap} from "lucide-react";
+import {ArrowLeft, ArrowRight, BookOpen, BriefcaseBusiness, ChevronDown, CircleHelp, Coins, GraduationCap, Heart, Menu, MessageCircle, Mic, Play, Send, Search, Shield, Sparkles, Sprout, TrendingUp, UserRound, WandSparkles, Zap} from "lucide-react";
 import type {PublicLocale} from "@/lib/public-locales";
 import {shamanicaCategoryHref} from "@/lib/shamanica-recommendations.mjs";
 import styles from "./shamanica-mobile.module.css";
@@ -153,7 +154,7 @@ export function ShamanicaHeader({locale, business = false, service}: {
  const t = copy[locale];
  return <>
    <header className={styles.header}>
-    <Link className={styles.brand} href={locale==="en"?"/":"/"+locale} prefetch={false}><Leaf size={33} strokeWidth={1.8} aria-hidden="true"/><span>Holistic House{<small className={styles.brandSub}>{locale==="ru"?"АКАДЕМИЯ":locale==="es"?"ACADEMIA":"ACADEMY"}</small>}</span></Link>
+    <HolisticHouseBrand locale={locale} section={locale==="ru"?"АКАДЕМИЯ":locale==="es"?"ACADEMIA":"ACADEMY"} />
     <div className={styles.tools}>
      <label className={styles.lang}>
       <span className={styles.srOnly}>Language</span>

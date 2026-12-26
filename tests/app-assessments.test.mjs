@@ -1,3 +1,4 @@
+import './brs-native-admission.test.mjs'
 import './v14-localized-ru.test.mjs'
 import './v14-localized-es.test.mjs'
 import './personality-v14-source-completion.test.mjs'

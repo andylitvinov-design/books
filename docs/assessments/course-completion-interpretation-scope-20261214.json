@@ -1,0 +1,106 @@
+{
+  "schema": "hh-interpretation-exact-scope.v1",
+  "targetInterpretationVersion": "2026-10-17.v3",
+  "entries": [
+    {
+      "id": "c41c2fff-d4d2-8101-a914-6d31669a5ffc",
+      "contentHash": "sha256:00c39192f6390c1cd1c617a9026226742b3aaf05620c964e5568c311a06d29ea"
+    },
+    {
+      "id": "c3e7a18f-dc3e-82ed-adde-19315703f3f6",
+      "contentHash": "sha256:6ffeec3df755e2f9fd305306c51f3734ca8d626ce089e05ba7a23059127225ff"
+    },
+    {
+      "id": "290e47bd-7a0e-84bb-a5ef-92cf2e87faf6",
+      "contentHash": "sha256:c4afd69beee73dc40cd13fd8aab7883b5f328192fdffa62df760465e59347f62"
+    },
+    {
+      "id": "33ea82c8-208f-8a09-a353-e43500ce1b61",
+      "contentHash": "sha256:fea69ee69ce3c018e61f0f2db4d62af71dc436b833b53f047bcabede57511b43"
+    },
+    {
+      "id": "484ccb83-00f1-5c5e-b6f9-b8da0f77e605",
+      "contentHash": "sha256:b4595cc9a90cd471d02965fff794c88226524d98082ec121ee866c5c1eccc18d"
+    },
+    {
+      "id": "bbf22289-2a03-5d6c-84a7-3e571bd2cdc3",
+      "contentHash": "sha256:a2c5a495baa0e34a42c414e2407088d6c19953b7cf1b8a6b2777437674fa4e53"
+    },
+    {
+      "id": "7eca8230-90bb-5b6b-bbc3-d20d34d6c159",
+      "contentHash": "sha256:d0a8c42f574d1f5e73e2984a35e222194aee0410c732dc28fa970a2b8fb23336"
+    },
+    {
+      "id": "b90b2d1f-7780-5e02-9761-a35fb0e555e2",
+      "contentHash": "sha256:b1d00eca067cf84f8d897dd560021f443d91b82e5e0a4ab8eaba2f1c92860c67"
+    },
+    {
+      "id": "a56ffad9-707f-5c70-955e-928be7059b1d",
+      "contentHash": "sha256:ffdb7c6d91329d53dc92ffc3980d5d5d404edbac95dc075ed235b9757e829b9f"
+    },
+    {
+      "id": "43888da3-ea33-5bef-bacd-b4ad2ff78d6d",
+      "contentHash": "sha256:60a4d6d567f7de66475a86ad26ea49b304511cf70cd64e89eeb80ef4d0efb944"
+    },
+    {
+      "id": "d5ccbb29-c508-5154-afa4-defa1dc06845",
+      "contentHash": "sha256:d7d6c994a670b51b894cc9d3cc9abef28750888b7bca8398d13c76e7197fa1ec"
+    },
+    {
+      "id": "aa1428b6-ee69-5953-a95e-b2b7014c9997",
+      "contentHash": "sha256:64f4bcb3a7da333e43b170988f30e008c684b34910ebae63c07989a2a12aa37f"
+    },
+    {
+      "id": "de176f8a-b310-5be6-a685-b4513bbefe4f",
+      "contentHash": "sha256:fdfac7649198e5171790e72637e277bdcda48d12ec67b052ed8669d0d2ae463d"
+    },
+    {
+      "id": "98b6d843-fa33-5867-a47b-2da8dab92b78",
+      "contentHash": "sha256:5addf5859aa87035e32432c3b488b675cfc36b1645266796b87d5d4c30fde94e"
+    },
+    {
+      "id": "cf0bc9f5-4c7b-587f-a111-4f822d38a23f",
+      "contentHash": "sha256:38ccfdcca86690ca8218f07657097d0e3b2f3ff54375ae1168ab71f655f70656"
+    },
+    {
+      "id": "d1a0e0a6-b916-5101-a4b3-5dded81e125e",
+      "contentHash": "sha256:094f545f2ab4d20296ab1c50801f944f0b126dd24ca50719af3f984c288be47c"
+    },
+    {
+      "id": "a47f4268-6e28-5fd7-abf6-4e94d1c3b10a",
+      "contentHash": "sha256:6a3b3bea5f0949666da3afc0af2862c8333b324b90d9059150fc32f194b0d2d9"
+    },
+    {
+      "id": "fb3aae9f-b143-52bb-ad11-cd0c67d83178",
+      "contentHash": "sha256:1e8718431633d2031ef621f30faaedd58bdfa2093a13e34bc2ee1cf2ef115627"
+    },
+    {
+      "id": "37c715d8-b5ec-543a-b474-5fa2c756e860",
+      "contentHash": "sha256:bd273177e191b84c3c1126a931b36abc9db4bc3488f65a05184bbf5782070b93"
+    },
+    {
+      "id": "73dec00e-b67b-526a-a99d-230094707d1a",
+      "contentHash": "sha256:9c3d88af92dd08b932d467c4fa0cac3022eff475d72c53a724c637ce83100565"
+    },
+    {
+      "id": "d4263abd-a70e-5a0f-b77d-b99411025174",
+      "contentHash": "sha256:d20e8d89f3d8c4eb89605713e31a586bc5013fdca5a033d1b6b29348def9c011"
+    },
+    {
+      "id": "d19e443a-3196-5869-b214-744e8edee25f",
+      "contentHash": "sha256:939bc69e3b09ab5dfb2c19ea955a6e3f30a973202ab8dff3ab511f3286d28a4f"
+    },
+    {
+      "id": "2a7b2c76-7b35-51e3-8f5b-bfb29489d0af",
+      "contentHash": "sha256:9eebcf14135b74abd5079968eea3565eef7678002598557057ed93eb993fae45"
+    },
+    {
+      "id": "63255559-19b7-5d1a-9630-40adb03835c9",
+      "contentHash": "sha256:9aeaec1e5c2ca512786954fb190c7a87328c9a4150c71f29042cdf5ba2650721"
+    },
+    {
+      "id": "f9500707-641b-5bf0-bfbe-734df32471d5",
+      "contentHash": "sha256:9a733bbdaebf380b4755604a5a5135f1c5706f805f08170891545472042c4b7d"
+    }
+  ]
+}

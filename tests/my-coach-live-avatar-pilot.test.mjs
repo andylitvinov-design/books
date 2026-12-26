@@ -91,9 +91,139 @@ test('Simli abort removes startup playback listeners even while SDK startup is p
   video.readyState=2
   video.dispatchEvent(new Event('loadedmetadata'))
   video.dispatchEvent(new Event('canplay'))
-  await assert.rejects(connecting,/SDK stopped/)
+  await assert.rejects(connecting,/AVATAR_CANCELLED/)
   assert.equal(video.playCalls,0)
   assert.equal(stops,1)
+})
+
+function simliCleanupClock(){
+  let time=0,id=0
+  const tasks=new Map()
+  return {
+    tasks,
+    scheduleTimer(fn,ms){tasks.set(++id,{fn,due:time+ms});return id},
+    cancelTimer(key){tasks.delete(key)},
+    advance(ms){
+      const end=time+ms
+      for(;;){
+        const next=[...tasks].sort((a,b)=>a[1].due-b[1].due)[0]
+        if(!next||next[1].due>end)break
+        tasks.delete(next[0]);time=next[1].due;next[1].fn()
+      }
+      time=end
+    }
+  }
+}
+const drainSimliTasks=async()=>{for(let i=0;i<20;i++)await Promise.resolve()}
+
+test('Simli cancellation settles even when SDK stop leaves start pending, and stale media stays muted',async()=>{
+  const clock=simliCleanupClock(),controller=new AbortController(),video=new InlineVideo(),audio=new InlineVideo()
+  let stops=0,outcome='pending'
+  class Client{start(){return new Promise(()=>{})}stop(){stops++;return Promise.resolve()}}
+  const connecting=connectSimliAvatar({sdk:{SimliClient:Client,LogLevel:{ERROR:1}},sessionToken:'synthetic',video,audio,silentOutput:true,signal:controller.signal,...clock})
+  void connecting.then(()=>{outcome='connected'},error=>{outcome=error.message})
+  controller.abort()
+  assert.equal(stops,1,'stop sets the SDK cancellation flag synchronously')
+  await drainSimliTasks();clock.advance(0);await drainSimliTasks()
+  assert.equal(outcome,'AVATAR_CANCELLED')
+  assert.equal(clock.tasks.size,0)
+  for(const element of [video,audio]){
+    element.srcObject={late:true};element.muted=false
+    element.dispatchEvent(new Event('loadedmetadata'))
+    assert.equal(element.srcObject,null)
+    assert.equal(element.muted,true)
+    assert.equal(Object.hasOwn(element,'muted'),true,'pending SDK startup cannot release the mute lock')
+  }
+})
+
+test('Simli startup_error cannot enter the SDK retry loop before synchronous stop',async()=>{
+  const clock=simliCleanupClock(),events=new Map()
+  let rejectConnection,retries=0,stops=0,disconnections=0,outcome='pending',shouldStop=false
+  class Client{
+    on(event,fn){events.set(event,fn)}
+    async start(){
+      try{await new Promise((_,reject)=>{rejectConnection=reject})}
+      catch(error){
+        if(shouldStop)throw error
+        await Promise.resolve()
+        retries++
+        throw Error('unexpected retry')
+      }
+    }
+    async stop(){shouldStop=true;stops++;await Promise.resolve()}
+  }
+  const connecting=connectSimliAvatar({sdk:{SimliClient:Client,LogLevel:{ERROR:1}},sessionToken:'synthetic',video:{},audio:{},onDisconnect:()=>disconnections++,...clock})
+  void connecting.then(()=>{outcome='connected'},error=>{outcome=error.message})
+  rejectConnection(Error('startup failed'))
+  events.get('startup_error')()
+  assert.equal(shouldStop,true)
+  events.get('error')();events.get('stop')()
+  await drainSimliTasks();clock.advance(0);await drainSimliTasks()
+  assert.equal(retries,0)
+  assert.equal(stops,1)
+  assert.equal(disconnections,1)
+  assert.equal(outcome,'SIMLI_TRANSPORT_CLOSED')
+  assert.equal(clock.tasks.size,0)
+})
+
+test('late Simli startup cleans the same instance again without releasing an earlier mute guard',async()=>{
+  const clock=simliCleanupClock(),controller=new AbortController(),video=new InlineVideo(),audio=new InlineVideo()
+  let resolveStart,resolveFirstStop,stops=0,starts=0
+  class Client{
+    start(){starts++;return new Promise(resolve=>{resolveStart=resolve})}
+    stop(){stops++;return stops===1?new Promise(resolve=>{resolveFirstStop=resolve}):Promise.resolve()}
+  }
+  const connecting=connectSimliAvatar({sdk:{SimliClient:Client,LogLevel:{ERROR:1}},sessionToken:'synthetic',video,audio,silentOutput:true,signal:controller.signal,...clock})
+  void connecting.catch(()=>{})
+  controller.abort()
+  video.srcObject={late:true};audio.srcObject={late:true}
+  resolveStart();await drainSimliTasks()
+  resolveFirstStop();await drainSimliTasks();clock.advance(0);await drainSimliTasks()
+  assert.equal(stops,2)
+  assert.equal(Object.hasOwn(audio,'muted'),true,'first stop cannot unlock media while late cleanup is pending')
+  clock.advance(0);await drainSimliTasks()
+  await assert.rejects(connecting,/AVATAR_CANCELLED/)
+  assert.equal(starts,1)
+  assert.equal(video.srcObject,null);assert.equal(audio.srcObject,null)
+  assert.equal(video.muted,true);assert.equal(audio.muted,true)
+  assert.equal(Object.hasOwn(audio,'muted'),false)
+  assert.equal(clock.tasks.size,0)
+})
+
+test('a hung Simli stop has a bounded local result and retains the old mute lock',async()=>{
+  const clock=simliCleanupClock(),video=new InlineVideo(),audio=new InlineVideo()
+  let stops=0,outcome='pending'
+  class Client{async start(){}stop(){stops++;return new Promise(()=>{})}sendAudioData(){assert.fail('stopped instance sent audio')}}
+  const renderer=await connectSimliAvatar({sdk:{SimliClient:Client,LogLevel:{ERROR:1}},sessionToken:'synthetic',video,audio,silentOutput:true,...clock})
+  const stopping=renderer.stop()
+  void stopping.catch(error=>{outcome=error.message})
+  assert.equal(renderer.stop(),stopping)
+  clock.advance(1999);await drainSimliTasks();assert.equal(outcome,'pending')
+  clock.advance(1);await drainSimliTasks();assert.equal(outcome,'SIMLI_STOP_TIMEOUT')
+  audio.muted=false;video.muted=false
+  assert.equal(audio.muted,true);assert.equal(video.muted,true)
+  assert.throws(()=>renderer.sendPcm16(new Uint8Array(2)),/SIMLI_PCM_INVALID/)
+  assert.equal(stops,1);assert.equal(clock.tasks.size,0)
+})
+
+test('real pilot bounds its stopping UI even if an SDK import never settles',async()=>{
+  const source=readFileSync(new URL('../components/simli-dialogue-pilot.jsx',import.meta.url),'utf8')
+  const stopSource=source.slice(source.indexOf('  function stop('),source.indexOf('  useImperativeHandle('))
+  const clock=simliCleanupClock(),states=[],controller=new AbortController()
+  let finishStart
+  const current={controller,startSettled:new Promise(resolve=>{finishStart=resolve})},run={current}
+  const stop=new Function('run','audio','video','report','setTimeout','clearTimeout','clearInterval',stopSource+';return stop')(
+    run,{current:null},{current:null},state=>states.push(state),clock.scheduleTimer,clock.cancelTimer,()=>{})
+  stop(current,'failed','SIMLI_SDK_TIMEOUT')
+  assert.equal(controller.signal.aborted,true)
+  assert.deepEqual(states,['stopping'])
+  clock.advance(2500)
+  assert.deepEqual(states,['stopping','unconfirmed'])
+  assert.equal(run.current,current,'a timeout must not unlock another provider attempt')
+  finishStart();await drainSimliTasks()
+  assert.equal(states.at(-1),'failed')
+  assert.equal(run.current,null,'known completed cleanup can finish the original stop')
+  assert.equal(clock.tasks.size,0)
 })
 
 test('restoring the portrait after its one allowed connection shows the video has ended',async()=>{
@@ -270,4 +400,48 @@ test('synthetic lab rejects arbitrary user payload and provider or face override
       assert.equal(pilotRequestAllowed({...valid,...extra}),false)
     }
   }
+})
+import {createNativeCaesarMediaReceipt} from '../lib/coaching/native-caesar-media-receipt.mjs'
+
+test('a formerly live owner portrait must fall back while fresh frames are absent',()=>{
+ let now=0;const events=[]
+ const receipt=createNativeCaesarMediaReceipt({now:()=>now,onChange:e=>events.push(e)})
+ const status=()=>events.at(-1).status
+ assert.equal(status(),'connecting')
+ receipt.setRecovering(false);assert.equal(status(),'connecting')
+ now=120;receipt.mark('frame');assert.equal(status(),'live')
+ now=1000;receipt.setRecovering(true);assert.equal(status(),'recovering')
+ now=1010;receipt.mark('simliSent');assert.equal(status(),'recovering')
+ now=1020;receipt.mark('simliSpeaking');assert.equal(status(),'recovering')
+ now=2000;receipt.setRecovering(false);assert.equal(status(),'live')
+ assert.equal(events.at(-1).frame,120,'retain original first-frame timing')
+ receipt.finish('failed','VIDEO_FRAME_UNAVAILABLE');receipt.setRecovering(false);assert.equal(status(),'failed')
+})
+test('recovery is not another provider session, and the paused video exposes the ordinary portrait',()=>{
+ const src=readFileSync(new URL('../components/simli-dialogue-pilot.jsx',import.meta.url),'utf8')
+ assert.match(src,/onRecovery:recovering=>\{[\s\S]*?current\.receipt\?\.setRecovering\(recovering\)/)
+ assert.match(src,/opacity:state==='playing'\?1:state==='connecting'\|\|state==='recovering'\?0\.02:0/)
+ assert.match(src,/if\(recovering&&element\.paused\)void Promise\.resolve\(\)\.then\(\(\)=>element\.play\(\)\)/)
+})
+
+test('decoded-frame watcher transitions live → recovering → live only after fresh frame progress, then bounded failure',async()=>{
+ const {watchLukasVideo}=await import('../lib/coaching/lukas-video-evidence.mjs')
+ let now=0,frameCallback,frameId=0
+ const track={readyState:'live',muted:false}
+ const video={srcObject:{getVideoTracks:()=>[track]},videoWidth:630,videoHeight:840,readyState:4,paused:false,ended:false,
+  requestVideoFrameCallback(cb){frameCallback=cb;return ++frameId},cancelVideoFrameCallback(){frameCallback=null}}
+ const events=[];const receipt=createNativeCaesarMediaReceipt({now:()=>now,onChange:e=>events.push(e)})
+ const watcher=watchLukasVideo(video,{now:()=>now,recoveryMs:4000,onRecovery:r=>receipt.setRecovering(r),onFailure:()=>receipt.finish('failed','VIDEO_FRAME_UNAVAILABLE')})
+ const frame=()=>{const cb=frameCallback;assert.ok(cb);cb()}
+ try{
+  now=10;frame();now=20;frame();await watcher.ready;receipt.mark('frame')
+  assert.equal(events.at(-1).status,'live');assert.equal(watcher.isLive(),true)
+  now=30;track.muted=true;frame()
+  assert.equal(events.at(-1).status,'recovering');assert.equal(watcher.isLive(),false)
+  track.muted=false;now=40;frame();assert.equal(events.at(-1).status,'recovering')
+  now=50;frame();assert.equal(events.at(-1).status,'recovering')
+  now=60;frame();assert.equal(events.at(-1).status,'live');assert.equal(watcher.isLive(),true)
+  track.muted=true;now=70;frame();assert.equal(events.at(-1).status,'recovering')
+  now=4070;frame();assert.equal(events.at(-1).status,'failed');assert.equal(watcher.isLive(),false)
+ }finally{watcher.stop()}
 })

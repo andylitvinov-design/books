@@ -1,0 +1,158 @@
+{
+  "slug": "new_year_dream_live",
+  "edition": 1,
+  "published": true,
+  "title": {
+    "en": "New Year Meditation with a Coach",
+    "ru": "Новогодняя медитация с коучем",
+    "es": "Meditación de Año Nuevo con un coach"
+  },
+  "description": {
+    "en": "A live, nonpersonal New Year practice: explore a general or fictional wish, find a symbolic resource and rehearse a realistic first step. Keep real wishes and identifying details private. Ask permission before optional imagery, allow eyes open or skipping and return attention to the room before ending. Images are metaphors, not predictions.",
+    "ru": "Живая новогодняя практика на общем или вымышленном примере: проясните желание, найдите символический ресурс и представьте первый реальный шаг. Личное желание и узнаваемые детали оставьте при себе. Перед необязательной визуализацией спросите разрешение; можно оставить глаза открытыми или пропустить упражнение. В конце вернитесь вниманием в комнату. Образы — метафоры, не прогнозы.",
+    "es": "Práctica en directo con un ejemplo general o ficticio: aclara un deseo, encuentra un recurso simbólico y ensaya un primer paso realista. Guarda en privado tu deseo real y cualquier dato identificable. Pide permiso antes de la visualización opcional, permite mantener los ojos abiertos u omitirla y vuelve la atención a la habitación antes de terminar. Las imágenes son metáforas, no predicciones."
+  },
+  "stages": [
+    {
+      "id": "situation",
+      "label": {
+        "en": "Clarify a wish",
+        "ru": "Прояснение желания",
+        "es": "Aclarar un deseo"
+      },
+      "fields": [
+        {
+          "key": "wish",
+          "label": {
+            "en": "General or fictional wish",
+            "ru": "Общее или вымышленное желание",
+            "es": "Deseo general o ficticio"
+          },
+          "question": {
+            "en": "For a fictional person, what simple wish might they carry into the new year? Please keep your real wish private.",
+            "ru": "Какое простое желание вымышленный человек мог бы взять в новый год? Своё личное желание оставьте при себе.",
+            "es": "¿Qué deseo sencillo podría llevar una persona ficticia al año nuevo? Guarda tu deseo real en privado."
+          }
+        },
+        {
+          "key": "outcome",
+          "label": {
+            "en": "Observable sign",
+            "ru": "Наблюдаемый признак",
+            "es": "Señal observable"
+          },
+          "question": {
+            "en": "What small, observable sign would show progress for this example?",
+            "ru": "Какой небольшой наблюдаемый признак покажет продвижение в этом примере?",
+            "es": "¿Qué señal pequeña y observable mostraría avance en este ejemplo?"
+          }
+        }
+      ]
+    },
+    {
+      "id": "method",
+      "label": {
+        "en": "Agency and permission",
+        "ru": "Выбор и согласие",
+        "es": "Elección y permiso"
+      },
+      "fields": [
+        {
+          "key": "control",
+          "label": {
+            "en": "What is in their control",
+            "ru": "Что в их власти",
+            "es": "Qué está a su alcance"
+          },
+          "question": {
+            "en": "What part of this fictional wish is in the person's control?",
+            "ru": "Какая часть этого вымышленного желания во власти самого человека?",
+            "es": "¿Qué parte de este deseo ficticio está al alcance de esa persona?"
+          }
+        },
+        {
+          "key": "permission",
+          "label": {
+            "en": "Choice about imagery",
+            "ru": "Выбор визуализации",
+            "es": "Elección sobre la visualización"
+          },
+          "question": {
+            "en": "Would you like a short optional image exercise for the fictional example with eyes open if you prefer, or would you rather keep talking?",
+            "ru": "Хотите короткое упражнение с образом для вымышленного примера, можно с открытыми глазами, или лучше продолжить разговор?",
+            "es": "¿Quieres probar un ejercicio breve y opcional con una imagen del ejemplo ficticio, con los ojos abiertos si prefieres, o prefieres seguir conversando?"
+          }
+        }
+      ]
+    },
+    {
+      "id": "insight",
+      "label": {
+        "en": "Image and resource",
+        "ru": "Образ и ресурс",
+        "es": "Imagen y recurso"
+      },
+      "fields": [
+        {
+          "key": "symbol",
+          "label": {
+            "en": "Symbolic resource",
+            "ru": "Символический ресурс",
+            "es": "Recurso simbólico"
+          },
+          "question": {
+            "en": "For the fictional person, what image, quality or simple word could be a reminder of support? You can skip this.",
+            "ru": "Какой образ, качество или простое слово напомнило бы вымышленному человеку об опоре? Можно пропустить.",
+            "es": "¿Qué imagen, cualidad o palabra sencilla podría recordar el apoyo a la persona ficticia? Puedes omitirlo."
+          }
+        }
+      ]
+    },
+    {
+      "id": "support",
+      "label": {
+        "en": "Rehearse a small step",
+        "ru": "Репетиция небольшого шага",
+        "es": "Ensayar un pequeño paso"
+      },
+      "fields": [
+        {
+          "key": "future",
+          "label": {
+            "en": "Future rehearsal",
+            "ru": "Образ будущего",
+            "es": "Ensayo del futuro"
+          },
+          "question": {
+            "en": "In an ordinary future moment, what would that fictional person try first?",
+            "ru": "Что этот вымышленный человек попробовал бы сделать первым в обычной ситуации в будущем?",
+            "es": "En un momento cotidiano del futuro, ¿qué probaría primero esa persona ficticia?"
+          }
+        }
+      ]
+    },
+    {
+      "id": "integration",
+      "label": {
+        "en": "Return and integrate",
+        "ru": "Возвращение и итог",
+        "es": "Volver e integrar"
+      },
+      "fields": [
+        {
+          "key": "timing",
+          "label": {
+            "en": "Voluntary timing",
+            "ru": "Добровольный срок",
+            "es": "Plazo voluntario"
+          },
+          "question": {
+            "en": "After returning attention to the room, when could the fictional person choose to try that step, if at all?",
+            "ru": "Вернув внимание в комнату: когда вымышленный человек мог бы сам выбрать попробовать этот шаг, если захочет?",
+            "es": "Tras volver a prestar atención a la habitación, ¿cuándo podría esa persona ficticia elegir probar ese paso, si quisiera?"
+          }
+        }
+      ]
+    }
+  ]
+}

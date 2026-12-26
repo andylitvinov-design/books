@@ -430,3 +430,27 @@ test('optional Clarity prompt and resume cues preserve authored closing without 
   assert.match(cue,/do not establish present consent, performed practice, results or completed course/,label)
  }
 })
+
+test('native host displays observed dialogue while preserving the protocol gap and evidence',async()=>{
+ const {readFile}=await import('node:fs/promises')
+ const host=await readFile(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const start=host.indexOf(' const observedStage=')
+ const end=host.indexOf(' const sessionName=',start)
+ assert.ok(start>=0&&end>start,'native host separates observed stage from the protocol cursor')
+ const view=Function('stageRail',host.slice(start,end)+'\nreturn {observedStage,observedDescription,observedRows}')
+ const snapshot=createNativeRehearsalCapture(id,fixture).snapshot()
+ const viewSpec={...fixture,stages:fixture.stages.map((stage,i)=>({...stage,label:'Example step '+(i+1)}))}
+ const rail=nativeRehearsalStageRail(viewSpec,snapshot,'support')
+ const shown=view(rail)
+ assert.ok(rail.blockedByProtocol)
+ assert.ok(rail.observedPosition>rail.position)
+ assert.equal(shown.observedStage,rail.observedPosition)
+ assert.equal(shown.observedDescription,rail.rows[rail.observedPosition-1].label)
+ assert.equal(shown.observedRows.filter(row=>row.active).length,1)
+ assert.equal(shown.observedRows.findIndex(row=>row.active),rail.observedPosition-1)
+ assert.ok(rail.rows[rail.position-1].active,'the protocol still marks its missing step')
+ assert.deepEqual(shown.observedRows.map(({active,...row})=>row),rail.rows.map(({active,...row})=>row))
+ assert.equal(view({...rail,observedPosition:1000}).observedStage,rail.position)
+ assert.match(host,/data-native-protocol-gap role="status"[^\n]*stageRail\.position/)
+ assert.match(host,/stages=\{observedRows\} position=\{observedStage\} description=\{observedDescription\} dialogueProgress/)
+})

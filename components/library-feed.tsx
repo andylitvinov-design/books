@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, BookOpen, Bookmark, BookmarkCheck, Film, MoreVertical, Play, Search, ThumbsDown, X } from "lucide-react";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 
 import type { PublicLocale } from "@/lib/public-locales";
 import { myTubeCourseInfo } from "@/lib/video-discovery/mytube-shelves.mjs";
@@ -102,7 +102,7 @@ function dateLabel(date: string | undefined, locale: PublicLocale) {
 
 export function LibraryFeed({ locale, items, videosOnly = false, guidesOnly = false, timeline = false,
   preserveOrder = false, savedVideoIds = [], onToggleSaved, onDismissVideo,
-  videoLayout = "default", mytubeFocus, mytubeShelf,
+  videoLayout = "default", mytubeFocus, mytubeShelf, afterFirstVideo,
   saveText = "Save", unsaveText = "Unsave", dismissText = "Not for me",
 }: {
   locale: PublicLocale;
@@ -113,6 +113,7 @@ export function LibraryFeed({ locale, items, videosOnly = false, guidesOnly = fa
   preserveOrder?: boolean;
   videoLayout?: "default" | "mytube";
   mytubeShelf?: "all" | "practices" | "courses" | "masters" | "videos";
+  afterFirstVideo?: ReactNode;
   mytubeFocus?: {categoryId?:string;subcategoryId?:string;topicId?:string;scenarioId?:string};
   savedVideoIds?: string[];
   onToggleSaved?: (id: string) => void;
@@ -364,6 +365,7 @@ export function LibraryFeed({ locale, items, videosOnly = false, guidesOnly = fa
             </details>:actions}
           </div>
           </article>
+          {index===0&&afterFirstVideo&&<div className={styles.afterFirstVideo}>{afterFirstVideo}</div>}
         </Fragment>;
       })}
       {!visible.length && <p className={styles.empty} role="status">{copy.empty}</p>}

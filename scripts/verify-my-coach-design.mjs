@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { verifyMyCoachGreetingJourney } from './verify-my-coach-greeting-journey.mjs'
+import { observeMobilePage, readMobilePage } from './helpers/coach-mobile-signals.mjs'
 import { verifyMyCoachHome } from './verify-my-coach-home-entry.mjs'
 import { getScenarioModule } from '../lib/coaching/scenario-module-catalog.mjs'
 
@@ -73,6 +74,8 @@ try {
           return route.continue()
         })
         const page = await context.newPage()
+        const measure = mobile && origin !== live && !capture && (viewport.width !== 390 || !compact)
+        if (measure) await observeMobilePage(page, origin)
         const response = await page.goto(origin + '/' + locale + '/my-coach', { waitUntil: 'domcontentloaded', timeout: 90000 })
         assert.ok(response?.ok(), 'My Coach HTTP response')
         const root = await verifyMyCoachHome(page, locale)
@@ -117,6 +120,13 @@ try {
         await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
 
         const id = locale + '-' + viewport.width + (compact ? 'x' + viewport.height : '')
+        if (measure) {
+          const signals = await readMobilePage(page, origin)
+          await writeFile(resolve(output, id + '-signals.json'), JSON.stringify(signals, null, 2) + '\n')
+          assert.deepEqual(signals.violations.filter(v => ['button-name', 'color-contrast'].includes(v.rule)), [],
+            'Mobile buttons need accessible names and text needs sufficient contrast')
+          assert.equal(signals.mediaBytes, 0, 'No initial media before voice intent')
+        }
         const actual = resolve(output, id + '.png')
         // The production-only Samir poster is generated from a provider video.
         // Keep its slot and mask its pixels, as with the moving hero video.
@@ -242,11 +252,19 @@ async function verifyCourseDirections(page, root, locale, screenshot) {
     if (button === business) await screenshot()
     if (button === love) {
       assert.deepEqual(await railIds(),allCoachIds,'Love must not filter out any public coach')
-      const cta=hero.locator('[data-my-coach-love-landing]')
+      // Owner 2026-12-25: Love uses the same yellow coach presentation CTA.
+      // The separate, already verified compact course card retains its landing.
+      const cta=hero.locator('[data-my-coach-hero-start]')
       const href=new URL(await cta.getAttribute('href'),'https://example.invalid')
-      assert.equal(href.pathname,'/'+locale+'/my-coach/programs/erotic-fantasies')
-      assert.equal(href.searchParams.get('coach'),await hero.getAttribute('data-my-coach-hero'))
+      const selected=await hero.getAttribute('data-my-coach-hero')
+      assert.equal(href.pathname,'/'+locale+'/coaching/sessions')
+      assert.equal(href.searchParams.get('coach'),selected)
+      assert.equal(href.searchParams.get('coachFormat'),'erotic-fantasies')
+      assert.equal(await cta.getAttribute('data-my-coach-hero-start'),selected)
+      assert.match(await cta.innerText(),({en:/Talk now with/i,ru:/Поговорить с/iu,es:/Hablar(?: ahora)? con/iu})[locale])
       assert.ok(await cta.isVisible())
+      const actionBox=await cta.boundingBox()
+      assert.ok(actionBox&&actionBox.height>=44,'Love coach CTA remains tappable')
     }
   }
   await magic.click()

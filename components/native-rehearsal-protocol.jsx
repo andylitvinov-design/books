@@ -133,7 +133,7 @@ export function ProtocolFieldChecks({ru,row,checked,persisted,rawRecorded=false}
   <span hidden data-native-save-check={persisted?'true':'false'}/>
  </span>
 }
-export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,accountId,running=false,reviewStateRef,reviewOnlyEntry=null,previousProtocol=null,awaitingChoice=false,tabLocale=spec.locale,draftExtra=null,previousContent=null,history=null,savedHref=null,onSaveError=null}){
+export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,accountId,running=false,reviewStateRef,reviewOnlyEntry=null,previousProtocol=null,awaitingChoice=false,tabLocale=spec.locale,draftExtra=null,previousContent=null,history=null,savedHref=null,onSaveError=null,onReviewChange=null}){
  const snapshot=!awaitingChoice&&nativeProtocolSnapshotMatches(spec,incomingSnapshot)?incomingSnapshot:null
  const mini=spec.mode==='relax-preferences',ru=spec.locale==='ru'
  const t=mini?{...copy[spec.locale],title:ru?'Протокол релакса':'Relax protocol',notice:ru?'Здесь только нейтральные варианты упражнения. Проверенные нейтральные варианты автоматически сохраняются после записи черновика, если автосохранение включено. Согласия подтверждаются отдельно. Самооценка напряжения сохраняется отдельно в этой же записи только после вашего подтверждения. Черновая расшифровка сохраняется отдельно и перепроверяется.':'Only neutral exercise choices appear here. Verified neutral choices are saved after draft storage when automatic saving is enabled. Consent is confirmed separately. Your optional tension rating is saved to the same entry only with your confirmation. The draft transcript is saved separately and rechecked.',candidate:ru?'Ответ · ожидает проверки':'Answer · awaiting review',saving:ru?'Сохраняем ответы…':'Saving answers…',saved:ru?'Ответы сохранены в Daybook.':'Exercise choices saved in Daybook.',noFields:ru?'На этом этапе нет отдельных полей.':'No separate fields in this stage.'}:copy[spec.locale],controller=useRef(null)
@@ -167,6 +167,8 @@ export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,
  const same=(a,b)=>Boolean(a&&b&&a.status===b.status&&a.value===b.value)
  const currentController=useCallback(()=>controllerScope.current?.sessionId===sessionId&&controllerScope.current?.accountId===accountId&&controllerScope.current?.spec===spec?controller.current:null,[sessionId,accountId,spec])
  useImperativeHandle(reviewStateRef,()=>({getState:()=>({...nativeProtocolReviewState(snapshot,currentController()?.status()??empty,excluded),accountId})}),[snapshot,accountId,currentController,excluded])
+ // The parent's deferred navigation reads getState after this committed update.
+ useEffect(()=>{if(!running)onReviewChange?.()},[snapshot,status,running,onReviewChange])
  function confirm(row){
   const accepted=Boolean(snapshot&&row&&currentController()?.approve(snapshot,row.fieldId,row.value,row.status))
   setReviewRejected(!accepted)
@@ -219,6 +221,15 @@ export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,
   // never an inferred binding for an unassigned reply, never a permission.
   return attempt?<p className={styles.draftOriginal} data-native-unverified-draft={attempt.sequence}><small>{ru?'Только в черновике · не подтверждено':'Draft only · not verified'}: </small>{attempt.text}</p>:null
  }
+ const unassigned=(snapshot?.draftAttempts||[]).filter(item=>!item.fieldId&&item.settled===true&&item.state!=='recognition_uncertain'&&typeof item.text==='string'&&item.text.trim())
+ const cleanAppendix=spec.compactExpress&&unassigned.length>0?<section className={styles.stage} data-native-clean-unassigned>
+  <h3>{ru?'Реплики без привязки к этапу':'Replies not linked to a stage'}</h3>
+  <p>{ru?'Сохранены в черновике. Они не подтверждают этап, согласие или оценку.':'These replies are in the draft. They do not confirm a stage, consent, or a rating.'}</p>
+  <ul>{unassigned.map(item=><li key={item.sequence}>{item.text}</li>)}</ul>
+ </section>:null
+ function genericRecorded(row,checked){
+  return checked&&row?.status==='candidate'&&['Ответ получен','Answer received'].includes(row.value)&&Boolean(originalReply(row,checked))
+ }
  const entryCheck=status.savedEntryCheck
  const previousCursor=entryCheck?.previousCursor
  const previousStage=previousCursor?nativeCheckpointStage(spec,previousCursor):null
@@ -246,7 +257,7 @@ export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,
      const checked=same(row,approved),persisted=checked&&same(row,stored)
      return <div key={field.id} data-native-protocol-field={field.id} data-native-field-status={persisted?'saved':checked?'reviewed':row?.status||'pending'}>
       <dt className={styles.fieldHeading}><span>{currentProtocolLabel(spec,field)}</span><ProtocolFieldChecks ru={ru} row={row} checked={checked} persisted={persisted} rawRecorded={rawAttempts.has(field.id)}/></dt>
-      <dd><small>{(invalidated.has(field.id)||!row&&rawAttempts.has(field.id))?(ru?'Ответ требует уточнения':'Answer needs clarification'):persisted?t.stored:checked?(status.state==='error'?failed:t.reviewed):row?.status==='skipped'?t.skipped:row?.status==='candidate'?t.candidate:t.pending}</small>{row?.status==='candidate'&&<p>{row.value}</p>}{originalReply(row,checked)}{unresolvedReply(field,row)}{row?.status==='skipped'&&persisted&&<p>{t.skipped}</p>}{stored&&!persisted&&<p>{ru?'Ранее сохранено':'Previously saved'}: {stored.status==='skipped'?t.skipped:stored.value}</p>}</dd>
+      <dd><small>{(invalidated.has(field.id)||!row&&rawAttempts.has(field.id))?(ru?'Ответ требует уточнения':'Answer needs clarification'):persisted?t.stored:checked?(status.state==='error'?failed:t.reviewed):row?.status==='skipped'?t.skipped:row?.status==='candidate'?t.candidate:t.pending}</small>{row?.status==='candidate'&&!genericRecorded(row,checked)&&<p>{row.value}</p>}{originalReply(row,checked)}{unresolvedReply(field,row)}{row?.status==='skipped'&&persisted&&<p>{t.skipped}</p>}{stored&&!persisted&&<p>{ru?'Ранее сохранено':'Previously saved'}: {stored.status==='skipped'?t.skipped:stored.value}</p>}</dd>
       
       {row&&!checked&&<><button type="button" disabled={!sessionId||!accountId} onClick={()=>confirm(row)} aria-label={t.verify+': '+row.label}>{t.verify}</button> <button type="button" onClick={()=>exclude(row)} aria-label={t.remove+': '+row.label}>{t.remove}</button></>}
      </div>
@@ -254,6 +265,7 @@ export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,
    </section>
   })}
   {pendingRows.length>0&&<><p className={styles.compactSummary}>{ru?'Проверьте нейтральные ответы. Исходные слова остаются в отдельном черновике.':'Review these neutral answers. The original words remain in the separate draft.'}</p><button className={styles.save} type="button" data-native-confirm-all disabled={!sessionId||!accountId} onClick={()=>confirmMany(pendingRows)}>{ru?'Подтвердить и сохранить':'Confirm and save'} ({pendingRows.length})</button></>}
+  {cleanAppendix}
   </NativeProtocolTabs>
  </section>
  return <section className={styles.panel} data-native-rehearsal-protocol data-express-protocol-session={spec.protocolSessionId} data-express-protocol-version={lesson?spec.version:undefined} aria-label={t.title}>
@@ -271,7 +283,7 @@ export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,
      const checked=same(row,approved),persisted=checked&&same(row,stored)
      return <div key={field.id} data-native-protocol-field={field.id} data-native-field-status={persisted?'saved':checked?'reviewed':row?.status||'pending'}>
       <dt className={styles.fieldHeading}><span>{currentProtocolLabel(spec,field)}</span><ProtocolFieldChecks ru={ru} row={row} checked={checked} persisted={persisted} rawRecorded={rawAttempts.has(field.id)}/></dt>
-      <dd><small>{(invalidated.has(field.id)||!row&&rawAttempts.has(field.id))?(ru?'Ответ требует уточнения':'Answer needs clarification'):persisted?t.stored:checked?(status.state==='error'?failed:t.reviewed):approved&&row?t.changed:row?.status==='candidate'?t.candidate:row?.status==='skipped'?t.skipped:t.pending}</small>{row?.status==='candidate'&&<p>{row.value}</p>}{originalReply(row,checked)}{unresolvedReply(field,row)}{row?.status==='skipped'&&persisted&&<p>{t.skipped}</p>}{stored&&!persisted&&<p>{ru?'Ранее сохранено':'Previously saved'}: {stored.status==='skipped'?t.skipped:stored.value}</p>}</dd>
+      <dd><small>{(invalidated.has(field.id)||!row&&rawAttempts.has(field.id))?(ru?'Ответ требует уточнения':'Answer needs clarification'):persisted?t.stored:checked?(status.state==='error'?failed:t.reviewed):approved&&row?t.changed:row?.status==='candidate'?t.candidate:row?.status==='skipped'?t.skipped:t.pending}</small>{row?.status==='candidate'&&!genericRecorded(row,checked)&&<p>{row.value}</p>}{originalReply(row,checked)}{unresolvedReply(field,row)}{row?.status==='skipped'&&persisted&&<p>{t.skipped}</p>}{stored&&!persisted&&<p>{ru?'Ранее сохранено':'Previously saved'}: {stored.status==='skipped'?t.skipped:stored.value}</p>}</dd>
       
       {row&&!checked&&<><button type="button" disabled={!sessionId||!accountId} onClick={()=>confirm(row)} aria-label={t.verify+': '+row.label}>{t.verify}</button> <button type="button" onClick={()=>exclude(row)} aria-label={t.remove+': '+row.label}>{t.remove}</button></>}
      </div>
@@ -279,6 +291,7 @@ export default function NativeRehearsalProtocol({spec,snapshot:incomingSnapshot,
    </section>
   })}
   {pendingRows.length>0&&<><p className={styles.compactSummary}>{ru?'Проверьте ответы перед сохранением.':'Review the answers before saving.'}</p><button className={styles.save} type="button" data-native-confirm-all disabled={!sessionId||!accountId} onClick={()=>confirmMany(pendingRows)}>{ru?'Подтвердить и сохранить':'Confirm and save'} ({pendingRows.length})</button></>}
+  {cleanAppendix}
   </NativeProtocolTabs>
 
  </section>

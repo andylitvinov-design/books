@@ -1,3 +1,7 @@
+import './pvq21-ess8-centered.test.mjs'
+import './native-psyflex.cases.mjs'
+import './native-bscs-thirteen.cases.mjs'
+import './native-values-wellbeing.cases.mjs'
 import { syntheticTraumaContext } from './helpers/trauma-context-fixtures.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -118,3 +122,5 @@ test('purpose/origin/evidence explanations render in public explorer, prelogin s
   assert.match(pdf,/test\.interpretation\?\.methodology/)
   for(const file of [explorer,picker,workspace,report])assert.doesNotMatch(file,/consultancyScore\s*=|diagnosis\s*=\s*true/i)
 })
+import './self-discovery-ru-completion.cases.mjs'
+import './native-course-completion.cases.mjs'

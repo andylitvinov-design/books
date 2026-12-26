@@ -10,13 +10,13 @@ import {expressRelaxCatalogCard,getCoachProgramComparison,getVisibleCoachProgram
 import {coachCourseEntryHref} from '../lib/coaching/course-catalog.mjs'
 import {antiStressNativeSetup} from '../lib/coaching/anti-stress-free-native.mjs'
 import {expressRelaxScript} from '../lib/coaching/express-relax-scripts.mjs'
-test('the five-minute catalog uses only the admitted coach and language, without promoting editorial scripts',()=>{
+test('the current catalog uses only the admitted coach and language, without promoting editorial scripts',()=>{
  const archived=EXPRESS_RELAX_LESSONS.map(row=>row.coachId)
  const coachIds=[...archived,'caesar']
- const admitted={id:GUIDED_IMMERSION_RELEASE,coachIds,locales:['ru','en'],durationSeconds:300}
+ const admitted={id:GUIDED_IMMERSION_RELEASE,coachIds,locales:['ru','en'],durationSeconds:480}
  for(const locale of ['ru','en','es']){
   const offer=getVisibleCoachPrograms(locale).programs.find(p=>p.id==='express-relax')
-  assert.equal(offer.durationMinutes,5)
+  assert.equal(offer.durationMinutes,locale==='es'?5:8)
   assert.equal(offer.amount,0)
   assert.deepEqual(offer.rows.map(row=>row.coachId),locale==='es'?archived:coachIds)
   assert.equal(offer.count,offer.rows.length)
@@ -30,7 +30,17 @@ test('the five-minute catalog uses only the admitted coach and language, without
    }
   }
  }
- for(const coachId of ['dion','diana','cleopatra','carmen','unknown']){
+ for(const coachId of ['dion','cleopatra','carmen']){
+  for(const locale of ['ru','en']){
+   const practice=guidedImmersionPractice(coachId,locale)
+   assert.equal(practice.status,'course')
+   assert.deepEqual(expressRelaxCatalogCard(coachId,locale,{...admitted,coachIds:[coachId]}),{
+    title:practice.title,description:practice.perspective,methodId:practice.method
+   })
+  }
+  assert.equal(expressRelaxCatalogCard(coachId,'es',{...admitted,coachIds:[coachId]}),variedRestCourseCard(coachId,'es'))
+ }
+ for(const coachId of ['diana','unknown']){
   assert.equal(expressRelaxCatalogCard(coachId,'ru',{...admitted,coachIds:[coachId]}),null)
  }
 })
@@ -648,7 +658,9 @@ test('Express protocol renders every executable field even with no captured answ
  assert.match(compact,/const fields=visibleFields\.filter\(field=>group\.fields\.includes\(field\.id\)\)/)
  assert.doesNotMatch(compact,/group\.fields\.includes\(field\.id\)\s*&&/)
  assert.match(compact,/data-native-field-status=\{persisted\?'saved':checked\?'reviewed':row\?\.status\|\|'pending'\}/)
- assert.match(compact,/row\?\.status==='candidate'&&<p>\{row\.value\}/)
+ assert.match(compact,/row\?\.status==='candidate'&&!genericRecorded\(row,checked\)&&<p>\{row\.value\}/)
+ assert.match(compact,/originalReply\(row,checked\)/)
+ assert.match(component,/data-native-clean-unassigned/)
  assert.match(compact,/\{row&&!checked&&<><button type="button" disabled=\{!sessionId\|\|!accountId\} onClick=\{\(\)=>confirm\(row\)\}/)
  assert.match(compact,/onClick=\{\(\)=>exclude\(row\)\}/)
  assert.match(compact,/<dt className=\{styles\.fieldHeading\}><span>\{currentProtocolLabel\(spec,field\)\}<\/span><ProtocolFieldChecks ru=\{ru\} row=\{row\} checked=\{checked\} persisted=\{persisted\} rawRecorded=\{rawAttempts\.has\(field\.id\)\}\/>/)

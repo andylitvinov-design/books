@@ -113,7 +113,14 @@ test('pending recovery exposes explicit choice and archived fields separately fr
  const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  assert.match(host,/nativeExplicitNavigationFallback\(row,r.locale,navigationContext\)/)
  assert.match(host,/reuseNativeNavigationAcknowledgement\(action,navigation,r.semanticNavigationAck\)/)
- assert.match(host,/data-native-resume-choice open>/)
+ const portrait=host.slice(host.indexOf('<CoachCallPortrait'),host.indexOf('</CoachCallPortrait>'))
+ const hintPanel=portrait.match(/<section\b(?=[^>]*\bdata-coach-first-screen-suggestions\b)[^>]*>/)?.[0]
+ assert.ok(hintPanel,'the hint panel is inside the first-screen portrait')
+ assert.match(hintPanel,/data-native-resume-choice=\{firstScreenHint==='choice'\?true:undefined\}/)
+ assert.match(portrait,/data-express-resume-continue/)
+ assert.match(portrait,/data-express-resume-restart/)
+ assert.equal(host.match(/data-native-resume-choice/g)?.length,1)
+ assert.doesNotMatch(host.slice(host.indexOf('<section ref={chatScreenRef}')),/data-native-resume-choice/)
  assert.match(host,/data-native-entry-awaiting-choice/)
  const protocol=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
  assert.match(host,/previousProtocol=\{previousPreview\} awaitingChoice=\{Boolean\(choice\)\}/)
@@ -268,7 +275,16 @@ test('Phase 0 inactivity bound starts only after voiced PCM, follows real speech
  assert.match(host,/stalledChoice\(r\.locale,[\s\S]*?r\.recoveryAction=choice\.action;r\.recoverySource='voice'[\s\S]*?clearSemanticNavigation\(r\)/)
  assert.match(host,/if\(!r\.phaseZeroAckRecovered&&canResumeNativePractice\(r\)\)\{r\.phaseZeroAckRecovered=true;reconnect\(r\);return\}/)
  assert.match(host,/r\.pendingRecovery&&frame\.level>=r\.inputGate\.speechThreshold\)r\.inputGate\.notePhaseZeroProgress/)
- assert.match(host,/if\(!r\.player\.append\(data\)\)throw Error\(\)\s*r\.inputGate\.notePhaseZeroProgress/)
+ const navigationAudio=/if\(!r\.player\.append\(data\)\)throw Error\(\)\s*if\(!r\.outputMuted\)\{\s*r\.inputGate\.notePhaseZeroProgress\(performance\.now\(\)\)\s*r\.inputGate\.noteReplyProgress\(performance\.now\(\)\)\s*\}/
+ const progressOnAudibleAppend=host.match(navigationAudio)?.[0]
+ assert.ok(progressOnAudibleAppend)
+ const exercise=new Function('r','data','performance',progressOnAudibleAppend)
+ for(const [outputMuted,appended] of [[false,true],[true,true],[false,false]]){
+  const progress=[],slice='synthetic audio',r={outputMuted,player:{append:data=>{assert.equal(data,slice);return appended}},inputGate:{notePhaseZeroProgress:time=>progress.push(['phase',time]),noteReplyProgress:time=>progress.push(['reply',time])}}
+  if(!appended)assert.throws(()=>exercise(r,slice,{now:()=>42}))
+  else exercise(r,slice,{now:()=>42})
+  assert.deepEqual(progress,appended&&!outputMuted?[['phase',42],['reply',42]]:[])
+ }
  assert.match(host,/if\(r\.pendingRecovery\)r\.inputGate\.notePhaseZeroProgress\(performance\.now\(\)\);r\.recoveryAck\?\.playbackEnd/)
  assert.match(host,/r\.resumeClarificationSent=false;r\.phaseZeroStallRecovered=false;clearSemanticNavigation\(r\)/)
 })
@@ -461,4 +477,34 @@ test('voice-first Phase 0 accepts natural and explicit bilingual navigation with
  const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  assert.doesNotMatch(host,/You can choose to continue or start a new session on screen/)
  assert.match(host,/allowNavigationChoice:Boolean\(r.pendingRecovery&&r.inputGate.userSpeech/)
+})
+
+test('local Phase 0 understands an explicit new-session choice without guessing a decision',async()=>{
+ const {coachRecoveryCommand}=await import('../lib/coaching/coach-private-greeting.mjs')
+ for(const [locale,restart,proceed] of [['ru','Новая сессия','Продолжить'],['en','New session','Continue'],['es','Nueva sesión','Continuar']]){
+  assert.equal(coachRecoveryCommand(restart,locale,['restart','continue']),'restart')
+  assert.equal(coachRecoveryCommand(proceed,locale,['restart','continue']),'continue')
+  assert.equal(coachRecoveryCommand(restart,locale,['continue']),null)
+  assert.equal(coachRecoveryCommand(restart+'?',locale,['restart','continue']),null)
+  assert.equal(coachRecoveryCommand(restart+' '+proceed,locale,['restart','continue']),null)
+ }
+ const shared=readFileSync(new URL('../components/coach-recovery-actions.jsx',import.meta.url),'utf8')
+ assert.match(shared,/data-coach-first-screen-suggestions data-coach-recovery-hints[\s\S]*?\{choiceButtons\}\{voiceChoice\}/)
+ assert.match(shared,/\{!compact&&voiceChoice\}/)
+})
+
+
+test('Phase 0 prefers actual voice with an optional manual disclosure and truthful unavailable states',async()=>{
+ const {nativeResumeChoicePresentation}=await import('../lib/coaching/native-resume-voice-choice.mjs')
+ for(const phase of ['connecting','listening','speaking','thinking','reconnecting']){
+  assert.deepEqual(nativeResumeChoicePresentation({phase,micReady:true}),{hint:'voice',manualOpen:false})
+  assert.deepEqual(nativeResumeChoicePresentation({phase}),{hint:'waiting',manualOpen:false})
+ }
+ for(const [input,hint] of [[{requiresEditionChoice:true,phase:'listening',micReady:true},'edition'],[{phase:'idle'},'manual'],[{phase:'error'},'manual'],[{phase:'paused'},'paused'],[{phase:'listening',micMuted:true},'muted'],[{phase:'listening',outputMuted:true},'muted'],[{phase:'listening',stalled:true,micReady:true},'stalled']])assert.deepEqual(nativeResumeChoicePresentation(input),{hint,manualOpen:true})
+ const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.match(host,/nativeResumeChoicePresentation\(\{requiresEditionChoice:choice.requiresEditionChoice,phase,micReady,micMuted,outputMuted,stalled:active.current\?\.phaseZeroStallNotified===true\}\)/)
+ assert.match(host,/<details[^>]+data-native-manual-resume-choice open=\{recoveryPresentation.manualOpen\}>[\s\S]*?<summary>\{hintCopy.options\}<\/summary>[\s\S]*?data-express-resume-continue disabled=\{choice.remaining===0\|\|ongoing&&!micReady\}[\s\S]*?chooseRecoveryManually\(e,'continue'\)[\s\S]*?data-express-resume-restart disabled=\{ongoing&&!micReady\}[\s\S]*?chooseRecoveryManually\(e,'restart'\)/)
+ const css=readFileSync(new URL('../components/my-coach-greeting-gate.module.css',import.meta.url),'utf8')
+ assert.match(css,/\.phaseZeroManualChoice summary\{min-height:44px/)
+ assert.match(css,/\.nativeRehearsal \.phaseZeroManualChoice button\{[\s\S]*?min-height:44px/)
 })

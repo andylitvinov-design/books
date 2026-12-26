@@ -4,7 +4,8 @@ import { notFound, redirect } from "next/navigation";
 import { PublicSiteHeader } from "@/components/public-site-header";
 import { ServicesConversionHero } from "@/components/services-conversion-hero";
 import { ServicesAssistMobile } from "@/components/services-assist-mobile";
-import { ServicesAssistQuiz, ServicesSupportPrograms } from "@/components/services-assist-quiz";
+import { ServicesAssistQuiz } from "@/components/services-assist-quiz";
+import { ServicesSupportProgramsDocument, type ServicesSearchParams } from "@/components/services-support-programs-document";
 import { ServicesPersonalConsultationMobile } from "@/components/services-personal-consultation-mobile";
 import { AssistReikiSession } from "@/components/assist-reiki-session";
 import { ServicesMagicalHelpMobile } from "@/components/services-magical-help-mobile";
@@ -27,7 +28,7 @@ import { personalPayPalEnabled } from "@/lib/commerce/paypal-personal";
 import { publicLocales, type PublicLocale } from "@/lib/public-locales";
 import { metadataBaseFor } from "@/data/site-metadata";
 
-type PageProps = { params: Promise<{ locale: string }>; searchParams?: Promise<{ catalog?: string; assist?: string; consultation?: string }> };
+type PageProps = { params: Promise<{ locale: string }>; searchParams?: Promise<ServicesSearchParams> };
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 // Production release marker: Wu Xing marketplace featured service.
@@ -96,7 +97,7 @@ export default async function ServicesPage({ params, searchParams }: PageProps) 
     return (
       <main data-support-luxe="true" data-support-programs-only className={"services-shell services-shell--studio " + assistStyles.assistPage + " " + compactStyles.page + " " + uniformStyles.page} lang={locale}>
         <PublicSiteHeader locale={locale} showAssessmentStrip={false} />
-        <ServicesSupportPrograms locale={locale} />
+        <ServicesSupportProgramsDocument locale={locale} query={query} />
       </main>
     );
   }

@@ -10,8 +10,8 @@
 .brand>svg{flex:none;width:28px;height:28px}.brand>span{flex:1;color:#fff7e1;font:700 clamp(15px,4.2vw,21px)/1.1 Georgia,serif}.brand small{display:block;font:600 10px system-ui,sans-serif;letter-spacing:.2em;margin-top:2px}
 .page .brand button{min-height:44px;display:flex;align-items:center;gap:4px;padding:7px 10px;border:1px solid #e3bb7b;border-radius:99px;background:#fff4d9;color:#075238;font-size:13px;font-weight:750;white-space:nowrap}
 .tabs{position:sticky;top:0;z-index:8;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;border:1px solid #f0ca83;border-radius:19px;padding:2px;background:#f7e7c8;box-shadow:0 3px 12px #27180d88}
-.page .tabs :is(a,button){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:62px;border:0;border-radius:15px;background:#fff2d8;color:#392313;font:750 11px/1.15 system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer;padding:5px 3px}
-.page .tabs button[aria-pressed=true]{background:linear-gradient(140deg,#08734d,#004832);color:#fff8e7;box-shadow:0 0 0 1px #e8c47c}
+.page .tabs>span[aria-current=page],.page .tabs :is(a,button),.tabs[data-discovery-course-tabs] button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:62px;border:0;border-radius:15px;background:#fff2d8;color:#392313;font:750 11px/1.15 system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer;padding:5px 3px}
+.page .tabs>span[aria-current=page],.page .tabs button[aria-pressed=true],.tabs[data-discovery-course-tabs] button[aria-pressed=true]{background:linear-gradient(140deg,#08734d,#004832);color:#fff8e7;box-shadow:0 0 0 1px #e8c47c}
 .tabs svg{flex:none}
 .notice,.progress,.report,.about{border:1px solid #d9b77b;border-radius:17px;background:linear-gradient(145deg,#fff8e9,#f5e3bb);color:#392313;padding:12px}
 .notice p,.report p,.about p{color:#392313;font-size:14px;line-height:1.45;margin:4px 0 8px}
@@ -125,3 +125,27 @@
  .results[data-v13-results-tab] .resultLink{min-height:44px;width:fit-content;gap:4px;font-size:13px;line-height:1.2}
  .results[data-v13-results-tab] .report .resultDisclosure>summary{min-height:44px;font-size:13px;line-height:1.25;gap:5px}
 }
+
+/* Shared discovery navigation: keep the four-column layout in the business hub too. */
+.tabs[data-discovery-course-tabs] button{min-width:0;white-space:normal;max-width:100%}
+.tabs[data-discovery-course-tabs] button span{max-width:100%;overflow-wrap:anywhere;hyphens:auto}
+.tabs[data-discovery-course-tabs] button:focus-visible,.courseInfoAction:focus-visible{outline:3px solid #bb8731;outline-offset:2px}
+.tabs[data-discovery-course-tabs] button:disabled{opacity:.55;cursor:not-allowed}
+.courseInfoLesson{padding:8px 0;border-top:1px solid #d9b77b}
+.courseInfoLesson h3{font-size:16px;margin:6px 0;color:#392313}
+.courseInfoTests{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.courseInfoTests li{display:grid;gap:3px;padding:8px 0;border-bottom:1px solid #e0cba9;overflow-wrap:anywhere;font-size:15px}
+.courseInfoTests small{color:#075238;font-size:13px}.courseInfoSteps{padding-inline-start:24px;font-size:15px;line-height:1.5}.courseInfoSteps li{margin-bottom:10px}
+.courseInfoAction{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border:1px solid #e6c17b;border-radius:999px;background:#075238;color:#fff8e7;font:750 15px/1.2 system-ui,sans-serif;padding:9px;cursor:pointer}
+
+/* One course selector and the same four tabs for both course routes. */
+.courseSwitch{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:2px 6px;color:#392313;font:700 13px/1.2 system-ui,sans-serif;min-width:0}
+.courseSwitch select{flex:1;min-width:0;max-width:100%;min-height:42px;padding:5px 8px;border:1px solid #d9b77b;border-radius:12px;background:#fff8e9;color:#075238;font:750 14px/1.2 system-ui,sans-serif}
+.courseSwitch select:focus-visible{outline:3px solid #bb8731;outline-offset:2px}
+.tabs[data-discovery-course-tabs][data-active-tab=results] button{min-height:48px;gap:2px;padding:3px 2px;border-radius:11px;font-size:11px;line-height:1.15}
+.tabs[data-discovery-course-tabs][data-active-tab=results] svg{width:18px;height:18px}
+
+/* Shared navigational course tabs and progress. */
+.page .tabs>span[aria-current=page]{cursor:default}
+.page .tabs>:is(a,button,span[aria-current=page])>span{max-width:100%;overflow-wrap:anywhere}
+.progress>b{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}

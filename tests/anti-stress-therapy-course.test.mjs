@@ -1309,16 +1309,24 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  const button=source.split('data-coach-selected-format=')[1]?.split('</button>')[0]
  assert.ok(button)
  assert.match(button,/onClick=\{event=>startQuickFormat\(event\.nativeEvent\.isTrusted\)\}/)
- assert.match(button,/aria-describedby=\{!smartStartSelected&&!separateEntry&&nativeOwner\?'hh-profile-live-voice-notice'/)
+ assert.match(button,/aria-describedby=\{smartStartSelected&&smartStartVoiceAllowed\?'hh-profile-smart-start-voice':!smartStartSelected&&!separateEntry&&nativeOwner\?'hh-profile-live-voice-notice':undefined\}/)
+ assert.match(source,/smartStartSelected&&smartStartVoiceAllowed&&<p[^>]*id="hh-profile-smart-start-voice">\{smartGuideLabels\(lang\)\.voiceNotice\}/)
+ const open=source.split(' function openSmartStart(trusted=false){')[1]?.split(' function dismissSmartStart(')[0]
+ assert.ok(open)
+ assert.match(open,/if\(trusted!==true\|\|/)
+ assert.match(open,/if\(smartStartVoiceAllowed&&standardVoiceNoticeVisible\(document\.getElementById\('hh-profile-smart-start-voice'\)\)\)\{[\s\S]*?smartStartRef\.current\?\.start\(true\)[\s\S]*?else setSmartStartScope\(visit\)/)
  assert.match(source,/quickLanding&&nativeOwner&&!smartStartSelected&&!separateEntry&&!disclosedModuleId&&<details[^>]*><summary id="hh-profile-live-voice-notice"/)
+ const smartStart=await readFile(new URL('../components/my-coach-smart-start.jsx',import.meta.url),'utf8')
+ assert.match(smartStart,/<small id=\{heading\+'-voice'\}>\{voiceStartNotice\}<\/small>/)
+ assert.match(smartStart,/data-smart-start-voice-confirm aria-describedby=\{heading\+'-voice'\}/)
  const dispatcher=source.split(' function startQuickFormat(trusted){')[1]?.split(' const quickCourseChooser=')[0]
  assert.ok(dispatcher)
  const calls=[]
  const session={id:'goal_result'}
  const launch=(trusted,quickSession,quickHref='/chosen',quickEntry=null,blocked={})=>runInNewContext('(function(trusted){'+dispatcher+')(trusted)',{
-  trusted,quickSession,quickHref,quickEntry,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
-  entryRecoveryVisible:false,nativeOwnerPending:false,accountSaving:false,accountId:null,launchIntent:{kind:'session'},mainEntry:null,smartStartVoiceAllowed:false,...blocked,
-  openSmartStart:(click,voice)=>calls.push(['smart-start',click,voice]),
+  trusted,quickVoiceModule:quickSession,guidedSelected:quickEntry?.execution==='local-authored-guidance',quickHref,quickEntry,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+  entryRecoveryVisible:false,nativeOwnerPending:false,accountSaving:false,accountId:null,launchIntent:{kind:'session'},mainEntry:null,...blocked,
+  openSmartStart:click=>calls.push(['smart-start',click]),
   openRelax:(click,direct)=>calls.push(['relax',click,direct]),
   selectModule:(row,click)=>calls.push([row.id,click]),router:{push:href=>calls.push([href])}
  })
@@ -1356,12 +1364,12 @@ test('profile Talk dispatches the selected format, while Meet keeps the trusted 
  assert.deepEqual(calls,expected)
  launch(true,null,'/chosen',smart)
  launch(true,null,'/chosen',smart,{smartStartVoiceAllowed:true})
- assert.deepEqual(calls,[...expected,['smart-start',true,false],['smart-start',true,true]])
+ assert.deepEqual(calls,[...expected,['smart-start',true],['smart-start',true]])
  const guided={id:'new-year-dream-session',execution:'local-authored-guidance'},guidedHref='/en/my-coach/programs/new-year-dream-session?coach=mira'
  launch(false,null,guidedHref,guided);launch(true,null,null,guided)
- assert.deepEqual(calls,[...expected,['smart-start',true,false],['smart-start',true,true]])
+ assert.deepEqual(calls,[...expected,['smart-start',true],['smart-start',true]])
  launch(true,null,guidedHref,guided)
- assert.deepEqual(calls,[...expected,['smart-start',true,false],['smart-start',true,true],[guidedHref]])
+ assert.deepEqual(calls,[...expected,['smart-start',true],['smart-start',true],[guidedHref]])
  const meet=source.split('data-coach-greeting-acquaintance')[1]?.split('</button>')[0]
  assert.ok(meet)
  assert.match(meet,/onClick=\{event=>openAcquaintance\(event\.nativeEvent\.isTrusted\)\}/)

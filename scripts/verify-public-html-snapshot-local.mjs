@@ -635,6 +635,26 @@ async function verifyFirstHeroNetwork(browser,browserName){
   const response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded'});
   assert.equal(response?.status(),200);
   hero=page.locator('[data-coach-motion-context="hero"][data-coach-motion-media="mira"]');
+  phase='passive-poster';
+  await page.waitForLoadState('load');
+  await hero.locator('img').evaluate(img=>img.decode());
+  // Include the previous load + two paints and its 1.8 s fallback in the observation.
+  await page.waitForTimeout(2000);
+  assert.equal(await hero.locator('video[src]').count(),0);
+  assert.equal(await hero.locator('img').getAttribute('src'),original.replace('.mp4','.webp'));
+  assert.ok(await hero.locator('img').isVisible());
+  assert.ok(![...requests].some(path=>/\.(?:mp4|webm|mp3|m4a|wav|ogg|opus)$/i.test(path)),'media before intentional selection');
+  assert.ok(!requests.has(anchor),'hidden HD anchor requested before selection');
+  const handoffDeadline=Date.now()+30000;
+  const handoffRemaining=()=>{const remaining=handoffDeadline-Date.now();assert.ok(remaining>0,'original 30-second handoff budget expired');return remaining;};
+  phase='trusted-mira-selection';
+  const miraChoice=page.locator('[data-my-coach-rail] button:has([data-persona="mira"])');
+  assert.equal(await miraChoice.count(),1,'one real Mira choice');
+  await miraChoice.click({timeout:handoffRemaining()});
+  // A rail click can scroll the portrait out of view. Restore the actual
+  // viewport; do not force playback or bypass the existing pilot guard.
+  await page.evaluate(()=>scrollTo({top:0,left:0,behavior:'instant'}));
+  await hero.scrollIntoViewIfNeeded({timeout:handoffRemaining()});
   await hero.locator('video[data-presentation-layer="opening"][src]').waitFor({state:'attached',timeout:15000});
   const data=await hero.evaluate(node=>({
    original:node.querySelector('img')?.getAttribute('src'),
@@ -655,50 +675,33 @@ async function verifyFirstHeroNetwork(browser,browserName){
    node.__hhPosterObserver=new MutationObserver(()=>node.__hhPosterSources.push(img.getAttribute('src')));
    node.__hhPosterObserver.observe(img,{attributes:true,attributeFilter:['src']});
   });
-  // Keep the original 30-second handoff budget for BOTH actual user paths.
-  // Passive visitors retain the decoded final opening frame; pilot return
-  // and presence deliberately require a real coach selection.
-  const handoffDeadline=Date.now()+30000;
-  const handoffRemaining=()=>{const remaining=handoffDeadline-Date.now();assert.ok(remaining>0,'original 30-second handoff budget expired');return remaining;};
-  phase='passive-opening-ended';
+  phase='selected-opening';
   resume();
   await page.waitForFunction(selector=>{
    const video=document.querySelector(selector);
-   return video?.ended===true&&video.readyState>=2&&video.videoWidth>0&&video.getAttribute('data-presentation-visible')==='true';
+   return video&&!video.paused&&video.readyState>=2&&video.currentTime>.3&&video.videoWidth>0&&video.getAttribute('data-presentation-visible')==='true';
   },'[data-coach-motion-context="hero"][data-coach-motion-media="mira"] video[data-presentation-layer="opening"]',{timeout:handoffRemaining()});
-  const passive=await hero.evaluate(node=>{
+  const playing=await hero.evaluate(node=>{
    const video=node.querySelector('video[data-presentation-layer="opening"]');
    const style=getComputedStyle(video),rect=video.getBoundingClientRect();
    return {
     src:node.querySelector('img').getAttribute('src'),ready:node.getAttribute('data-coach-motion-ready'),
     sources:[...new Set(node.__hhPosterSources)],
     visibleLayers:[...node.querySelectorAll('video')].filter(v=>v.getAttribute('data-presentation-visible')==='true').map(v=>v.getAttribute('data-presentation-layer')),
-    hiddenSources:[...node.querySelectorAll('video')].filter(v=>v.getAttribute('data-presentation-layer')!=='opening').map(v=>v.getAttribute('src')).filter(Boolean),
     frame:{display:style.display,visibility:style.visibility,opacity:style.opacity,width:rect.width,height:rect.height,
      inViewport:rect.bottom>0&&rect.top<innerHeight&&rect.right>0&&rect.left<innerWidth}
    };
   });
-  assert.equal(passive.src,original.replace('.mp4','.webp'));
-  assert.deepEqual(passive.sources,[original.replace('.mp4','.webp')]);
-  assert.deepEqual(passive.visibleLayers,['opening']);
-  assert.equal(passive.ready,'true');
-  assert.notEqual(passive.frame.display,'none');
-  assert.equal(passive.frame.visibility,'visible');
-  assert.equal(Number(passive.frame.opacity),1);
-  assert.ok(passive.frame.width>0&&passive.frame.height>0&&passive.frame.inViewport,'retained frame must really be visible');
-  assert.deepEqual(passive.hiddenSources,[],'passive visit must not activate pilot layers');
-  assert.ok(!requests.has(anchor),'hidden HD anchor requested after passive opening');
-  assert.ok(![...requests].some(path=>/\/mir-0[12]-reaction-v4\.mp4$/.test(path)),'pilot requested without coach selection');
-  console.log(JSON.stringify({check:'public-hero-passive-ending-poster',browser:browserName,...passive,hdAnchorRequested:false,pilotRequested:false}));
-
-  phase='trusted-mira-selection';
-  const miraChoice=page.locator('[data-my-coach-rail] button:has([data-persona="mira"])');
-  assert.equal(await miraChoice.count(),1,'one real Mira choice');
-  await miraChoice.click({timeout:handoffRemaining()});
-  // A rail click can scroll the portrait out of view. Restore the actual
-  // viewport; do not force playback or bypass the existing pilot guard.
-  await page.evaluate(()=>scrollTo({top:0,left:0,behavior:'instant'}));
-  await hero.scrollIntoViewIfNeeded({timeout:handoffRemaining()});
+  assert.equal(playing.src,original.replace('.mp4','.webp'));
+  assert.deepEqual(playing.sources,[original.replace('.mp4','.webp')]);
+  assert.deepEqual(playing.visibleLayers,['opening']);
+  assert.equal(playing.ready,'true');
+  assert.notEqual(playing.frame.display,'none');
+  assert.equal(playing.frame.visibility,'visible');
+  assert.equal(Number(playing.frame.opacity),1);
+  assert.ok(playing.frame.width>0&&playing.frame.height>0&&playing.frame.inViewport,'opening frame must really be visible');
+  assert.ok(!requests.has(anchor),'hidden HD anchor requested during selected opening');
+  console.log(JSON.stringify({check:'public-hero-selected-opening',browser:browserName,...playing,hdAnchorRequested:false}));
   phase='activated-return-handoff';
   await hero.locator('video[data-presentation-layer="return"][data-presentation-visible="true"]').waitFor({state:'visible',timeout:handoffRemaining()});
   phase='activated-presence-handoff';
@@ -888,17 +891,20 @@ async function verifyCourseArtworkDpr(browser,browserName,dpr){
  }
 }
 async function verifyHeroWithoutHydration(browser,browserName){
- for(const mode of ['no-js','blocked-chunks','dynamic-blocked-chunks']){
+ for(const mode of ['no-js','stale-snapshot-chunk-404','snapshot-poster-pending-chunk-404','dynamic-chunk-404']){
   const context=await browser.newContext({...mobile,reducedMotion:'reduce',serviceWorkers:'block',javaScriptEnabled:mode!=='no-js'});
   let releasePoster;
   try{
    const page=await context.newPage();
-   let blocked=0;
-   const dynamic=mode==='dynamic-blocked-chunks';
-   // Hold only the original picture. The shared small frame must already
-   // paint inside the opaque hero even if no route script ever executes.
+   let missing=0, documentLoads=0;
+   const stale=mode==='stale-snapshot-chunk-404';
+   const dynamic=mode==='dynamic-chunk-404';
+   // The stale-tab case intentionally keeps the first visit's decoded image:
+   // WebKit can reuse it on reload without making an interceptable request.
+   // Test the pending full poster independently in a fresh context for both
+   // the cached document and dynamic SSR, without weakening either assertion.
    let posterHeld=false;
-   if(mode!=='no-js'){
+   if(mode!=='no-js'&&!stale){
     const gate=new Promise(resolve=>{releasePoster=resolve;});
     await page.route('**/my-coach-motion/mira-natural-calm-v2.webp',async route=>{
      posterHeld=true;
@@ -907,15 +913,16 @@ async function verifyHeroWithoutHydration(browser,browserName){
     });
    }
    if(dynamic)await context.addCookies([{name:'hh-cache-fixture',value:'1',url:base}]);
-   if(mode==='blocked-chunks'){
+   if(!dynamic&&mode!=='no-js'){
     // Playwright routing disables the browser HTTP cache. Chromium may add
     // Cache-Control: no-cache, which correctly bypasses the public snapshot.
     // Fetch the actual anonymous snapshot via the same raw HTTP helper used
     // above, then relay its unmodified bytes and CSP to the browser. Do not
     // fabricate the snapshot marker or weaken the production cache policy.
+    const raw=await rawDocument('/en/my-coach','identity');
     await page.route(base+'/en/my-coach',async route=>{
      assert.ok(route.request().isNavigationRequest(),'expected document navigation');
-     const raw=await rawDocument('/en/my-coach','identity');
+     documentLoads++;
      assert.equal(raw.status,200);
      assert.equal(raw.headers['x-hh-public-html'],'build-static-v1');
      assert.equal(raw.headers['set-cookie'],undefined);
@@ -930,12 +937,22 @@ async function verifyHeroWithoutHydration(browser,browserName){
    if(mode!=='no-js'){
     await page.route('**/_next/static/**',route=>{
      if(route.request().resourceType()==='script'||/\.js(?:\?|$)/.test(route.request().url())){
-      blocked++;return route.abort();
+      // First visit sees its local chunks. Reload the same tab with the old
+      // HTML but missing script files, exactly like a retired deployment.
+      if(stale&&documentLoads<2)return route.continue();
+      missing++;
+      return route.fulfill({status:404,contentType:'text/plain',body:'Not Found'});
      }
      return route.continue();
     });
    }
-   const response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
+   let response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
+   if(stale){
+    assert.equal(response?.status(),200);
+    await page.locator('[data-my-coach-hero="mira"]').waitFor({state:'visible'});
+    response=await page.reload({waitUntil:'domcontentloaded',timeout:30000});
+    assert.equal(documentLoads,2,'must replay the old document in the same tab');
+   }
    assert.equal(response?.status(),200);
    if(dynamic)assert.notEqual(response?.headers()['x-hh-public-html'],'build-static-v1','cookie-bearing SSR must bypass guest snapshot');
    else assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');
@@ -972,10 +989,10 @@ async function verifyHeroWithoutHydration(browser,browserName){
    });
    assert.match(visible.src||'',/mira-natural-calm-v2\.webp$/);
    assert.ok(visible.decoded&&visible.inViewport&&visible.ancestorsVisible&&visible.uncovered,JSON.stringify({mode,...visible}));
-   if(mode!=='no-js')assert.ok(blocked>0,'the failure fixture must actually block JS');
+   if(mode!=='no-js')assert.ok(missing>0,'the fixture must actually return 404 for route JS');
    await verifyGenieRailArtwork(page,browserName,mode);
    await page.screenshot({path:'artifacts/my-coach-css/'+browserName+'-'+mode+'-first-screen.png',animations:'disabled'});
-   console.log(JSON.stringify({check:'public-hero-without-hydration',browser:browserName,mode,blocked,...visible}));
+   console.log(JSON.stringify({check:'public-hero-without-hydration',browser:browserName,mode,missing,documentLoads,...visible}));
   }finally{releasePoster?.();await context.close();}
  }
 }

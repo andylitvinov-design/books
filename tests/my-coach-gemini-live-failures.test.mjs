@@ -12,6 +12,16 @@ import {
 } from '../lib/coaching/gemini-live-free.mjs'
 
 const load=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
+
+// One production handoff, with separate proof for direct and Smart Start taps.
+function assertScopedVoiceDisclosures(source){
+ const begin=source.indexOf(' function chooseSession(')
+ const end=source.indexOf(' function choosePrimarySession(',begin)
+ assert.ok(begin>=0&&end>begin)
+ const choose=source.slice(begin,end)
+ assert.match(choose,/if\(courseRunId&&!entry.boundStart\)return[\s\S]*?const standardVoiceTap=moduleTap&&options\?\.startVoice===true&&\(\s*id===disclosedModuleId&&standardVoiceNoticeVisible\(document\.getElementById\(modularScenario\?\(options\?\.fromStandardDialog===true\?'hh-topic-direct-module-voice':'hh-direct-module-voice'\):'hh-profile-live-voice-notice'\)\)\|\|/)
+ assert.match(choose,/exactSmartStartVoiceGesture\(\{event:options.smartStartStandardEvent,document,sessionId:id,\s*expectedSessionId:hasVoicePracticeEntry\(id\)\?standardVoicePracticeEntry\(id,lang,personaId\)\?\.target:null,\s*disclosure:smartStartStandardNotice\(smartStartChoices\.find\(choice=>choice\.sessionId===id\)\),[\s\S]*?nativeOwner&&!nativeOwnerPending&&accountSaving&&accountId&&resumeLookupReady&&!resumeBusy&&!resumeError\)\}\)\)\s*if\(options\?\.smartStartStandardEvent&&!standardVoiceTap\)return false\s+chosen.current=true\s+topicDialog.current\?\.close\(\)/)
+}
 const key='AIza'+'A'.repeat(36)
 const enabled={
   HH_GEMINI_FREE_API_KEY:key,HH_MY_COACH_GEMINI_FREE_ENABLED:'true',
@@ -348,10 +358,10 @@ test('free first-party video greeting gates Live Play, not charge on preview',()
   assert.match(gate,/function playGreeting\(\)\{\s*if\(switching.current\|\|chosen.current\)return\s+if\(!greetingFrame&&!expanded\)captureGreetingFrame\(\)\s+clearTimeout\(shortGreetingReveal.current\)/)
    assert.match(gate,/seconds>=GREETING_ACTION_DELAY_SECONDS\)setGreetingStarted\(true\)/)
    assert.match(gate,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap&&!lifeTap&&!portraitLifeTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
- assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return\s+chosen.current=true/)
+ assertScopedVoiceDisclosures(gate)
   assert.match(gate,/setPhase\('complete'\)/)
   assert.match(gate,/data-coach-greeting-thematic/)
-  assert.match(gate,/data-coach-greeting-start disabled=\{primaryDisabled\} onClick=\{event=>choosePrimarySession\(nativeClarityEntry&&event\.nativeEvent\.isTrusted\)\}/)
+  assert.match(gate,/data-coach-greeting-start disabled=\{primaryDisabled\} aria-describedby=\{modularScenario&&disclosedModuleId\?'hh-topic-direct-module-voice':undefined\} onClick=\{event=>\{if\(modularScenario\)\{if\(!event\.nativeEvent\.isTrusted\)return;[^\n]+choosePrimarySession\(true,true\);return\}choosePrimarySession\(nativeClarityEntry&&event\.nativeEvent\.isTrusted\)\}\}/)
   assert.match(gate,/Boolean\(courseRunId&&!accountSaving\)/)
   assert.match(gate,/if\(clarityDay&&id!==clarityCourseId\(clarityDay\)\)return/)
   assert.match(gate,/if\(!accountSaving\)\{topicDialog.current\?\.close\(\);void gate.begin\(\{id,locale:lang\}\);return\}/)
@@ -548,7 +558,7 @@ test('approved cinematic greeting retains course and controls before, during and
  assert.match(gate,/chooseSession\(selectedTopic,\{startVoice\},mainEntry\)/)
  assert.match(gate,/function playGreeting\(\)\{\s*if\(switching.current\|\|chosen.current\)return\s+if\(!greetingFrame&&!expanded\)captureGreetingFrame\(\)\s+clearTimeout\(shortGreetingReveal.current\)/)
  assert.match(gate,/setGreetingStarted\(false\);setPhase\('preview'\)/)
- assert.match(gate,/const started=onStart\?\.\(\{kind,courseSessionId:id,accountId,personaId,courseRunId,startVoice:options\?\.startVoice===true,\s*liveConsent:options\?\.startVoice===true&&readyForLive&&id===selectedTopic,\.\.\.\(moduleTap\?\{autoEnterModule:true,\s*standardVoiceTap:options\.startVoice===true&&id===disclosedModuleId&&\s*standardVoiceNoticeVisible\(document\.getElementById\(modularScenario\?'hh-direct-module-voice':'hh-profile-live-voice-notice'\)\)\}:\{\}\)\}\)/)
+ assert.match(gate,/const started=onStart\?\.\(\{kind,courseSessionId:id,accountId,personaId,courseRunId,startVoice:options\?\.startVoice===true,\s*liveConsent:options\?\.startVoice===true&&readyForLive&&id===selectedTopic,\.\.\.\(moduleTap\?\{autoEnterModule:true,standardVoiceTap\}:\{\}\)\}\)/)
  assert.match(gate,/if\(started===false\|\|started==='pending'\)\{\s*chosen.current=false/)
  assert.match(slot,/href=\{'\/'\+lang\+'\/app\/daybook\?program=clarity&courseRunId='/)
  assert.match(gate,/onEnd:\(\)=>\{if\(audioRun.current===generation\).*setPhase\('complete'\)/)
@@ -559,7 +569,7 @@ test('approved cinematic greeting retains course and controls before, during and
  assert.match(gate,/data-coach-greeting-course-next/)
  assert.match(gate,/next.searchParams.set\('greetingProgram',program\)/)
  assert.match(gate,/if\(entryPending\|\|\(!greetingStarted&&!directCoaching&&!moduleTap&&!lifeTap&&!portraitLifeTap\)\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
- assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return\s+chosen.current=true/)
+ assertScopedVoiceDisclosures(gate)
  for(const marker of ['data-coach-greeting-tiles','data-coach-greeting-player','data-coach-greeting-courses'])assert.ok(gate.indexOf(marker)>gate.indexOf('data-coach-greeting-course={program}'))
  // Public presentations move Replay above the name row; bound/private views retain their original replay tile.
  assert.match(gate,/data-coach-profile-replay data-coach-greeting-replay disabled=\{!playerReady\} aria-label=\{ui.replay\} onClick=\{playGreeting\}/)
@@ -640,6 +650,7 @@ test('continued method registration waits for the same S00 authorization used by
 })
 
 test('Free Live capability discovery waits for owner and recovers a transient failure without switching an active session',async()=>{
+ const {readCoachEntryCapabilities}=await import('../lib/coaching/coach-entry-capability-budget.mjs')
  const source=load('components/my-coach-live-dialogue.jsx')
  const block=source.slice(source.indexOf('  // Read capabilities only after account bootstrap.'),source.indexOf('  useEffect(()=>{if(transcriptRef.current)'))
  assert.match(block,/\},\[protocolOwnerReady,greetingIdentityAttempt,engineAttempt\]\)/)
@@ -648,15 +659,14 @@ test('Free Live capability discovery waits for owner and recovers a transient fa
   let owner={current:'owner'}
   let resolveDone
   const done=new Promise(resolve=>{resolveDone=resolve})
-  class Controller{constructor(){this.signal={aborted:false}}abort(){this.signal.aborted=true}}
   const effect=block.replace('void check()','void check().finally(resolveDone)')
-  const invoke=new Function('useEffect','protocolOwnerReady','greetingIdentityAttempt','engineAttempt','protocolOwnerRef','engineManuallySelectedRef','protocolStartedRef','turnsRef','readGeminiEngineStatus','setGeminiCapabilities','setNativeOwnerStatus','setAuthRequired','setCoachEngine','setPlaybackNotice','clarityDay','lang','AbortController','setTimeout','clearTimeout','resolveDone',effect)
+  const invoke=new Function('useEffect','protocolOwnerReady','greetingIdentityAttempt','engineAttempt','protocolOwnerRef','engineManuallySelectedRef','protocolStartedRef','turnsRef','readGeminiEngineStatus','readCoachEntryCapabilities','setGeminiCapabilities','setNativeOwnerStatus','setAuthRequired','setCoachEngine','setPlaybackNotice','clarityDay','lang','AbortController','resolveDone',effect)
   let cleanup
   invoke(fn=>{cleanup=fn();if(!cleanup)resolveDone()},ready,0,0,owner,{current:manual},{current:started?'started':null},{current:turns},async()=>{
    calls++
    if(ownerChanged)owner.current='other'
    return results.shift()||{kind:'unavailable'}
-  },x=>capabilities.push(x),x=>nativeOwner.push(x),x=>auth.push(x),x=>selected.push(x),x=>notices.push(x),null,'en',Controller,()=>1,()=>{},resolveDone)
+  },readCoachEntryCapabilities,x=>capabilities.push(x),x=>nativeOwner.push(x),x=>auth.push(x),x=>selected.push(x),x=>notices.push(x),null,'en',AbortController,resolveDone)
   await done;cleanup?.()
   return {calls,selected,capabilities,auth,notices,nativeOwner}
  }
@@ -827,10 +837,11 @@ test('entry capability accepts only an explicit role on the same account and dis
 test('retry only rechecks metadata after an outage, but clears the old account before re-authentication',()=>{
  const source=load('components/my-coach-live-dialogue.jsx')
  const body=source.slice(source.indexOf('  function retryEntryAccess('),source.indexOf('  const [privateRecall,'))
- for(const failure of ['unavailable','login']){
+ for(const writtenChatEntry of [true,false])for(const failure of ['unavailable','login']){
   const calls=[],owner={current:'account'},turnsRef={current:[]}
   const retry=runInNewContext(body+'\nretryEntryAccess',{
    greetingAccepted:false,protocolStartedRef:{current:null},turnsRef,entryAccess:{failure},protocolOwnerRef:owner,
+   writtenChatEntry,setDraft:draft=>calls.push(['draft',draft]),
    setProtocolOwnerReady:ready=>calls.push(ready),setGeminiCapabilities:c=>calls.push(Object.keys(c).length),
    setNativeOwnerStatus:s=>calls.push(s),setEngineAttempt:fn=>calls.push('probe'+fn(0)),
    setGreetingIdentity:v=>calls.push(v.status),setGreetingIdentityAttempt:fn=>calls.push('identity'+fn(0)),
@@ -838,7 +849,7 @@ test('retry only rechecks metadata after an outage, but clears the old account b
   turnsRef.current.push({});retry();assert.deepEqual(calls,[])
   turnsRef.current=[];retry()
   assert.equal(owner.current,failure==='login'?null:'account')
-  assert.deepEqual(calls,failure==='login'?[false,null,0,'loading','identity1']:[null,'probe1'])
+  assert.deepEqual(calls,failure==='login'?[...(writtenChatEntry?[['draft','']]:[]),false,null,0,'loading','identity1']:[null,'probe1'])
  }
 })
 
@@ -874,7 +885,8 @@ test('only a deliberate verified text choice skips the unavailable staff pilot a
 test('initial and manual voice checks time out even on a stalled body and do not admit late success',async()=>{
  const windowSource=load('lib/coaching/native-voice-window.mjs').replace(/^export /gm,'')
  const panel=load('components/anti-stress-native-rehearsal.jsx')
- const assignments=[...panel.matchAll(/readinessRef\.current=(Promise\.resolve\(nativeRelayClosing\?\.accountId===accountId\?nativeRelayClosing\.task:null\)\.then\(\(\)=>readNativeVoiceReadiness\(path,(check|abort)\.signal\)\))/g)]
+ const assignments=[...panel.matchAll(/readinessRef\.current=(readNativeVoiceAfterRelayClose\(\(\)=>readNativeVoiceReadiness\(path,(check|abort)\.signal\),nativeRelayClosing\?\.accountId===accountId\?nativeRelayClosing\.task:null,\2\.signal\))/g)]
+ const closeRead=runInNewContext(windowSource+'\nreadNativeVoiceAfterRelayClose')
  assert.equal(assignments.length,2)
  assert.deepEqual(assignments.map(match=>match[2]).sort(),['abort','check'])
  // Both readiness paths must wait only for the same account's bounded close,
@@ -888,6 +900,7 @@ test('initial and manual voice checks time out even on a stalled body and do not
    const checking=runInNewContext(expression,{
     nativeRelayClosing:closingAccount?{accountId:closingAccount,task}:null,
     accountId:'owner',path:'/voice',[signalName]:{signal},
+    readNativeVoiceAfterRelayClose:closeRead,
     readNativeVoiceReadiness:(path,forwarded)=>{seen.push([path,forwarded===signal]);return {available:true}}
    })
    await Promise.resolve()
@@ -923,4 +936,55 @@ test('initial and manual voice checks time out even on a stalled body and do not
   assert.equal(cleared,true)
   finish({available:true})
  }
+})
+
+test('standard microphone timeout, pause and late permission never take over a retry',async()=>{
+  const source=load('components/my-coach-gemini-live.jsx')
+  const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)))
+  const runtime={current:null},starting={current:false},timers=new Set(),events=[]
+  const accounting=new Set(),key='data-coach-turn-accounting'
+  const turnDiagnosticRef={current:{removeAttribute:name=>accounting.delete(name)}}
+  const {begin,finishCourseMedia}=runInNewContext(
+    section('  function clearTurnAccounting()', '  const notify=text=>')+
+    section('  async function begin(r,microphone)','  function startSession()')+
+    section('  function finishCourseMedia(r,nextPhase)','  function stopCourseRelay(')+
+    '({begin,finishCourseMedia})',{
+      runtime,starting,turnDiagnosticRef,navigator:{},t:{micResumeFailed:'retry'},
+      setTimeout(fn,ms){if(ms===30000)timers.add(fn);return fn},clearTimeout(fn){timers.delete(fn)},
+      notify:message=>events.push(message),stop(){finishCourseMedia(runtime.current,'idle')},
+      preserveUnconfirmedInput(){},teardown(r){r.ended=true;timers.delete(r.micPermissionTimer)},
+      phaseChange(){},setAudioNeedsGesture(){},activateCoachIos27LiveDuplex(){},
+      watchMicrophone(){},installCapture:async()=>{},connectAcquaintanceRelay:async()=>events.push('relay')
+    })
+  function tap(microphone){
+    accounting.add(key)
+    starting.current=true
+    runtime.current={nativeAcquaintance:{mode:'standard'}}
+    return begin(runtime.current,microphone)
+  }
+  function stream(readyState){
+    const track={readyState,enabled:true,stop:()=>events.push('released')}
+    return {getTracks:()=>[track],getAudioTracks:()=>[track]}
+  }
+  const first=Promise.withResolvers(),second=Promise.withResolvers()
+  const expired=tap(first.promise)
+  const [timeout]=timers
+  timeout()
+  assert.equal(starting.current,false)
+  assert.equal(accounting.has(key),false)
+  const paused=tap(second.promise)
+  finishCourseMedia(runtime.current,'paused')
+  assert.equal(starting.current,false)
+  assert.equal(accounting.has(key),false)
+  await tap(Promise.resolve(stream('ended')))
+  assert.deepEqual(events,['retry','retry'])
+  await tap(Promise.resolve(stream('live')))
+  const current=runtime.current
+  timeout()
+  first.resolve(stream('live'));second.resolve(stream('live'))
+  await Promise.all([expired,paused])
+  assert.equal(runtime.current,current)
+  assert.equal(accounting.has(key),true,'late permissions must not clear the current attempt')
+  assert.equal(timers.size,0)
+  assert.deepEqual(events,['retry','retry','relay','released','released'])
 })

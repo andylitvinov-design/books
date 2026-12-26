@@ -209,9 +209,16 @@ test('goal entry stays lightweight, preserves all canonical IDs and exact public
  const navigationSource=read('lib/coaching/scenario-modules/interactive-navigation-index.mjs');
  assert.deepEqual(importPaths(goalSource),['./scenario-modules/interactive-navigation-index.mjs','./standard-scenario-public.mjs']);
  assert.deepEqual(importPaths(navigationSource),[]);
- assert.deepEqual(importPaths(standardSource),['./scenario-modules/public-index.mjs']);
+ assert.deepEqual(importPaths(standardSource),['./scenario-modules/public-index.mjs','./new-year-dream-live-id.mjs']);
+ const publicIdentitySource=read('lib/coaching/new-year-dream-live-id.mjs');
+ assert.deepEqual(importPaths(publicIdentitySource),[]);
+ assert.doesNotMatch(publicIdentitySource,/\b(?:import|require|from)\b/);
+ const {NEW_YEAR_DREAM_LIVE_ID:runtimeId}=await import('../lib/coaching/new-year-dream-session.mjs');
+ const {NEW_YEAR_DREAM_LIVE_ID:publicId}=await import('../lib/coaching/new-year-dream-live-id.mjs');
+ assert.equal(publicId,runtimeId);
+ assert.equal(publicId,'module_new_year_dream_live_v1');
  assert.deepEqual(importPaths(indexSource),[]);
- for(const source of [goalSource,standardSource,indexSource,navigationSource]){
+ for(const source of [goalSource,standardSource,indexSource,navigationSource,publicIdentitySource]){
   assert.doesNotMatch(source,/\bimport\s*\(|\brequire\s*\(|\bexport\s+(?:\*|\{[^}]*\})\s+from\b/);
   assert.doesNotMatch(source,/from ['"][^'"]*(?:coach-program-topics|coach-initial-prompt|session-director|server-only|scenario-module-catalog|interactive-guided-index|scenario-modules\/private-index)[^'"]*['"]/);
  }

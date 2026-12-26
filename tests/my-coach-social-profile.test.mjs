@@ -83,11 +83,12 @@ test('authored localized profile meditations use approved voices only and separa
 })
 
 import {coachIntroAudioPath} from '../lib/personal-coaching/direct-coach-intro-audio.mjs'
-test('coach profile exposes the existing versioned introduction as archive-only in every locale',()=>{
+test('coach profile exposes only a fixed recording or the versioned archive for each locale',()=>{
  for(const locale of ['ru','en','es'])for(const id of [...PUBLIC_COACH_PERSONA_IDS,...editorialCoachPreviews(locale).map(p=>p.id)]){
   const p=getPublicCoachProfile(locale,id)
   const path=coachIntroAudioPath(id,locale)
-  assert.equal(p.presentationAudioHref,path?path+'&archive=1':null)
+  const fixedDianaRecording=id==='diana'&&locale==='ru'?'/audio/coaches/diana/ru-intro-v1.mp3':null
+  assert.equal(p.presentationAudioHref,fixedDianaRecording??(path?path+'&archive=1':null))
  }
 })
 test('profile home exposes presentation and meditations before the gallery, with one active player',()=>{
@@ -96,7 +97,7 @@ test('profile home exposes presentation and meditations before the gallery, with
  const meditations=ui.indexOf('data-coach-profile-home-meditations')
  const tabs=ui.indexOf('<nav className={styles.tabs}')
  assert.ok(presentation>0&&meditations>presentation&&tabs>meditations)
- assert.ok(ui.includes("tab!=='meditations'&&<section"))
+ assert.ok(ui.includes("tab!=='meditations'&&tab!=='videos'&&<section"),"home preview must not duplicate either explicit media tab")
  assert.ok(ui.includes('id="coach-profile-meditations"'))
  assert.ok(ui.includes("id={tab==='meditations'?'coach-profile-meditations':undefined}"))
  assert.ok(ui.includes("tab==='meditations'&&meditationLibrary()"))

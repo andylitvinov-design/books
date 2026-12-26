@@ -306,7 +306,7 @@
   .cabinet-landing-shell .cabinet-quick-question .cabinet-answer-list button:last-child:nth-child(odd) { grid-column:1/-1; }
 }
 @media(max-width:365px) {
-  .cabinet-landing-shell .cabinet-guided-question .cabinet-answer-list button { min-height:42px; font-size:13px; }
+  .cabinet-landing-shell .cabinet-guided-question .cabinet-answer-list button { min-height:44px; font-size:13px; }
 }
 @media(prefers-reduced-motion:reduce) {
   .cabinet-landing-shell .cabinet-guest-runner .cabinet-answer-list button { animation:none; transition:none; }

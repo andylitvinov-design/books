@@ -2235,6 +2235,11 @@
 .entryRecoveryPanel>section{display:grid;gap:9px;min-width:0;outline-offset:3px}
 .entryRecoveryPanel p{margin:0;line-height:1.4;font-size:14px}
 .entryRecoveryPanel button{min-height:44px;padding:8px 12px;border:1px solid #c7d8ca;border-radius:14px;background:#f7fbf3;color:#154e41;font:650 14px/1.3 system-ui;text-align:center}
+/* Phase 0 belongs to the opening panel, not the transcript below it. */
+.entryRecoveryPanel [data-coach-recovery-hints]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}
+.entryRecoveryPanel [data-coach-recovery-hints]>button{min-width:0;min-height:44px;background:#e2f4e8;color:#143e30;border-color:#76ae91;overflow-wrap:anywhere}
+.entryRecoveryPanel [data-coach-recovery-hints]>button:nth-child(3){grid-column:1/-1}
+.entryRecoveryPanel [data-coach-recovery-hints]>button:focus-visible{outline:2px solid #186449;outline-offset:2px}
 .entryRecoveryPanel details{font-size:13px}
 .entryRecoveryPanel summary{cursor:pointer;padding:6px 0}
 .entryRecoveryPanel [role=alert]{display:grid;gap:8px}
@@ -2381,3 +2386,95 @@
   display:grid;place-items:center;min-height:44px;min-width:44px;border-radius:24px;background:#113b32d9;color:white;
   border:1px solid #ffffff70;padding:6px 11px;font:inherit;cursor:pointer;pointer-events:auto
 }
+
+/* The dedicated written channel is a messenger, not a second voice setup card. */
+.root[data-coach-written-chat="true"][data-my-coach-immersive-session]{height:var(--hh-coach-visible-height,100dvh)!important;max-height:var(--hh-coach-visible-height,100dvh)!important;min-height:0!important;gap:6px;padding-bottom:0!important;overflow-y:auto!important;overscroll-behavior-y:contain;background:#faf5e9;justify-content:flex-start}
+.root[data-coach-written-chat="true"]>.sessionTopbar{flex:none}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"]>[data-coach-chat-history]{flex:1 0 90px;min-height:90px;margin:0 auto;display:flex!important;flex-direction:column;background:linear-gradient(155deg,#fffaf0,#f5eee0);border:1px solid #e4d7bd;border-radius:16px;padding:10px;gap:6px}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"]>[data-coach-chat-history]>a:first-child{display:none}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"]>[data-coach-chat-history]>div{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"]>[data-coach-chat-history]>header{flex:none}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"]>[data-coach-channel-entry]{flex:none;margin:0 auto;gap:4px;padding:4px 8px;border:0;border-radius:10px;background:transparent;max-height:33dvh;overflow:auto}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"]>[data-coach-entry-recovery-panel]{max-height:42dvh;overflow:auto;margin:0 auto;padding:9px}
+.writtenChatOptions{font-size:13px;padding:0 4px;color:#155747}
+.writtenChatOptions>summary{min-height:44px;display:list-item;padding:12px 2px;box-sizing:border-box;cursor:pointer;font-weight:650}
+.writtenChatOptions[open]{padding:6px 9px;border:1px solid #e2d6bf;border-radius:12px;background:#fffaf0}
+.writtenChatOptions[open]>button{display:block;width:100%;margin:4px 0}
+.root[data-coach-written-chat="true"][data-my-coach-immersive-session][data-coach-greeting-stage]>.writtenChatFooter{display:flex!important;flex:none;flex-direction:column;gap:5px;position:sticky;bottom:0;z-index:20;width:min(100%,850px);box-sizing:border-box;margin:auto auto 0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:#122d25;color:#fffaf0;border-top:1px solid #d8c6a0;box-shadow:0 -3px 10px #183c2520}
+.writtenChatFooter>small{font:12px/1.35 system-ui;color:#f1e6cd}
+.writtenChatEntryComposer,.root[data-coach-written-chat="true"] .writtenChatFooter form[data-coach-chat-active-composer]{display:flex!important;flex-direction:row!important;align-items:center;gap:6px;min-width:0;box-sizing:border-box;width:100%;padding:5px 6px;border:1px solid #527368;border-radius:28px;background:#213d33;max-height:none!important}
+.writtenChatEntryComposer textarea,.root[data-coach-written-chat="true"] .writtenChatFooter form textarea{flex:1 1 0;min-width:0;width:auto!important;min-height:44px;max-height:100px;resize:none;padding:10px 7px;border:0!important;border-radius:18px;background:transparent!important;color:#fffaf0!important;font:16px/1.35 system-ui;outline-offset:0}
+.writtenChatEntryComposer textarea::placeholder,.root[data-coach-written-chat="true"] .writtenChatFooter form textarea::placeholder{color:#d4d9cc;opacity:1}
+.writtenChatEntryComposer button,.root[data-coach-written-chat="true"] .writtenChatFooter form .send{display:grid!important;place-items:center;flex:0 0 44px;width:44px!important;min-width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:50%;background:#e5d5ae;color:#18372d;cursor:pointer}
+.writtenChatEntryComposer button:disabled,.root[data-coach-written-chat="true"] .writtenChatFooter form .send:disabled{opacity:.45;cursor:not-allowed}
+.root[data-coach-written-chat="true"] .writtenChatFooter form>label,.root[data-coach-written-chat="true"] .writtenChatFooter form .send span{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.root[data-coach-written-chat="true"] .writtenChatFooter form>button:not(.send){flex:0 0 44px;min-width:44px;height:44px;border-radius:50%;background:transparent;color:#fffaf0;border:0}
+.root[data-coach-written-chat="true"] .writtenChatFooter :is(button,textarea):focus-visible{outline:2px solid #e5d5ae;outline-offset:2px}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="session"] .conversationPanel .textComposer{overflow:visible!important;max-height:none!important}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="session"] .conversationPanel .textComposer>summary{display:none}
+.root[data-coach-written-chat="true"]>.sessionBottomNav{display:none!important}
+
+.writtenChatConnect{align-self:flex-start;min-height:44px;border:0;background:transparent;color:#fff5d8;text-decoration:underline;text-underline-offset:3px;font:500 13px/1.35 system-ui;padding:3px 4px;cursor:pointer}
+.writtenChatFooter>small[role="alert"]{color:#ffdfc9}
+
+/* Written conversations borrow the same forest palette as the native green
+   dialogue; keep account history, disclosure and save controls on this route. */
+.root[data-coach-written-chat="true"][data-my-coach-immersive-session]{
+ --written-chat-ink:#fff9e8;--written-chat-muted:#cfddce;--written-chat-edge:#5e806d;
+ color:var(--written-chat-ink);
+ background:radial-gradient(ellipse at 94% 24%,#a77b3735,transparent 25%),linear-gradient(155deg,#0b2e23,#05241b 55%,#061a14);
+}
+.root[data-coach-written-chat="true"]>.sessionTopbar{
+ background:#103627;color:var(--written-chat-ink);border-color:var(--written-chat-edge);
+}
+.root[data-coach-written-chat="true"]>.sessionTopbar :is(a,button,label,select){color:var(--written-chat-ink);background-color:transparent}
+.root[data-coach-written-chat="true"] .writtenChatOptions,.root[data-coach-written-chat="true"] [data-coach-chat-history]{
+ color:var(--written-chat-ink)
+}
+.root[data-coach-written-chat="true"][data-coach-greeting-stage="introduction"]>[data-coach-chat-history],
+.root[data-coach-written-chat="true"] .writtenChatOptions[open],
+.root[data-coach-written-chat="true"] [data-coach-gemini-chat-entry]{
+ background:#103326;color:var(--written-chat-ink);border-color:var(--written-chat-edge)
+}
+.root[data-coach-written-chat="true"] [data-coach-chat-history] a,
+.root[data-coach-written-chat="true"] [data-coach-channel-entry] a{color:#f2d28b}
+.root[data-coach-written-chat="true"] [data-coach-chat-history] [data-role]{
+ background:#173e2d;color:var(--written-chat-ink);border-color:#477d61
+}
+.root[data-coach-written-chat="true"] [data-coach-chat-history] [data-role="user"]{
+ background:#594b2a;border-color:#bf9c55
+}
+.root[data-coach-written-chat="true"] [data-coach-chat-history] [data-role] time{color:var(--written-chat-muted)}
+.root[data-coach-written-chat="true"] [data-coach-gemini-chat-entry] p{color:var(--written-chat-muted)}
+.root[data-coach-written-chat="true"] .conversationPanel .transcriptFeed{
+ background:transparent;color:var(--written-chat-ink)
+}
+.root[data-coach-written-chat="true"] .conversationPanel :is(.transcriptCoach,.transcriptUser){
+ color:var(--written-chat-ink);background:#173e2d;border-color:#477d61
+}
+.root[data-coach-written-chat="true"] .conversationPanel .transcriptUser{background:#594b2a;border-color:#bf9c55}
+.root[data-coach-written-chat="true"][data-session-visual-v5][data-coach-greeting-stage="session"] .transcriptFeed :is(p,strong){color:var(--written-chat-ink)}
+.root[data-coach-written-chat="true"] :is([data-coach-telegram]>summary,[data-coach-chat-protocol-cards] summary){color:#f2d28b}
+.root[data-coach-written-chat="true"] [data-coach-chat-protocol-cards]>details{
+ background:#103326;color:var(--written-chat-ink);border-color:var(--written-chat-edge)
+}
+
+.root[data-session-visual-v4] .heroDionVideoOptions{top:65px;right:14px;z-index:12}
+@media(max-width:699px){.root[data-session-visual-v4] .heroDionVideoOptions{top:61px;right:11px}}
+
+/* Written chat only: keep the coach identity, not the site's global masthead. */
+.root[data-coach-written-chat="true"]>.writtenChatTopbar{display:flex;align-items:center;gap:10px;flex:none;min-height:60px;width:min(100%,850px);box-sizing:border-box;padding:6px 12px;margin:0 auto;background:#103627;color:#fff9e8;border-bottom:1px solid #5e806d;position:sticky;top:0;z-index:25}
+.writtenChatHeaderBack,.writtenChatHeaderMenu>summary{display:grid;place-items:center;flex:none;width:44px;min-height:44px;border-radius:50%;border:1px solid #5e806d;color:#f2d28b;text-decoration:none;background:#123d2d;cursor:pointer;list-style:none}
+.writtenChatHeaderMenu>summary::-webkit-details-marker{display:none}
+.writtenChatIdentity{display:flex;align-items:center;flex:1;min-width:0;gap:9px}
+.writtenChatIdentity>span{width:44px;height:44px;border:1px solid #f2d28b}
+.writtenChatIdentity>div{min-width:0;display:grid;gap:2px}
+.writtenChatIdentity strong{font:700 16px/1.25 system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.writtenChatIdentity small{font:12px/1.25 system-ui;color:#cfddce}
+.writtenChatHeaderMenu>div{position:absolute;right:12px;top:calc(100% + 4px);width:min(300px,calc(100vw - 24px));max-height:60dvh;overflow:auto;box-sizing:border-box;padding:10px;border:1px solid #5e806d;border-radius:12px;background:#103326;color:#fff9e8;display:grid;gap:8px}
+.writtenChatHeaderMenu :is(button,select){min-height:44px;color:#fff9e8;background:#173e2d;border:1px solid #5e806d}
+.writtenChatHeaderMenu :is(button,select,summary,a):focus-visible,.writtenChatHeaderBack:focus-visible{outline:2px solid #f2d28b;outline-offset:2px}
+
+.root[data-coach-written-chat="true"] .voiceWorkspace{padding-top:0!important}
+.root[data-coach-written-chat="true"] .transcriptHeading{display:none}
+.root[data-coach-written-chat="true"] .writtenChatHeaderMenu a{color:#f2d28b}

@@ -1,17 +1,17 @@
 import Link from "next/link";
-import { Compass, GraduationCap, Gem, PlayCircle } from "lucide-react";
+import { Compass, GraduationCap, Sparkles, PlayCircle } from "lucide-react";
 import type { PublicLocale } from "@/lib/public-locales";
-import { academyGroups, academyHref, type AcademyGroup, type AcademySelection } from "@/lib/academy-navigation.mjs";
+import { academyGroups, academyHref, academyVideoTopics, academyVideoHref, academyVideoSelection, type AcademyGroup, type AcademySelection, type AcademyVideoSelection } from "@/lib/academy-navigation.mjs";
 import styles from "./shamanica-mobile.module.css";
 
-const icons = { diagnostics: Compass, study: GraduationCap, artifacts: Gem, myvideo: PlayCircle };
+const icons = { diagnostics: Compass, study: GraduationCap, mysteries: Sparkles, myvideo: PlayCircle };
 const labels = {
   en: { primary: "Academy sections", secondary: "Academy subsections" },
   ru: { primary: "Разделы Академии", secondary: "Подразделы Академии" },
   es: { primary: "Secciones de la Academia", secondary: "Subsecciones de la Academia" },
 };
 
-export function AcademyNavigation({ locale, selection }: { locale: PublicLocale; selection: AcademySelection }) {
+export function AcademyNavigation({ locale, selection, videoSelection=academyVideoSelection() }: { locale: PublicLocale; selection: AcademySelection; videoSelection?: AcademyVideoSelection }) {
   const active = academyGroups.find(group => group.id === selection.group);
   const current = (id: AcademyGroup) => selection.group === id ? id === "myvideo" ? "page" as const : "true" as const : undefined;
   return <div className={styles.mainNavigation} data-shamanic-main-navigation data-academy-navigation>
@@ -24,7 +24,11 @@ export function AcademyNavigation({ locale, selection }: { locale: PublicLocale;
         </Link>;
       })}
     </nav>
-    {!!active?.children.length && <nav className={styles.academySecondary} style={{gridTemplateColumns:"repeat("+active.children.length+",minmax(0,1fr))"}} aria-label={labels[locale].secondary}>
+    {selection.group==="myvideo"&&<nav className={styles.academySecondary} style={{gridTemplateColumns:"repeat(4,minmax(0,1fr))"}} aria-label={labels[locale].secondary}>
+      {academyVideoTopics.map(topic=><Link key={topic.id} href={academyVideoHref(locale,{topic:topic.id,feed:videoSelection.feed})} prefetch={false}
+        aria-current={videoSelection.topic===topic.id?"page":undefined} data-academy-secondary={topic.id} data-academy-video-topic={topic.id}><strong>{topic.label}</strong></Link>)}
+    </nav>}
+    {!!active?.children.length && <nav className={styles.academySecondary} style={{gridTemplateColumns:"repeat("+Math.min(active.children.length,4)+",minmax(0,1fr))"}} aria-label={labels[locale].secondary}>
       {active.children.map(child => <Link key={child.id} href={academyHref(locale,child.id)} prefetch={false}
         aria-current={selection.child===child.id?"page":undefined} data-academy-secondary={child.id}
         data-reiki-program-tab={child.id==="free"||child.id==="master"||child.id==="pro"?child.id:undefined}>

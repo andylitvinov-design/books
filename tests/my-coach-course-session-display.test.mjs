@@ -14,8 +14,8 @@ import {COACH_MENU_IDS,coachCourseMenuEntries} from '../lib/coaching/my-coach-co
 import {compactCoachMenuDisplay} from '../lib/coaching/my-coach-compact-menu-display.mjs'
 
 const expected={
- en:{'express-relax':'8 sessions · 5 min each','basic-coaching':'1 session · 20 min','dreams-coaching':'6 sessions · 20 min each','bright-mind-coaching':'4 sessions · 30 min each · per module','advanced-anti-stress':'8 sessions · 20 min each','personality-assessment':'4 modules · 16 lessons','erotic-fantasies':'8 sessions · 25 min each'},
- ru:{'express-relax':'8 сессий · по 5 мин','basic-coaching':'1 сессия · 20 мин','dreams-coaching':'6 сессий · по 20 мин','bright-mind-coaching':'4 сессии · по 30 мин · за модуль','advanced-anti-stress':'8 сессий · по 20 мин','personality-assessment':'4 модуля · 16 занятий','erotic-fantasies':'8 сессий · по 25 мин'},
+ en:{'express-relax':'8 sessions · 8 min each','basic-coaching':'1 session · 20 min','dreams-coaching':'6 sessions · 20 min each','bright-mind-coaching':'4 sessions · 30 min each · per module','advanced-anti-stress':'8 sessions · 20 min each','personality-assessment':'4 modules · 16 lessons','erotic-fantasies':'8 sessions · 25 min each'},
+ ru:{'express-relax':'8 сессий · по 8 мин','basic-coaching':'1 сессия · 20 мин','dreams-coaching':'6 сессий · по 20 мин','bright-mind-coaching':'4 сессии · по 30 мин · за модуль','advanced-anti-stress':'8 сессий · по 20 мин','personality-assessment':'4 модуля · 16 занятий','erotic-fantasies':'8 сессий · по 25 мин'},
  es:{'express-relax':'7 sesiones · 5 min por sesión','basic-coaching':'1 sesión · 20 min','dreams-coaching':'6 sesiones · 20 min por sesión','bright-mind-coaching':'4 sesiones · 30 min por sesión · por módulo','advanced-anti-stress':'8 sesiones · 20 min por sesión','personality-assessment':'4 módulos · 16 lecciones','erotic-fantasies':'8 sesiones · 25 min por sesión'}
 }
 test('each visible course has accurate localized count and per-session duration, without claiming fixed self-study sessions',()=>{
@@ -44,13 +44,12 @@ test('localized server projection preserves every visible and validated legacy c
   assert.deepEqual(plain.legacyOptions,[])
   assert.deepEqual(plain.courseOptions.map(p=>p.id),expected.map(p=>p.id))
   const check=(row,original)=>{
-   const fields=['id','title','description','price','available','artId','publicFormat','previewOnly','promotion','sessionSummary','variants','href','coachHrefs']
-   if(Object.hasOwn(row,'coachHrefPrefix')){
-    assert.ok(row.coachHrefPrefix.startsWith('/'+lang+'/'))
-    fields.push('coachHrefPrefix')
-   }
-   if(original.standardSession===true){fields.push('selectable');assert.equal(row.selectable,false)}
-   assert.deepEqual(Object.keys(row).sort(),fields.sort())
+   const compact=Array.isArray(row.coachRouteIds)
+   assert.deepEqual(Object.keys(row).sort(),['id','title','description','price','available','artId','publicFormat','previewOnly','promotion','sessionSummary','variants','href',compact?'coachRouteIds':'coachHrefs',...(Object.hasOwn(row,'coachHrefPrefix')?['coachHrefPrefix']:[]),...(original.standardSession===true?['selectable']:[])].sort())
+   if(Object.hasOwn(row,'coachHrefPrefix'))assert.ok(!compact&&row.coachHrefPrefix.startsWith('/'+lang+'/'))
+   if(compact){assert.deepEqual(row.coachRouteIds,[...PUBLIC_COACH_PERSONA_IDS]);assert.ok(row.coachRouteIds.every(coach=>coachCourseLaunchHref(lang,original.id,coach)===row.href+'?coach='+encodeURIComponent(coach)), 'compact only exact canonical routes')}
+   else assert.deepEqual(Object.keys(row.coachHrefs),[...PUBLIC_COACH_PERSONA_IDS])
+   if(original.standardSession===true)assert.equal(row.selectable,false)
    assert.equal(row.title,original.title)
    assert.equal(row.description,original.description??'')
    assert.equal(row.price,original.price??null)
@@ -87,8 +86,8 @@ test('fresh public course includes Caesar in RU/EN without changing legacy Mini 
  for(const locale of ['en','ru','es']){
   const offer=publicCoachOffer(locale,'express-relax')
   assert.equal(offer.count,locale==='es'?7:8)
-  assert.equal(offer.durationMinutes,EXPRESS_RELAX_LIVE_TIMING.durationSeconds/60)
-  assert.equal(offer.count*offer.durationMinutes,locale==='es'?35:40)
+  assert.equal(offer.durationMinutes,locale==='es'?5:8)
+  assert.equal(offer.count*offer.durationMinutes,locale==='es'?35:64)
   assert.equal(coachCourseSessionSummary(locale,offer),expected[locale]['express-relax'])
   assert.equal(coachCourseSessionSummary(locale,{id:'express-relax',count:locale==='es'?7:8}),expected[locale]['express-relax'])
  }
@@ -246,12 +245,12 @@ test('public catalog payload stays bounded in all locales and shares equal Fligh
   let packedBytes=0,denseBytes=0
   const shared=new Map()
   for(const row of [...data.courseOptions,...data.featuredOptions,...data.magicOptions]){
-   const dense=Object.fromEntries(Object.keys(row.coachHrefs).map(id=>[id,catalogCourseHref({...row,fixedCoachId:undefined},id)]))
-   packedBytes+=Buffer.byteLength(JSON.stringify({coachHrefs:row.coachHrefs,coachHrefPrefix:row.coachHrefPrefix}))
+   const dense=Object.fromEntries((row.coachRouteIds??Object.keys(row.coachHrefs)).map(id=>[id,catalogCourseHref({...row,fixedCoachId:undefined},id)]))
+   packedBytes+=Buffer.byteLength(JSON.stringify({coachRouteIds:row.coachRouteIds,coachHrefs:row.coachHrefs,coachHrefPrefix:row.coachHrefPrefix}))
    denseBytes+=Buffer.byteLength(JSON.stringify({coachHrefs:dense}))
-   const key=JSON.stringify(dense)
-   if(shared.has(key))assert.equal(row.coachHrefs,shared.get(key),'equal maps reuse a Flight object')
-   else shared.set(key,row.coachHrefs)
+   const key=JSON.stringify(row.coachRouteIds??dense)
+   if(shared.has(key))assert.equal(row.coachRouteIds??row.coachHrefs,shared.get(key),'equal maps reuse a Flight object')
+   else shared.set(key,row.coachRouteIds??row.coachHrefs)
   }
   assert.ok(packedBytes<denseBytes*0.6,lang+' route serialization saves at least 40%')
   const tarot=data.featuredOptions.find(row=>row.menuId==='module_tarot_session_v1')

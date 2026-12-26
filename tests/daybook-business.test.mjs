@@ -35,15 +35,29 @@ test('prior four-session notes are retained without marking new sessions complet
  assert.equal(businessTag(8,3),'hh-business-v2-w8-s3')
  assert.deepEqual(businessProgress([note(8,3)]).weeks,[0,0,0,0,0,0,0,1])
 })
-test('each session screenshot and both original report PDFs are checked into the app',()=>{
+test('each session screenshot is checked into the app',()=>{
  for(const locale of ['ru','en','es'])for(let n=1;n<=8;n++){
   const bytes=readFileSync(new URL('../public'+businessSessionScreenshot(locale,n),import.meta.url))
   assert.equal(bytes.subarray(0,4).toString(),'RIFF')
   assert.equal(bytes.subarray(8,12).toString(),'WEBP')
   assert.ok(bytes.length<200000)
  }
- assert.equal(businessReportPdf('ru'),'/reports/business-program/ru.pdf')
- assert.equal(businessReportPdf('en'),'/reports/business-program/en.pdf')
+})
+test('the programme links select the six-page A4 PDF by locale without breaking legacy assets',()=>{
+ assert.equal(businessReportPdf('ru'),'/reports/business-program/ru-a4-20261215.pdf')
+ assert.equal(businessReportPdf('en'),'/reports/business-program/en-a4-20261215.pdf')
  assert.equal(businessReportPdf('es'),businessReportPdf('en'))
- for(const locale of ['ru','en','es'])assert.equal(readFileSync(new URL('../public'+businessReportPdf(locale),import.meta.url)).subarray(0,5).toString(),'%PDF-')
+ for(const locale of ['ru','en']){
+  const href=businessReportPdf(locale)
+  const pdf=readFileSync(new URL('../public'+href,import.meta.url)).toString('latin1')
+  assert.ok(pdf.startsWith('%PDF-'))
+  assert.equal((pdf.match(/\/Type\s*\/Page\b/g)||[]).length,6)
+  assert.equal((pdf.match(/\/MediaBox\s*\[\s*0\s+0\s+595\.2756\s+841\.8898\s*\]/g)||[]).length,6)
+  assert.ok(pdf.length<550000)
+  assert.equal(readFileSync(new URL('../public/reports/business-program/'+locale+'.pdf',import.meta.url)).subarray(0,5).toString(),'%PDF-')
+ }
+ const dashboard=readFileSync(new URL('../components/app/profile-space-dashboard.jsx',import.meta.url),'utf8')
+ assert.match(dashboard,/href=\{businessReportPdf\(selected\)\}[^>]* download[^>]*data-business-report-pdf/)
+ const session=readFileSync(new URL('../app/[locale]/business/session-04/page.jsx',import.meta.url),'utf8')
+ assert.match(session,/href:businessReportPdf\(locale\)/)
 })

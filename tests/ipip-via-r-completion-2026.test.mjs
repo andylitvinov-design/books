@@ -1,3 +1,4 @@
+import {assertCourseCompletionCatalog} from './helpers/assessment-course-completion-fixtures.mjs'
 import { syntheticTraumaContext } from './helpers/trauma-context-fixtures.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -30,8 +31,8 @@ test('17 new legal professional IPIP-VIA-R forms complete the existing 24 streng
   assert.equal(new Set(definitions.map(d=>d.key)).size,17)
   const existing = ASSESSMENT_DEFINITIONS.filter(d=>d.key.startsWith('ipip-via-r-'))
   assert.equal(new Set(existing.map(d=>d.key)).size,28,'24 standalone strengths, three global cores, and one complete profile')
-  assert.equal(new Set(MONITORING_CATALOG.filter(x=>x.startable).map(x=>x.key)).size,161)
-  assert.deepEqual(interpretationRegistryCoverage(MONITORING_CATALOG),{total:161,registered:161,uncovered:[],obsolete:[]})
+  assertCourseCompletionCatalog(MONITORING_CATALOG)
+  assert.deepEqual(interpretationRegistryCoverage(MONITORING_CATALOG),{total:assertCourseCompletionCatalog(MONITORING_CATALOG),registered:MONITORING_CATALOG.filter(item=>item.startable).length,uncovered:[],obsolete:[]})
 })
 
 test('published verbatim EN items, source names, key signs and immutable hashes remain consistent', () => {

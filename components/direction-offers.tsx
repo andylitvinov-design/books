@@ -6,6 +6,9 @@ import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, Gra
 import { useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { HomeFreeDiagnosisBanner } from '@/components/home-free-diagnosis-banner'
 import { journeyFocusForTopics } from '@/lib/assessments/topic-journeys'
+import {
+  BUSINESS_DIRECTION_TOPICS, BUSINESS_TOPIC_GUIDE, inferBusinessTopic,
+} from '@/lib/business-consulting/question-guide'
 import type { PublicLocale } from '@/lib/public-locales'
 import styles from './direction-offers.module.css'
 
@@ -489,6 +492,8 @@ export function DirectionOffers({ locale, journey, suggestions }: {
   const [dialogDraft, setDialogDraft] = useState('')
   const [dialogUncertain, setDialogUncertain] = useState(false)
   const [dialogUrgent, setDialogUrgent] = useState(false)
+  const [businessTopic, setBusinessTopic] = useState<keyof typeof BUSINESS_TOPIC_GUIDE.en | null>(null)
+  const [businessTip, setBusinessTip] = useState('')
   const [slideIndex, setSlideIndex] = useState(0)
   const [expanded, setExpanded] = useState<Record<OfferKind, boolean>>({test:false,course:false,session:false})
   if (!directionIds.includes(journey.id as Direction)) return null
@@ -500,6 +505,8 @@ export function DirectionOffers({ locale, journey, suggestions }: {
   const action = actionCopy[locale]
   const chat = dialogCopy[locale]
   const selected = journey.topics.find(item => item.id === topicId)
+  const businessGuide = direction === 'business' && businessTopic &&
+    BUSINESS_DIRECTION_TOPICS[businessTopic] === topicId ? BUSINESS_TOPIC_GUIDE[locale][businessTopic] : null
   const appLocale = locale === 'es' ? 'en' : locale
   const courseHref = direction === 'business'
     ? '/' + locale + '/coaching'
@@ -617,7 +624,12 @@ export function DirectionOffers({ locale, journey, suggestions }: {
       return
     }
     setDialogUrgent(false)
-    const topic = matchWish(clean, journey.topics)
+    const inferred = direction === 'business'
+      ? inferBusinessTopic(clean) as keyof typeof BUSINESS_TOPIC_GUIDE.en | null : null
+    const topic = matchWish(clean, journey.topics) ??
+      (inferred ? journey.topics.find(item => item.id === BUSINESS_DIRECTION_TOPICS[inferred]) : undefined)
+    setBusinessTopic(previous => inferred ?? (keepContext ? previous : null))
+    setBusinessTip('')
     const action = matchActionWish(clean)
     const nextTopic = topic?.id ?? (keepContext ? topicId : '')
     const nextIntent = action ?? (keepContext ? intent : null)
@@ -645,6 +657,8 @@ export function DirectionOffers({ locale, journey, suggestions }: {
     setDialogDraft('')
     setDialogUncertain(false)
     setDialogUrgent(false)
+    setBusinessTopic(null)
+    setBusinessTip('')
     setTopicId('')
     setIntent(null)
     setQuestion('')
@@ -731,6 +745,17 @@ export function DirectionOffers({ locale, journey, suggestions }: {
                 {suggestedOffer.title}<ArrowRight size={15} aria-hidden="true"/>
               </Link>
             </div>}
+          {businessGuide && <div className={styles.dialogSuggestion} data-business-clarification>
+            <p>{businessGuide.idea}</p>
+            <div className={styles.dialogChips} role="group" aria-label={businessGuide.question}>
+              {businessGuide.options.map(option => <button type="button" key={option.id}
+                aria-pressed={businessTip === option.id} data-business-clarification-choice={option.id}
+                onClick={() => setBusinessTip(option.id)}>{option.label}</button>)}
+            </div>
+            {businessTip && <p role="status" data-business-clarification-tip>
+              {businessGuide.options.find(option => option.id === businessTip)?.tip}
+            </p>}
+          </div>}
           <form className={styles.dialogReply} onSubmit={event=>{event.preventDefault();submitFollowup()}}
             data-dialog-followup-form>
             <label className={styles.srOnly} htmlFor="hh-direction-followup">{chat.clarify}</label>

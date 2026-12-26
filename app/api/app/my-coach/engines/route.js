@@ -11,7 +11,7 @@ import {PRIVATE_HEADERS,safeError} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
 import {geminiCoachTextConfigForBrain} from '@/lib/coaching/gemini-coach-text.mjs'
 import {clarityLiveRelayConfig} from '@/lib/app/clarity-live-availability.js'
-import {standardModuleLiveAvailable} from '@/lib/app/standard-module-live.js'
+import {standardModuleLiveUnavailableReason} from '@/lib/app/native-coach-admission.js'
 
 export const runtime='nodejs'
 export const preferredRegion='yul1'
@@ -30,13 +30,15 @@ async function handle(request){
     if(expectedAccount&&expectedAccount!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
     await consumeRate(config,{op:'app',actor:actor.id},180,60)
     if(request.method!=='GET')throw new AppError('NOT_FOUND',404)
+    const standardModuleLiveReason=standardModuleLiveUnavailableReason(request,config,actor)
     return auth.apply(NextResponse.json({schema:'HH_MY_COACH_ENGINES_V1',
         gemini_free:Boolean(geminiCoachTextConfigForBrain(process.env,'gemini_free')),
         gemini_paid:Boolean(geminiCoachTextConfigForBrain(process.env,'gemini_paid')),
         gemini_tts_free:false,
         gemini_tts_paid:false,
         gemini_live_free:false,
-        standard_module_live:standardModuleLiveAvailable(request,config,actor),
+        standard_module_live:standardModuleLiveReason===null,
+        standard_module_live_reason:standardModuleLiveReason,
         native_free_owner:practitionerEmailAllowed(actor),
         gemini_live_free_training:acquaintanceFreePilotReadiness(request,config,actor),
         clarity_live_ready:Boolean(clarityLiveRelayConfig()),

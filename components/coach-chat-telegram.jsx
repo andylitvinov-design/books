@@ -50,7 +50,7 @@ const COPY={
  }
 }
 
-export default function CoachChatTelegram({accountId,locale,coachId=null,protocolId=null}){
+export default function CoachChatTelegram({accountId,locale,coachId=null,protocolId=null,compact=false}){
  const lang=Object.hasOwn(COPY,locale)?locale:'en',t=COPY[lang]
  const [open,setOpen]=useState(false),[retry,setRetry]=useState(0)
  const [state,setState]=useState({phase:'loading'})
@@ -108,8 +108,8 @@ export default function CoachChatTelegram({accountId,locale,coachId=null,protoco
  }
  if(!accountId)return null
  const connect=phase==='disconnected'||phase==='pending'
- return <details className={styles.root} data-coach-telegram onToggle={e=>setOpen(e.currentTarget.open)}>
-  <summary><Send size={16} aria-hidden="true"/>{protocolId?t.protocol:t.title}</summary>
+ return <details className={styles.root} data-coach-telegram data-coach-telegram-compact={compact?'true':undefined} onToggle={e=>setOpen(e.currentTarget.open)}>
+  <summary><Send size={16} aria-hidden="true"/>{protocolId?t.protocol:compact?({ru:'Продолжить чат в Telegram',en:'Continue chat in Telegram',es:'Continuar chat en Telegram'})[lang]:t.title}</summary>
   {open&&<div className={styles.content}>
    <p role="status" aria-live="polite">{t[phase]}</p>
    {phase!=='locked'&&<>

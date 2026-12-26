@@ -1,34 +1,46 @@
 import assert from 'node:assert/strict'
 
-// The account root is a portrait/reports entry. Tests and PDF export live in My Tests.
-// Follow the same visible navigation as a signed-in user, without replacing auth
-// or relying on a nav that is also rendered before consent has been committed.
+// The Cabinet home and its private Reports workspace are separate views.
 export async function assertCabinetPortrait(page, expect, { origin, locale = 'en' }) {
   await expect(page).toHaveURL(origin + '/' + locale + '/app/portrait', { timeout: 30000 })
-  const profile = page.locator('[data-profile-domains][data-profile-interactive="true"]')
-  await expect(profile).toBeVisible({ timeout: 30000 })
-  await expect(profile.getByRole('heading', {
-    name: locale === 'ru' ? 'Мои отчёты' : 'My reports', level: 1, exact: true,
-  })).toBeVisible()
+  await expect(page.locator('[data-profile-hub-tabs][data-profile-active="today"]')).toBeVisible()
+  await expect(page.locator('main.hh-app:not(.hh-app--cabinet-guest) [data-cabinet-today]')).toBeVisible()
+}
+
+export async function startCabinetGoogleSignIn(page, expect) {
+  await page.getByRole('button', { name: 'Open my Cabinet with Google', exact: true }).click()
+  const dialog = page.locator('[data-profile-auth-dialog]')
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Continue with Google', exact: true }).click()
+}
+
+export async function finishCabinetAssessmentSignIn(page, expect) {
+  const onboarding = page.getByRole('heading', { name: 'Create my private space', exact: true })
+  const dashboard = page.locator('main.hh-app:not(.hh-app--cabinet-guest) [data-cabinet-today]')
+  await expect(onboarding.or(dashboard).first()).toBeVisible({ timeout: 60000 })
+  if (await onboarding.isVisible()) {
+    await page.getByLabel('I am 18 or older.').check()
+    await page.getByLabel('I agree to private processing', { exact: false }).check()
+    const saved = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/api/app/onboarding' &&
+      response.request().method() === 'POST')
+    await page.getByRole('button', { name: 'Create my private space', exact: true }).click()
+    assert.ok((await saved).ok())
+    const invite = page.locator('[data-post-signup-install]')
+    await expect(invite).toBeVisible({ timeout: 30000 })
+    await invite.locator('[data-close-install]').click()
+  }
 }
 
 export async function openCabinetMyTests(page, expect, { origin, locale = 'en' }) {
   const path = '/' + locale + '/app/tests'
-  // Desktop has Tests in the horizontal nav. On phones the approved five-item
-  // bottom bar omits Tests; the complete seven-item Cabinet lives in Account.
-  // Exercise the actual visible menu instead of waiting for a hidden nav link.
-  const desktop = page.locator('nav.hh-nav:visible a[href="' + path + '"]').first()
-  let link = desktop
-  if (!await desktop.isVisible()) {
-    const menu = page.locator('details.hh-account-menu')
-    await expect(menu.locator(':scope > summary')).toBeVisible()
-    if (!await menu.evaluate(node => node.open)) {
-      await menu.locator(':scope > summary').click()
-    }
-    link = menu.locator('a[href="' + path + '"]').first()
-  }
+  const link = page.locator([
+    'a[data-cabinet-action="tests"][href="' + path + '"]:visible',
+    'a[data-profile-tab="tests"][href="' + path + '"]:visible',
+    'nav.hh-nav:visible a[href="' + path + '"]',
+  ].join(', ')).first()
   await expect(link).toBeVisible({ timeout: 10000 })
-  await expect(link).toHaveText(locale === 'ru' ? 'Тесты' : 'Tests')
+  await expect(link).toHaveText(locale === 'ru' ? /^(Тесты|Пройти тесты)$/ : /^(Tests|Take tests)$/)
   await expect(link).toHaveAttribute('href', path)
   await link.click()
   await expect(page).toHaveURL(origin + path, { timeout: 30000 })

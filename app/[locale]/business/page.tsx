@@ -10,6 +10,7 @@ import { PublicSiteHeader } from "@/components/public-site-header";
 import { SupportBrandBar } from "@/components/services-assist-quiz";
 import supportStyles from "@/components/services-assist-quiz.module.css";
 import { publicLocales, type PublicLocale } from "@/lib/public-locales";
+import { GOAL_COACHING_SCENARIOS, GOAL_COACHING_FRAMING } from "@/lib/goal-coaching-scenarios.mjs";
 import { metadataBaseFor } from "@/data/site-metadata";
 import styles from "./page.module.css";
 
@@ -96,7 +97,15 @@ export default async function BusinessPage({ params, searchParams }: Props) {
   const businessView = query?.view === "details" || query?.view === "book" ? query.view : "summary";
   const href = "/" + locale + "/business";
   const tradition = query?.tradition === "greek" || query?.tradition === "egyptian" || query?.tradition === "talisman" ? query.tradition : "about";
-  const traditions = [{id:"about",en:"About",ru:"О программе",es:"Acerca de"},{id:"greek",en:"Greek",ru:"Греческая",es:"Griega"},{id:"egyptian",en:"Egyptian",ru:"Египетская",es:"Egipcia"},{id:"talisman",en:"Talisman",ru:"Талисман",es:"Talismán"}] as const;
+  const scenarioIndex = typeof query?.tradition === "string" ? GOAL_COACHING_SCENARIOS.findIndex(item => item.id === query.tradition) : -1;
+  const scenario = scenarioIndex >= 0 ? GOAL_COACHING_SCENARIOS[scenarioIndex] : null;
+  const scenarioCopy = scenario?.[locale];
+  const activeTradition = scenario?.id ?? tradition;
+  const traditions = [
+    {id:"about",label:{en:"About",ru:"О программе",es:"Acerca de"}[locale]},
+    ...GOAL_COACHING_SCENARIOS.map(item=>({id:item.id,label:item[locale][0]})),
+    {id:"greek",label:{en:"Greek",ru:"Греческая",es:"Griega"}[locale]},
+  ];
   const topTabs = <nav className={styles.tabs} aria-label={ft.choose} data-business-top-tabs>
     {formats.map(({id,title,Icon,tab,query})=><Link key={id} href={href+query} data-business-tab={tab} data-business-format-tab={id} aria-current={format===id?"page":undefined} prefetch={false}><Icon size={24} aria-hidden="true"/>{title[locale]}</Link>)}
   </nav>;
@@ -107,7 +116,7 @@ export default async function BusinessPage({ params, searchParams }: Props) {
       <div className={styles.goalNav} data-personal-goal-top-nav={format==="advanced"?true:undefined} data-business-goal-top-nav={format==="basic"?true:undefined}>
         {topTabs}
         {format==="advanced"?<nav className={styles.tabs+" "+styles.traditionTabs} aria-label={{en:"Personal goal program",ru:"Программа личной цели",es:"Programa de meta personal"}[locale]} data-personal-goal-tradition-tabs>
-          {traditions.map(item=><Link key={item.id} href={href+"?tab=personal-goal"+(item.id==="about"?"":"&tradition="+item.id)} data-personal-goal-tradition={item.id} aria-current={tradition===item.id?"page":undefined} prefetch={false}>{item[locale]}</Link>)}
+          {traditions.map(item=><Link key={item.id} href={href+"?tab=personal-goal"+(item.id==="about"?"":"&tradition="+item.id)} data-personal-goal-tradition={item.id} aria-current={activeTradition===item.id?"page":undefined} prefetch={false}>{item.label}</Link>)}
         </nav>:<nav className={styles.tabs+" "+styles.businessViewTabs} data-business-view-tabs aria-label={{en:"Business program",ru:"Бизнес-программа",es:"Programa empresarial"}[locale]}>
           {businessViews.map(item=><Link key={item.id} href={href+(item.id==="summary"?"":"?view="+item.id)} data-business-view-tab={item.id} aria-current={businessView===item.id?"page":undefined} prefetch={false}>{item[locale]}</Link>)}
         </nav>}
@@ -118,7 +127,17 @@ export default async function BusinessPage({ params, searchParams }: Props) {
           formatTitle={ft.title} formatIntro={ft.intro} formatRequest={ft.request}
           businessOverview={businessView==="summary"?<BusinessBenefits locale={locale}/>:null}/>
         {businessView==="details"&&<BusinessVideoTestimonials locale={locale}/>}
-      </> : <StandalonePersonalGoalProgram locale={locale} goalTradition={tradition}/>} 
+      </> : <>
+        {scenario && scenarioCopy && <section className={styles.scenarioIntro} data-goal-coaching-scenario={scenario.id} aria-labelledby="goal-coaching-scenario-title">
+          <p className={styles.scenarioNumber}>{{en:"Course",ru:"Курс",es:"Curso"}[locale]} {scenarioIndex+1}</p>
+          {scenario.id==="egyptian"
+            ? <h2 id="goal-coaching-scenario-title">{scenarioCopy[1]}</h2>
+            : <h1 id="goal-coaching-scenario-title">{scenarioCopy[1]}</h1>}
+          {scenarioCopy.slice(2).map(paragraph=><p key={paragraph}>{paragraph}</p>)}
+          <p className={styles.scenarioNote}>{GOAL_COACHING_FRAMING[locale]}</p>
+        </section>}
+        {(!scenario || scenario.id==="egyptian") && <StandalonePersonalGoalProgram locale={locale} goalTradition={tradition}/>}
+      </>}
       </div>
     </div>
   </main>;

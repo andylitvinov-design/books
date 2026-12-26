@@ -1,4 +1,5 @@
 'use client'
+import { HolisticHouseBrand } from './holistic-house-brand'
 import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/goal-entry-link.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-entry-link.mjs'
 
@@ -6,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import useCoachCatalogPreferences from './use-coach-catalog-preferences'
 import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
 import Link from 'next/link'
+import CoachSessionDocumentLink from './app/coach-session-document-link'
 import {coachProfileHref,coachPresentationHref,coachPresentationFormatForSource} from '@/lib/coaching/coach-profile-navigation.mjs'
 import dynamic from 'next/dynamic'
 import { StaticPortrait } from '@/components/static-portrait'
@@ -315,7 +317,7 @@ const courseSelectorCopy = {
 
 const normalizeSearch = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ё/g, 'е').trim()
 
-export default function MyCoachCatalog({ locale = 'en', clarityDay = null, courseRunId = null, goalCourseId = null, catalogData }) {
+export default function MyCoachCatalog({ locale = 'en', clarityDay = null, courseRunId = null, goalCourseId = null, catalogData, studioCardsEnabled = false, clientCoachEnabled = false }) {
   const lang = words[locale] ? locale : 'en'
   const t = words[lang]
   const categories = topicText[lang]
@@ -394,7 +396,20 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   }) : list, [list, sortBy, topic])
   // All and AI-only views use the same registered public personas.
   const displayedCoaches = visibleList
-  const editorialOptions=editorialPreviews.filter(preview=>!PUBLIC_COACH_PERSONA_IDS.includes(preview.id))
+  const [studioProjection, setStudioProjection] = useState(null)
+  useEffect(() => {
+    if (!studioCardsEnabled) return
+    const controller = new AbortController()
+    fetch('/api/public/my-coach/studio?locale=' + lang, {cache: 'no-store', signal: controller.signal})
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        if (!controller.signal.aborted && Array.isArray(data?.cards)) setStudioProjection({locale: lang, cards: data.cards})
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [studioCardsEnabled, lang])
+  const studioCards = studioCardsEnabled && studioProjection?.locale === lang ? studioProjection.cards : []
+  const editorialOptions = [...editorialPreviews, ...studioCards].filter(preview => !PUBLIC_COACH_PERSONA_IDS.includes(preview.id))
   const visibleEditorialPreviews = editorialOptions.filter(preview => {
     if (PUBLIC_COACH_PERSONA_IDS.includes(preview.id) || onlyFavorites || paceFilter !== 'any' || !coachInDirection(preview,rosterDirection)) return false
     if (topic !== 'all' && preview.topic !== topic && !preview.related.includes(topic)) return false
@@ -454,7 +469,6 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
       if(next){setSelectedId(next.id);setSelectedMethod('');setSettings(normalizeCoachSettings(next.id))}
     }
   }
-  const loveCourse=courseOptions.find(course=>course.id==='erotic-fantasies')
   const directionCourses=courseDirection==='magic'?magicOptions:featuredOptions.filter(course=>landingCourseGroups[courseDirection].includes(course.id)||(courseDirection==='relax'&&course.id==='new-year-dream-session')||(courseDirection==='business'&&course.id==='express-coaching'))
   const compactCourses=courseDirection==='magic'?magicOptions:landingCourseGroups[courseDirection].map(id=>featuredOptions.find(course=>course.id===id)).filter(Boolean)
   const toggleFavorite=id=>void preferences.write({action:'set-favorite',personaId:id,selected:!favorites.includes(id)})
@@ -463,10 +477,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
       <MyCoachCatalogIconDefs />
     <div className={styles.frame}>
       <header className={[styles.brandHeader, heroStyles.stickyHeader].join(' ')}>
-        <Link href={'/' + lang + '/my-coach'} prefetch={false} className={styles.brand} aria-label="Holistic House">
-          <span className={styles.brandMark} aria-hidden="true" />
-          <span>Holistic House<sup>®</sup></span>
-        </Link>
+        <HolisticHouseBrand locale={lang} dark />
         <nav className={[styles.brandActions, heroStyles.brandControls].join(' ')} aria-label={hw.nav}>
           <label className={heroStyles.localePill}>
             <span aria-hidden="true">◎</span>
@@ -516,9 +527,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           </div>
           {/* Session anchors load a new document for its microphone and Gemini CSP. */}
           <div className={heroStyles.stageActions}>
-            {courseDirection==='love'&&loveCourse&&!goalCourseId&&!clarityDay
-              ? <Link href={catalogCourseHref(loveCourse,selected.id)} prefetch={false} className={heroStyles.talkButton} data-my-coach-hero-start={selected.id} data-my-coach-love-landing><Heart size={19} aria-hidden="true"/> {landingCourseNames[lang]['erotic-fantasies']} <ArrowRight size={17} aria-hidden="true"/></Link>
-              : courseDirection!=='magic' && selectedCourse?.publicFormat && (courseJoined||selectedCourse.id!=='express-relax') && !goalCourseId && !clarityDay
+            {courseDirection!=='love' && courseDirection!=='magic' && selectedCourse?.publicFormat && (courseJoined||selectedCourse.id!=='express-relax') && !goalCourseId && !clarityDay
               ? <Link href={catalogCourseHref(selectedCourse,selected.id)} prefetch={false} className={heroStyles.talkButton} data-my-coach-hero-start={selected.id}>{selectedCourse.available?courseCopy.begin:courseCopy.details} · {selectedCourse.title}<ArrowRight size={17} aria-hidden="true"/></Link>
               : selected.id === 'mira' && !safeMethod
               ? <MyCoachExpressStart locale={lang} href={startHref} embedded data-my-coach-hero-start={selected.id} />
@@ -536,11 +545,11 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
               const content=<><span className={heroStyles.compactCourseArt} data-art={p.fixedCoachId==='cleopatra'?'stones':landingCourseArt[id]||'lotus'} aria-hidden="true"/>
                 <span><strong>{label}</strong><small>{href?p.sessionSummary:p.coachStatuses?.[selected.id]||p.status||courseCopy.soon}</small></span></>
               if(!href)return <span key={id} className={heroStyles.compactCourseCard} data-my-coach-course-unavailable={id} aria-disabled="true">{content}</span>
-              return <Link key={id} className={heroStyles.compactCourseCard}
+              return <CoachSessionDocumentLink key={id} className={heroStyles.compactCourseCard}
                 data-my-coach-course-link={id} href={href}
-                prefetch={false} aria-label={label+' · '+p.sessionSummary}>
+                aria-label={label+' · '+p.sessionSummary}>
                 {content}<ArrowRight size={15} aria-hidden="true"/>
-              </Link>
+              </CoachSessionDocumentLink>
             })}
           </div>
         </div>
@@ -550,6 +559,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           <a href="#all-coaches" onClick={openFeed} data-my-coach-open-feed>{hw.all} <ArrowRight size={18} aria-hidden="true" /></a>
         </div>
         {/* Reset the scroll-snap anchor when a filter changes the visible roster. */}
+        {clientCoachEnabled&&['ru','en'].includes(lang)&&<p><Link href={'/'+lang+'/app/client-coaches'} prefetch={false} data-my-coach-create-private>{lang==='ru'?'Создать личного коуча':'Create a personal coach'}</Link></p>}
         <div className={heroStyles.coachRail} data-my-coach-rail role="group" aria-label={hw.choose} key={rosterDirection}>
           {PUBLIC_COACH_RAIL_IDS.map(id => {
             const persona = getCoachPersona(id)
@@ -603,7 +613,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
         coachId={selected.id==='mira'?null:selected.id} onJoin={chooseCourse} preferencesBusy={preferencesBusy}/>}
       {directoryMode !== 'human' && (
         <div className={heroStyles.benefitTiles}>
-          <Link href={'/' + lang + '/holistic-support/mobile'}><BookOpen size={27} aria-hidden="true" /><strong>{hw.review}</strong></Link>
+          <Link href={'/' + lang + '/holistic-support/mobile'} prefetch={false}><BookOpen size={27} aria-hidden="true" /><strong>{hw.review}</strong></Link>
           <a href="#all-coaches" onClick={openFeed}><Sparkles size={27} aria-hidden="true" /><strong>{hw.hint}</strong></a>
           <MyCoachExpressStart locale={lang} className="" href={coachPresentationHref(selectedHref,presentationFormat)}><Leaf size={27} aria-hidden="true" /><strong>{hw.plan}</strong></MyCoachExpressStart>
         </div>
@@ -631,7 +641,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
               placeholder={t.searchPlaceholder} autoComplete="off" maxLength={90} />
           </label>
           <button type="button" className={showFilters ? styles.filtersActive : styles.filtersButton}
-            aria-pressed={showFilters} aria-expanded={showFilters} aria-controls="my-coach-filter-panel"
+            aria-label={d.filters} aria-pressed={showFilters} aria-expanded={showFilters} aria-controls="my-coach-filter-panel"
             onClick={() => setShowFilters(value => !value)}>
             <SlidersHorizontal size={20} aria-hidden="true" /> <span>{d.filters}</span>
             {topic !== 'all' || paceFilter !== 'any' ? <i aria-hidden="true" className={styles.filterDot} /> : null}
@@ -916,13 +926,13 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           </div>
         </div>
         <p className={styles.humanNote}>{h.note}</p>
-        <Link className={styles.humanMore} href={'/' + lang + '/masters'}>{h.more}<ArrowRight size={16} aria-hidden="true" /></Link>
+        <Link className={styles.humanMore} href={'/' + lang + '/masters'} prefetch={false}>{h.more}<ArrowRight size={16} aria-hidden="true" /></Link>
       </section>}
 
       </>}
       <nav className={styles.secondaryNav} aria-label={t.change}>
-        <Link href={'/' + lang + '/coaching'}><BookOpen size={17} aria-hidden="true" /> {t.back}</Link>
-        <Link href={'/' + lang + '/masters'}><Users size={17} aria-hidden="true" /> {t.human}</Link>
+        <Link href={'/' + lang + '/coaching'} prefetch={false}><BookOpen size={17} aria-hidden="true" /> {t.back}</Link>
+        <Link href={'/' + lang + '/masters'} prefetch={false}><Users size={17} aria-hidden="true" /> {t.human}</Link>
       </nav>
     </div>
   </main>

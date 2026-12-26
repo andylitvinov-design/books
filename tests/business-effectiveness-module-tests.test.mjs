@@ -25,7 +25,7 @@ test('all 48 linked original editions resolve through the existing exact-locale 
 })
 test('all sixteen metrics and four independent modules have relevant optional tests in EN and RU',()=>{
  for(const locale of ['en','ru']){
-  for(const metric of METRICS){const list=practiceTests([metric.id],locale);assert.ok(list.some(t=>t.kind==='original'&&t.href));assert.ok(list.every(t=>t.relatedMetrics.includes(metric.id)&&t.href.startsWith('/'+locale+'/client?startTests=')))}
+  for(const metric of METRICS){const list=practiceTests([metric.id],locale);assert.ok(list.some(t=>t.kind==='original'&&t.href));assert.ok(list.every(t=>t.relatedMetrics.includes(metric.id)&&(t.href.startsWith('/'+locale+'/client?startTests=')||(locale==='ru'&&t.mode==='account_personal_test'&&t.href==='/ru/app/tests?beCbi='+t.key&&['cbi-work','cbi-client'].includes(t.key)))))}
   const seen=new Set()
   for(const m of MODULES){const list=modulePracticeTests(m.id,locale);assert.ok(list.length>=3);assert.equal(new Set(list.map(t=>t.key)).size,list.length);for(const x of list)if(x.kind==='original')seen.add(x.key)}
   assert.equal(seen.size,24)
@@ -39,7 +39,9 @@ test('all sixteen metrics and four independent modules have relevant optional te
 test('CBI is exact-language and held methods cannot become active links',()=>{
  const en=modulePracticeTests('m1','en',{includeHeld:true}),ru=modulePracticeTests('m1','ru',{includeHeld:true})
  assert.ok(en.find(x=>x.key==='cbi-work')?.href)
- assert.equal(ru.find(x=>x.key==='cbi-work')?.href,null)
+ assert.equal(ru.find(x=>x.key==='cbi-work')?.href,'/ru/app/tests?beCbi=cbi-work')
+ assert.equal(ru.find(x=>x.key==='cbi-client')?.href,'/ru/app/tests?beCbi=cbi-client')
+ assert.equal(ru.find(x=>x.key==='cbi-personal')?.href,null)
  for(const l of ['en','ru','es'])for(const x of practiceTests(METRICS.map(m=>m.id),l,{includeHeld:true})){
   if(['recovery-experience-questionnaire-16','iwpq-18','uwes-9','mwms-19'].includes(x.key))assert.equal(x.href,null)
  }

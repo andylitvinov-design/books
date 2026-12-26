@@ -22,6 +22,21 @@ const PUBLIC_RSC_MARKERS = Object.freeze({
   introVideo: "data-video-slot",
 });
 
+// The pinned CI server listens on 127.0.0.1; NextURL normalizes that
+// hostname to localhost in absolute middleware redirects. Accept only that
+// exact local alias and still fetch the original expected origin. Production
+// redirects remain strictly same-origin and the route/query must match.
+export function publicEntryRedirectMatches(location, entry, expected) {
+  if (typeof location !== 'string' || !location || entry.origin !== expected.origin) return false;
+  let target;
+  try { target = new URL(location, entry); } catch { return false; }
+  if (target.href === expected.href) return true;
+  return expected.protocol === 'http:' && expected.hostname === '127.0.0.1' &&
+    target.protocol === expected.protocol && target.hostname === 'localhost' &&
+    target.port === expected.port && !target.username && !target.password &&
+    target.pathname === expected.pathname && target.search === expected.search && target.hash === expected.hash;
+}
+
 export function analyzePublicHtmlPayload(html) {
   if (typeof html !== 'string') throw new TypeError('HTML response must be a string');
   const decodedHtmlBytes = Buffer.byteLength(html, 'utf8');

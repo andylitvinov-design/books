@@ -1,6 +1,6 @@
 # Ten-Item Personality Inventory (TIPI)
 
-**Instrument ID:** `tipi-10` · **Version:** `v1` · **Questionnaire language:** original English · **Questions:** 10 · **Status:** fully runnable when the verified database version is registered.
+**Instrument ID:** `tipi-10` · **Version:** `v1` · **Questionnaire language:** original English, editorial Russian · **Questions:** 10 · **Status:** fully runnable when the verified database version is registered.
 
 ## What this test explores
 
@@ -65,4 +65,4 @@ Pick one voluntary observation from the domain suggestions above. Consider the s
 - **Permission statement:** Author explicitly permits reproduction for any purpose without asking permission.
 - **Scientific citation:** Gosling, S. D., Rentfrow, P. J., & Swann, W. B. Jr. (2003). A very brief measure of the Big-Five personality domains. Journal of Research in Personality, 37, 504–528.
 - **Reviewed:** 2026-10-11
-- **Translation note:** English original is the only questionnaire version offered. Russian results/report text is interpretive guidance, not a validated Russian adaptation of item wording.
+- **Translation note:** Russian registration uses a separate editorial edition (Перевод Holistic House) from the exact pinned English original. The RU edition is not independently validated; no EN norms, clinical or selection interpretations, or cross-language trends apply. The original English definition and results are unchanged.

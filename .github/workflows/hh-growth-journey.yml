@@ -15,6 +15,10 @@ on:
       - 'components/business-service-browser.tsx'
       - 'components/business-service-browser.module.css'
       - 'lib/business-consulting/consultation-finder.js'
+      - 'components/direction-offers.tsx'
+      - 'components/business-website-enquiry.*'
+      - 'lib/business-consulting/question-guide.js'
+      - 'tests/business-question-guide.test.mjs'
       - 'tests/business-consultation-finder.test.mjs'
       - 'tests/business-service-browser.test.mjs'
       - 'tests/topic-journey-account-scope.test.mjs'
@@ -56,6 +60,8 @@ jobs:
           node --test
           tests/growth-journey-public.test.mjs
           tests/business-consultation-finder.test.mjs
+          tests/business-question-guide.test.mjs
+          tests/business-website-enquiry.test.mjs
           tests/business-service-browser.test.mjs
           tests/topic-journey-account-scope.test.mjs
       - name: Lint changed JS and TypeScript
@@ -67,7 +73,12 @@ jobs:
           components/topic-journey-selector.tsx
           components/business-consultation-finder.tsx
           components/business-service-browser.tsx
+          components/business-website-enquiry.tsx
+          components/direction-offers.tsx
           lib/business-consulting/consultation-finder.js
+          lib/business-consulting/question-guide.js
+          tests/business-question-guide.test.mjs
+          tests/business-website-enquiry.test.mjs
           tests/business-consultation-finder.test.mjs
           tests/business-service-browser.test.mjs
           tests/topic-journey-account-scope.test.mjs

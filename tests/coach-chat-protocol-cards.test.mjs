@@ -99,3 +99,46 @@ test('protocol history mounts on demand and the in-session view cannot write or 
  assert.match(panel,/!awaitingChoice&&saveFeedback/)
  assert.match(panel,/status.state==='error'\?failed:transferCopy.reviewed/)
 })
+
+test('early results stay an explicit review and do not bypass timed Clarity or archive consent',()=>{
+ const ui=source('components/my-coach-live-dialogue.jsx'),exit=source('components/my-coach-early-exit.jsx')
+ assert.match(exit,/earlyReviewAvailable&&<button[^>]*onClick=\{\(\)=>onChoice\('results'\)\}[^>]*data-coach-early-results/)
+ const leave=ui.slice(ui.indexOf('async function leaveEarlySession'),ui.indexOf('function endWithProtocol'))
+ const review=leave.slice(leave.indexOf("if(choice==='results'"),leave.indexOf("if(choice==='chat'"))
+ assert.match(review,/!clarityCourseActive&&!clarityCourseDay\(selectedCourseId\)&&turnsRef.current.length>0/)
+ assert.match(review,/endWithProtocol\(\)/)
+ assert.doesNotMatch(review,/saveProtocol|window.location|fetch\(/)
+})
+
+test('the newest saved card is featured once; drafts and older reviewed records stay in history',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const ui=source('components/coach-chat-protocol-cards.jsx')
+ const code=ui.slice(ui.indexOf(' const featured='),ui.indexOf(' const renderCard='))
+ const cards=[{id:id(1),state:'draft'},{id:id(2),state:'partial'},{id:id(3),state:'reviewed'},{id:id(4),state:'closed'}]
+ for(const inSession of [true,false]){
+  const result=runInNewContext(code+'; ({featured,archive})',{cards,inSession})
+  assert.equal(result.featured?.id,inSession?undefined:id(2))
+  assert.equal(result.archive.some(card=>card.id===id(3)),true)
+  assert.equal(result.archive.length,inSession?4:3)
+  assert.equal(result.archive[0].state,'draft')
+ }
+ assert.match(ui,/data-coach-featured-protocol>\{renderCard\(featured\)\}/)
+ assert.match(ui,/\{archive.map\(renderCard\)\}/)
+})
+
+test('the newest saved partial protocol is featured after an early stop without pretending it is final',()=>{
+ const seen=source('components/coach-chat-protocol-cards.jsx')
+ const line=seen.split('\n').find(row=>row.includes('const featured='))
+ assert.ok(line,'test exercises the actual chat-card selector')
+ const pick=Function('cards','inSession',line+'\nreturn featured||null')
+ const other=note(4,'caesar',false)
+ const interrupted=note(2,'mira',false)
+ const latestDraft={...draft(3),updatedAt:'2026-12-10T16:10:00.000Z'}
+ const result=projectCoachProtocolCards({saved:[reviewed(1)],drafts:[latestDraft],journal:[interrupted,other]},'mira',readers)
+ assert.deepEqual(pick(result.cards,false),{id:id(2),at:later,state:'partial'})
+ assert.equal(pick(result.cards,true),null)
+ assert.equal(pick(result.cards.filter(row=>row.state==='draft'),false),null)
+ assert.match(seen,/partial:'Сохранённая запись · может быть неполной'/)
+ assert.match(seen,/partial:'Saved record · may be incomplete'/)
+ assert.match(seen,/partial:'Registro guardado · puede estar incompleto'/)
+})

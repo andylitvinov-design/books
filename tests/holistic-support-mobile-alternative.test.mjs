@@ -123,18 +123,15 @@ test("support mobile dock opens the EXISTING Messages conversations in EN/RU/ES"
     assert.ok(client.includes(pair), pair);
   // Legacy ?tab=chats still opens protected client conversations, while
   // new direct Messenger visits intentionally open the owner-approved AI tab.
-  assert.ok(orders.includes("requested==='clients'||q.has('requestId')||q.has('to')||q.has('tab')?'clients':"));
-  // The account-scoped Messenger has News and personal Chats folders, while Orders,
-  // protected Clients and legacy ?tab=chats must retain their precedence.
-  // Both initial hydration and URL-change handling should preserve the route.
+  assert.match(orders,/messengerSection\(searchParams\)/);
+  assert.match(orders,/setSection\(messengerSection\(q\)\)/);
+  assert.match(orders,/tab=\{chatTab\} onTabChange=/);
+  const personal=read("components/app/personal-chats.jsx");
+  assert.match(personal,/id==='orders'\?'hh-orders-panel'/);
+  assert.doesNotMatch(orders,/aria-controls="hh-orders-panel"/);
   for (const expression of [
-    "requested==='orders'||searchParams.has('order')?'orders':requested==='news'?'news':requested==='chats'?'chats':'ai'",
-    "requested==='orders'||q.has('order')?'orders':requested==='news'?'news':requested==='chats'?'chats':'ai'",
-    "requested==='clients'||q.has('requestId')||q.has('to')||q.has('tab')?'clients':",
-    "onClick={()=>chooseSection('orders')}",
     "onClick={()=>chooseSection('clients')}",
     "onClick={()=>chooseSection('news')}",
-    'aria-controls="hh-orders-panel"',
     'aria-controls="hh-clients-panel"',
     'aria-controls="hh-news-panel"',
     "hidden={section!=='news'}",
@@ -184,7 +181,7 @@ test("quick matching uses the lowest ratings while goal filtering expands the sa
   assert.match(client, /<HolisticSupportGoalFilter locale=\{locale\}/);
   assert.match(client, /setRecommendation\(asFocusScores\(scores\)\)/);
   assert.match(client, /goals: values\.meaning/);
-  assert.match(client, /checkinOrder: CheckinArea\[\] = \["energy", "money", "relationships", "meaning"\]/);
+  assert.match(client, /checkinOrder: CheckinArea\[\] = \["energy", "money", "relationships", "meaning", "stress"\]/);
   assert.doesNotMatch(client, /energy: 5, money: 5, relationships: 5, goals: 5, meaning: 5/);
   assert.match(client, /setRecommendation\(null\)/);
   assert.match(client, /data-support-meditation-basis role="status"/);
@@ -505,4 +502,14 @@ test("Reiki options show 3 formats and report modes, with session-only provider 
   assert.match(css, /\.reikiOptions\[data-cols="price"\]/);
   assert.match(css, /grid-template-columns: repeat\(3,minmax\(0,1fr\)\)/);
   assert.doesNotMatch(gallery, /24 (?:offers|предложения|ofertas)/);
+});
+
+test("fifth stress focus reaches real talisman viewer without new SKU or a promised outcome", () => {
+  const viewer=read("components/holistic-support-talisman-viewer.tsx");
+  assert.match(viewer,/type Focus = "energy" \| "money" \| "relationships" \| "goals" \| "stress"/);
+  assert.match(viewer,/stress: "fu-balance"/);
+  assert.match(viewer,/id: "stress", Icon: Wind/);
+  for(const name of ["Anti-stress","Антистресс","Antiestrés"])assert.ok(viewer.includes(name));
+  assert.match(viewer,/No promised results/);
+  assert.match(viewer,/Без обещания результата/);
 });

@@ -748,11 +748,21 @@
 }
 
 /* Chats is a fifth folder; retain the existing menu and full-width composer. */
-.root .sections{grid-template-columns:repeat(5,minmax(0,1fr))}
+.root .sections{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:760px){
  .root .sections button,.root .sections .aiTab{flex-direction:column;gap:2px;padding:5px 2px;min-height:44px}
  .root .sections button strong,.root .sections .aiTab strong{font-size:clamp(9px,2.5vw,11px);overflow-wrap:anywhere}
- .root[data-section="ai"] .sections[data-chat-tabs-open="true"]{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .root[data-section="ai"] .sections[data-chat-tabs-open="true"]{grid-template-columns:repeat(4,minmax(0,1fr))}
  .root[data-section="ai"]:has(:global([data-hh-assistant-start]))>.sections{grid-template-columns:repeat(4,minmax(0,1fr))}
- .root[data-section="ai"]:has(:global([data-hh-assistant-start]))>.sections[data-chat-tabs-open="true"]{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .root[data-section="ai"]:has(:global([data-hh-assistant-start]))>.sections[data-chat-tabs-open="true"]{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+/* Chats alone uses the compact scenic header; all other folders retain their layout. */
+.root[data-section="chats"] .head{box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;height:auto;min-height:84px;gap:8px;padding:10px 12px;border:1px solid #e7dac3;border-radius:20px;background:linear-gradient(90deg,#fffaf0 0%,#fffaf0e8 38%,#fffaf09c 68%,#fffaf04d),url('/images/holistic-house/my-page-mountain-sunrise.webp') right center/cover no-repeat;box-shadow:0 3px 12px rgb(78 53 30 / 6%)}
+.root[data-section="chats"] .head h1{margin:0 0 3px;color:#123f34;font:700 clamp(26px,4vw,34px)/1.12 Georgia,'Times New Roman',serif;letter-spacing:-.02em}
+.root[data-section="chats"] .head p{margin:0;color:#4f5c54;font-size:12px;line-height:1.3}
+.root[data-section="chats"] .headerActions{flex-wrap:wrap;gap:5px;min-width:0}
+.root[data-section="chats"] .headerActions>.chatsHelp{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:66px;width:auto;min-height:44px;height:44px;padding:0 8px;border:1px solid #e2d0ac;border-radius:14px;background:#fffaf0;color:#07583f;box-shadow:none;font:750 12px/1 system-ui,sans-serif;cursor:pointer}
+.root[data-section="chats"] .headerActions>.chatsHelp svg{width:16px;height:16px;flex:none}
+.root[data-section="chats"] .sections button[aria-selected="true"]{background:linear-gradient(115deg,#08775b,#064b37);border-color:#08775b;color:#fff}
+@media(max-width:760px){.root[data-section="chats"] .head{grid-template-columns:minmax(0,1fr);min-height:0;gap:6px;padding:9px 10px}.root[data-section="chats"] .headerActions{justify-content:flex-end}.root[data-section="chats"] .head h1{font-size:27px}.root[data-section="chats"] .headerActions>button{min-width:44px;min-height:44px}.root[data-section="chats"] .headerActions>button[data-hh-ali-persona-open]{min-width:44px;height:44px}.root[data-section="chats"] .languageCompact{min-width:44px;min-height:44px}}

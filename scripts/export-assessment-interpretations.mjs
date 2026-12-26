@@ -20,12 +20,14 @@ const { MONITORING_CATALOG: catalog } = await load('data/assessments/catalog.js'
 const { testKindFor } = await load('lib/assessments/test-kinds.js')
 const discoveryPolicyHash='sha256:'+crypto.createHash('sha256').update(await fs.readFile(path.join(root,'lib/assessments/test-kinds.js'))).digest('hex')
 const { scoreAssessment } = await load('lib/assessments/scoring.js')
+const { syntheticInterpretationPoint } = await load('lib/assessments/interpretation-synthetic-fixture.mjs')
 const { canonicalJSON } = await load('lib/assessments/contracts.js')
 const original = await load('lib/assessments/interpretation-registry.js')
 const { STORED_INTERPRETATION_VERSION } = await load('lib/assessments/interpretation-resolution.js')
 const interpretationVersion = requestedInterpretationVersion || STORED_INTERPRETATION_VERSION
 if (interpretationVersion !== STORED_INTERPRETATION_VERSION) throw Error('Export version must match the source runtime version; never rewrite historical interpretation identities')
 const { CFPB_SHORT_2017_LOOKUP } = await load('lib/assessments/cfpb-short-scoring.js')
+const { pvq21AttainableValues } = await load('lib/assessments/pvq21-scoring.mjs')
 const db = JSON.parse(await fs.readFile(dbPath, 'utf8'))
 const scope = process.env.HH_INTERPRETATION_SCOPE_FILE
  ? JSON.parse(await fs.readFile(process.env.HH_INTERPRETATION_SCOPE_FILE, 'utf8')) : null
@@ -73,6 +75,7 @@ function traumaContext(def) {
  return {}
 }
 function domain(def, dim) {
+ if (def.scoringKey === 'pvq21-ess8-centered') return pvq21AttainableValues(def, dim)
  const spec = def.scoring?.dimensions?.find(s => s.key === dim.key)
  if (spec?.method === 'mean') {
   const bounds = spec.items.map(id => def.questions.find(q => q.id === id)).map(q => [q.min ?? def.answerScale.min, q.max ?? def.answerScale.max])
@@ -109,7 +112,7 @@ for (const def of selectedDefs) {
   for(const d of baseline.dimensions) {
    const values=domain(def,d),variants=new Map()
    for(const value of values) {
-    const dimension={...d,value},result={...baseline,dimensions:baseline.dimensions.map(x=>x.key===d.key?dimension:x)}
+    const {dimension,result}=syntheticInterpretationPoint(def,baseline,d.key,value,scoreAssessment)
     const expected=scaleModel(original.interpretationBandModel(result,dimension,locale))
     const template=scaleModel(compiled.interpretationBandModel(result,dimension,locale))
     if(!expected.verified||!template.verified) throw Error(`Invalid enumerated output: ${def.key}/${d.key}/${value}`)
@@ -121,7 +124,7 @@ for (const def of selectedDefs) {
   }
   // Exhaustive finite-domain validation, not arbitrary score sampling.
   for(const d of baseline.dimensions) for(const value of payload.dimensions.find(s=>s.signature.key===d.key).allowedValues) {
-   const dimension={...d,value},result={...baseline,dimensions:baseline.dimensions.map(x=>x.key===d.key?dimension:x)}
+   const {dimension,result}=syntheticInterpretationPoint(def,baseline,d.key,value,scoreAssessment)
    const expected=scaleModel(original.interpretationBandModel(result,dimension,locale))
    const actual=storedInterpretationForDimension(payload,result,dimension,locale,interpretationVersion)
    parityChecks++

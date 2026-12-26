@@ -53,8 +53,9 @@ test('history is private, paginated and never confuses queue time with PR cycle'
  assert.match(client,/История HEAD и CI/);
  assert.match(client,/Загрузить более ранние HEAD/);
  assert.match(client,/ownerRequestAfterMerge/);
- assert.match(client,/Production LIVE подтверждён/);
- assert.match(client,/GitHub смержен · Production LIVE ожидает подтверждения/);
+ assert.match(client,/Код опубликован · функциональный LIVE не подтверждён/);
+ assert.doesNotMatch(client,/Production LIVE подтверждён/);
+ assert.match(client,/GitHub смержен · публикация ожидает подтверждения/);
  assert.match(client,/productionVerified===true/);
  assert.match(client,/journeys\[item.requestId\]\?\.currentHeadSha/);
  assert.doesNotMatch(client,/dangerouslySetInnerHTML|GITHUB_TOKEN/);

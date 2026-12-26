@@ -1,13 +1,17 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import {COACH_COURSE_IDS,coachCourseTitle,coachCourseDetailsHref} from '@/lib/coaching/course-catalog.mjs'
 import ProfileProgramRequest from './profile-program-request'
+import AuthorApproachIntro from './author-approach-intro'
+import {APPROACH_HEROES} from '@/lib/app/author-approaches.mjs'
 import TempleMysteriesLanding from './temple-mysteries-landing'
 import { TEMPLE_MYSTERIES, TEMPLE_TRADITIONS } from '@/lib/app/temple-mysteries.mjs'
-import { RESOURCE_TABS, ALCHEMY_TABS, DEFAULT_RESOURCE_TAB, DEFAULT_ALCHEMY_TRACK, TALISMAN_COPY } from '@/lib/app/resources-menu.mjs'
+import { resourcesArtifactsHref } from '@/lib/academy-navigation.mjs'
+import { publicAlchemyTrackHref, resolvePublicAlchemyTrack } from '@/lib/app/public-alchemy-track.mjs'
+import { RESOURCE_TABS, ALCHEMY_TABS, DEFAULT_RESOURCE_TAB, DEFAULT_ALCHEMY_TRACK, TALISMAN_COPY, ENERGY_CORRECTION_COPY } from '@/lib/app/resources-menu.mjs'
 import { PotentialProgram, potentialProgramCopy } from '@/components/potential-program'
 import { personalServiceCopy, personalServiceImages, servicePageShared } from '@/data/personal-service-pages'
 import dynamic from 'next/dynamic'
@@ -17,7 +21,7 @@ import { BUSINESS_CONSULTING_SESSIONS, BUSINESS_CONSULTING_LABELS, BUSINESS_SLID
 import {
   ArrowRight, BarChart3, BookOpen, Brain, CalendarDays,
   Heart, Leaf, Settings2, Sparkles, Target, UserRound, Compass, ChevronDown, BriefcaseBusiness, Film,
-  ArrowLeft, CalendarCheck, CheckCircle2, FileText, FlaskConical, Gem, HeartPulse, Flower2,
+  ArrowLeft, CalendarCheck, CheckCircle2, FileText, FlaskConical, Gem, HeartPulse, Flower2, MoonStar,
 } from 'lucide-react'
 import styles from './profile-space-dashboard.module.css'
 import { ProfileSpaceFocus } from './profile-space-focus'
@@ -30,8 +34,8 @@ import { ReikiProfileCourseCard, reikiLandingPath } from '@/components/reiki-pra
 // collapsed panel in the per-request nonce document.
 const loadAlchemyHomeopathySlides = () => import('@/components/alchemy-soul-landing').then(mod => mod.AlchemyHomeopathySlides)
 const ResourcesTalismanCatalog = dynamic(() => import('@/components/taoist-talisman-catalog').then(mod => mod.TaoistTalismanCatalog), {ssr:false})
-const resourceIcons = {pro:Sparkles,advanced:FlaskConical,talisman:Gem}
-const alchemyIcons = {'wu-xing':HeartPulse,personality:Flower2,goal:Target}
+const resourceIcons = {pro:Gem,advanced:FlaskConical,dreams:MoonStar}
+const alchemyIcons = {about:Compass,'wu-xing':HeartPulse,personality:Flower2,goal:Target}
 
 const TEXT = {
   en: {
@@ -303,16 +307,17 @@ function GoalFormatCards({locale,format,onChange,formats=GOAL_FORMATS}) {
   </section>
 }
 
-export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultCount = null, accountId = null, embeddedSection = null, homeDiscovery = false, supportLanding = false, personalGoalStandalone = false, goalTradition = 'about', businessStandalone = false, businessFormat = null, formatTitle = null, formatIntro = null, formatRequest = null, businessOverview = null, businessSupplement = null, businessView = null }) {
+export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultCount = null, accountId = null, embeddedSection = null, homeDiscovery = false, supportLanding = false, initialResource = /** @type {'artifacts' | 'talismans' | 'therapy' | null} */ (null), initialAlchemyTrack = /** @type {string|null} */ (null), artifactContent = /** @type {import("react").ReactNode} */ (null), artifactVideoMode = false, mysteryTrack = /** @type {string|null} */ (null), personalGoalStandalone = false, goalTradition = 'about', businessStandalone = false, businessFormat = null, formatTitle = null, formatIntro = null, formatRequest = null, businessOverview = null, businessSupplement = null, businessView = null }) {
   const selected = Object.hasOwn(TEXT, locale) ? locale : 'en'
   const t = TEXT[selected]
   const videoHint = {en:'Create videos for yourself, loved ones and work.',ru:'Создавайте видео для себя, близких и работы.',es:'Crea vídeos para ti, tus seres queridos y el trabajo.'}[selected]
   const [localSection, setSection] = useState('clarity')
-  const resourcesMenu = supportLanding && !personalGoalStandalone && !embeddedSection
-  const [goalFormat,setGoalFormat] = useState(personalGoalStandalone?'basic':resourcesMenu?DEFAULT_RESOURCE_TAB:supportLanding?'advanced':'basic')
-  const [alchemyTrack,setAlchemyTrack] = useState(DEFAULT_ALCHEMY_TRACK)
-  const [templeTradition,setTempleTradition] = useState('overview')
+  const resourcesMenu = supportLanding && !personalGoalStandalone && !embeddedSection && !mysteryTrack
+  const [goalFormat,setGoalFormat] = useState(personalGoalStandalone?'basic':mysteryTrack?'pro':resourcesMenu?(['artifacts','talismans'].includes(initialResource||'')?'pro':initialResource==='therapy'?'dreams':DEFAULT_RESOURCE_TAB):supportLanding?'advanced':'basic')
+  const [alchemyTrack,setAlchemyTrack] = useState(()=>initialAlchemyTrack===null?DEFAULT_ALCHEMY_TRACK:resolvePublicAlchemyTrack(initialAlchemyTrack))
+  const [templeTradition,setTempleTradition] = useState(TEMPLE_TRADITIONS.some(item=>item.id===mysteryTrack)?mysteryTrack:'overview')
   const [serviceScrollRequest,setServiceScrollRequest] = useState(null)
+  const therapyCatalogueDetails=useRef(null)
   const [therapyCatalogueRequested,setTherapyCatalogueRequested] = useState(false)
   const [therapyCatalogue,setTherapyCatalogue] = useState(null)
   const AlchemyHomeopathySlides=therapyCatalogue?.Component
@@ -400,6 +405,18 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
     : resourcesMenu ? RESOURCE_TABS.map(item=>({...item,Icon:resourceIcons[item.id]})) : GOAL_FORMATS
   const chosenAlchemy = ALCHEMY_TABS.find(item=>item.id===alchemyTrack) || ALCHEMY_TABS[0]
   const alchemyActive = resourcesMenu && goalFormat==='advanced'
+  useEffect(()=>{
+    // Native details can open before hydration attaches onToggle. Honour
+    // that interaction without starting the import for a closed disclosure.
+    if(therapyCatalogueDetails.current?.open&&(!alchemyActive||alchemyTrack==='wu-xing'))
+      setTherapyCatalogueRequested(true)
+  },[alchemyActive,alchemyTrack,goalFormat])
+  const dreamsActive = resourcesMenu && goalFormat==='dreams'
+  const loveActive = mysteryTrack==='love'
+  const talismanActive = resourcesMenu && goalFormat==='pro'
+  const customHero = dreamsActive?APPROACH_HEROES.dreams[selected]:loveActive?APPROACH_HEROES.love[selected]:null
+  const approach = dreamsActive?'dreams':loveActive?'love':alchemyActive?'alchemy':mysteryTrack?'temple':null
+  const presentation = (alchemyActive&&alchemyTrack!=='about')||(approach==='temple'&&templeTradition!=='overview')?null:approach
   const currentFormat = GOAL_FORMATS.find(item=>item.id===goalFormat)
   const chosenTradition = TEMPLE_TRADITIONS.find(item=>item.id===templeTradition) || TEMPLE_TRADITIONS[0]
   const supportNavigation = !embeddedSection && !supportLanding && <nav className={styles.profileTabs} aria-label={navigation.label} data-goal-profile-tabs data-profile-mode-switch>
@@ -412,7 +429,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
 
   // Signed-in course management lives only in My Page. Guest discovery remains available.
   if (accountId && !embeddedSection) return <Link href={profile+'#my-courses'} className={styles.profileInsight} prefetch={false} data-profile-my-page-courses-entry><BookOpen size={23} aria-hidden="true"/>{t.courses}<ArrowRight size={19} aria-hidden="true"/></Link>
-  return <div className={styles.dashboard} data-profile-space-dashboard data-profile-space-section={section} data-support-format={goalFormatsActive?goalFormat:undefined} data-resources-menu={resourcesMenu||undefined} data-alchemy-track={alchemyActive?alchemyTrack:undefined} data-business-standalone={businessStandalone || undefined} data-my-page-embedded-program={embeddedSection || undefined}>
+  return <div className={styles.dashboard} data-profile-space-dashboard data-profile-space-section={section} data-support-format={goalFormatsActive?goalFormat:undefined} data-resources-menu={resourcesMenu||undefined} data-alchemy-track={alchemyActive?alchemyTrack:undefined} data-resources-artifacts={talismanActive||undefined} data-business-standalone={businessStandalone || undefined} data-my-page-embedded-program={embeddedSection || undefined}>
     {!embeddedSection && !supportLanding && <nav className={styles.courseCatalog} aria-label={catalogLabel} data-profile-course-catalog>
       <h2>{catalogLabel}</h2>
       {COACH_COURSE_IDS.map(id=><Link href={coachCourseDetailsHref(selected,id)} key={id} prefetch={false}>
@@ -420,16 +437,31 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
       </Link>)}
     </nav>}
     {!goalFormatsActive && supportNavigation}
-    {goalFormatsActive && !personalGoalStandalone && <div className={styles.supportTopNav} data-support-top-nav>
+    {goalFormatsActive && !personalGoalStandalone && !mysteryTrack && <div className={styles.supportTopNav} data-support-top-nav>
       <nav className={styles.profileTabs} aria-label={GOAL_FORMAT_LABEL[selected]} data-goal-format-tabs>
-        {visibleGoalFormats.map(({id,title,Icon})=><button key={id} type="button" data-goal-format-tab={id}
-          aria-pressed={goalFormat===id} className={goalFormat===id?styles.profileTabActive:styles.profileTab}
-          onClick={()=>{setGoalFormat(id);if(id==='pro')setTempleTradition('overview')}}><Icon size={23} aria-hidden="true"/><strong>{title[selected]}</strong></button>)}
+        {visibleGoalFormats.map(({id,title,Icon})=>{
+          const cls=goalFormat===id?styles.profileTabActive:styles.profileTab
+          const titleNode=<><Icon size={23} aria-hidden="true"/><strong>{title[selected]}</strong></>
+          if(resourcesMenu&&(id==='pro'||talismanActive)) {
+            const href=id==='pro'?resourcesArtifactsHref(selected):'/'+selected+'/services'+(id==='dreams'?'?resource=therapy':'')
+            // Artifact mode is rendered from the document query, not client tab state.
+            // Native navigation requests that exact document instead of replaying the current server tree.
+            return <a key={id} className={cls} data-goal-format-tab={id} href={href} aria-current={goalFormat===id?'page':undefined}>{titleNode}</a>
+          }
+          return <button key={id} type="button" data-goal-format-tab={id} aria-pressed={goalFormat===id} className={cls}
+            onClick={()=>{setGoalFormat(id);if(id==='pro')setTempleTradition('overview')}}>{titleNode}</button>
+        })}
       </nav>
       {alchemyActive && <nav className={styles.alchemyTabs} data-alchemy-track-tabs aria-label={{en:'Alchemy directions',ru:'Направления алхимии',es:'Áreas de alquimia'}[selected]}>
-        {ALCHEMY_TABS.map(({id,title})=>{const Icon=alchemyIcons[id];return <button key={id} type="button" data-alchemy-track-tab={id} aria-pressed={alchemyTrack===id} onClick={()=>setAlchemyTrack(id)}><Icon size={19} aria-hidden="true"/><strong>{title[selected]}</strong></button>})}
+        {ALCHEMY_TABS.map(({id,title})=>{
+          const Icon=alchemyIcons[id];
+          const content=<><Icon size={19} aria-hidden="true"/><strong>{title[selected]}</strong></>;
+          return initialAlchemyTrack!==null?
+            <Link key={id} href={publicAlchemyTrackHref(selected,id)} prefetch={false} data-alchemy-track-tab={id} aria-current={alchemyTrack===id?'page':undefined}>{content}</Link>:
+            <button key={id} type="button" data-alchemy-track-tab={id} aria-pressed={alchemyTrack===id} onClick={()=>setAlchemyTrack(id)}>{content}</button>;
+        })}
       </nav>}
-      {goalFormat==='pro' && <nav className={styles.templeTraditionTabs} data-temple-tradition-tabs aria-label={{en:'Temple traditions',ru:'Храмовые традиции',es:'Tradiciones del templo'}[selected]}>
+      {goalFormat==='pro' && !resourcesMenu && <nav className={styles.templeTraditionTabs} data-temple-tradition-tabs aria-label={{en:'Temple traditions',ru:'Храмовые традиции',es:'Tradiciones del templo'}[selected]}>
         {TEMPLE_TRADITIONS.map(item=><button key={item.id} type="button" data-temple-tradition={item.id} aria-pressed={templeTradition===item.id}
           onClick={()=>setTempleTradition(item.id)}>{item.label[selected]}</button>)}
       </nav>}
@@ -443,7 +475,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
           {businessStandalone && businessFormat==='basic' && businessView && <Link href={businessBookingHref} prefetch={false} data-business-book-consultation>{formatRequest}<ArrowRight size={18} aria-hidden="true"/></Link>}
           {businessStandalone && businessFormat==='basic' && !businessView && <button type="button" onClick={requestBusinessSession} aria-expanded={businessContactOpen} aria-controls={businessContactOpen?'business-contact-options':undefined} data-business-book-consultation>{formatRequest}<ArrowRight size={18} aria-hidden="true"/></button>}
           {businessStandalone && businessFormat!=='basic' && <Link href={'/'+selected+'/services/business-consulting#business-offers'} prefetch={false} data-business-book-consultation aria-label={formatRequest || {en:'Book a Consultation',ru:'Записаться на консультацию',es:'Reservar una consulta'}[selected]}>{formatRequest || {en:'Book a Consultation',ru:'Записаться',es:'Reservar consulta'}[selected]}<ArrowRight size={18} aria-hidden="true"/></Link>}
-          {businessStandalone && businessFormat==='basic' && !businessSummary && <a href={businessReportPdf(selected)} hrefLang={selected==='ru'?'ru':'en'} download data-business-details data-business-report-pdf>{{en:'Download PDF',ru:'Скачать PDF',es:'Descargar PDF (EN)'}[selected]}</a>}
+          {businessStandalone && businessFormat==='basic' && <a href={businessReportPdf(selected)} hrefLang={selected==='ru'?'ru':'en'} download data-business-details data-business-report-pdf>{{en:'Download PDF',ru:'Скачать PDF',es:'Descargar PDF (EN)'}[selected]}</a>}
           {!businessFormat && <a href={businessReportPdf(selected)} hrefLang={selected==='ru'?'ru':'en'} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" data-business-details data-business-report-pdf aria-label={b.details}>{businessStandalone && selected==='es'?'PDF (EN)':b.details}</a>}
         </div>
       </header>
@@ -537,26 +569,39 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
         <Compass size={23} aria-hidden="true"/>{b.tools}<ArrowRight size={19} aria-hidden="true"/>
       </Link>}
     </section>}
-    {section === 'goals' && (resourcesMenu && goalFormat==='talisman' ? <section className={styles.resourcesTalisman} data-resources-talisman-panel aria-labelledby="resources-talisman-title">
-      <header><Gem size={28} aria-hidden="true"/><h1 id="resources-talisman-title">{TALISMAN_COPY[selected].title}</h1><p>{TALISMAN_COPY[selected].intro}</p></header>
+    {section === 'goals' && (talismanActive ? <section className={styles.resourcesTalisman} data-resources-talisman-panel>
+      {artifactContent}
+      {!artifactVideoMode&&<details open={initialResource==='talismans'} id="artifact-talismans"><summary>{ENERGY_CORRECTION_COPY[selected].title}</summary>
+      <header><Sparkles size={28} aria-hidden="true"/><h1 id="resources-talisman-title">{ENERGY_CORRECTION_COPY[selected].title}</h1><p>{ENERGY_CORRECTION_COPY[selected].intro}</p><ProfileProgramRequest locale={selected} program="goal" option={ENERGY_CORRECTION_COPY[selected].title} detailsOnly/></header>
+      <section className={styles.expressOverview} data-resources-reiki aria-labelledby="resources-reiki-title">
+        <h2 id="resources-reiki-title">{ENERGY_CORRECTION_COPY[selected].reiki}</h2>
+        <p>{ENERGY_CORRECTION_COPY[selected].reikiIntro}</p>
+        <Link className={styles.profileInsight} href={'/'+selected+'/services/remote-energy-support'} prefetch={false} data-resources-reiki-book><Sparkles size={23} aria-hidden="true"/>{ENERGY_CORRECTION_COPY[selected].book}<ArrowRight size={19} aria-hidden="true"/></Link>
+        <Link className={styles.profileInsight} href={reikiLandingPath(selected)} prefetch={false} data-resources-reiki-learn><BookOpen size={23} aria-hidden="true"/>{ENERGY_CORRECTION_COPY[selected].learn}<ArrowRight size={19} aria-hidden="true"/></Link>
+      </section>
+      <AuthorApproachIntro approach="talisman" locale={selected}/>
+      <Link className={styles.profileInsight} href={'/'+selected+'/business?tab=personal-goal&tradition=talisman'} prefetch={false} data-goal-talisman-program><Gem size={23} aria-hidden="true"/>{{en:'Talismans for your personal goal',ru:'Талисманы для вашей личной цели',es:'Talismanes para tu meta personal'}[selected]}<ArrowRight size={19} aria-hidden="true"/></Link>
+      <h2>{TALISMAN_COPY[selected].title}</h2><p>{TALISMAN_COPY[selected].intro}</p>
       <ResourcesTalismanCatalog locale={selected}/>
-    </section> : <ProfileGoalConsole locale={selected} root={root} accountId={accountId}
-      supportFormat={goalFormatsActive?goalFormat:null}
-      supportLabel={alchemyActive?RESOURCE_TABS.find(item=>item.id==='advanced').title[selected]+' · '+chosenAlchemy.title[selected]:goalFormatsActive?currentFormat.title[selected]:null}
+      </details>}
+    </section> : <ProfileGoalConsole key={resourcesMenu?goalFormat+'-'+alchemyTrack+'-'+templeTradition:undefined} locale={selected} root={root} accountId={accountId}
+      approachHero={approach} presentation={presentation}
+      supportFormat={goalFormatsActive?(loveActive?'love':goalFormat):null}
+      supportLabel={loveActive?customHero[0]:customHero?RESOURCE_TABS.find(item=>item.id===goalFormat).title[selected]:alchemyActive?RESOURCE_TABS.find(item=>item.id==='advanced').title[selected]+' · '+chosenAlchemy.title[selected]:goalFormatsActive?currentFormat.title[selected]:null}
       supportContext={personalGoalStandalone?"consulting":"support"}
       goalTradition={goalTradition}
-      supportTitle={alchemyActive?chosenAlchemy.heading[selected]:goalFormatsActive && goalFormat!=='basic'?(goalFormat==='pro'?(chosenTradition.title?.[selected]||TEMPLE_MYSTERIES[selected].title):currentFormat.title[selected]):null}
-      supportRequest={goalFormatsActive && goalFormat==='pro'?TEMPLE_MYSTERIES[selected].request+(chosenTradition.title?' '+chosenTradition.title[selected]+'.':''):undefined}
-      supportIntro={alchemyActive?chosenAlchemy.intro[selected]:goalFormatsActive && goalFormat!=='basic'?(goalFormat==='pro'&&chosenTradition.description?chosenTradition.description[selected]:currentFormat[selected][1]):null}
+      supportTitle={customHero?customHero[0]:alchemyActive?chosenAlchemy.heading[selected]:goalFormatsActive && goalFormat!=='basic'?(goalFormat==='pro'?(chosenTradition.title?.[selected]||TEMPLE_MYSTERIES[selected].title):currentFormat.title[selected]):null}
+      supportRequest={customHero?{en:'I would like to learn more about '+customHero[0]+'.',ru:'Хочу узнать подробности: '+customHero[0]+'.',es:'Quisiera conocer más sobre '+customHero[0]+'.'}[selected]:goalFormatsActive && goalFormat==='pro'?TEMPLE_MYSTERIES[selected].request+(chosenTradition.title?' '+chosenTradition.title[selected]+'.':''):undefined}
+      supportIntro={customHero?customHero[1]:alchemyActive?chosenAlchemy.intro[selected]:goalFormatsActive && goalFormat!=='basic'?(goalFormat==='pro'&&chosenTradition.description?chosenTradition.description[selected]:currentFormat[selected][1]):null}
       formatCards={!resourcesMenu && goalFormatsActive && !(goalFormat==='pro' && chosenTradition.id==='overview')?<GoalFormatCards locale={selected} format={goalFormat} onChange={openGoalFormatDetails} formats={visibleGoalFormats}/>:null}
-      supportSlides={!goalFormatsActive?null:goalFormat==='basic'?<>
+      supportSlides={!goalFormatsActive?null:dreamsActive?<ImageryTherapySlides locale={selected}/>:loveActive?<Link className={styles.profileInsight} href={'/'+selected+'/services/systemic-constellations'} prefetch={false} data-love-constellations-method><Heart size={23} aria-hidden="true"/>{{en:'Explore systemic constellations',ru:'Подробнее о системных расстановках',es:'Explorar las constelaciones sistémicas'}[selected]}<ArrowRight size={19} aria-hidden="true"/></Link>:goalFormat==='basic'?<>
         <ExpressProgramOverview locale={selected} copy={c} onlyPart="diagnostics"/>
         <ClarityStartLink locale={selected} className={styles.clarityPersonal}>
           <span className={styles.clarityGuidancePhoto} aria-hidden="true"/><span><strong>{coachCourseTitle('clarity',selected)}</strong><small>{c.personalHint}</small></span><span className={styles.clarityPlanButton}>{c.planButton}<ArrowRight size={18} aria-hidden="true"/></span>
         </ClarityStartLink>
       </>:goalFormat==='advanced'?<>
-        <PotentialProgram locale={selected} track={alchemyActive?alchemyTrack:undefined}/>
-        {(!alchemyActive || alchemyTrack!=='goal') && <details key={alchemyActive?alchemyTrack:'all'} data-support-individual-therapy className={styles.expressOverview}
+        <PotentialProgram locale={selected} track={alchemyActive&&alchemyTrack!=='about'?alchemyTrack:undefined}/>
+        {(!alchemyActive || ['wu-xing','personality'].includes(alchemyTrack)) && <details key={alchemyActive?alchemyTrack:'all'} ref={therapyCatalogueDetails} data-support-individual-therapy className={styles.expressOverview}
           data-therapy-catalogue-state={therapyCatalogue?(AlchemyHomeopathySlides?'ready':'unavailable'):therapyCatalogueRequested?'loading':'idle'}
           onToggle={event=>{if(event.currentTarget.open&&(!alchemyActive||alchemyTrack==='wu-xing'))setTherapyCatalogueRequested(true)}}>
           <summary className={styles.expressLink}>{alchemyActive?(alchemyTrack==='wu-xing'?{en:'Individual homeopathy services',ru:'Индивидуальные услуги гомеопатии',es:'Servicios individuales de homeopatía'}:{en:'Guided imagery psychotherapy',ru:'Образная психотерапия',es:'Psicoterapia con imágenes guiadas'})[selected]:potentialProgramCopy[selected].extra}</summary>

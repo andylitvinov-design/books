@@ -43,6 +43,7 @@ import {geminiCoachTextConfigForBrain} from '@/lib/coaching/gemini-coach-text.mj
 import {COACH_SESSION_COOKIE,COACH_SESSION_TTL_SECONDS,sealCoachSession} from '@/lib/coaching/session-authority.mjs'
 import {startCoachMethodSession,prepareCoachMethodTurn,prepareCoachMethodRequest} from '@/lib/coaching/method-session-transport.mjs'
 import {directCoachRecoveryScope,prepareDirectCoachRecovery,confirmDirectCoachRecovery,requireDirectCoachRecovery} from '@/lib/coaching/coach-session-recovery.mjs'
+import {isBoundariesSession} from '@/lib/commerce/personal-boundaries-access.mjs'
 import {bindCourseProtocolTemplate,thematicRegistrySession,historicalThematicSchemaVersion} from '@/lib/app/course-protocol-run-template'
 import {readDirectCoachDraftDecision,readDirectThematicDraftSchema,readDirectThematicDecisionIds,readDirectCoachDraftTime} from '@/lib/app/my-coach-protocol-drafts'
 import {geminiCoachTtsConfig} from '@/lib/coaching/gemini-coach-tts.mjs'
@@ -78,6 +79,7 @@ import {dispatchClientTelegramNotification} from '@/lib/app/client-telegram-disp
 import {dispatchExpressReportTelegramNotice} from '@/lib/app/express-report-telegram-dispatch'
 import { createPresentationUploadIntent, completePresentationUpload } from '@/lib/practitioners/presentation-storage'
 import { createArticleRepository } from '@/lib/practitioners/article-repository'
+import { createArticleSocialRepository } from '@/lib/practitioners/article-social-repository'
 import { createPractitionerEventsRepository } from '@/lib/practitioners/events-repository'
 import { createGuestRepository } from '@/lib/app/guest-repository'
 import { readAccountTestRating, saveAccountTestRating, readGuestTestRating, saveGuestTestRating } from '@/lib/app/test-catalog-social-proof'
@@ -1216,7 +1218,7 @@ async function handle(request, { params }) {
       const thematic=thematicRegistrySession(scope.courseSessionId)
       const protocolId=scope.mode==='continue'?scope.draftId:scope.protocolId
       if(!protocolId){
-        if(thematic&&process.env.HH_PROTOCOL_REGISTRY_ENABLED==='true')throw new AppError('PROTOCOL_TEMPLATE_BINDING_REQUIRED',409)
+        if(isBoundariesSession(scope.courseSessionId)||thematic&&process.env.HH_PROTOCOL_REGISTRY_ENABLED==='true')throw new AppError('PROTOCOL_TEMPLATE_BINDING_REQUIRED',409)
         return confirm?confirm(null):null
       }
       requireUUID(protocolId)
@@ -1932,6 +1934,19 @@ async function handle(request, { params }) {
     }
     if (method !== 'POST') throw new AppError('NOT_FOUND', 404)
     const body = await readBody(request)
+    if (joined === 'community/likes') {
+      onlyKeys(body,['articleId']);requireUUID(body.articleId)
+      await consumeRate(config,{op:'article-like',actor:actor.id},40,3600)
+      return json(await createArticleSocialRepository(config).toggleLike(actor,body.articleId))
+    }
+    if (joined === 'community/comments') {
+      await consumeRate(config,{op:'article-comment',actor:actor.id},6,3600)
+      return json(await createArticleSocialRepository(config).addComment(actor,body),201)
+    }
+    if (path[0] === 'community' && path[1] === 'comments' && path.length === 3 && body.action === 'delete') {
+      onlyKeys(body,['action']);requireUUID(path[2])
+      return json(await createArticleSocialRepository(config).deleteComment(actor,path[2]))
+    }
     if (path[0] === 'reports' && path.length === 3 && path[2] === 'remove')
       return json(await removeSavedReport(config, actor, path[1]))
     if (path[0] === 'documents' && path.length === 3 && path[2] === 'remove')

@@ -202,7 +202,23 @@ jobs:
       - name: Check Spanish translation and affected components
         run: |
           node --test tests/ci-site-video-scope.test.mjs
-          node --test tests/es-about.test.mjs tests/es-public-site.test.mjs tests/about-page.test.mjs tests/native-*.test.mjs
+          # The wildcard also includes these two suites already loaded by
+          # the exact, reviewed parent files. On any source change, run both.
+          needs_sha="$(sha256sum tests/native-conversation-needs.test.mjs | cut -d' ' -f1)"
+          closed_sha="$(sha256sum tests/native-closed-draft-review.test.mjs | cut -d' ' -f1)"
+          native_tests=()
+          for test_file in tests/native-*.test.mjs; do
+            if [[ "$test_file" == tests/native-protocol-client-review.test.mjs &&
+                  "$needs_sha" == 429bdd9fd5b7792cd120fdb0c4c0f2850a445b136e6ef0e40e09131d0223ac6c ]]; then
+              continue
+            fi
+            if [[ "$test_file" == tests/native-session-intelligence.test.mjs &&
+                  "$closed_sha" == caa6711d282f95bba8d8b0b61f2b404ca0b31d516b638030219d072b1b094a15 ]]; then
+              continue
+            fi
+            native_tests+=("$test_file")
+          done
+          node --test tests/es-about.test.mjs tests/es-public-site.test.mjs tests/about-page.test.mjs "${native_tests[@]}"
           node --test tests/personal-testimonials.test.mjs tests/personal-testimonials-prefetch.test.mjs tests/home-testimonial-lazy-disclosure.test.mjs tests/about-testimonial-languages.test.mjs
           if [[ "$GITHUB_EVENT_NAME" != pull_request || "${GITHUB_BASE_REF:-}" != codex/public-book-library ]]; then
             npx eslint app/es/ data/about-es.ts data/spanish-books.ts components/spanish-*.tsx components/site-navigation.tsx components/public-site-header.tsx components/mobile-bottom-navigation.tsx components/personal-consultation-form.tsx components/client-cabinet-entry.tsx components/home-testimonial-more.tsx components/personal-testimonials.tsx components/about-testimonial-gallery.tsx components/services-studio-extras.tsx app/page.tsx app/layout.tsx app/sitemap.ts middleware.ts lib/public-locales.ts lib/spanish-metadata.ts

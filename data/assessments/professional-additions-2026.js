@@ -264,9 +264,24 @@ const ONS_DEFINITION = {
   contentHash: 'sha256:8597bc30247ea6505a7521df9f0dd4d51c13cb86776a5abc6d493fc170df6689',
 }
 
+// v1 remains available for local historical provenance; it has no production
+// registry row. Use a distinct version/ID for the audited canonical edition.
+export const ONS4_EN_V2 = deepFreeze({
+  ...ONS_DEFINITION, id:'6c8a5f32-c87b-52c1-a08d-357db66ccdec',
+  version:'v2', translationVersion:'official-en-v2',
+  source:{...ONS_DEFINITION.source,
+    permissionUrl:'https://www.ons.gov.uk/help/termsandconditions',
+    permission:'Source: Office for National Statistics. Licensed under the Open Government Licence v3.0.',
+    scoringUrl:'https://analysisfunction.civilservice.gov.uk/policy-store/personal-well-being/',
+    reviewedAt:'2026-12-15',
+    notes:'Four separate integer responses from 0 to 10. No combined score. Government reporting categories are descriptive, not diagnostic or personal norms. Anxiety is not reverse scored.',
+  },
+  contentHash:'sha256:b2e1ed0aa1c91f88270b478ee5374aa6e6e63b8da86a6dd931c9d336beffbd94',
+})
 export const ADDITIONAL_PROFESSIONAL_DEFINITIONS = deepFreeze([
   ...IPIP_FORMS.map(ipipDefinition),
   ONS_DEFINITION,
+  ONS4_EN_V2,
 ])
 export const ADDITIONAL_PROFESSIONAL_CATALOG = deepFreeze([
   ...IPIP_FORMS.map((form) => ({
@@ -281,7 +296,7 @@ export const ADDITIONAL_PROFESSIONAL_CATALOG = deepFreeze([
     description: {en: form.description, ru: form.descriptionRu, es: form.description},
   })),
   {
-    key: ONS_KEY, version: 'v1', instrumentLocale: 'en', axis: 'resources',
+    key: ONS_KEY, version: 'v2', instrumentLocale: 'en', axis: 'resources',
     resultAxes: ['resources','symptoms'], topics: ['mood','anxiety','meaning','resources','function'],
     moodAffinities: ['neutral','sad','happy'], categoryAffinities: ['emotions','other'],
     questionCount: 4, durationMinutes: 2, testStyle: 'professional',

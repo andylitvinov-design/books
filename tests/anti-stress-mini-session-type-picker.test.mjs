@@ -21,7 +21,7 @@ test('native picker preserves current courses and the released Tarot entry in RU
   assert.equal(tarot.href,'/'+lang+'/coaching/sessions?coach=genie&goalCourse='+TAROT_SESSION_ID)
   assert.equal(tarot.sessions[0].id,TAROT_SESSION_ID)
   assert.match(items[0].duration,/20/)
-  assert.match(items[1].duration,/5/)
+  assert.match(items[1].duration,lang==='es'?/^5 /:/^8 /)
   assert.equal(items[2].href,'/'+lang+'/my-coach/programs/new-year-dream-session?coach=genie')
  }
  assert.match(picker,/coachCourseMenuEntries\(locale,personaId,getVisibleCoachPrograms\(locale\)\.programs\)/)
@@ -30,12 +30,12 @@ test('native picker preserves current courses and the released Tarot entry in RU
 test('current title and confirmation are separate from selecting an option',()=>{
  assert.doesNotMatch(native,/AI COACH · LIVE DIALOGUE/)
  assert.match(native,/currentName=\{sessionName\} currentId=\{mini\?'express-relax':null\}/)
- const select=picker.slice(picker.indexOf('function select(row)'),picker.indexOf('function confirm()'))
+ const select=picker.slice(picker.indexOf('function select(row)'),picker.indexOf('function confirm(event)'))
  assert.match(select,/setTarget\(row\)/)
  assert.doesNotMatch(select,/onConfirm|stop\(/)
  const dismiss=picker.slice(picker.indexOf('function dismiss()'),picker.indexOf('function select(row)'))
  assert.doesNotMatch(dismiss,/onConfirm|stop\(/)
- assert.match(picker,/dismiss\(\)\s+onConfirm\(selected\)/)
+ assert.match(picker,/dismiss\(\)\s+onConfirm\(selected,event\)/)
 })
 test('confirmed switch retires only the current transport without completion, then saves before navigation',()=>{
  const request=native.slice(native.indexOf('function requestSessionTypeSwitch'),native.indexOf('async function chooseEndAction'))
@@ -43,7 +43,8 @@ test('confirmed switch retires only the current transport without completion, th
  assert.match(request,/pendingSessionSwitchRef.current=target\s+stop\(r,'ended',null,null,false,true\)/)
  const end=native.slice(native.indexOf('async function chooseEndAction'),native.indexOf('useImperativeHandle(ref'))
  assert.match(end,/if\(action==='session-type'&&active.current\)return/)
- assert.match(end,/if\(!href\|\|reviewBeforeLeave\(\)\)return/)
+ assert.match(end,/if\(!href\)return/)
+ assert.match(end,/if\(reviewBeforeLeave\(false,action==='session-type'\?href:null\)\)return/)
  assert.ok(end.indexOf('flushNativeReviewedScope')<end.indexOf('window.location.assign(href)'))
  assert.ok(end.indexOf('recoverNativeDraftOutbox')<end.indexOf('window.location.assign(href)'))
  assert.match(end,/pendingSessionSwitchRef.current=null[\s\S]*chooseEndAction\('session-type',target.href\)/)

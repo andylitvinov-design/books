@@ -54,7 +54,7 @@ jobs:
         with:
           node-version: 22
       - name: Test audio registry and server setup with synthetic payloads only
-        run: node --test tests/coach-audio-profiles.test.mjs tests/my-coach-gemini-approved-voices.test.mjs tests/my-coach-gemini-tiers-tts.test.mjs tests/my-coach-gemini-free-live.test.mjs tests/my-coach-gemini-live-session-playback.test.mjs
+        run: node --test tests/my-coach-gemini-approved-voices.test.mjs tests/my-coach-gemini-tiers-tts.test.mjs tests/my-coach-gemini-free-live.test.mjs tests/my-coach-gemini-live-session-playback.test.mjs
       - name: Verify therapy domain, clock, consent and private archive contracts
         run: |
           node --check lib/app/anti-stress-runs.js

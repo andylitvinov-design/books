@@ -240,6 +240,8 @@ export async function assertAccountScaleReport(page, expect, result, locale) {
     await expect(card).toHaveCount(1)
     await expect(card).toBeVisible()
     await expect(card).toHaveAttribute('data-active-scale', section.key)
+    for (const detail of await card.locator('details').all())
+      if (await detail.getAttribute('open') === null) await detail.locator(':scope > summary').click()
     const dimension = result.dimensions.find(item => item.key === section.key)
     const reading = gaugeModel(dimension, result, locale)?.rangeReading
     const anchor = reading ? null : interpretationBandModel(result, dimension, locale).currentAnswerBand
@@ -258,8 +260,6 @@ export async function assertAccountScaleReport(page, expect, result, locale) {
       await expect(card.locator('[data-answer-ranges] > h4')).toBeVisible()
       for (const range of await card.locator('[data-answer-ranges] li').all()) await expect(range).toBeVisible()
     }
-    for (const detail of await card.locator('details').all())
-      if (await detail.getAttribute('open') === null) await detail.locator(':scope > summary').click()
     const methodology = root.locator('[data-assessment-methodology]')
     await expect(methodology).toHaveCount(1)
     const methodologySummary = methodology.locator(':scope > summary')

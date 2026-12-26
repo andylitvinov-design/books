@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {attunedRestScenario} from '../lib/coaching/express-relax-attuned-depth.mjs';
+import {attunedRestScenario,resolveAttunedRestPlan,attunedRestDeliveryComplete,attunedRestBeatCue} from '../lib/coaching/express-relax-attuned-depth.mjs';
 import {nativeAttunedRelaxProtocolFields,nativeAttunedRelaxCaptureInstruction} from '../lib/coaching/native-relax-attuned-capture.mjs';
 import {createNativeRelaxRuntimeCapture} from '../lib/coaching/native-relax-capture-runtime.mjs';
 import {submitAttunedRating} from '../lib/coaching/express-relax-private-rating.mjs';
@@ -19,7 +19,7 @@ const make=(coachId='mira',locale='ru',format='depth')=>{
   cap.observe({outputTranscription:{text,finished:true},turnComplete:true},++tick);
   if(audio&&drain)cap.playbackEnd();
  };
- const say=(text,{mic=true,final=true}={})=>cap.observe({inputTranscription:{text,finished:final},turnComplete:true},++tick,{humanSpeech:mic});
+ const say=(text,{mic=true,final=true,markerless=false,turnComplete=true}={})=>cap.observe({inputTranscription:{text,...(markerless?{}:{finished:final})},turnComplete},++tick,{humanSpeech:mic});
  const opening=i=>[s.opening[i].lead,s.opening[i].question].filter(Boolean).join(' ');
  const rate=(value,skip=false)=>{
   const assessment=cap.assessmentCheckpoint();
@@ -64,7 +64,9 @@ test('verified return and same-focus private rating precede separate change, sta
  for(const [i,a] of ['устал','да','да','стул'].entries()){deliver(opening(i));assert.ok(say(a));}
  deliver(opening(4));assert.equal(rate(8),true);
  assert.equal(cap.recordPracticeDelivery({...scope,attemptId:'old',verified:true,incompleteAcknowledged:true}),false);
- const d={...scope,verified:true,paused:false,stopped:false,interrupted:false,connected:true,completedBeatIds:s.beats.map(b=>b.id),lastAudioDrained:true,actualAudioMs:s.timing.minPracticeSeconds*1000,actualQuietMs:s.beats.reduce((a,b)=>a+b.quietAfterMs,0)};
+ const d={...scope,verified:true,paused:false,stopped:false,interrupted:false,connected:true,checkInContinued:true,completedBeatIds:s.beats.map(b=>b.id),lastAudioDrained:true,actualAudioMs:s.timing.minPracticeSeconds*1000,actualQuietMs:s.beats.reduce((a,b)=>a+b.quietAfterMs,0)};
+ assert.equal(cap.recordPracticeDelivery(d),false);
+ assert.ok(cap.beginPracticeCheckIn());deliver(s.checkIn.question);assert.ok(say('продолжим'));
  assert.equal(cap.recordPracticeDelivery(d),true);assert.equal(cap.canPractice(),false);assert.equal(cap.currentCheckpoint(),'return');
  deliver(s.closure.returnText);assert.equal(cap.currentCheckpoint(),'post_rating');
  assert.ok(cap.takeContinuation().realtimeInput.text.includes(s.closure.ratingInvitation));
@@ -132,19 +134,19 @@ test('watchdog retries only a silent authorized beat and rechecks its actual rem
   }
   deliver(opening(4));assert.ok(rate(null,true));cap.takeContinuation();
   const p=cap.practicePacer,w=createNativePracticeCueWatchdog();
-  const cue=p.nextCue(1000,80,220);assert.ok(p.ownsCue(cue));
-  w.arm(cue,1000);assert.equal(p.retryAuthorized(cue,80,220),false);
-  p.observe({turnComplete:true,...(mode==='wrong'?{outputTranscription:{text:'Другая реплика'}}:{})},1200,80,220,false,true);
+  const cue=p.nextCue(1000,80,400);assert.ok(p.ownsCue(cue));
+  w.arm(cue,1000);assert.equal(p.retryAuthorized(cue,80,400),false);
+  p.observe({turnComplete:true,...(mode==='wrong'?{outputTranscription:{text:'Другая реплика'}}:{})},1200,80,400,false,true);
   w.complete(1200);
   const retry=w.poll(2100,true);
   assert.equal(retry.cue,cue);
   if(mode==='cancelled')p.reset();
-  assert.equal(p.retryAuthorized(structuredClone(cue),81,219),false);
-  assert.equal(p.retryAuthorized(cue,81,mode==='late'?60:219),mode==='retry');
-  assert.equal(p.retryAuthorized(cue,81,219),false);
+  assert.equal(p.retryAuthorized(structuredClone(cue),81,399),false);
+  assert.equal(p.retryAuthorized(cue,81,mode==='late'?60:399),mode==='retry');
+  assert.equal(p.retryAuthorized(cue,81,399),false);
   if(mode==='retry'){
    p.noteAudio();p.playbackStart(2500);
-   p.observe({outputTranscription:{text:s.beats[0].text},turnComplete:true},4100);
+   p.observe({outputTranscription:{text:cue.realtimeInput.text.split('Do not read this control event. ').at(-1)},turnComplete:true},4100);
    p.playbackEnd(7000);
    assert.equal(p.quietRemainingMs(7000),s.beats[0].quietAfterMs);
   }else{
@@ -160,8 +162,8 @@ test('a guided live selection never falls back to the Daybook roster or grants a
   deliver(opening(i));assert.ok(say(v));
  }
  deliver(opening(4));assert.ok(rate(null,true));cap.takeContinuation();
- const guidedCue=cap.practicePacer.nextCue(1000,80,220);
- const timing={guidedCue,elapsedSeconds:80,remainingSeconds:220};
+ const guidedCue=cap.practicePacer.nextCue(1000,80,400);
+ const timing={guidedCue,elapsedSeconds:80,remainingSeconds:400};
  const history={complete:true,discomfortPracticeIds:[]};
  const gate=(patch={},memory=history)=>createExpressLivePracticeGate({spec:{...spec,...patch},capture:cap,memory});
  assert.equal(gate()(timing),guidedCue);
@@ -203,4 +205,136 @@ test('wrong-language speech is not a neutral attuned state or an inferred permis
  assert.ok(say("I'm okay.")?.rows.length);
  assert.equal(cap.currentCheckpoint(),'method_resonance');
  assert.equal(cap.canPractice(),false);
+});
+
+test('a paraphrased method lead does not freeze stage two, and its answer never grants practice consent',()=>{
+ const {cap,s,deliver,say,opening}=make('mira','ru','express')
+ deliver(opening(0));assert.ok(say('как-то жестковато'))
+ assert.equal(cap.currentCheckpoint(),'method_resonance')
+ deliver('Например, ' + s.opening[1].question)
+ assert.equal(say('ну давай'),null)
+ assert.equal(cap.currentCheckpoint(),'method_resonance')
+ deliver('Начнём с того, что сейчас поддерживает вас. '+s.opening[1].question)
+ assert.ok(say('ну давай'))
+ assert.equal(cap.currentCheckpoint(),'practice_permission')
+ assert.equal(cap.snapshot().rows.some(x=>x.fieldId==='practice_permission'),false)
+ assert.equal(cap.canPractice(),false)
+ deliver(opening(2));assert.ok(say('ну давай'))
+ assert.equal(cap.currentCheckpoint(),'practice_focus')
+})
+
+function setupPermission(locale='ru',delivery='complete'){
+ const session=make('mira',locale,'express');
+ const {cap,deliver,say,opening}=session;
+ deliver(opening(0));say(locale==='ru'?'немного напряжён':'a little tense');
+ deliver(opening(1));say(locale==='ru'?'да':'yes');
+ assert.equal(cap.currentCheckpoint(),'practice_permission');
+ if(delivery!=='none')deliver(opening(2),{audio:delivery!=='silent',drain:delivery!=='undrained'});
+ return session;
+}
+for(const phrase of ['ну давай','Ну, давай!','ну давайте.'])test('settled markerless permission: '+phrase,()=>{
+ const {cap,say}=setupPermission();say(phrase,{markerless:true});
+ assert.equal(cap.currentCheckpoint(),'practice_focus');
+ assert.equal(cap.snapshot().rows.filter(row=>row.fieldId==='practice_permission').length,1);
+ assert.equal(cap.canPractice(),false);
+});
+for(const [label,phrase,options,delivery] of [
+ ['partial','ну давай',{finished:false}],['unfinished turn','ну давай',{turnComplete:false}],['no mic','ну давай',{mic:false}],
+ ['no invitation','ну давай',{},'none'],['silent question','ну давай',{},'silent'],['undrained audio','ну давай',{},'undrained'],
+ ['question','Ну, давай?',{}],['quoted response','«Ну давай»',{}],['qualified response','Ну давай, хотя я не уверен',{}],
+ ['rating','7',{}],['explicit refusal','нет',{finished:true}]
+])test('permission does not infer consent from '+label,()=>{
+ const {cap,say}=setupPermission('ru',delivery);say(phrase,{markerless:options.finished===undefined,...options,final:options.finished});
+ assert.equal(cap.snapshot().rows.some(row=>row.fieldId==='practice_permission'),false);
+ assert.equal(cap.canPractice(),false);
+});
+test('existing English explicit invitation response still advances only to the choice',()=>{
+ const {cap,say}=setupPermission('en');say("Let's do it",{markerless:true});
+ assert.equal(cap.currentCheckpoint(),'practice_focus');
+ assert.equal(cap.canPractice(),false);
+});
+
+function arriveAtMidpoint(locale='ru'){
+ const {cap,s,scope,deliver,say,opening,rate}=make('mira',locale,'express');
+ const choice=s.choices[0];
+ const answers=[locale==='ru'?'немного напряжён':'a little tense',locale==='ru'?'да':'yes',locale==='ru'?'ну давай':'yes please',choice.label];
+ answers.forEach((reply,i)=>{deliver(opening(i));assert.ok(say(reply))});
+ deliver(opening(4));assert.ok(rate(null,true));assert.equal(cap.canPractice(),true);cap.takeContinuation();
+ const rows=s.opening.map(({id:fieldId},i)=>({...scope,fieldId,sequence:i+1,verified:true,source:i===4?'private-ui':'human',finalHumanTurn:i!==4,finalInput:i===4,outcome:['answered','aligned','accepted',choice.id==='rest'?'rest':'selected','skipped'][i],...(i===2?{explicitConsent:true}:i===3?{explicitFocus:true,focusId:choice.id}:{})}));
+ const plan=resolveAttunedRestPlan(scope,rows,[]);
+ let now=0;const p=cap.practicePacer;
+ for(let i=0;i<plan.checkIn.afterBeat;i++){
+  const beat=plan.beats[i];
+  const cue=p.nextCue(now,now/1000,s.timing.durationSeconds-now/1000);
+  assert.ok(cue?.realtimeInput.text.endsWith(beat.text),'beat '+(i+1));
+  p.noteAudio();p.playbackStart(now+1);now+=Math.ceil(beat.text.split(/\s+/).length*60000/plan.timing.planningWpm)+1;
+  p.observe({outputTranscription:{text:beat.text,finished:true},turnComplete:true},now,now/1000,s.timing.durationSeconds-now/1000);
+  p.playbackEnd(now);
+  assert.equal(p.nextCue(now+beat.quietAfterMs-1,(now+beat.quietAfterMs-1)/1000,s.timing.durationSeconds-(now+beat.quietAfterMs-1)/1000),null);
+  now+=beat.quietAfterMs;
+ }
+ const next=()=>p.nextCue(now,now/1000,s.timing.durationSeconds-now/1000);
+ assert.ok(next()?.realtimeInput.text.includes(s.checkIn.question));
+ assert.equal(next(),null);
+ return {cap,s,plan,next,deliver};
+}
+for(const [locale,value] of [['ru','продолжим'],['ru','продолжай'],['en','continue']])test('second half resumes after completed markerless '+value,()=>{
+ const {cap,s,deliver,next,plan}=arriveAtMidpoint(locale);
+ deliver(s.checkIn.question);
+ cap.observe({inputTranscription:{text:value},turnComplete:true},60000,{humanSpeech:true});
+ assert.equal(cap.practiceCheckIn(),'continued');
+ assert.ok(next()?.realtimeInput.text.endsWith(plan.beats[plan.checkIn.afterBeat].text));
+});
+for(const [label,packet,mic,played] of [
+ ['interim',{text:'продолжим',finished:false},true,true],
+ ['unheard question',{text:'продолжим'},true,false],
+ ['no microphone',{text:'продолжим'},false,true],
+ ['uncertainty',{text:'продолжим?'},true,true],
+ ['mixed',{text:'продолжим, если можно, не уверен'},true,true]
+])test('cannot advance midpoint with '+label,()=>{
+ const {cap,s,deliver,next}=arriveAtMidpoint();
+ if(played)deliver(s.checkIn.question);
+ cap.observe({inputTranscription:packet,turnComplete:true},60000,{humanSpeech:mic});
+ assert.notEqual(cap.practiceCheckIn(),'continued');assert.equal(next(),null);
+});
+
+
+test('practice permission suppresses provisional provider exercise and advances once to verified focus',()=>{
+ for(const coach of ['dion','mira'])for(const locale of ['ru','en']){
+  const {cap,s,deliver,say,opening}=make(coach,locale,'express'),ru=locale==='ru';
+  deliver(opening(0));assert.ok(say(ru?'немного напряжён':'a little tense'));cap.takeContinuation();
+  assert.equal(cap.liveDialogue(),true);deliver(opening(1));assert.ok(say(ru?'да':'yes'));cap.takeContinuation();
+  assert.equal(cap.currentCheckpoint(),'practice_permission');assert.equal(cap.liveDialogue(),false);
+  deliver(opening(2));assert.equal(cap.canPractice(),false);
+  assert.ok(say(ru?'Ну давай.':"Let's do it",{markerless:true}));assert.equal(cap.currentCheckpoint(),'practice_focus');
+  const cue=cap.takeContinuation();assert.ok(cue.realtimeInput.text.includes(s.opening[3].question));
+  assert.equal(cap.takeContinuation(),null);assert.equal(cap.canPractice(),false);assert.equal(cap.practiceCue(1,{}),null);
+  assert.equal(cap.liveDialogue(),true);
+ }
+});
+
+
+test('Dion follows the shared 8-minute session and authored three-to-four-minute rest arc',()=>{
+ for(const locale of ['ru','en']){
+  const {cap,s,scope,deliver,say,opening,rate}=make('dion',locale,'express'),ru=locale==='ru';
+  for(const [i,a] of [ru?'немного напряжён':'a little tense',ru?'да':'yes',ru?'ну давай':"Let's do it",s.choices[0].label].entries()){deliver(opening(i));assert.ok(say(a));}
+  deliver(opening(4));assert.ok(rate(null,true));assert.equal(cap.canPractice(),true);
+  const rows=s.opening.map(({id:fieldId},i)=>({...scope,fieldId,sequence:i+1,verified:true,source:i===4?'private-ui':'human',finalHumanTurn:i!==4,finalInput:i===4,outcome:['answered','aligned','accepted','rest','skipped'][i],...(i===2?{explicitConsent:true}:i===3?{explicitFocus:true,focusId:'rest'}:{})}));
+  const plan=resolveAttunedRestPlan(scope,rows,[]);assert.ok(plan);
+  assert.equal(plan.timing.durationSeconds,480);assert.equal(plan.timing.minPracticeSeconds,205);
+  assert.equal(plan.beats.length,10);assert.equal(plan.checkIn.afterBeat,5);
+  assert.deepEqual(plan.timing.voiceTargetWpm,[72,78]);
+  assert.deepEqual(plan.beats.map(x=>x.text),s.beats.map(x=>x.text),'Dion authored narration is not replaced with generic rest');
+  const count=x=>(x.match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu)||[]).length;
+  const quiet=plan.beats.reduce((sum,x)=>sum+x.quietAfterMs,0);
+  for(const pace of plan.timing.voiceTargetWpm){const voice=plan.beats.reduce((sum,x)=>sum+Math.ceil(count(x.text)*60000/pace),0);assert.ok(voice+quiet>=205000&&voice+quiet<=240000,`${locale} ${pace} ${voice+quiet}`);}
+  const evidence={...scope,verified:true,stopped:false,interrupted:false,checkInContinued:true,paused:false,connected:true,completedBeatIds:[1,2,3,4,5,6,7,8,9,10],lastAudioDrained:true,actualAudioMs:plan.estimateMs-quiet,actualQuietMs:quiet};
+  assert.equal(attunedRestDeliveryComplete(scope,rows,[],evidence),true);
+  assert.equal(attunedRestDeliveryComplete(scope,rows,[],{...evidence,actualAudioMs:50000}),false);
+  assert.equal(attunedRestDeliveryComplete(scope,rows,[],{...evidence,checkInContinued:false}),false);
+  assert.equal(resolveAttunedRestPlan(scope,rows.filter(x=>x.fieldId!=='practice_permission'),[]),null);
+  const cue=attunedRestBeatCue(scope,rows,[],1,{...scope,authorized:true,connected:true,paused:false,stopped:false,interrupted:false,checkInPending:false,lastCompletedBeat:0,admittedDurationSeconds:480,remainingMs:400000});
+  assert.match(cue.realtimeInput.text,/72–78 words per minute/);
+  assert.match(plan.beats.at(-1).text,ru?/вернитесь/i:/return/i);
+ }
 });

@@ -3,6 +3,7 @@ import {goalTopicById} from '@/lib/coaching/coach-program-topics.mjs'
 import {clarityDay} from '@/lib/coaching/clarity-entry-link.mjs'
 import { notFound } from 'next/navigation'
 import MyCoachCatalog from '@/components/my-coach-catalog'
+import {coachStudioCardsApproved} from '@/lib/app/my-coach-studio-public'
 import {getMyCoachCatalogData} from '@/lib/my-coach-catalog-data.mjs'
 import { metadataBaseFor } from '@/data/site-metadata'
 import styles from './page.module.css'
@@ -37,7 +38,7 @@ export default async function MyCoachPage({ params, searchParams }) {
   if((query?.clarityDay!==undefined&&!day)||(query?.goalCourse!==undefined&&(!goalCourseId||day)))notFound()
   if(query?.courseRunId!==undefined&&(!day||!clarityResumeRunId(query.courseRunId)))notFound()
   return <div className={styles.page} lang={locale} data-my-coach-page>
-    <MyCoachCatalog locale={locale} goalCourseId={goalCourseId} clarityDay={day} courseRunId={clarityResumeRunId(query?.courseRunId)}
+    <MyCoachCatalog studioCardsEnabled={coachStudioCardsApproved()} clientCoachEnabled={process.env.HH_CLIENT_COACH_DRAFTS_ENABLED==='true'&&['ru','en'].includes(locale)} locale={locale} goalCourseId={goalCourseId} clarityDay={day} courseRunId={clarityResumeRunId(query?.courseRunId)}
       catalogData={getMyCoachCatalogData(locale,goalCourseId?'goal':day?'clarity':null)} />
   </div>
 }

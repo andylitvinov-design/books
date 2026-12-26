@@ -49,12 +49,16 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
     try{if(video.current){video.current.pause();video.current.srcObject=null}}catch{}
     current.controller.abort()
     report('stopping')
+    // Dynamic import and provider SDK promises cannot always be cancelled.
+    // Keep the attempt locked, but never leave the UI spinning indefinitely.
+    const cleanupTimer=setTimeout(()=>{if(run.current===current)report('unconfirmed')},2500)
     // Keep the run locked until a pending start and its cleanup actually settle.
     // A late provider response must not attach media to a newer run.
     void current.startSettled.then(async()=>{
       let confirmed=!current.cleanupUnconfirmed
       try{await current.renderer?.stop()}catch{confirmed=false}
       try{await current.context?.close()}catch{}
+      clearTimeout(cleanupTimer)
       if(run.current!==current)return
       if(confirmed)run.current=null
       report(confirmed?status:'unconfirmed')
@@ -125,6 +129,9 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       current.startup?.mark(stage)
       current.receipt?.mark(stage)
     }
+    // Retain only still-future Web Audio packets during the one admitted
+    // startup. The relay rechecks the exact run again when media is ready.
+    if(target==='coach')current.relay=createSimliSpeechRelay(null,{recoverLatePackets:automatic,onFailure:reason=>{if(mounted.current)setFailure(reason);stop(current,'failed',reason)}})
     // Count startup time against the browser budget, not only playback.
     current.timer=setTimeout(()=>stop(current),automatic?OWNER_NATIVE_CAESAR_VIDEO_SECONDS*1000:55000)
     try{
@@ -155,13 +162,14 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       if(target==='coach'){
         // A token and SDK connection are not evidence of moving video frames.
         const relayRenderer=current.receipt?{sendPcm16(bytes){renderer.sendPcm16(bytes);stamp('simliSent')},interrupt:()=>renderer.interrupt()}:renderer
-        current.relay=createSimliSpeechRelay(relayRenderer,{recoverLatePackets:automatic,onFailure:reason=>{if(mounted.current)setFailure(reason);stop(current,'failed',reason)}})
+        if(!current.relay.attach(relayRenderer)||current.stopped)return
         // Safari may suspend a completely transparent inline video. Keep the
         // pending layer on screen and explicitly request muted playback.
         const element=video.current
         current.videoEvidence=watchLukasVideo(element,{signal,recoveryMs:automatic?4000:0,onRecovery:recovering=>{
           if(current.stopped||run.current!==current)return
-          report(recovering?'recovering':'playing')
+          current.receipt?.setRecovering(recovering)
+           report(recovering?'recovering':'playing')
           // Safari may temporarily pause an attached track. One local play
           // request per recovery, never another provider token or SDK start.
           if(recovering&&element.paused)void Promise.resolve().then(()=>element.play()).catch(()=>{})
@@ -205,7 +213,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
   if(!available)return statusElement
   const busy=['connecting','playing','recovering','stopping','unconfirmed'].includes(state)
   const visibleMedia=state==='connecting'||state==='playing'||state==='recovering'
-  const videoElement=<video ref={video} autoPlay playsInline muted aria-label={t[target]} style={portraitTarget?{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover',objectPosition:'center 30%',opacity:state==='playing'||state==='recovering'?1:state==='connecting'?0.02:0,pointerEvents:'none'}:{display:visibleMedia?'block':'none',width:'100%',maxHeight:'30vh',objectFit:'contain',background:'#222'}}/>
+  const videoElement=<video ref={video} autoPlay playsInline muted aria-label={t[target]} style={portraitTarget?{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover',objectPosition:'center 30%',opacity:state==='playing'?1:state==='connecting'||state==='recovering'?0.02:0,pointerEvents:'none'}:{display:visibleMedia?'block':'none',width:'100%',maxHeight:'30vh',objectFit:'contain',background:'#222'}}/>
   if(automatic)return <>{createPortal(videoElement,portraitTarget)}<audio ref={audio} autoPlay muted style={{display:'none'}}/>{statusElement}</>
   return <section aria-label={t[target]} data-owner-simli-dialogue={target} style={{width:'100%',padding:'8px 0',display:'grid',gap:6}}>
     <strong>{t[target]}</strong>

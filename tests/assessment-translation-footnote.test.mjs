@@ -20,7 +20,9 @@ test('shared questionnaire runner and course intro replace unconditional caveats
   const runner = read('app-workspace.jsx')
   assert.ok(runner.includes("def.source?.translationStatus==='hh-forward-translation-unvalidated'&&<AssessmentTranslationNote"))
   assert.ok(runner.includes('languageNote={def.source.languageNote} noteLocale={def.instrumentLocale}'))
-  assert.ok(!runner.includes('<p className="hh-fine" lang={def.instrumentLocale}>{def.source.languageNote}</p>'))
+  const inlineNote = '<p className="hh-fine" lang={def.instrumentLocale}>{def.source.languageNote}</p>'
+  assert.equal(runner.split(inlineNote).length, 2)
+  assert.ok(runner.includes('compactCompletion&&translated&&' + inlineNote))
   assert.ok(runner.includes('{hasTraumaAdministration(def) && <p lang="en">{def.safetyText}</p>}'))
   assert.ok(runner.includes('{!completionOnly&&def.instructions'))
   const intro = read('personality-v13-lesson-player.jsx')

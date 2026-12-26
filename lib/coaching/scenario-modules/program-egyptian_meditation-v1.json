@@ -1,0 +1,799 @@
+{
+  "kind": "program",
+  "slug": "egyptian_meditation",
+  "edition": 1,
+  "published": false,
+  "title": {
+    "ru": "Египетские практики · Мистерии с Клеопатрой",
+    "en": "Egyptian Practices · Mysteries with Cleopatra",
+    "es": "Prácticas egipcias · Misterios con Cleopatra"
+  },
+  "description": {
+    "ru": "Храмовые образы как метафоры. Разговор, необязательное упражнение, возвращение и проверяемый итог.",
+    "en": "Temple images as metaphors. Conversation, an optional exercise, a return to the room, and a reviewed takeaway.",
+    "es": "Imágenes del templo como metáforas. Conversación, ejercicio opcional, regreso al entorno y conclusión revisada."
+  },
+  "access": "free",
+  "sessions": [
+    {
+      "slug": "ra",
+      "title": {
+        "ru": "Ра — Солнечное возрождение",
+        "en": "Ra — Solar renewal",
+        "es": "Ra — Renacimiento solar"
+      },
+      "description": {
+        "ru": "Символ для общего или вымышленного примера: свет на горизонте. Ничего личного. Образ не предсказывает события. Перед упражнением спросите отдельное разрешение и дождитесь явного ответа. Можно пропустить или оставить глаза открытыми.",
+        "en": "Symbol for a general or fictional example: light on the horizon. No personal information. Images do not predict events. Ask separately and wait for explicit consent before any exercise. Skipping and keeping eyes open are welcome.",
+        "es": "Símbolo para un ejemplo general o ficticio: luz en el horizonte. No se comparten datos personales. Las imágenes no predicen hechos. Pide permiso separado y espera un sí explícito antes de cualquier ejercicio. Se puede omitir o mantener los ojos abiertos."
+      },
+      "stages": [
+        {
+          "id": "situation",
+          "label": {
+            "ru": "Настрой",
+            "en": "Focus",
+            "es": "Enfoque"
+          },
+          "fields": [
+            {
+              "key": "focus",
+              "label": {
+                "ru": "Настрой",
+                "en": "Focus",
+                "es": "Enfoque"
+              },
+              "question": {
+                "ru": "Какую общую тему вы хотите исследовать через этот символ, без личных деталей?",
+                "en": "What general theme would you like to explore through this symbol, without sharing personal details?",
+                "es": "¿Qué tema general quieres explorar con este símbolo sin compartir datos personales?"
+              }
+            }
+          ]
+        },
+        {
+          "id": "method",
+          "label": {
+            "ru": "Выбор формата",
+            "en": "Choice of format",
+            "es": "Elección del formato"
+          },
+          "fields": [
+            {
+              "key": "permission",
+              "label": {
+                "ru": "Выбор формата",
+                "en": "Choice of format",
+                "es": "Elección del formato"
+              },
+              "question": {
+                "ru": "Хотите короткое упражнение с образом, можно с открытыми глазами, или просто продолжим разговор?",
+                "en": "Would you like a brief imagery exercise, with eyes open if you prefer, or shall we keep talking?",
+                "es": "¿Quieres un ejercicio breve con una imagen, con los ojos abiertos si prefieres, o seguimos conversando?"
+              }
+            }
+          ]
+        },
+        {
+          "id": "insight",
+          "label": {
+            "ru": "Образ",
+            "en": "Image",
+            "es": "Imagen"
+          },
+          "fields": [
+            {
+              "key": "symbol",
+              "label": {
+                "ru": "Образ",
+                "en": "Image",
+                "es": "Imagen"
+              },
+              "question": {
+                "ru": "В вымышленном примере что мог бы означать образ «свет на горизонте»? Можно пропустить.",
+                "en": "For a fictional example, what could “light on the horizon” symbolize? You can skip this.",
+                "es": "En un ejemplo ficticio, ¿qué podría simbolizar «luz en el horizonte»? Puedes omitirlo."
+              }
+            }
+          ]
+        },
+        {
+          "id": "support",
+          "label": {
+            "ru": "Возвращение",
+            "en": "Return",
+            "es": "Regreso"
+          },
+          "fields": [
+            {
+              "key": "return",
+              "label": {
+                "ru": "Возвращение",
+                "en": "Return",
+                "es": "Regreso"
+              },
+              "question": {
+                "ru": "Верните внимание к комнате. Что вы замечаете вокруг? Можно не отвечать.",
+                "en": "Bring attention back to the room. What do you notice around you? You do not have to answer.",
+                "es": "Vuelve la atención a la habitación. ¿Qué notas a tu alrededor? No es necesario responder."
+              }
+            }
+          ]
+        },
+        {
+          "id": "integration",
+          "label": {
+            "ru": "Итог",
+            "en": "Takeaway",
+            "es": "Conclusión"
+          },
+          "fields": [
+            {
+              "key": "takeaway",
+              "label": {
+                "ru": "Итог",
+                "en": "Takeaway",
+                "es": "Conclusión"
+              },
+              "question": {
+                "ru": "Что из этой беседы вы хотели бы оставить в кратком итоге, без личных подробностей?",
+                "en": "What would you like in the short recap, without personal details?",
+                "es": "¿Qué quieres incluir en el resumen breve, sin detalles personales?"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "isis",
+      "title": {
+        "ru": "Исида — Крылья богини",
+        "en": "Isis — Wings of the goddess",
+        "es": "Isis — Alas de la diosa"
+      },
+      "description": {
+        "ru": "Символ для общего или вымышленного примера: раскрытые крылья. Ничего личного. Образ не предсказывает события. Перед упражнением спросите отдельное разрешение и дождитесь явного ответа. Можно пропустить или оставить глаза открытыми.",
+        "en": "Symbol for a general or fictional example: open wings. No personal information. Images do not predict events. Ask separately and wait for explicit consent before any exercise. Skipping and keeping eyes open are welcome.",
+        "es": "Símbolo para un ejemplo general o ficticio: alas abiertas. No se comparten datos personales. Las imágenes no predicen hechos. Pide permiso separado y espera un sí explícito antes de cualquier ejercicio. Se puede omitir o mantener los ojos abiertos."
+      },
+      "stages": [
+        {
+          "id": "situation",
+          "label": {
+            "ru": "Настрой",
+            "en": "Focus",
+            "es": "Enfoque"
+          },
+          "fields": [
+            {
+              "key": "focus",
+              "label": {
+                "ru": "Настрой",
+                "en": "Focus",
+                "es": "Enfoque"
+              },
+              "question": {
+                "ru": "Какую общую тему вы хотите исследовать через этот символ, без личных деталей?",
+                "en": "What general theme would you like to explore through this symbol, without sharing personal details?",
+                "es": "¿Qué tema general quieres explorar con este símbolo sin compartir datos personales?"
+              }
+            }
+          ]
+        },
+        {
+          "id": "method",
+          "label": {
+            "ru": "Выбор формата",
+            "en": "Choice of format",
+            "es": "Elección del formato"
+          },
+          "fields": [
+            {
+              "key": "permission",
+              "label": {
+                "ru": "Выбор формата",
+                "en": "Choice of format",
+                "es": "Elección del formato"
+              },
+              "question": {
+                "ru": "Хотите короткое упражнение с образом, можно с открытыми глазами, или просто продолжим разговор?",
+                "en": "Would you like a brief imagery exercise, with eyes open if you prefer, or shall we keep talking?",
+                "es": "¿Quieres un ejercicio breve con una imagen, con los ojos abiertos si prefieres, o seguimos conversando?"
+              }
+            }
+          ]
+        },
+        {
+          "id": "insight",
+          "label": {
+            "ru": "Образ",
+            "en": "Image",
+            "es": "Imagen"
+          },
+          "fields": [
+            {
+              "key": "symbol",
+              "label": {
+                "ru": "Образ",
+                "en": "Image",
+                "es": "Imagen"
+              },
+              "question": {
+                "ru": "В вымышленном примере что мог бы означать образ «раскрытые крылья»? Можно пропустить.",
+                "en": "For a fictional example, what could “open wings” symbolize? You can skip this.",
+                "es": "En un ejemplo ficticio, ¿qué podría simbolizar «alas abiertas»? Puedes omitirlo."
+              }
+            }
+          ]
+        },
+        {
+          "id": "support",
+          "label": {
+            "ru": "Возвращение",
+            "en": "Return",
+            "es": "Regreso"
+          },
+          "fields": [
+            {
+              "key": "return",
+              "label": {
+                "ru": "Возвращение",
+                "en": "Return",
+                "es": "Regreso"
+              },
+              "question": {
+                "ru": "Верните внимание к комнате. Что вы замечаете вокруг? Можно не отвечать.",
+                "en": "Bring attention back to the room. What do you notice around you? You do not have to answer.",
+                "es": "Vuelve la atención a la habitación. ¿Qué notas a tu alrededor? No es necesario responder."
+              }
+            }
+          ]
+        },
+        {
+          "id": "integration",
+          "label": {
+            "ru": "Итог",
+            "en": "Takeaway",
+            "es": "Conclusión"
+          },
+          "fields": [
+            {
+              "key": "takeaway",
+              "label": {
+                "ru": "Итог",
+                "en": "Takeaway",
+                "es": "Conclusión"
+              },
+              "question": {
+                "ru": "Что из этой беседы вы хотели бы оставить в кратком итоге, без личных подробностей?",
+                "en": "What would you like in the short recap, without personal details?",
+                "es": "¿Qué quieres incluir en el resumen breve, sin detalles personales?"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "hathor",
+      "title": {
+        "ru": "Хатор — Золотая богиня",
+        "en": "Hathor — The golden goddess",
+        "es": "Hathor — La diosa dorada"
+      },
+      "description": {
+        "ru": "Символ для общего или вымышленного примера: мягкий золотой свет. Ничего личного. Образ не предсказывает события. Перед упражнением спросите отдельное разрешение и дождитесь явного ответа. Можно пропустить или оставить глаза открытыми.",
+        "en": "Symbol for a general or fictional example: soft golden light. No personal information. Images do not predict events. Ask separately and wait for explicit consent before any exercise. Skipping and keeping eyes open are welcome.",
+        "es": "Símbolo para un ejemplo general o ficticio: luz dorada suave. No se comparten datos personales. Las imágenes no predicen hechos. Pide permiso separado y espera un sí explícito antes de cualquier ejercicio. Se puede omitir o mantener los ojos abiertos."
+      },
+      "stages": [
+        {
+          "id": "situation",
+          "label": {
+            "ru": "Настрой",
+            "en": "Focus",
+            "es": "Enfoque"
+          },
+          "fields": [
+            {
+              "key": "focus",
+              "label": {
+                "ru": "Настрой",
+                "en": "Focus",
+                "es": "Enfoque"
+              },
+              "question": {
+                "ru": "Какую общую тему вы хотите исследовать через этот символ, без личных деталей?",
+                "en": "What general theme would you like to explore through this symbol, without sharing personal details?",
+                "es": "¿Qué tema general quieres explorar con este símbolo sin compartir datos personales?"
+              }
+            }
+          ]
+        },
+        {
+          "id": "method",
+          "label": {
+            "ru": "Выбор формата",
+            "en": "Choice of format",
+            "es": "Elección del formato"
+          },
+          "fields": [
+            {
+              "key": "permission",
+              "label": {
+                "ru": "Выбор формата",
+                "en": "Choice of format",
+                "es": "Elección del formato"
+              },
+              "question": {
+                "ru": "Хотите короткое упражнение с образом, можно с открытыми глазами, или просто продолжим разговор?",
+                "en": "Would you like a brief imagery exercise, with eyes open if you prefer, or shall we keep talking?",
+                "es": "¿Quieres un ejercicio breve con una imagen, con los ojos abiertos si prefieres, o seguimos conversando?"
+              }
+            }
+          ]
+        },
+        {
+          "id": "insight",
+          "label": {
+            "ru": "Образ",
+            "en": "Image",
+            "es": "Imagen"
+          },
+          "fields": [
+            {
+              "key": "symbol",
+              "label": {
+                "ru": "Образ",
+                "en": "Image",
+                "es": "Imagen"
+              },
+              "question": {
+                "ru": "В вымышленном примере что мог бы означать образ «мягкий золотой свет»? Можно пропустить.",
+                "en": "For a fictional example, what could “soft golden light” symbolize? You can skip this.",
+                "es": "En un ejemplo ficticio, ¿qué podría simbolizar «luz dorada suave»? Puedes omitirlo."
+              }
+            }
+          ]
+        },
+        {
+          "id": "support",
+          "label": {
+            "ru": "Возвращение",
+            "en": "Return",
+            "es": "Regreso"
+          },
+          "fields": [
+            {
+              "key": "return",
+              "label": {
+                "ru": "Возвращение",
+                "en": "Return",
+                "es": "Regreso"
+              },
+              "question": {
+                "ru": "Верните внимание к комнате. Что вы замечаете вокруг? Можно не отвечать.",
+                "en": "Bring attention back to the room. What do you notice around you? You do not have to answer.",
+                "es": "Vuelve la atención a la habitación. ¿Qué notas a tu alrededor? No es necesario responder."
+              }
+            }
+          ]
+        },
+        {
+          "id": "integration",
+          "label": {
+            "ru": "Итог",
+            "en": "Takeaway",
+            "es": "Conclusión"
+          },
+          "fields": [
+            {
+              "key": "takeaway",
+              "label": {
+                "ru": "Итог",
+                "en": "Takeaway",
+                "es": "Conclusión"
+              },
+              "question": {
+                "ru": "Что из этой беседы вы хотели бы оставить в кратком итоге, без личных подробностей?",
+                "en": "What would you like in the short recap, without personal details?",
+                "es": "¿Qué quieres incluir en el resumen breve, sin detalles personales?"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "osiris",
+      "title": {
+        "ru": "Осирис — Возрождение",
+        "en": "Osiris — Renewal",
+        "es": "Osiris — Renovación"
+      },
+      "description": {
+        "ru": "Символ для общего или вымышленного примера: новый рост после паузы. Ничего личного. Образ не предсказывает события. Перед упражнением спросите отдельное разрешение и дождитесь явного ответа. Можно пропустить или оставить глаза открытыми.",
+        "en": "Symbol for a general or fictional example: new growth after a pause. No personal information. Images do not predict events. Ask separately and wait for explicit consent before any exercise. Skipping and keeping eyes open are welcome.",
+        "es": "Símbolo para un ejemplo general o ficticio: nuevo crecimiento tras una pausa. No se comparten datos personales. Las imágenes no predicen hechos. Pide permiso separado y espera un sí explícito antes de cualquier ejercicio. Se puede omitir o mantener los ojos abiertos."
+      },
+      "stages": [
+        {
+          "id": "situation",
+          "label": {
+            "ru": "Настрой",
+            "en": "Focus",
+            "es": "Enfoque"
+          },
+          "fields": [
+            {
+              "key": "focus",
+              "label": {
+                "ru": "Настрой",
+                "en": "Focus",
+                "es": "Enfoque"
+              },
+              "question": {
+                "ru": "Какую общую тему вы хотите исследовать через этот символ, без личных деталей?",
+                "en": "What general theme would you like to explore through this symbol, without sharing personal details?",
+                "es": "¿Qué tema general quieres explorar con este símbolo sin compartir datos personales?"
+              }
+            }
+          ]
+        },
+        {
+          "id": "method",
+          "label": {
+            "ru": "Выбор формата",
+            "en": "Choice of format",
+            "es": "Elección del formato"
+          },
+          "fields": [
+            {
+              "key": "permission",
+              "label": {
+                "ru": "Выбор формата",
+                "en": "Choice of format",
+                "es": "Elección del formato"
+              },
+              "question": {
+                "ru": "Хотите короткое упражнение с образом, можно с открытыми глазами, или просто продолжим разговор?",
+                "en": "Would you like a brief imagery exercise, with eyes open if you prefer, or shall we keep talking?",
+                "es": "¿Quieres un ejercicio breve con una imagen, con los ojos abiertos si prefieres, o seguimos conversando?"
+              }
+            }
+          ]
+        },
+        {
+          "id": "insight",
+          "label": {
+            "ru": "Образ",
+            "en": "Image",
+            "es": "Imagen"
+          },
+          "fields": [
+            {
+              "key": "symbol",
+              "label": {
+                "ru": "Образ",
+                "en": "Image",
+                "es": "Imagen"
+              },
+              "question": {
+                "ru": "В вымышленном примере что мог бы означать образ «новый рост после паузы»? Можно пропустить.",
+                "en": "For a fictional example, what could “new growth after a pause” symbolize? You can skip this.",
+                "es": "En un ejemplo ficticio, ¿qué podría simbolizar «nuevo crecimiento tras una pausa»? Puedes omitirlo."
+              }
+            }
+          ]
+        },
+        {
+          "id": "support",
+          "label": {
+            "ru": "Возвращение",
+            "en": "Return",
+            "es": "Regreso"
+          },
+          "fields": [
+            {
+              "key": "return",
+              "label": {
+                "ru": "Возвращение",
+                "en": "Return",
+                "es": "Regreso"
+              },
+              "question": {
+                "ru": "Верните внимание к комнате. Что вы замечаете вокруг? Можно не отвечать.",
+                "en": "Bring attention back to the room. What do you notice around you? You do not have to answer.",
+                "es": "Vuelve la atención a la habitación. ¿Qué notas a tu alrededor? No es necesario responder."
+              }
+            }
+          ]
+        },
+        {
+          "id": "integration",
+          "label": {
+            "ru": "Итог",
+            "en": "Takeaway",
+            "es": "Conclusión"
+          },
+          "fields": [
+            {
+              "key": "takeaway",
+              "label": {
+                "ru": "Итог",
+                "en": "Takeaway",
+                "es": "Conclusión"
+              },
+              "question": {
+                "ru": "Что из этой беседы вы хотели бы оставить в кратком итоге, без личных подробностей?",
+                "en": "What would you like in the short recap, without personal details?",
+                "es": "¿Qué quieres incluir en el resumen breve, sin detalles personales?"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "thoth",
+      "title": {
+        "ru": "Тот — Свет мудрости",
+        "en": "Thoth — Light of wisdom",
+        "es": "Thot — Luz de la sabiduría"
+      },
+      "description": {
+        "ru": "Символ для общего или вымышленного примера: ясное слово на странице. Ничего личного. Образ не предсказывает события. Перед упражнением спросите отдельное разрешение и дождитесь явного ответа. Можно пропустить или оставить глаза открытыми.",
+        "en": "Symbol for a general or fictional example: a clear word on a page. No personal information. Images do not predict events. Ask separately and wait for explicit consent before any exercise. Skipping and keeping eyes open are welcome.",
+        "es": "Símbolo para un ejemplo general o ficticio: una palabra clara en la página. No se comparten datos personales. Las imágenes no predicen hechos. Pide permiso separado y espera un sí explícito antes de cualquier ejercicio. Se puede omitir o mantener los ojos abiertos."
+      },
+      "stages": [
+        {
+          "id": "situation",
+          "label": {
+            "ru": "Настрой",
+            "en": "Focus",
+            "es": "Enfoque"
+          },
+          "fields": [
+            {
+              "key": "focus",
+              "label": {
+                "ru": "Настрой",
+                "en": "Focus",
+                "es": "Enfoque"
+              },
+              "question": {
+                "ru": "Какую общую тему вы хотите исследовать через этот символ, без личных деталей?",
+                "en": "What general theme would you like to explore through this symbol, without sharing personal details?",
+                "es": "¿Qué tema general quieres explorar con este símbolo sin compartir datos personales?"
+              }
+            }
+          ]
+        },
+        {
+          "id": "method",
+          "label": {
+            "ru": "Выбор формата",
+            "en": "Choice of format",
+            "es": "Elección del formato"
+          },
+          "fields": [
+            {
+              "key": "permission",
+              "label": {
+                "ru": "Выбор формата",
+                "en": "Choice of format",
+                "es": "Elección del formato"
+              },
+              "question": {
+                "ru": "Хотите короткое упражнение с образом, можно с открытыми глазами, или просто продолжим разговор?",
+                "en": "Would you like a brief imagery exercise, with eyes open if you prefer, or shall we keep talking?",
+                "es": "¿Quieres un ejercicio breve con una imagen, con los ojos abiertos si prefieres, o seguimos conversando?"
+              }
+            }
+          ]
+        },
+        {
+          "id": "insight",
+          "label": {
+            "ru": "Образ",
+            "en": "Image",
+            "es": "Imagen"
+          },
+          "fields": [
+            {
+              "key": "symbol",
+              "label": {
+                "ru": "Образ",
+                "en": "Image",
+                "es": "Imagen"
+              },
+              "question": {
+                "ru": "В вымышленном примере что мог бы означать образ «ясное слово на странице»? Можно пропустить.",
+                "en": "For a fictional example, what could “a clear word on a page” symbolize? You can skip this.",
+                "es": "En un ejemplo ficticio, ¿qué podría simbolizar «una palabra clara en la página»? Puedes omitirlo."
+              }
+            }
+          ]
+        },
+        {
+          "id": "support",
+          "label": {
+            "ru": "Возвращение",
+            "en": "Return",
+            "es": "Regreso"
+          },
+          "fields": [
+            {
+              "key": "return",
+              "label": {
+                "ru": "Возвращение",
+                "en": "Return",
+                "es": "Regreso"
+              },
+              "question": {
+                "ru": "Верните внимание к комнате. Что вы замечаете вокруг? Можно не отвечать.",
+                "en": "Bring attention back to the room. What do you notice around you? You do not have to answer.",
+                "es": "Vuelve la atención a la habitación. ¿Qué notas a tu alrededor? No es necesario responder."
+              }
+            }
+          ]
+        },
+        {
+          "id": "integration",
+          "label": {
+            "ru": "Итог",
+            "en": "Takeaway",
+            "es": "Conclusión"
+          },
+          "fields": [
+            {
+              "key": "takeaway",
+              "label": {
+                "ru": "Итог",
+                "en": "Takeaway",
+                "es": "Conclusión"
+              },
+              "question": {
+                "ru": "Что из этой беседы вы хотели бы оставить в кратком итоге, без личных подробностей?",
+                "en": "What would you like in the short recap, without personal details?",
+                "es": "¿Qué quieres incluir en el resumen breve, sin detalles personales?"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "amun_ra",
+      "title": {
+        "ru": "Амон-Ра — Сокровенная сила",
+        "en": "Amun-Ra — Hidden strength",
+        "es": "Amón-Ra — Fuerza oculta"
+      },
+      "description": {
+        "ru": "Символ для общего или вымышленного примера: скрытая искра в темноте. Ничего личного. Образ не предсказывает события. Перед упражнением спросите отдельное разрешение и дождитесь явного ответа. Можно пропустить или оставить глаза открытыми.",
+        "en": "Symbol for a general or fictional example: a hidden spark in the dark. No personal information. Images do not predict events. Ask separately and wait for explicit consent before any exercise. Skipping and keeping eyes open are welcome.",
+        "es": "Símbolo para un ejemplo general o ficticio: una chispa oculta en la oscuridad. No se comparten datos personales. Las imágenes no predicen hechos. Pide permiso separado y espera un sí explícito antes de cualquier ejercicio. Se puede omitir o mantener los ojos abiertos."
+      },
+      "stages": [
+        {
+          "id": "situation",
+          "label": {
+            "ru": "Настрой",
+            "en": "Focus",
+            "es": "Enfoque"
+          },
+          "fields": [
+            {
+              "key": "focus",
+              "label": {
+                "ru": "Настрой",
+                "en": "Focus",
+                "es": "Enfoque"
+              },
+              "question": {
+                "ru": "Какую общую тему вы хотите исследовать через этот символ, без личных деталей?",
+                "en": "What general theme would you like to explore through this symbol, without sharing personal details?",
+                "es": "¿Qué tema general quieres explorar con este símbolo sin compartir datos personales?"
+              }
+            }
+          ]
+        },
+        {
+          "id": "method",
+          "label": {
+            "ru": "Выбор формата",
+            "en": "Choice of format",
+            "es": "Elección del formato"
+          },
+          "fields": [
+            {
+              "key": "permission",
+              "label": {
+                "ru": "Выбор формата",
+                "en": "Choice of format",
+                "es": "Elección del formato"
+              },
+              "question": {
+                "ru": "Хотите короткое упражнение с образом, можно с открытыми глазами, или просто продолжим разговор?",
+                "en": "Would you like a brief imagery exercise, with eyes open if you prefer, or shall we keep talking?",
+                "es": "¿Quieres un ejercicio breve con una imagen, con los ojos abiertos si prefieres, o seguimos conversando?"
+              }
+            }
+          ]
+        },
+        {
+          "id": "insight",
+          "label": {
+            "ru": "Образ",
+            "en": "Image",
+            "es": "Imagen"
+          },
+          "fields": [
+            {
+              "key": "symbol",
+              "label": {
+                "ru": "Образ",
+                "en": "Image",
+                "es": "Imagen"
+              },
+              "question": {
+                "ru": "В вымышленном примере что мог бы означать образ «скрытая искра в темноте»? Можно пропустить.",
+                "en": "For a fictional example, what could “a hidden spark in the dark” symbolize? You can skip this.",
+                "es": "En un ejemplo ficticio, ¿qué podría simbolizar «una chispa oculta en la oscuridad»? Puedes omitirlo."
+              }
+            }
+          ]
+        },
+        {
+          "id": "support",
+          "label": {
+            "ru": "Возвращение",
+            "en": "Return",
+            "es": "Regreso"
+          },
+          "fields": [
+            {
+              "key": "return",
+              "label": {
+                "ru": "Возвращение",
+                "en": "Return",
+                "es": "Regreso"
+              },
+              "question": {
+                "ru": "Верните внимание к комнате. Что вы замечаете вокруг? Можно не отвечать.",
+                "en": "Bring attention back to the room. What do you notice around you? You do not have to answer.",
+                "es": "Vuelve la atención a la habitación. ¿Qué notas a tu alrededor? No es necesario responder."
+              }
+            }
+          ]
+        },
+        {
+          "id": "integration",
+          "label": {
+            "ru": "Итог",
+            "en": "Takeaway",
+            "es": "Conclusión"
+          },
+          "fields": [
+            {
+              "key": "takeaway",
+              "label": {
+                "ru": "Итог",
+                "en": "Takeaway",
+                "es": "Conclusión"
+              },
+              "question": {
+                "ru": "Что из этой беседы вы хотели бы оставить в кратком итоге, без личных подробностей?",
+                "en": "What would you like in the short recap, without personal details?",
+                "es": "¿Qué quieres incluir en el resumen breve, sin detalles personales?"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -21,7 +21,7 @@ function Scale({scale,locale,t,index,total,title}){
    {i.limitations.length>0&&<details><summary>{t.notes}</summary><ul>{i.limitations.map((note,j)=><li key={j}>{note}</li>)}</ul></details>}</>:<p>{t.missing}</p>}
  </div>
 }
-export default function DiscoveryCourseProfile({locale,courseId,release,revision,owner,onExit}){
+export default function DiscoveryCourseProfile({locale,courseId,release,revision,owner,onExit,embedded=false}){
  const t=COPY[locale],[profile,setProfile]=useState(null),[status,setStatus]=useState('loading'),[retry,setRetry]=useState(0)
  useEffect(()=>{
   const controller=new AbortController();let current=true
@@ -33,13 +33,14 @@ export default function DiscoveryCourseProfile({locale,courseId,release,revision
   }).catch(()=>{if(current)setStatus('error')})
   return()=>{current=false;controller.abort()}
  },[locale,courseId,release,revision,owner,retry])
- return <main className={styles.page} data-discovery-profile={courseId}>
-  <section className={styles.panel}><button className="hh-secondary" type="button" onClick={onExit}>{t.back}</button><h1>{t.title}</h1><p>{t.note}</p>
+ const Container=embedded?'div':'main'
+ return <Container className={styles.page+(embedded?' '+styles.embedded:'')} data-discovery-profile={courseId}>
+  <section className={styles.panel}>{!embedded&&<button className="hh-secondary" type="button" onClick={onExit}>{t.back}</button>}<h1>{t.title}</h1><p>{t.note}</p>
    {status==='loading'&&<p aria-live="polite">{t.loading}</p>}{status==='error'&&<><p role="alert">{t.error}</p><button type="button" onClick={()=>setRetry(n=>n+1)}>{t.retry}</button></>}
    {profile&&<><div className={styles.metrics}><p><strong>{profile.coverage.measured}/{profile.coverage.tests}</strong><small>{t.tests}</small></p><p><strong>{profile.coverage.confirmedPractices}/{profile.coverage.practices}</strong><small>{t.practices}</small></p></div>{profile.coverage.measured===0&&<p>{t.noData}</p>}</>}
   </section>
   {profile?.modules.map(m=><section className={styles.panel} key={m.id}><h2>{m.title}</h2><p>{t.tests}: {m.coverage.measured}/{m.coverage.tests} · {t.practices}: {m.coverage.confirmedPractices}/{m.coverage.practices}</p>
    {m.lessons.map(l=><details key={l.id} className={styles.lesson}><summary>{l.number}. {l.title} · {l.coverage.measured}/{l.coverage.tests}</summary>{l.activities.map(a=><article className={styles.activity} key={a.placementId}><h3>{a.title}</h3>{a.kind!=='assessment'?<p>{a.completed?t.done:t.pending}</p>:a.completed?<>{a.scales.map((s,index)=><Scale key={s.key} scale={s} locale={locale} t={t} index={index} total={a.scales.length} title={a.title}/>)}<Link href={businessResultHref(locale,a.result.id,l.number)} prefetch={false}>{t.open}</Link></>:<p>{a.available?t.notMeasured:t.unavailable}</p>}{a.retakeInProgress&&<p>{t.retake}</p>}</article>)}</details>)}
   </section>)}
- </main>
+ </Container>
 }

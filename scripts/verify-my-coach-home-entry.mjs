@@ -2,10 +2,18 @@ import assert from 'node:assert/strict'
 import {coachModuleMotionMedia,coachModuleStaticMedia} from '../lib/coaching/coach-module-media.mjs'
 import {PUBLIC_COACH_RAIL_IDS} from '../lib/coaching/persona-registry-public.mjs'
 
-// The root aliases must resolve to the actual existing public catalog, not a
-// duplicate renderer. No account, microphone, provider or paid action is started.
+// The bare root can now show a welcome chooser. Follow its visible coach
+// link and verify the existing public catalog without reducing any checks.
 export async function verifyMyCoachHome(page,locale,{checkPortraits=false}={}){
  const target='/'+locale+'/my-coach'
+ if(new URL(page.url()).pathname==='/'){
+  const welcome=page.locator('[data-home-quick-start]')
+  await welcome.waitFor({state:'visible',timeout:30000})
+  assert.equal(await welcome.getAttribute('lang'),locale)
+  const link=welcome.locator('a[href="'+target+'"]')
+  assert.equal(await link.count(),1)
+  await link.click()
+ }
  await page.waitForURL(url=>url.pathname===target,{timeout:30000})
  const root=page.locator('main[data-my-coach-catalog]')
  await root.waitFor({state:'visible',timeout:30000})

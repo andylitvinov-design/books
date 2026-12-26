@@ -1,0 +1,1424 @@
+{
+  "schema": "hh-self-discovery-method-completion.v1",
+  "reviewDate": "2026-12-14",
+  "courseVersion": "v14.1",
+  "courseSlots": 56,
+  "registrationState": "source-candidate-pending-production-readback",
+  "newDefinitions": 25,
+  "newQuestionPositions": 244,
+  "newMethodKeys": [
+    "brs",
+    "bscs-13",
+    "csi-4",
+    "ders-16",
+    "flourishing-scale",
+    "psy-flex-6",
+    "pvq-21",
+    "swls",
+    "three-item-loneliness",
+    "vq-10"
+  ],
+  "newRussianEditions": [
+    "brief-maia-2",
+    "k6",
+    "mspss",
+    "scs-sf"
+  ],
+  "newDefinitionPins": [
+    {
+      "id": "c41c2fff-d4d2-8101-a914-6d31669a5ffc",
+      "key": "k6",
+      "version": "v1",
+      "instrumentLocale": "ru",
+      "translationVersion": "hh-ru-20261214-v1-unvalidated",
+      "translationStatus": "hh-forward-translation-unvalidated",
+      "contentHash": "sha256:00c39192f6390c1cd1c617a9026226742b3aaf05620c964e5568c311a06d29ea",
+      "questionCount": 6,
+      "sourceUrl": "https://rckessler.scholars.harvard.edu/k10-and-k6-scales",
+      "rightsBasis": "Author permits free use, unrestricted translations, and new translations without prior approval; cite original paper and retain copyright.",
+      "dimensionKeys": [
+        "symptoms.k6.total"
+      ]
+    },
+    {
+      "id": "c3e7a18f-dc3e-82ed-adde-19315703f3f6",
+      "key": "mspss",
+      "version": "v1",
+      "instrumentLocale": "ru",
+      "translationVersion": "hh-ru-20261214-v1-unvalidated",
+      "translationStatus": "hh-forward-translation-unvalidated",
+      "contentHash": "sha256:6ffeec3df755e2f9fd305306c51f3734ca8d626ce089e05ba7a23059127225ff",
+      "questionCount": 12,
+      "sourceUrl": "https://gzimet.wixsite.com/mspss",
+      "rightsBasis": "Author website says free to use with citation, with no noncommercial limit or mandatory translation approval stated. This is an independent project translation, not the wording of a separately published Russian validation. Optional generic letter is research-specific and must not be misdescribed as a commercial letter.",
+      "dimensionKeys": [
+        "resources.mspss.significant_other",
+        "resources.mspss.family",
+        "resources.mspss.friends",
+        "resources.mspss.overall"
+      ]
+    },
+    {
+      "id": "290e47bd-7a0e-84bb-a5ef-92cf2e87faf6",
+      "key": "scs-sf",
+      "version": "v1",
+      "instrumentLocale": "ru",
+      "translationVersion": "hh-ru-20261214-v1-unvalidated",
+      "translationStatus": "hh-forward-translation-unvalidated",
+      "contentHash": "sha256:c4afd69beee73dc40cd13fd8aab7883b5f328192fdffa62df760465e59347f62",
+      "questionCount": 12,
+      "sourceUrl": "https://self-compassion.org/wp-content/uploads/2021/03/SCS-SF-information.pdf",
+      "rightsBasis": "Signed sheet grants any-purpose use and translation. Page 4 calls bifactor ESEM strongly recommended for validation; author FAQ makes the recommendation conditional on planned validation for publication. It is not prior approval or a new-study prerequisite for labelled editorial use.",
+      "dimensionKeys": [
+        "resources.scs_sf.total"
+      ]
+    },
+    {
+      "id": "33ea82c8-208f-8a09-a353-e43500ce1b61",
+      "key": "brief-maia-2",
+      "version": "v1",
+      "instrumentLocale": "ru",
+      "translationVersion": "hh-ru-20261214-v1-unvalidated",
+      "translationStatus": "hh-forward-translation-unvalidated",
+      "contentHash": "sha256:fea69ee69ce3c018e61f0f2db4d62af71dc436b833b53f047bcabede57511b43",
+      "questionCount": 24,
+      "sourceUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10693589/",
+      "rightsBasis": "UCSF permits free use and modifications without written permission; attribution and modification disclosure apply. The text asks for a copy of new translations for its records, without requiring prior approval or a reply.",
+      "dimensionKeys": [
+        "trait.brief_maia2.noticing",
+        "trait.brief_maia2.not_distracting",
+        "trait.brief_maia2.not_worrying",
+        "trait.brief_maia2.attention_regulation",
+        "trait.brief_maia2.emotional_awareness",
+        "trait.brief_maia2.self_regulation",
+        "trait.brief_maia2.body_listening",
+        "trait.brief_maia2.trusting"
+      ]
+    },
+    {
+      "id": "484ccb83-00f1-5c5e-b6f9-b8da0f77e605",
+      "key": "three-item-loneliness",
+      "version": "v1",
+      "instrumentLocale": "en",
+      "translationVersion": "ons-adult-en-2018-v1",
+      "translationStatus": "original-source-en-items",
+      "contentHash": "sha256:b4595cc9a90cd471d02965fff794c88226524d98082ec121ee866c5c1eccc18d",
+      "questionCount": 3,
+      "sourceUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2394670/",
+      "rightsBasis": "CMU Common Cold Project explicitly identifies the Hughes et al. Short Loneliness Scale as not copyrighted. ONS publishes this three-point adult wording under its Open Government Licence v3.0 notice. This entry uses ONS three-point anchors, not the different four-point PCS3 response edition on the CMU page. No author-specific approval prerequisite was identified.",
+      "dimensionKeys": [
+        "state.loneliness.three_item_total"
+      ]
+    },
+    {
+      "id": "bbf22289-2a03-5d6c-84a7-3e571bd2cdc3",
+      "key": "three-item-loneliness",
+      "version": "v1",
+      "instrumentLocale": "ru",
+      "translationVersion": "hh-ru-editorial-20261214-v1-unvalidated",
+      "translationStatus": "editorial-forward-translation-not-psychometrically-validated",
+      "contentHash": "sha256:a2c5a495baa0e34a42c414e2407088d6c19953b7cf1b8a6b2777437674fa4e53",
+      "questionCount": 3,
+      "sourceUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2394670/",
+      "rightsBasis": "CMU Common Cold Project explicitly identifies the Hughes et al. Short Loneliness Scale as not copyrighted. ONS publishes this three-point adult wording under its Open Government Licence v3.0 notice. This entry uses ONS three-point anchors, not the different four-point PCS3 response edition on the CMU page. No author-specific approval prerequisite was identified.",
+      "dimensionKeys": [
+        "state.loneliness.three_item_total"
+      ]
+    },
+    {
+      "id": "7eca8230-90bb-5b6b-bbc3-d20d34d6c159",
+      "key": "csi-4",
+      "version": "v1",
+      "instrumentLocale": "en",
+      "translationVersion": "author-en-csi4-v1",
+      "translationStatus": "original-en-author-items",
+      "contentHash": "sha256:d0a8c42f574d1f5e73e2984a35e222194aee0410c732dc28fa970a2b8fb23336",
+      "questionCount": 4,
+      "sourceUrl": "https://couples-research.com/measures/",
+      "rightsBasis": "The authors make the CSI scales freely available for research and clinical use. The downloadable CSI-4 form says no further permission is required and that study-specific permission letters will not be generated.",
+      "dimensionKeys": [
+        "relationships.csi4.total"
+      ]
+    },
+    {
+      "id": "b90b2d1f-7780-5e02-9761-a35fb0e555e2",
+      "key": "csi-4",
+      "version": "v1",
+      "instrumentLocale": "ru",
+      "translationVersion": "hh-ru-editorial-20261214-v1-unvalidated",
+      "translationStatus": "editorial-forward-translation-not-psychometrically-validated",
+      "contentHash": "sha256:b1d00eca067cf84f8d897dd560021f443d91b82e5e0a4ab8eaba2f1c92860c67",
+      "questionCount": 4,
+      "sourceUrl": "https://couples-research.com/measures/",
+      "rightsBasis": "The authors make the CSI scales freely available for research and clinical use. The downloadable CSI-4 form says no further permission is required and that study-specific permission letters will not be generated.",
+      "dimensionKeys": [
+        "relationships.csi4.total"
+      ]
+    },
+    {
+      "id": "a56ffad9-707f-5c70-955e-928be7059b1d",
+      "key": "ders-16",
+      "version": "v1",
+      "instrumentLocale": "en",
+      "translationVersion": "published-table-en-visted2023-v1",
+      "translationStatus": "published-en-source-items",
+      "contentHash": "sha256:ffdb7c6d91329d53dc92ffc3980d5d5d404edbac95dc075ed235b9757e829b9f",
+      "questionCount": 16,
+      "sourceUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4882111/",
+      "rightsBasis": "This implementation reproduces the complete English item table in Visted et al. (2023), Table 2 (PDF p5). The article CC BY 4.0 statement (PDF p8) explicitly includes third-party material unless excluded in a credit line. Table 2 carries no separate exclusion. Adaptation and reproduction are permitted with attribution, licence link and an indication of changes.",
+      "dimensionKeys": [
+        "state.ders16.total",
+        "state.ders16.clarity",
+        "state.ders16.goals",
+        "state.ders16.impulse",
+        "state.ders16.nonacceptance",
+        "state.ders16.strategies"
+      ]
+    },
+    {
+      "id": "43888da3-ea33-5bef-bacd-b4ad2ff78d6d",
+      "key": "ders-16",
+      "version": "v1",
+      "instrumentLocale": "ru",
+      "translationVersion": "hh-ru-editorial-20261214-v1-unvalidated",
+      "translationStatus": "editorial-forward-translation-not-psychometrically-validated",
+      "contentHash": "sha256:60a4d6d567f7de66475a86ad26ea49b304511cf70cd64e89eeb80ef4d0efb944",
+      "questionCount": 16,
+      "sourceUrl": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4882111/",
+      "rightsBasis": "This implementation reproduces the complete English item table in Visted et al. (2023), Table 2 (PDF p5). The article CC BY 4.0 statement (PDF p8) explicitly includes third-party material unless excluded in a credit line. Table 2 carries no separate exclusion. Adaptation and reproduction are permitted with attribution, licence link and an indication of changes.",
+      "dimensionKeys": [
+        "state.ders16.total",
+        "state.ders16.clarity",
+        "state.ders16.goals",
+        "state.ders16.impulse",
+        "state.ders16.nonacceptance",
+        "state.ders16.strategies"
+      ]
+    },
+    {
+      "id": "d5ccbb29-c508-5154-afa4-defa1dc06845",
+      "key": "vq-10",
+      "version": "v1",
+      "instrumentLocale": "en",
+      "translationVersion": "original-en-v1",
+      "translationStatus": "original-source-en-items",
+      "contentHash": "sha256:d7d6c994a670b51b894cc9d3cc9abef28750888b7bca8398d13c76e7197fa1ec",
+      "questionCount": 10,
+      "sourceUrl": "https://www.drmatthewsmout.com/clinician-resources",
+      "rightsBasis": "author-clinical-and-research-use-with-citation",
+      "dimensionKeys": [
+        "resources.vq.progress",
+        "resources.vq.obstruction"
+      ]
+    },
+    {
+      "id": "aa1428b6-ee69-5953-a95e-b2b7014c9997",
+      "key": "vq-10",
+      "version": "v1",
+      "instrumentLocale": "ru",
+      "translationVersion": "hh-ru-editorial-20261214-v1-unvalidated",
+      "translationStatus": "editorial-forward-translation-not-psychometrically-validated",
+      "contentHash": "sha256:64f4bcb3a7da333e43b170988f30e008c684b34910ebae63c07989a2a12aa37f",
+      "questionCount": 10,
+      "sourceUrl": "https://www.drmatthewsmout.com/clinician-resources",
+      "rightsBasis": "author-clinical-and-research-use-with-citation",
+      "dimensionKeys": [
+        "resources.vq.progress",
+        "resources.vq.obstruction"
+      ]
+    },
+    {
+      "id": "de176f8a-b310-5be6-a685-b4513bbefe4f",
+      "key": "swls",
+      "version": "v1",
+      "instrumentLocale": "en",
+      "translationVersion": "original-en-university-form-v1",
+      "translationStatus": "original-source-en-items",
+      "contentHash": "sha256:fdfac7649198e5171790e72637e277bdcda48d12ec67b052ed8669d0d2ae463d",
+      "questionCount": 5,
+      "sourceUrl": "https://labs.psychology.illinois.edu/~ediener/SWLS.html",
+      "rightsBasis": "author-university-professional-use-and-translation-grant",
+      "dimensionKeys": [
+        "resources.swls.total"
+      ]
+    },
+    {
+      "id": "98b6d843-fa33-5867-a47b-2da8dab92b78",
+      "key": "swls",
+      "version": "v1",
+      "instrumentLocale": "ru",
+      "translationVersion": "author-ru-martemyanova-university-form-v1",
+      "translationStatus": "author-hosted-translation-validation-not-established",
+      "contentHash": "sha256:5addf5859aa87035e32432c3b488b675cfc36b1645266796b87d5d4c30fde94e",
+      "questionCount": 5,
+      "sourceUrl": "https://labs.psychology.illinois.edu/~ediener/SWLS.html",
+      "rightsBasis": "author-university-professional-use-and-translation-grant",
+      "dimensionKeys": [
+        "resources.swls.total"
+      ]
+    },
+    {
+      "id": "cf0bc9f5-4c7b-587f-a111-4f822d38a23f",
+      "key": "flourishing-scale",
+      "version": "v1",
+      "instrumentLocale": "en",
+      "translationVersion": "original-en-university-form-v1",
+      "translationStatus": "original-source-en-items",
+      "contentHash": "sha256:38ccfdcca86690ca8218f07657097d0e3b2f3ff54375ae1168ab71f655f70656",
+      "questionCount": 8,
+      "sourceUrl": "https://labs.psychology.illinois.edu/~ediener/FS.html",
+      "rightsBasis": "author-university-professional-use-and-translation-grant",
+      "dimensionKeys": [
+        "resources.flourishing.total"
+      ]
+    },
+    {
+      "id": "d1a0e0a6-b916-5101-a4b3-5dded81e125e",
+      "key": "flourishing-scale",
+      "version": "v1",
+      "instrumentLocale": "ru",
+      "translationVersion": "hh-ru-editorial-20261214-v1-unvalidated",
+      "translationStatus": "editorial-forward-translation-not-psychometrically-validated",
+      "contentHash": "sha256:094f545f2ab4d20296ab1c50801f944f0b126dd24ca50719af3f984c288be47c",
+      "questionCount": 8,
+      "sourceUrl": "https://labs.psychology.illinois.edu/~ediener/FS.html",
+      "rightsBasis": "author-university-professional-use-and-translation-grant",
+      "dimensionKeys": [
+        "resources.flourishing.total"
+      ]
+    },
+    {
+      "id": "a47f4268-6e28-5fd7-abf6-4e94d1c3b10a",
+      "key": "bscs-13",
+      "version": "v1",
+      "instrumentLocale": "en",
+      "translationVersion": "published-table-en-torres2024-v1",
+      "translationStatus": "published-en-source-items",
+      "contentHash": "sha256:6a3b3bea5f0949666da3afc0af2862c8333b324b90d9059150fc32f194b0d2d9",
+      "questionCount": 13,
+      "sourceUrl": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0296719",
+      "rightsBasis": "The 2024 PLOS ONE article publishes all 13 original English statements in Table 1 under its CC BY 4.0 notice, with no separate exclusion on that table. PLOS explicitly permits reuse and adaptation for any purpose, including commercial use, with attribution; its policy requires third-party content to be CC BY-compatible. This edition reproduces that attributed table, not a separately licensed manual.",
+      "dimensionKeys": [
+        "trait.bscs13.total"
+      ]
+    },
+    {
+      "id": "fb3aae9f-b143-52bb-ad11-cd0c67d83178",
+      "key": "bscs-13",
+      "version": "v1",
+      "instrumentLocale": "ru",
+      "translationVersion": "hh-ru-editorial-20261214-v1-unvalidated",
+      "translationStatus": "editorial-forward-translation-not-psychometrically-validated",
+      "contentHash": "sha256:1e8718431633d2031ef621f30faaedd58bdfa2093a13e34bc2ee1cf2ef115627",
+      "questionCount": 13,
+      "sourceUrl": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0296719",
+      "rightsBasis": "The 2024 PLOS ONE article publishes all 13 original English statements in Table 1 under its CC BY 4.0 notice, with no separate exclusion on that table. PLOS explicitly permits reuse and adaptation for any purpose, including commercial use, with attribution; its policy requires third-party content to be CC BY-compatible. This edition reproduces that attributed table, not a separately licensed manual.",
+      "dimensionKeys": [
+        "trait.bscs13.total"
+      ]
+    },
+    {
+      "id": "37c715d8-b5ec-543a-b474-5fa2c756e860",
+      "key": "pvq-21",
+      "version": "v1",
+      "instrumentLocale": "en",
+      "translationVersion": "ess8-en-H1-H2-paired-display-20261214-v1",
+      "translationStatus": "original-ESS8-en-H1-H2-combined-online-presentation",
+      "contentHash": "sha256:bd273177e191b84c3c1126a931b36abc9db4bc3488f65a05184bbf5782070b93",
+      "questionCount": 21,
+      "sourceUrl": "https://www.europeansocialsurvey.org/sites/default/files/2023-06/ESS8_source_questionnaires.pdf",
+      "rightsBasis": "ESS directly licenses its documentation under CC BY-SA 4.0. The separate CC BY-NC-SA licence for survey datasets is not used as the questionnaire licence. No separate excluded credit or additional restriction was found in the ESS8 H1/H2 questionnaire pages.",
+      "dimensionKeys": [
+        "values.pvq21.self_direction",
+        "values.pvq21.stimulation",
+        "values.pvq21.hedonism",
+        "values.pvq21.achievement",
+        "values.pvq21.power",
+        "values.pvq21.security",
+        "values.pvq21.conformity",
+        "values.pvq21.tradition",
+        "values.pvq21.benevolence",
+        "values.pvq21.universalism"
+      ]
+    },
+    {
+      "id": "73dec00e-b67b-526a-a99d-230094707d1a",
+      "key": "pvq-21",
+      "version": "v1",
+      "instrumentLocale": "ru",
+      "translationVersion": "ess8-ru-CESSI2016-H1-H2-paired-display-20261214-v1",
+      "translationStatus": "published-ESS8-CESSI-2016-Russian-H1-H2-combined-online-presentation",
+      "contentHash": "sha256:9c3d88af92dd08b932d467c4fa0cac3022eff475d72c53a724c637ce83100565",
+      "questionCount": 21,
+      "sourceUrl": "https://www.europeansocialsurvey.org/sites/default/files/2023-06/ESS8_source_questionnaires.pdf",
+      "rightsBasis": "ESS directly licenses its documentation under CC BY-SA 4.0. The separate CC BY-NC-SA licence for survey datasets is not used as the questionnaire licence. No separate excluded credit or additional restriction was found in the ESS8 H1/H2 questionnaire pages.",
+      "dimensionKeys": [
+        "values.pvq21.self_direction",
+        "values.pvq21.stimulation",
+        "values.pvq21.hedonism",
+        "values.pvq21.achievement",
+        "values.pvq21.power",
+        "values.pvq21.security",
+        "values.pvq21.conformity",
+        "values.pvq21.tradition",
+        "values.pvq21.benevolence",
+        "values.pvq21.universalism"
+      ]
+    },
+    {
+      "id": "d4263abd-a70e-5a0f-b77d-b99411025174",
+      "key": "psy-flex-6",
+      "version": "v1",
+      "instrumentLocale": "en",
+      "translationVersion": "author-en-2021-10-ccby2024-v1",
+      "translationStatus": "original-source-en-items",
+      "contentHash": "sha256:d20e8d89f3d8c4eb89605713e31a586bc5013fdca5a033d1b6b29348def9c011",
+      "questionCount": 6,
+      "sourceUrl": "https://link.springer.com/article/10.1007/s12144-024-06241-9",
+      "rightsBasis": "cc-by-4.0-specific-six-english-items-in-author-coauthored-2024-article",
+      "dimensionKeys": [
+        "resources.psyflex.total"
+      ]
+    },
+    {
+      "id": "d19e443a-3196-5869-b214-744e8edee25f",
+      "key": "psy-flex-6",
+      "version": "v1",
+      "instrumentLocale": "ru",
+      "translationVersion": "hh-ru-editorial-20261214-v1-unvalidated",
+      "translationStatus": "editorial-forward-translation-not-psychometrically-validated",
+      "contentHash": "sha256:939bc69e3b09ab5dfb2c19ea955a6e3f30a973202ab8dff3ab511f3286d28a4f",
+      "questionCount": 6,
+      "sourceUrl": "https://link.springer.com/article/10.1007/s12144-024-06241-9",
+      "rightsBasis": "cc-by-4.0-specific-six-english-items-in-author-coauthored-2024-article",
+      "dimensionKeys": [
+        "resources.psyflex.total"
+      ]
+    },
+    {
+      "id": "2a7b2c76-7b35-51e3-8f5b-bfb29489d0af",
+      "key": "brs",
+      "version": "v1",
+      "instrumentLocale": "en",
+      "translationVersion": "original-en-v1",
+      "contentHash": "sha256:9eebcf14135b74abd5079968eea3565eef7678002598557057ed93eb993fae45",
+      "questionCount": 6,
+      "sourceUrl": "https://www.phenxtoolkit.org/protocols/view/251401",
+      "rightsBasis": "phenx-protocol-free-use-with-attribution",
+      "dimensionKeys": [
+        "resources.brs.resilience"
+      ]
+    },
+    {
+      "id": "63255559-19b7-5d1a-9630-40adb03835c9",
+      "key": "brs",
+      "version": "v1",
+      "instrumentLocale": "ru",
+      "translationVersion": "hh-ru-v1-unvalidated",
+      "translationStatus": "hh-forward-translation-unvalidated",
+      "contentHash": "sha256:9aeaec1e5c2ca512786954fb190c7a87328c9a4150c71f29042cdf5ba2650721",
+      "questionCount": 6,
+      "sourceUrl": "https://www.phenxtoolkit.org/protocols/view/251401",
+      "rightsBasis": "phenx-protocol-free-use-with-attribution",
+      "dimensionKeys": [
+        "resources.brs.resilience"
+      ]
+    },
+    {
+      "id": "f9500707-641b-5bf0-bfbe-734df32471d5",
+      "key": "brs",
+      "version": "v1",
+      "instrumentLocale": "es",
+      "translationVersion": "hh-es-v1-unvalidated",
+      "translationStatus": "hh-forward-translation-unvalidated",
+      "contentHash": "sha256:9a733bbdaebf380b4755604a5a5135f1c5706f805f08170891545472042c4b7d",
+      "questionCount": 6,
+      "sourceUrl": "https://www.phenxtoolkit.org/protocols/view/251401",
+      "rightsBasis": "phenx-protocol-free-use-with-attribution",
+      "dimensionKeys": [
+        "resources.brs.resilience"
+      ]
+    }
+  ],
+  "course": [
+    {
+      "slotId": "v13.1-l01:ipip-via-r-zest-4",
+      "key": "ipip-via-r-zest-4",
+      "editions": [
+        {
+          "id": "c7da129b-23b9-5b9d-a92b-b8b13e6cf482",
+          "locale": "en",
+          "contentHash": "sha256:1e54753d89c37efd782cc28eb2b70862c83417daf08d1af419a07a1f007f32ee"
+        },
+        {
+          "id": "2c39cd4a-9259-5f40-ad8f-64557f15ffbf",
+          "locale": "ru",
+          "contentHash": "sha256:a392073e57832a285463c1274d1b121f64caeaf95d56956efb53d04fe9c5d5cb"
+        },
+        {
+          "id": "e9a5e9bd-959a-5370-aa41-ddfeac1595d7",
+          "locale": "es",
+          "contentHash": "sha256:2a09a975fde032ced382077ddb7d1d6abafa4100d09e2d0a2afc38026a309347"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l01:phq-9",
+      "key": "phq-9",
+      "editions": [
+        {
+          "id": "a251ab33-c65a-4eaf-a74c-43e4cb219c4c",
+          "locale": "en",
+          "contentHash": "sha256:04e213b6b64ccc7534d493d3c567d3adc7ca7a5e606c8ef2990449c4ee812b58"
+        },
+        {
+          "id": "1fc59a4c-e6b2-5e19-a5e5-9768b696c97c",
+          "locale": "ru",
+          "contentHash": "sha256:ac0ac1d4f8ff64898828002e84a77fe13788902783bb0ed0a07f84b0e784e227"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l01:gad-7",
+      "key": "gad-7",
+      "editions": [
+        {
+          "id": "b60ae0a9-7cf6-44d8-9e18-3e8d9cbcdd29",
+          "locale": "en",
+          "contentHash": "sha256:e94b48a147790054e4b114402e855e56e732238a67a18b2f74945d80244f6db1"
+        },
+        {
+          "id": "0ebde4b1-0309-5470-be00-3c79a9fb85e1",
+          "locale": "ru",
+          "contentHash": "sha256:428caeaa35b9fd1f3a6c4495ee1e8596fe1fce6ce30cb7b65bc33a03f5680233"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l01:who-5",
+      "key": "who-5",
+      "editions": [],
+      "status": "source-or-permission-incomplete"
+    },
+    {
+      "slotId": "v13.1-l02:brs",
+      "key": "brs",
+      "editions": [
+        {
+          "id": "2a7b2c76-7b35-51e3-8f5b-bfb29489d0af",
+          "locale": "en",
+          "contentHash": "sha256:9eebcf14135b74abd5079968eea3565eef7678002598557057ed93eb993fae45"
+        },
+        {
+          "id": "63255559-19b7-5d1a-9630-40adb03835c9",
+          "locale": "ru",
+          "contentHash": "sha256:9aeaec1e5c2ca512786954fb190c7a87328c9a4150c71f29042cdf5ba2650721"
+        },
+        {
+          "id": "f9500707-641b-5bf0-bfbe-734df32471d5",
+          "locale": "es",
+          "contentHash": "sha256:9a733bbdaebf380b4755604a5a5135f1c5706f805f08170891545472042c4b7d"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l02:k6",
+      "key": "k6",
+      "editions": [
+        {
+          "id": "531f52bf-39df-4149-a0e1-03b89f90aa85",
+          "locale": "en",
+          "contentHash": "sha256:1cdfc9c4f7b67fa0218062a1393b51aa89154f1ef50e3bd02b44336379445f46"
+        },
+        {
+          "id": "c41c2fff-d4d2-8101-a914-6d31669a5ffc",
+          "locale": "ru",
+          "contentHash": "sha256:00c39192f6390c1cd1c617a9026226742b3aaf05620c964e5568c311a06d29ea"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l02:cbi-personal",
+      "key": "cbi-personal",
+      "editions": [
+        {
+          "id": "1dc07474-20bf-55ac-a3f4-5259a798e915",
+          "locale": "en",
+          "contentHash": "sha256:5df7220051a06a926e17cd9544522e91fb7f10ba945afaad18d68bc8e6abd427"
+        },
+        {
+          "id": "bae35038-a0ad-874b-8c5a-137beeda1829",
+          "locale": "ru",
+          "contentHash": "sha256:1b3ffdbd8ea69abb99b783b77fd9280c268b7ad26fea79c9626f06e7ae76e626"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l02:brcs",
+      "key": "brcs",
+      "editions": [
+        {
+          "id": "f6a8cc1b-7f05-5034-985c-139e4b91fb64",
+          "locale": "en",
+          "contentHash": "sha256:36909454f6d0151efeb26e7e253194548dc1683e2db579f68ba1b186a7739a44"
+        },
+        {
+          "id": "d1ca04ed-56f1-8ad1-aa0a-9bf23d481c47",
+          "locale": "ru",
+          "contentHash": "sha256:cc700bd27a4eba370e5ac9925bd3469b87fe929577be84849d20f48658c7b462"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l03:ders-16",
+      "key": "ders-16",
+      "editions": [
+        {
+          "id": "a56ffad9-707f-5c70-955e-928be7059b1d",
+          "locale": "en",
+          "contentHash": "sha256:ffdb7c6d91329d53dc92ffc3980d5d5d404edbac95dc075ed235b9757e829b9f"
+        },
+        {
+          "id": "43888da3-ea33-5bef-bacd-b4ad2ff78d6d",
+          "locale": "ru",
+          "contentHash": "sha256:60a4d6d567f7de66475a86ad26ea49b304511cf70cd64e89eeb80ef4d0efb944"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l03:erq",
+      "key": "erq",
+      "editions": [
+        {
+          "id": "b3cb9fb1-0626-52c6-a678-fc71b1ae34b3",
+          "locale": "en",
+          "contentHash": "sha256:86b3c6a2fc11462c66620b6835de10fc8beac4f568d756c7783b0fcdb6609181"
+        }
+      ],
+      "status": "english-registered-commercial-scope-unresolved"
+    },
+    {
+      "slotId": "v13.1-l03:ipip-attending-to-emotions-10",
+      "key": "ipip-attending-to-emotions-10",
+      "editions": [
+        {
+          "id": "16f2f3e7-2462-5e62-b94b-ff452b51819a",
+          "locale": "en",
+          "contentHash": "sha256:5a5a80f4a3f0ad4ec20e52a4ca9e8745f5e646dd08e181d44aff9caef260334a"
+        },
+        {
+          "id": "6b7d9034-3af3-5422-aae0-cfc7a8b47944",
+          "locale": "ru",
+          "contentHash": "sha256:12b6d2b60e762233571018678693a61b644ca9328f488f932a224e9928559e51"
+        },
+        {
+          "id": "911369e5-8f23-52a4-a068-9717281aa776",
+          "locale": "es",
+          "contentHash": "sha256:26158d787e25a4aaa58960fc6407b7b3976ceebb2c2fec0864b55bfd65f0fedc"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l04:brief-maia-2",
+      "key": "brief-maia-2",
+      "editions": [
+        {
+          "id": "a4b6a1c9-78de-4c57-a98b-52dd2e9f8190",
+          "locale": "en",
+          "contentHash": "sha256:d71fbd1aa17fb30ec4481dd81b51114255931f1618c9c4a5e7887b9cec0d0e22"
+        },
+        {
+          "id": "33ea82c8-208f-8a09-a353-e43500ce1b61",
+          "locale": "ru",
+          "contentHash": "sha256:fea69ee69ce3c018e61f0f2db4d62af71dc436b833b53f047bcabede57511b43"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l04:cdc-healthy-days-symptoms",
+      "key": "cdc-healthy-days-symptoms",
+      "editions": [
+        {
+          "id": "96b0c77e-6431-5bac-a999-0e5ec4fa2250",
+          "locale": "en",
+          "contentHash": "sha256:75a7f10c0322d8092b4ed88d68d71c7c5da711b6cd53dcd4ef724eca2c003e70"
+        },
+        {
+          "id": "73cfcc3d-3c94-8ef6-a2b3-63c99ae470f8",
+          "locale": "ru",
+          "contentHash": "sha256:f4539c7b3e16867b082363c2bf04e701c61c21298cd33a6d78865848495d0cfa"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l05:ipip-via-r-teamwork-4",
+      "key": "ipip-via-r-teamwork-4",
+      "editions": [
+        {
+          "id": "2aab919b-5283-586d-a2e5-380c8267812c",
+          "locale": "en",
+          "contentHash": "sha256:b850792cb8635c46151e3dd808f74412c60fb7446425a22c459ba47a52c3d44e"
+        },
+        {
+          "id": "2a75a125-7102-58db-ade1-cd3b3c20ccdc",
+          "locale": "ru",
+          "contentHash": "sha256:2b4691f1028b64ff98ecc2a62e1f151e808e82ece55ec9995f3abf1fe10c5d16"
+        },
+        {
+          "id": "eb7094e4-39c2-589e-ae20-d70f31aaa423",
+          "locale": "es",
+          "contentHash": "sha256:26cb43c0b574b6b8d21bd11efffe9ba7e3735077f3722a168a2fa4288d375c4e"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l05:mspss",
+      "key": "mspss",
+      "editions": [
+        {
+          "id": "dad93d2a-d4b3-570c-baa1-f509e854a542",
+          "locale": "en",
+          "contentHash": "sha256:8be799e2ccc49824968be3f56cd9200cd881a2c19276754b4bc7c85c025a8fbc"
+        },
+        {
+          "id": "c3e7a18f-dc3e-82ed-adde-19315703f3f6",
+          "locale": "ru",
+          "contentHash": "sha256:6ffeec3df755e2f9fd305306c51f3734ca8d626ce089e05ba7a23059127225ff"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l05:three-item-loneliness",
+      "key": "three-item-loneliness",
+      "editions": [
+        {
+          "id": "484ccb83-00f1-5c5e-b6f9-b8da0f77e605",
+          "locale": "en",
+          "contentHash": "sha256:b4595cc9a90cd471d02965fff794c88226524d98082ec121ee866c5c1eccc18d"
+        },
+        {
+          "id": "bbf22289-2a03-5d6c-84a7-3e571bd2cdc3",
+          "locale": "ru",
+          "contentHash": "sha256:a2c5a495baa0e34a42c414e2407088d6c19953b7cf1b8a6b2777437674fa4e53"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l06:ipip-neo120-a1-trust-4",
+      "key": "ipip-neo120-a1-trust-4",
+      "editions": [
+        {
+          "id": "dafc0315-5356-4f91-b3a7-10242929e588",
+          "locale": "en",
+          "contentHash": "sha256:015d95f0fd7e1a7657913c6b29db98823ae954d47c61dbd5002d37e259f0c5be"
+        },
+        {
+          "id": "2c438806-46cc-5ea3-abab-1c6ba6346338",
+          "locale": "ru",
+          "contentHash": "sha256:a0281265e6dce063d1e6d602433f78c450f6f694ed9d156b9d3d6b8574dd9637"
+        },
+        {
+          "id": "312fd8cc-b0d9-563d-a4d1-a2b2116250a5",
+          "locale": "es",
+          "contentHash": "sha256:f9dc8fe82ed7275f21849012c752a5360bb09e18aac621388ac3021935701593"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l06:ecr-rs",
+      "key": "ecr-rs",
+      "editions": [],
+      "status": "source-or-permission-incomplete"
+    },
+    {
+      "slotId": "v13.1-l06:csi-4",
+      "key": "csi-4",
+      "editions": [
+        {
+          "id": "7eca8230-90bb-5b6b-bbc3-d20d34d6c159",
+          "locale": "en",
+          "contentHash": "sha256:d0a8c42f574d1f5e73e2984a35e222194aee0410c732dc28fa970a2b8fb23336"
+        },
+        {
+          "id": "b90b2d1f-7780-5e02-9761-a35fb0e555e2",
+          "locale": "ru",
+          "contentHash": "sha256:b1d00eca067cf84f8d897dd560021f443d91b82e5e0a4ab8eaba2f1c92860c67"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l07:ipip-empathic-concern-10",
+      "key": "ipip-empathic-concern-10",
+      "editions": [
+        {
+          "id": "608dce45-8984-51bc-9f1d-5dc8aa9eac8e",
+          "locale": "en",
+          "contentHash": "sha256:e8661dad68762e77e466943ab40231675c2447a6872176063c3a74165067558f"
+        },
+        {
+          "id": "263a9420-6125-58bd-ad30-6d06c9ab23e4",
+          "locale": "ru",
+          "contentHash": "sha256:9b7bc3c7dcba0ad975c3ba0c050b04cd653593e628a00f8071000ed12acbb2ff"
+        },
+        {
+          "id": "d7f0bba4-e063-516e-aa26-737fe94bc3eb",
+          "locale": "es",
+          "contentHash": "sha256:008b78039cd8af1a87cf6b4e01607c5824e9a16eed3f0dcd49380bcd51c8fb15"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l07:ipip-responsive-distress-10",
+      "key": "ipip-responsive-distress-10",
+      "editions": [
+        {
+          "id": "eea5bd21-9620-5fd6-bc2a-9809e590fbd2",
+          "locale": "en",
+          "contentHash": "sha256:3f6e099c8027c79bc1fe1d8d46910d0f56c63ed08989714e984d04addde8b282"
+        },
+        {
+          "id": "74f6931b-3902-5d9d-a993-4be2c3d6be87",
+          "locale": "ru",
+          "contentHash": "sha256:785595f17c54e0aba3dc7d7d70f5428e88934bc99861d1078d2aae83dc14065a"
+        },
+        {
+          "id": "0f863817-f2b4-51f1-ad55-a21a6305ba38",
+          "locale": "es",
+          "contentHash": "sha256:1ad05d1b390a12382da8f08f41b55bd627b7b2b98457f0ab3d13c877586c2cda"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l07:iri-28",
+      "key": "iri-28",
+      "editions": [],
+      "status": "source-or-permission-incomplete"
+    },
+    {
+      "slotId": "v13.1-l08:ipip-neo120-e3-assertiveness-4",
+      "key": "ipip-neo120-e3-assertiveness-4",
+      "editions": [
+        {
+          "id": "8c947960-add8-48c8-bc52-6fb11bd65875",
+          "locale": "en",
+          "contentHash": "sha256:777caa38c85752e262ca368b11a1991a312658dad938b28ba8b64b61e8ba6b74"
+        },
+        {
+          "id": "188950f7-370c-5013-a693-587033c0a4b4",
+          "locale": "ru",
+          "contentHash": "sha256:17032896446f059d3120f98a4c1ed68253feba1be3c9c15c91b99dc98f2b9f34"
+        },
+        {
+          "id": "3143d7e7-d6aa-58c4-a312-68f3ac7fcee4",
+          "locale": "es",
+          "contentHash": "sha256:4860c46cc2164516bdde09e45ce372c535f9edcff39c269def5723a4449a0fda"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l08:ipip-ipc-32",
+      "key": "ipip-ipc-32",
+      "editions": [
+        {
+          "id": "7b4be9f3-7473-59e1-9d82-39aff2d669ac",
+          "locale": "en",
+          "contentHash": "sha256:a26750f12dabfba9f5b74ea815c56b75982e8cfac3c11d49d288b670935cb68a"
+        },
+        {
+          "id": "ca341a6d-21b7-583e-afcc-d40c9ed954ba",
+          "locale": "ru",
+          "contentHash": "sha256:e8ba2480a0d2dd84b331d171022122f173fe3bd282000fe9fbb9065390b2411e"
+        },
+        {
+          "id": "48a1cba9-1aff-56c3-ad8e-c74accf4a118",
+          "locale": "es",
+          "contentHash": "sha256:013c39f78f43366c77e078a2a0e65746d29b87d7a36111dffd4fee8e67135c73"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l08:icq-15",
+      "key": "icq-15",
+      "editions": [],
+      "status": "source-or-permission-incomplete"
+    },
+    {
+      "slotId": "v13.1-l09:rses-10",
+      "key": "rses-10",
+      "editions": [
+        {
+          "id": "cd9f2026-0005-5bc1-8e42-7a912a620005",
+          "locale": "en",
+          "contentHash": "sha256:12b7cf0a24a21f2b89eec5456fa46fc277ba800ffb3e14a0d51aa9d82212be7a"
+        },
+        {
+          "id": "0e0dcb60-c959-5e7b-a970-f2258503fd9c",
+          "locale": "ru",
+          "contentHash": "sha256:d41ab7050c5df999fa90a205aeca4da275912b8993dcc0b757de557b9674f816"
+        },
+        {
+          "id": "c4995372-d5fb-5dcb-a4d8-175b9f241ecb",
+          "locale": "es",
+          "contentHash": "sha256:c0bca12419e4649421ca07a3591708942a277d3b482ea007ae4725f0f042a363"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l09:scs-sf",
+      "key": "scs-sf",
+      "editions": [
+        {
+          "id": "c2506513-5f3c-599f-a790-506411bc2c05",
+          "locale": "en",
+          "contentHash": "sha256:3275b6aaaa19c8f52a2f892ac94384626984d50f561f404fda9cbee3d912503f"
+        },
+        {
+          "id": "290e47bd-7a0e-84bb-a5ef-92cf2e87faf6",
+          "locale": "ru",
+          "contentHash": "sha256:c4afd69beee73dc40cd13fd8aab7883b5f328192fdffa62df760465e59347f62"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l09:sccs-12",
+      "key": "sccs-12",
+      "editions": [],
+      "status": "source-or-permission-incomplete"
+    },
+    {
+      "slotId": "v13.1-l10:mini-ipip-20",
+      "key": "mini-ipip-20",
+      "editions": [
+        {
+          "id": "921c3ba9-2c20-5763-867f-29553cd491cd",
+          "locale": "en",
+          "contentHash": "sha256:90b6a606ad9ff09a80379e983caf58be69d8a70072fde24c7172bb43aa0240eb"
+        },
+        {
+          "id": "38f0768b-075f-5c80-a0a3-a55d46fd6200",
+          "locale": "ru",
+          "contentHash": "sha256:74a4ece80f7d209a9510e8b2a0ae70ceb09f9763c7f1f00b38c8aa51e9a80e5c"
+        },
+        {
+          "id": "12dd6b41-9c6f-551e-a0b0-63263d0405e8",
+          "locale": "es",
+          "contentHash": "sha256:63bf24512c82ee726087b367c566dc46acc9382a4f05b20be51c9572b42fbad7"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l10:ipip-via-r-curiosity-4",
+      "key": "ipip-via-r-curiosity-4",
+      "editions": [
+        {
+          "id": "a73591ea-aa21-5dbd-a524-ed04ecbe688f",
+          "locale": "en",
+          "contentHash": "sha256:164ea9630780cbf614116351683339437b5c28cd7076117b0c7478eca37a1b13"
+        },
+        {
+          "id": "62047ab8-2621-5e40-aa07-58a94263213a",
+          "locale": "ru",
+          "contentHash": "sha256:243c5450ea27c9e05e9d4c8a121f10a6a291fcc2774ebb3b2b058aa57a038aac"
+        },
+        {
+          "id": "5a7c92bf-c141-52a9-a4bf-9f453f7c6a73",
+          "locale": "es",
+          "contentHash": "sha256:7b1f9002512027974466021b50f8c78f3865c9db9cd6d6c587a55b9f2df678c2"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l10:ipip-via-r-creativity-4",
+      "key": "ipip-via-r-creativity-4",
+      "editions": [
+        {
+          "id": "1833e942-2887-54cf-a1db-270e6c566b05",
+          "locale": "en",
+          "contentHash": "sha256:0abdbd7e8b1432dea5ad37eea960d71251284dcd59a0f25a702de0ec80687fef"
+        },
+        {
+          "id": "8f4e8a19-0491-50d8-acf0-0b192083c087",
+          "locale": "ru",
+          "contentHash": "sha256:cced5e3edd2087ed6e878e937855cccc0f006bdb92a3dde50023a6d5839f580f"
+        },
+        {
+          "id": "0e127b7d-793c-5bde-a875-86cbfe896ed5",
+          "locale": "es",
+          "contentHash": "sha256:53a51c6c9d3373a97c7bf1b4ed0fff8257f3859ce292563b9c86cf53d560d869"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l10:ipip-via-r-judgment-4",
+      "key": "ipip-via-r-judgment-4",
+      "editions": [
+        {
+          "id": "ac939bcb-bfb1-51ba-bd84-ba22f6e45aa1",
+          "locale": "en",
+          "contentHash": "sha256:b17a253ce9f86ea60d57eaf24c3aafa71278536ab171ee3a4a2410291cecd638"
+        },
+        {
+          "id": "edf55e35-ea6d-5d46-a63e-72d1eddb8c14",
+          "locale": "ru",
+          "contentHash": "sha256:34ee8522b09e302fdd387bbd2e92bcc3cb3ce316a9bb937841a8d8f756b615b5"
+        },
+        {
+          "id": "512e32f2-5097-5052-a65a-e7544bd65de8",
+          "locale": "es",
+          "contentHash": "sha256:e99c367f0b1b9c0fc3427a0cfbc3ae4467762da4e4c0b2fa2c874958c5981fe5"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l11:ipip-locus-of-control-internality-10",
+      "key": "ipip-locus-of-control-internality-10",
+      "editions": [
+        {
+          "id": "3cd0d016-d40e-5837-a90c-36fb9c794ace",
+          "locale": "en",
+          "contentHash": "sha256:4bab4e91124abd7a1034e4221dadbd2794f4ecf39a1192924c6a72e1e9b2f65c"
+        },
+        {
+          "id": "386cf491-f3a9-5a6d-aaa3-46b2becc5cca",
+          "locale": "ru",
+          "contentHash": "sha256:cf134b9efc14f96cd8f2cf9d48ff4efd3c09eedbc6ad83293167b5f69979cc70"
+        },
+        {
+          "id": "5b32e0b4-ba03-5ab7-ae33-42ff3fc1230f",
+          "locale": "es",
+          "contentHash": "sha256:521e19b5bb03c049407f669d1bd9ed281ee95bf85b61a345e9850173160360c0"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l11:saps",
+      "key": "saps",
+      "editions": [],
+      "status": "source-or-permission-incomplete"
+    },
+    {
+      "slotId": "v13.1-l11:bpnsfs-24",
+      "key": "bpnsfs-24",
+      "editions": [],
+      "status": "source-or-permission-incomplete"
+    },
+    {
+      "slotId": "v13.1-l12:mlq",
+      "key": "mlq",
+      "editions": [],
+      "status": "source-or-permission-incomplete"
+    },
+    {
+      "slotId": "v13.1-l12:pvq-21",
+      "key": "pvq-21",
+      "editions": [
+        {
+          "id": "37c715d8-b5ec-543a-b474-5fa2c756e860",
+          "locale": "en",
+          "contentHash": "sha256:bd273177e191b84c3c1126a931b36abc9db4bc3488f65a05184bbf5782070b93"
+        },
+        {
+          "id": "73dec00e-b67b-526a-a99d-230094707d1a",
+          "locale": "ru",
+          "contentHash": "sha256:9c3d88af92dd08b932d467c4fa0cac3022eff475d72c53a724c637ce83100565"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l12:vq-10",
+      "key": "vq-10",
+      "editions": [
+        {
+          "id": "d5ccbb29-c508-5154-afa4-defa1dc06845",
+          "locale": "en",
+          "contentHash": "sha256:d7d6c994a670b51b894cc9d3cc9abef28750888b7bca8398d13c76e7197fa1ec"
+        },
+        {
+          "id": "aa1428b6-ee69-5953-a95e-b2b7014c9997",
+          "locale": "ru",
+          "contentHash": "sha256:64f4bcb3a7da333e43b170988f30e008c684b34910ebae63c07989a2a12aa37f"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l13:ipip-aspect-industriousness-10",
+      "key": "ipip-aspect-industriousness-10",
+      "editions": [
+        {
+          "id": "674407f4-04f2-5cfc-a9a1-2ba8702fe8a4",
+          "locale": "en",
+          "contentHash": "sha256:04e6c71c699c983908c11b88dcb752c7482c30774b8a9978936b12a4b398071d"
+        },
+        {
+          "id": "ff188d3b-8998-5788-a1d0-32856f5b1a25",
+          "locale": "ru",
+          "contentHash": "sha256:f8fa824e783e1c2a47bc5d24f32d53255f44575bed13ac3655fba7fa38fb23a2"
+        },
+        {
+          "id": "37462e76-e724-54fa-a573-2a9dc5f317ff",
+          "locale": "es",
+          "contentHash": "sha256:32670df1b2fecacbbb3ee44a6b50912f31587b8cf0fc5802ccfd68327c6b8192"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l13:gse",
+      "key": "gse-10",
+      "editions": [
+        {
+          "id": "6b3e1ac6-397d-48a9-bfcd-29afec6f0410",
+          "locale": "en",
+          "contentHash": "sha256:77ecb7aa044ba29f753c1feb59a1792d9286007cccbcc0baede46413b0842406"
+        },
+        {
+          "id": "b6d07db1-5eb0-8008-b0f8-9996aa3e1e15",
+          "locale": "ru",
+          "contentHash": "sha256:25369cddd0c52d8f07e4e3ab94e21d5695fa6983d7935b0cda56994e50725528"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l13:bscs-13",
+      "key": "bscs-13",
+      "editions": [
+        {
+          "id": "a47f4268-6e28-5fd7-abf6-4e94d1c3b10a",
+          "locale": "en",
+          "contentHash": "sha256:6a3b3bea5f0949666da3afc0af2862c8333b324b90d9059150fc32f194b0d2d9"
+        },
+        {
+          "id": "fb3aae9f-b143-52bb-ad11-cd0c67d83178",
+          "locale": "ru",
+          "contentHash": "sha256:1e8718431633d2031ef621f30faaedd58bdfa2093a13e34bc2ee1cf2ef115627"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l14:ipip-optimism-10",
+      "key": "ipip-optimism-10",
+      "editions": [
+        {
+          "id": "3bcd58c5-07d2-522a-ade3-ee97081c7915",
+          "locale": "en",
+          "contentHash": "sha256:9aad38d04d3e172962eb97080d8257bc94f23d1648e7e6d7eb1963e4fa3aaa32"
+        },
+        {
+          "id": "d2fb5cb9-3ea6-5a17-aa62-1f053f6f0768",
+          "locale": "ru",
+          "contentHash": "sha256:bb2cef909e5ca78a5cb40b8c63831f6d51c47ba4ac958947b35bb16973b2cd01"
+        },
+        {
+          "id": "76741d07-6d97-5d9c-a1eb-8ceaf7a6fbe8",
+          "locale": "es",
+          "contentHash": "sha256:24d1473b193c4158bf46bb1924a76342ec3c8099f861ca69addb380a432e24af"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l14:ipip-via-r-perseverance-4",
+      "key": "ipip-via-r-perseverance-4",
+      "editions": [
+        {
+          "id": "39bc7056-3b0e-5377-aac8-34f30bb26676",
+          "locale": "en",
+          "contentHash": "sha256:7fdef804146664b189154653d856946b7d275b192b4b5832442418c2a41fda9d"
+        },
+        {
+          "id": "e93732ba-dbeb-50cb-a1f6-f02cd0979ff9",
+          "locale": "ru",
+          "contentHash": "sha256:b260f8ab4fc3d974e81b063b58e28258d7039fc0f6d110598387bb57c0a1db93"
+        },
+        {
+          "id": "12a7d13b-8db8-55bb-a5cc-6bf953142f28",
+          "locale": "es",
+          "contentHash": "sha256:08e4e82f01b7fe5c7cce2b854a159dc20cfd1ca9b40c2680d1765b6ee964cde3"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l14:ipip-neo120-c4-achievement-striving-4",
+      "key": "ipip-neo120-c4-achievement-striving-4",
+      "editions": [
+        {
+          "id": "d9cc6c57-7d74-4bd2-a6b0-fdf60bcb8854",
+          "locale": "en",
+          "contentHash": "sha256:ab068520ca055925759af636cd40039cafed6004b2891cf67a18cb9f3ae92a08"
+        },
+        {
+          "id": "59b971e3-a7ba-5e93-a7a8-bdc7b6a226af",
+          "locale": "ru",
+          "contentHash": "sha256:3722cbbe141b951f18be975bbaf54a95818ea1ddde001dc12fefd78d4422ba8a"
+        },
+        {
+          "id": "5d3cccd2-414e-505d-a6bf-492b269c7428",
+          "locale": "es",
+          "contentHash": "sha256:b91e9432007649a61b92699bec28b26be40ff5e2fc3d098f53b283010d5ec8f4"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l14:flourishing-scale",
+      "key": "flourishing-scale",
+      "editions": [
+        {
+          "id": "cf0bc9f5-4c7b-587f-a111-4f822d38a23f",
+          "locale": "en",
+          "contentHash": "sha256:38ccfdcca86690ca8218f07657097d0e3b2f3ff54375ae1168ab71f655f70656"
+        },
+        {
+          "id": "d1a0e0a6-b916-5101-a4b3-5dded81e125e",
+          "locale": "ru",
+          "contentHash": "sha256:094f545f2ab4d20296ab1c50801f944f0b126dd24ca50719af3f984c288be47c"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l15:ipip-neo120-c5-self-discipline-4",
+      "key": "ipip-neo120-c5-self-discipline-4",
+      "editions": [
+        {
+          "id": "fb005b63-652d-4ac2-bf42-a83315431eb2",
+          "locale": "en",
+          "contentHash": "sha256:66dc3e501b6ef9a8024a3e8c36418b3bcb62b7223221e2c0d0140643b937f8bc"
+        },
+        {
+          "id": "b843ed57-f053-50f8-a345-9be9486a502e",
+          "locale": "ru",
+          "contentHash": "sha256:83162bcd9a3d27b393005720a426169a83d76bd7cafbf8536629d92b49f9c014"
+        },
+        {
+          "id": "201cfb42-86d6-581d-a32e-a8682809b8fb",
+          "locale": "es",
+          "contentHash": "sha256:dfdd6ba8c4deec194e4c833ffc3b0de04a62d880e9814d3493462bb998a86f1c"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l15:ipip-neo120-c3-dutifulness-4",
+      "key": "ipip-neo120-c3-dutifulness-4",
+      "editions": [
+        {
+          "id": "3c9c7617-f08c-4d9b-ba77-f7620826834f",
+          "locale": "en",
+          "contentHash": "sha256:1b0e49db6307ec09da7972fadafe079296a46e012949ea70d3ba2a64baf683ce"
+        },
+        {
+          "id": "99cbed8e-bafe-5dcc-a4b3-1e96265c2592",
+          "locale": "ru",
+          "contentHash": "sha256:fed0adb06db6d5e2546038a4b4479f36e0610d09d414f919b08559375b322bf3"
+        },
+        {
+          "id": "f9fb1252-df7d-5db9-af99-77204b09506e",
+          "locale": "es",
+          "contentHash": "sha256:b99762c28169f6db41feed75fab5d37167a74746d380a2e94b73e260aeddde5c"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l15:ipip-neo120-c6-cautiousness-4",
+      "key": "ipip-neo120-c6-cautiousness-4",
+      "editions": [
+        {
+          "id": "529b9a96-f759-4e7c-8b2f-8a3b9c9323d0",
+          "locale": "en",
+          "contentHash": "sha256:b92897c2cde20a06bc0d2866ff957c8d1b0d2f5570094a7d6c6eb32c2c611f06"
+        },
+        {
+          "id": "c4be6b82-a3be-5c3a-aedf-52a55fde50ce",
+          "locale": "ru",
+          "contentHash": "sha256:feded673eda8a074e11f69ec117d6520a1abe09cb762626fd2928d9625f6bb4c"
+        },
+        {
+          "id": "a20695fd-bbca-5af2-a896-e6186ddc3223",
+          "locale": "es",
+          "contentHash": "sha256:9c3ddce67566358438da2f61937fc95a8f43757f1c6fed90141d86ec0b332524"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l15:ipip-aspect-orderliness-10",
+      "key": "ipip-aspect-orderliness-10",
+      "editions": [
+        {
+          "id": "918240af-eb81-514b-ad1f-a7d9d6f60bff",
+          "locale": "en",
+          "contentHash": "sha256:93f411874648fb1734db5bf18b0721a8341067635284f22c34f9c160a7b18e55"
+        },
+        {
+          "id": "3578e5b0-bb86-5932-aaa8-7a8dc5c8b0db",
+          "locale": "ru",
+          "contentHash": "sha256:a2e6037e3b2a5efb0c4b4ee877628b6949081abf7da264c21744a6fdfca6ce6c"
+        },
+        {
+          "id": "c7caa3bb-8c26-57e0-ac22-635135dff493",
+          "locale": "es",
+          "contentHash": "sha256:4014c4f11b8d75b14b1c1be76e15c1545e9b2980d4c189d9bc5ac0036d74eb19"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l15:cbi-work",
+      "key": "cbi-work",
+      "editions": [
+        {
+          "id": "8126f9c4-3930-5618-a7ad-4d07a14081ce",
+          "locale": "en",
+          "contentHash": "sha256:a24afa8d64328d749f6402c59c29422f5149b0f757404e9f1dd8841cf89b897e"
+        },
+        {
+          "id": "cf828fa2-2ff6-4399-8c33-47861eb26a08",
+          "locale": "ru",
+          "contentHash": "sha256:0a24f97a00c53b61d733602a1dc216bed19fe44e85ae50964e2b48b9abd2a870"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l15:cbi-client",
+      "key": "cbi-client",
+      "editions": [
+        {
+          "id": "a5cf2148-cec2-5f6a-a91b-0e1427e7cb17",
+          "locale": "en",
+          "contentHash": "sha256:0365a10d247c864ade245ed1b2a34f0ac545156eb514d13b5bad66566ce6e616"
+        },
+        {
+          "id": "9d2130f7-638c-48a8-8eb9-b0baa07526b4",
+          "locale": "ru",
+          "contentHash": "sha256:b9080d7076d1d42bdfc020cc890ffdb17808990df1749c7a44d0fdad7d9a58f3"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l15:cfpb-financial-wellbeing-5",
+      "key": "cfpb-financial-wellbeing-5",
+      "editions": [
+        {
+          "id": "2b0e07c9-a9ba-5a39-a111-16927b32299b",
+          "locale": "en",
+          "contentHash": "sha256:10b19f9ba9ab5910365d4e41122ee809875b6a9ff55fd664b399c3a99f7a0ed7"
+        },
+        {
+          "id": "f7ab6729-9d7c-8e6f-ba64-30888c18bc0b",
+          "locale": "ru",
+          "contentHash": "sha256:8646d90750ce8a33ce9086d569fdef1a4c522cc9d58dcaae40485e8d0b3ddf95"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l16:psy-flex-6",
+      "key": "psy-flex-6",
+      "editions": [
+        {
+          "id": "d4263abd-a70e-5a0f-b77d-b99411025174",
+          "locale": "en",
+          "contentHash": "sha256:d20e8d89f3d8c4eb89605713e31a586bc5013fdca5a033d1b6b29348def9c011"
+        },
+        {
+          "id": "d19e443a-3196-5869-b214-744e8edee25f",
+          "locale": "ru",
+          "contentHash": "sha256:939bc69e3b09ab5dfb2c19ea955a6e3f30a973202ab8dff3ab511f3286d28a4f"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l16:ipip-via-r-love-of-learning-4",
+      "key": "ipip-via-r-love-of-learning-4",
+      "editions": [
+        {
+          "id": "e374c379-af17-5668-a535-2b0c5b0800a7",
+          "locale": "en",
+          "contentHash": "sha256:8bebcb8c5cfc649029a153f8818eb70f1bab039bb7daf51ce79d673eec4f3bb9"
+        },
+        {
+          "id": "9493d11c-9514-50a8-a7f9-f5f065c788ba",
+          "locale": "ru",
+          "contentHash": "sha256:410e76ea6df22e97c34ecb3bb1ea03ec8bc568d94b15f3aea8d7c220e650a993"
+        },
+        {
+          "id": "b5df1572-2765-5bb6-a404-62ef18dcc9ee",
+          "locale": "es",
+          "contentHash": "sha256:fc5ea46bf9a7352a1d0ccf3fcb7bbc0da0ed0c084869a6ef1e534b1697197800"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l16:swls",
+      "key": "swls",
+      "editions": [
+        {
+          "id": "de176f8a-b310-5be6-a685-b4513bbefe4f",
+          "locale": "en",
+          "contentHash": "sha256:fdfac7649198e5171790e72637e277bdcda48d12ec67b052ed8669d0d2ae463d"
+        },
+        {
+          "id": "98b6d843-fa33-5867-a47b-2da8dab92b78",
+          "locale": "ru",
+          "contentHash": "sha256:5addf5859aa87035e32432c3b488b675cfc36b1645266796b87d5d4c30fde94e"
+        }
+      ],
+      "status": "native-source-pinned"
+    },
+    {
+      "slotId": "v13.1-l04:cdc-hrqol-4",
+      "key": "cdc-hrqol-4",
+      "editions": [
+        {
+          "id": "806b0b4d-3bf2-56bd-ad80-d3f6e4fb7341",
+          "locale": "en",
+          "contentHash": "sha256:b628fbdf99ec2869b353c7098bd600f90ad31c3cd8d23a079936bb23d804b875"
+        },
+        {
+          "id": "ff10d904-3861-8034-b981-4e9472fffdb0",
+          "locale": "ru",
+          "contentHash": "sha256:b00d8616d965aeb5e3641a35613d8fcf11894afa43a9344bd4fa13aac72f03e8"
+        }
+      ],
+      "status": "native-source-pinned"
+    }
+  ]
+}

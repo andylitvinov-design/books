@@ -142,8 +142,11 @@ test('real report caller consumes stored meaning and declares the exact database
   assert.equal(report.sections[0].interpretationVersion, STORED_INTERPRETATION_VERSION)
   assert.match(report.sections[0].limitations.at(-1), /versioned database registry/)
   const fallback = buildAssessmentResultReport({ ...value, definitionVersion: 'unknown' }, 'en')
-  assert.equal(fallback.sections[0].registrySource, 'code')
   assert.equal(fallback.sections[0].bandBasis, 'unavailable')
+  assert.equal(fallback.sections[0].registrySource, 'unavailable')
+  assert.equal(fallback.sections[0].interpretationVersion, null)
+  assert.equal(fallback.sections[0].interpretationSourceCommit, null)
+  assert.match(fallback.sections[0].limitations.at(-1), /Interpretation not verified/)
 })
 
 test('missing-table and permission errors recover the transaction before exact-code fallback', async () => {

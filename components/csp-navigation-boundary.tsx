@@ -7,6 +7,8 @@ import { isNativePsiAlchemy } from "@/lib/native/client";
 import { coachVideoPilotPath, configuredCoachVideoOrigin } from "@/lib/coaching/coach-video-sources.mjs";
 import { carmenDiariesProfilePath } from "@/lib/coaching/carmen-diaries-media.mjs";
 
+import { coachPracticeVideoPath } from "@/lib/coaching/coach-practice-videos.mjs";
+
 declare global {
   interface Window {
     __hhOwnsHistoryEntry?: () => boolean;
@@ -42,7 +44,9 @@ function cspClassForPath(pathname: string, search = "") {
   // Match middleware without private provider flags, including ES -> RU/EN.
   const coachSessionLocale = /^\/(en|ru|es)\/coaching\/sessions\/?$/.exec(pathname)?.[1];
   if (coachSessionLocale) return `coach-session-${coachSessionLocale}`;
-  if (coachVideoPilotPath(pathname) && configuredCoachVideoOrigin()) return "public-coach-r2";
+  const usesCoachR2 = coachVideoPilotPath(pathname) && configuredCoachVideoOrigin();
+  if (coachPracticeVideoPath(pathname)) return usesCoachR2 ? "coach-practice-r2" : "coach-practice-media";
+  if (usesCoachR2) return "public-coach-r2";
   return "public-video";
 }
 
@@ -126,4 +130,5 @@ export function CspNavigationBoundary() {
 
   return null;
 }
+
 
