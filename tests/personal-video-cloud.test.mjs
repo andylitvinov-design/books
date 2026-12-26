@@ -5,6 +5,7 @@ import {runInNewContext} from 'node:vm'
 import ts from 'typescript'
 import {NextRequest,NextResponse} from 'next/server.js'
 import * as publicHtmlSnapshotPolicy from '../lib/public-html-snapshot-policy.mjs'
+import * as homeEntryRouting from '../lib/home-entry-routing.mjs'
 import {personalVideoStorageCsp} from '../lib/app/personal-video-storage-csp.mjs'
 import {coachVideoPilotPath,configuredCoachVideoOrigin} from '../lib/coaching/coach-video-sources.mjs'
 import { ownerCaesarDialogueCsp } from '../lib/coaching/owner-caesar-video-csp.mjs'
@@ -64,6 +65,7 @@ function mediaMiddleware(env){
   const modules={
     'next/server':{NextResponse},
     './lib/public-html-snapshot-policy.mjs':publicHtmlSnapshotPolicy,
+    './lib/home-entry-routing.mjs':homeEntryRouting,
     './lib/canonical-redirect':{canonicalRedirectTarget:()=>null,privateMigrationBridge:()=>null},
     './lib/app/admin-auth-refresh':{refreshAdminAuth:async()=>[]},
     './lib/app/personal-video-storage-csp.mjs':{personalVideoStorageCsp},
