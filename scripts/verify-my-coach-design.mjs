@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { verifyMyCoachGreetingJourney } from './verify-my-coach-greeting-journey.mjs'
+import { observeMobilePage, readMobilePage } from './helpers/coach-mobile-signals.mjs'
 import { verifyMyCoachHome } from './verify-my-coach-home-entry.mjs'
 import { getScenarioModule } from '../lib/coaching/scenario-module-catalog.mjs'
 
@@ -73,6 +74,8 @@ try {
           return route.continue()
         })
         const page = await context.newPage()
+        const measure = mobile && origin !== live && !capture && (viewport.width !== 390 || !compact)
+        if (measure) await observeMobilePage(page, origin)
         const response = await page.goto(origin + '/' + locale + '/my-coach', { waitUntil: 'domcontentloaded', timeout: 90000 })
         assert.ok(response?.ok(), 'My Coach HTTP response')
         const root = await verifyMyCoachHome(page, locale)
@@ -117,6 +120,13 @@ try {
         await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
 
         const id = locale + '-' + viewport.width + (compact ? 'x' + viewport.height : '')
+        if (measure) {
+          const signals = await readMobilePage(page, origin)
+          await writeFile(resolve(output, id + '-signals.json'), JSON.stringify(signals, null, 2) + '\n')
+          assert.deepEqual(signals.violations.filter(v => ['button-name', 'color-contrast'].includes(v.rule)), [],
+            'Mobile buttons need accessible names and text needs sufficient contrast')
+          assert.equal(signals.mediaBytes, 0, 'No initial media before voice intent')
+        }
         const actual = resolve(output, id + '.png')
         // The production-only Samir poster is generated from a provider video.
         // Keep its slot and mask its pixels, as with the moving hero video.

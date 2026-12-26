@@ -367,6 +367,26 @@ async function verifyFirstHeroNetwork(browser,browserName){
   const response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded'});
   assert.equal(response?.status(),200);
   hero=page.locator('[data-coach-motion-context="hero"][data-coach-motion-media="mira"]');
+  phase='passive-poster';
+  await page.waitForLoadState('load');
+  await hero.locator('img').evaluate(img=>img.decode());
+  // Include the previous load + two paints and its 1.8 s fallback in the observation.
+  await page.waitForTimeout(2000);
+  assert.equal(await hero.locator('video[src]').count(),0);
+  assert.equal(await hero.locator('img').getAttribute('src'),original.replace('.mp4','.webp'));
+  assert.ok(await hero.locator('img').isVisible());
+  assert.ok(![...requests].some(path=>/\.(?:mp4|webm|mp3|m4a|wav|ogg|opus)$/i.test(path)),'media before intentional selection');
+  assert.ok(!requests.has(anchor),'hidden HD anchor requested before selection');
+  const handoffDeadline=Date.now()+30000;
+  const handoffRemaining=()=>{const remaining=handoffDeadline-Date.now();assert.ok(remaining>0,'original 30-second handoff budget expired');return remaining;};
+  phase='trusted-mira-selection';
+  const miraChoice=page.locator('[data-my-coach-rail] button:has([data-persona="mira"])');
+  assert.equal(await miraChoice.count(),1,'one real Mira choice');
+  await miraChoice.click({timeout:handoffRemaining()});
+  // A rail click can scroll the portrait out of view. Restore the actual
+  // viewport; do not force playback or bypass the existing pilot guard.
+  await page.evaluate(()=>scrollTo({top:0,left:0,behavior:'instant'}));
+  await hero.scrollIntoViewIfNeeded({timeout:handoffRemaining()});
   await hero.locator('video[data-presentation-layer="opening"][src]').waitFor({state:'attached',timeout:15000});
   const data=await hero.evaluate(node=>({
    original:node.querySelector('img')?.getAttribute('src'),
@@ -387,50 +407,33 @@ async function verifyFirstHeroNetwork(browser,browserName){
    node.__hhPosterObserver=new MutationObserver(()=>node.__hhPosterSources.push(img.getAttribute('src')));
    node.__hhPosterObserver.observe(img,{attributes:true,attributeFilter:['src']});
   });
-  // Keep the original 30-second handoff budget for BOTH actual user paths.
-  // Passive visitors retain the decoded final opening frame; pilot return
-  // and presence deliberately require a real coach selection.
-  const handoffDeadline=Date.now()+30000;
-  const handoffRemaining=()=>{const remaining=handoffDeadline-Date.now();assert.ok(remaining>0,'original 30-second handoff budget expired');return remaining;};
-  phase='passive-opening-ended';
+  phase='selected-opening';
   resume();
   await page.waitForFunction(selector=>{
    const video=document.querySelector(selector);
-   return video?.ended===true&&video.readyState>=2&&video.videoWidth>0&&video.getAttribute('data-presentation-visible')==='true';
+   return video&&!video.paused&&video.readyState>=2&&video.currentTime>.3&&video.videoWidth>0&&video.getAttribute('data-presentation-visible')==='true';
   },'[data-coach-motion-context="hero"][data-coach-motion-media="mira"] video[data-presentation-layer="opening"]',{timeout:handoffRemaining()});
-  const passive=await hero.evaluate(node=>{
+  const playing=await hero.evaluate(node=>{
    const video=node.querySelector('video[data-presentation-layer="opening"]');
    const style=getComputedStyle(video),rect=video.getBoundingClientRect();
    return {
     src:node.querySelector('img').getAttribute('src'),ready:node.getAttribute('data-coach-motion-ready'),
     sources:[...new Set(node.__hhPosterSources)],
     visibleLayers:[...node.querySelectorAll('video')].filter(v=>v.getAttribute('data-presentation-visible')==='true').map(v=>v.getAttribute('data-presentation-layer')),
-    hiddenSources:[...node.querySelectorAll('video')].filter(v=>v.getAttribute('data-presentation-layer')!=='opening').map(v=>v.getAttribute('src')).filter(Boolean),
     frame:{display:style.display,visibility:style.visibility,opacity:style.opacity,width:rect.width,height:rect.height,
      inViewport:rect.bottom>0&&rect.top<innerHeight&&rect.right>0&&rect.left<innerWidth}
    };
   });
-  assert.equal(passive.src,original.replace('.mp4','.webp'));
-  assert.deepEqual(passive.sources,[original.replace('.mp4','.webp')]);
-  assert.deepEqual(passive.visibleLayers,['opening']);
-  assert.equal(passive.ready,'true');
-  assert.notEqual(passive.frame.display,'none');
-  assert.equal(passive.frame.visibility,'visible');
-  assert.equal(Number(passive.frame.opacity),1);
-  assert.ok(passive.frame.width>0&&passive.frame.height>0&&passive.frame.inViewport,'retained frame must really be visible');
-  assert.deepEqual(passive.hiddenSources,[],'passive visit must not activate pilot layers');
-  assert.ok(!requests.has(anchor),'hidden HD anchor requested after passive opening');
-  assert.ok(![...requests].some(path=>/\/mir-0[12]-reaction-v4\.mp4$/.test(path)),'pilot requested without coach selection');
-  console.log(JSON.stringify({check:'public-hero-passive-ending-poster',browser:browserName,...passive,hdAnchorRequested:false,pilotRequested:false}));
-
-  phase='trusted-mira-selection';
-  const miraChoice=page.locator('[data-my-coach-rail] button:has([data-persona="mira"])');
-  assert.equal(await miraChoice.count(),1,'one real Mira choice');
-  await miraChoice.click({timeout:handoffRemaining()});
-  // A rail click can scroll the portrait out of view. Restore the actual
-  // viewport; do not force playback or bypass the existing pilot guard.
-  await page.evaluate(()=>scrollTo({top:0,left:0,behavior:'instant'}));
-  await hero.scrollIntoViewIfNeeded({timeout:handoffRemaining()});
+  assert.equal(playing.src,original.replace('.mp4','.webp'));
+  assert.deepEqual(playing.sources,[original.replace('.mp4','.webp')]);
+  assert.deepEqual(playing.visibleLayers,['opening']);
+  assert.equal(playing.ready,'true');
+  assert.notEqual(playing.frame.display,'none');
+  assert.equal(playing.frame.visibility,'visible');
+  assert.equal(Number(playing.frame.opacity),1);
+  assert.ok(playing.frame.width>0&&playing.frame.height>0&&playing.frame.inViewport,'opening frame must really be visible');
+  assert.ok(!requests.has(anchor),'hidden HD anchor requested during selected opening');
+  console.log(JSON.stringify({check:'public-hero-selected-opening',browser:browserName,...playing,hdAnchorRequested:false}));
   phase='activated-return-handoff';
   await hero.locator('video[data-presentation-layer="return"][data-presentation-visible="true"]').waitFor({state:'visible',timeout:handoffRemaining()});
   phase='activated-presence-handoff';
