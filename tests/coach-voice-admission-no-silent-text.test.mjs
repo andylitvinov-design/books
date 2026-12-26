@@ -51,11 +51,13 @@ test('unsupported locale, fabricated module, and unknown coach do not claim voic
  assert.match(page,/standardScenarioTopic\(program\)\|\|hasVoicePracticeEntry\(program\)/)
  assert.match(page,/query\?\.view!=='archive'/)
 })
-test('the portrait no longer renders or auto-accepts the long Smart Start disclosure',()=>{
- assert.doesNotMatch(source,/hh-profile-smart-start-voice|smartStartVoice\.current/)
+test('the portrait only starts disclosed Smart Start voice on an admitted trusted tap',()=>{
+ assert.doesNotMatch(source,/smartStartVoice\.current/)
  const open=source.slice(source.indexOf(' function openSmartStart('),source.indexOf(' function dismissSmartStart('))
- assert.match(open,/setSmartStartScope\(visit\)/)
- assert.doesNotMatch(open,/\.start\(|standardVoiceTap|liveConsent/)
+ assert.match(open,/if\(trusted!==true\|\|!smartStartAllowed/)
+ assert.match(open,/if\(smartStartVoiceAllowed&&standardVoiceNoticeVisible\(document.getElementById\('hh-profile-smart-start-voice'\)\)\)\{\s*flushSync\(\(\)=>setSmartStartScope\(visit\)\)\s*smartStartRef\.current\?\.start\(true\)\s*\}else setSmartStartScope\(visit\)/)
+ assert.equal(open.match(/\.start\(/g)?.length,1)
+ assert.doesNotMatch(open,/standardVoiceTap|liveConsent/)
 })
 test('Basic Interview keeps voice and storage consent, and written entry is explicit',()=>{
  const s=readFileSync(new URL('../components/express-analysis-voice-panel.jsx',import.meta.url),'utf8')
