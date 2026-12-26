@@ -168,7 +168,8 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
         const element=video.current
         current.videoEvidence=watchLukasVideo(element,{signal,recoveryMs:automatic?4000:0,onRecovery:recovering=>{
           if(current.stopped||run.current!==current)return
-          report(recovering?'recovering':'playing')
+          current.receipt?.setRecovering(recovering)
+           report(recovering?'recovering':'playing')
           // Safari may temporarily pause an attached track. One local play
           // request per recovery, never another provider token or SDK start.
           if(recovering&&element.paused)void Promise.resolve().then(()=>element.play()).catch(()=>{})
@@ -212,7 +213,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
   if(!available)return statusElement
   const busy=['connecting','playing','recovering','stopping','unconfirmed'].includes(state)
   const visibleMedia=state==='connecting'||state==='playing'||state==='recovering'
-  const videoElement=<video ref={video} autoPlay playsInline muted aria-label={t[target]} style={portraitTarget?{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover',objectPosition:'center 30%',opacity:state==='playing'||state==='recovering'?1:state==='connecting'?0.02:0,pointerEvents:'none'}:{display:visibleMedia?'block':'none',width:'100%',maxHeight:'30vh',objectFit:'contain',background:'#222'}}/>
+  const videoElement=<video ref={video} autoPlay playsInline muted aria-label={t[target]} style={portraitTarget?{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover',objectPosition:'center 30%',opacity:state==='playing'?1:state==='connecting'||state==='recovering'?0.02:0,pointerEvents:'none'}:{display:visibleMedia?'block':'none',width:'100%',maxHeight:'30vh',objectFit:'contain',background:'#222'}}/>
   if(automatic)return <>{createPortal(videoElement,portraitTarget)}<audio ref={audio} autoPlay muted style={{display:'none'}}/>{statusElement}</>
   return <section aria-label={t[target]} data-owner-simli-dialogue={target} style={{width:'100%',padding:'8px 0',display:'grid',gap:6}}>
     <strong>{t[target]}</strong>
