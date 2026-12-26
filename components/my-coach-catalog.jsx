@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import useCoachCatalogPreferences from './use-coach-catalog-preferences'
 import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
 import Link from 'next/link'
+import CoachSessionDocumentLink from './app/coach-session-document-link'
 import {coachProfileHref,coachPresentationHref,coachPresentationFormatForSource} from '@/lib/coaching/coach-profile-navigation.mjs'
 import dynamic from 'next/dynamic'
 import { StaticPortrait } from '@/components/static-portrait'
@@ -542,11 +543,11 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
               const content=<><span className={heroStyles.compactCourseArt} data-art={p.fixedCoachId==='cleopatra'?'stones':landingCourseArt[id]||'lotus'} aria-hidden="true"/>
                 <span><strong>{label}</strong><small>{href?p.sessionSummary:p.coachStatuses?.[selected.id]||p.status||courseCopy.soon}</small></span></>
               if(!href)return <span key={id} className={heroStyles.compactCourseCard} data-my-coach-course-unavailable={id} aria-disabled="true">{content}</span>
-              return <Link key={id} className={heroStyles.compactCourseCard}
+              return <CoachSessionDocumentLink key={id} className={heroStyles.compactCourseCard}
                 data-my-coach-course-link={id} href={href}
-                prefetch={false} aria-label={label+' · '+p.sessionSummary}>
+                aria-label={label+' · '+p.sessionSummary}>
                 {content}<ArrowRight size={15} aria-hidden="true"/>
-              </Link>
+              </CoachSessionDocumentLink>
             })}
           </div>
         </div>

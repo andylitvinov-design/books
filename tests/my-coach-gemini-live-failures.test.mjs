@@ -942,11 +942,14 @@ test('standard microphone timeout, pause and late permission never take over a r
   const source=load('components/my-coach-gemini-live.jsx')
   const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)))
   const runtime={current:null},starting={current:false},timers=new Set(),events=[]
+  const accounting=new Set(),key='data-coach-turn-accounting'
+  const turnDiagnosticRef={current:{removeAttribute:name=>accounting.delete(name)}}
   const {begin,finishCourseMedia}=runInNewContext(
+    section('  function clearTurnAccounting()', '  const notify=text=>')+
     section('  async function begin(r,microphone)','  function startSession()')+
     section('  function finishCourseMedia(r,nextPhase)','  function stopCourseRelay(')+
     '({begin,finishCourseMedia})',{
-      runtime,starting,navigator:{},t:{micResumeFailed:'retry'},
+      runtime,starting,turnDiagnosticRef,navigator:{},t:{micResumeFailed:'retry'},
       setTimeout(fn,ms){if(ms===30000)timers.add(fn);return fn},clearTimeout(fn){timers.delete(fn)},
       notify:message=>events.push(message),stop(){finishCourseMedia(runtime.current,'idle')},
       preserveUnconfirmedInput(){},teardown(r){r.ended=true;timers.delete(r.micPermissionTimer)},
@@ -954,6 +957,7 @@ test('standard microphone timeout, pause and late permission never take over a r
       watchMicrophone(){},installCapture:async()=>{},connectAcquaintanceRelay:async()=>events.push('relay')
     })
   function tap(microphone){
+    accounting.add(key)
     starting.current=true
     runtime.current={nativeAcquaintance:{mode:'standard'}}
     return begin(runtime.current,microphone)
@@ -967,9 +971,11 @@ test('standard microphone timeout, pause and late permission never take over a r
   const [timeout]=timers
   timeout()
   assert.equal(starting.current,false)
+  assert.equal(accounting.has(key),false)
   const paused=tap(second.promise)
   finishCourseMedia(runtime.current,'paused')
   assert.equal(starting.current,false)
+  assert.equal(accounting.has(key),false)
   await tap(Promise.resolve(stream('ended')))
   assert.deepEqual(events,['retry','retry'])
   await tap(Promise.resolve(stream('live')))
@@ -978,6 +984,7 @@ test('standard microphone timeout, pause and late permission never take over a r
   first.resolve(stream('live'));second.resolve(stream('live'))
   await Promise.all([expired,paused])
   assert.equal(runtime.current,current)
+  assert.equal(accounting.has(key),true,'late permissions must not clear the current attempt')
   assert.equal(timers.size,0)
   assert.deepEqual(events,['retry','retry','relay','released','released'])
 })
