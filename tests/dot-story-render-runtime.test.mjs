@@ -16,6 +16,7 @@ import './dot-story-v3-scene-photos.test.mjs';
 // Execute the new photo fallback's provenance, First Light and plan tests in the
 // existing owner-video specialist without adding a new CI workflow.
 import './dot-story-photo-fallback.test.mjs';
+import './dot-story-coverage-contract.test.mjs';
 
 const rights={kind:'existing_approved_first_party_master'};
 const scenes=Array.from({length:4},(_,i)=>({
@@ -38,7 +39,8 @@ bytes.write('ftyp',4,'ascii');
 const digest=createHash('sha256').update(bytes).digest('hex');
 const fakeFetch=async url=>{
  assert.match(url,/^https:\/\/holistichouse\.vercel\.app\/videos\/holistic-house\//);
- return new Response(bytes,{headers:{'content-length':String(bytes.length),
+ const unique=Buffer.from(bytes);unique[unique.length-1]=Number(/scene-(\d+)\.mp4$/.exec(url)?.[1]||0);
+ return new Response(unique,{headers:{'content-length':String(bytes.length),
   'content-type':'video/mp4'}});
 };
 test('all candidates require a distinct approved first-party physical record',()=>{
@@ -196,3 +198,5 @@ test('missing physical source dimensions cannot masquerade as horizontal',()=>{
  assert.throws(()=>storySceneCandidates({...manifests,filmManifest:fm}),
    /SOURCE_GEOMETRY_MISSING/);
 });
+
+import './dot-story-unique-media.test.mjs';

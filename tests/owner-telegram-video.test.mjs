@@ -1028,3 +1028,5 @@ test('owner-only story format switches a real 9:16 / 16:9 render before media as
  assert.match(service,/photo_portrait_720x1280_12fps/);
  assert.match(renderer,/targetAspect==='portrait'\|\|!montage.hasFourApprovedSources/);
 });
+
+import "./owner-video-bound-controls.test.mjs";
