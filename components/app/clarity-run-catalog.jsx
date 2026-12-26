@@ -1,6 +1,6 @@
 'use client'
 import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useMemo,useRef,useState} from 'react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {validClarityRunSummary} from '@/lib/coaching/clarity-resume-scope.mjs'
 import {clarityRunNotes} from '@/lib/coaching/clarity-course-runs.mjs'
@@ -65,8 +65,12 @@ function SessionData({run,day,accountId,locale,entries,hasMore,loadingAll,loadEr
  </div>
 }
 function RunDetail({run,accountId,locale,entries,hasMore,loadingAll,loadError,onLoadAll,onSaved,onSessionLost,renderReflection,t,onBack,initialDay=null}){
- const scoped=clarityRunNotes(entries,run.id)
+ const scoped=useMemo(()=>clarityRunNotes(entries,run.id),[entries,run.id])
  const [open,setOpen]=useState(initialDay),[gameDay,setGameDay]=useState(null)
+ const openDayData=useMemo(()=>{
+  if(!run.days.some(day=>day.day===open))return null
+  return {notes:clarityDayNotes(scoped,open),progress:gameProgress(scoped,open,run.id)}
+ },[scoped,open,run.id,run.days])
  if(gameDay)return <DaybookGames key={run.id+':'+gameDay} courseRunId={run.id} day={gameDay} accountId={accountId} locale={locale} entries={entries} hasMore={hasMore} loadingAll={loadingAll} loadError={loadError} onLoadAll={onLoadAll} onSaved={onSaved} onSessionLost={onSessionLost} onClose={()=>setGameDay(null)} onNextDay={()=>setGameDay(n=>Math.min(n+1,3))}/>
  return <section data-clarity-run={run.id} className={css.practiceBody}>
   <button type="button" onClick={onBack}>{t.back}</button>
@@ -75,14 +79,14 @@ function RunDetail({run,accountId,locale,entries,hasMore,loadingAll,loadError,on
   <PersonalActionPlan run={run} accountId={accountId} locale={locale} onSessionLost={onSessionLost} onOpenDay={day=>setOpen(day)}/>
   <h3>{t.protocol}</h3>
   {run.days.map(day=>{
-   const notes=clarityDayNotes(scoped,day.day),progress=gameProgress(entries,day.day,run.id)
+   const active=open===day.day?openDayData:null
    return <article key={day.day} className={css.practice}>
     <button type="button" aria-expanded={open===day.day} onClick={()=>setOpen(n=>n===day.day?null:day.day)}><strong>{t.session} {day.day} · {CLARITY_SYLLABUS[locale][day.day-1][0]}</strong></button>
     <p>{minutes(day.elapsedMs)}/20 {t.minutes} · {t[day.status]}</p><progress value={day.elapsedMs} max={1200000} aria-label={t.session+' '+day.day}/>
-    {open===day.day&&<>
+    {active&&<>
      <SessionData key={run.id+':'+day.day} run={run} day={day} accountId={accountId} locale={locale} entries={scoped} hasMore={hasMore} loadingAll={loadingAll} loadError={loadError} onLoadAll={onLoadAll} onSessionLost={onSessionLost} renderReflection={renderReflection} t={t}/>
-     <details><summary>{t.notes}</summary>{hasMore?<button type="button" disabled={loadingAll} onClick={onLoadAll}>{t.load}</button>:notes.length>1?<p role="alert">{t.duplicate}</p>:renderReflection({key:notes[0]?.id||run.id+':'+day.day,courseRunId:run.id,day:day.day,entry:notes[0]})}</details>
-     <button type="button" onClick={()=>setGameDay(day.day)}>{t.practices} · {progress.done}/{progress.total}</button>
+     <details><summary>{t.notes}</summary>{hasMore?<button type="button" disabled={loadingAll} onClick={onLoadAll}>{t.load}</button>:active.notes.length>1?<p role="alert">{t.duplicate}</p>:renderReflection({key:active.notes[0]?.id||run.id+':'+day.day,courseRunId:run.id,day:day.day,entry:active.notes[0]})}</details>
+     <button type="button" onClick={()=>setGameDay(day.day)}>{t.practices} · {active.progress.done}/{active.progress.total}</button>
     </>}
    </article>
   })}
