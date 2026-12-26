@@ -163,16 +163,23 @@ function reconcileArchiveRows(comments){
      const seen=new Set();
      for(const j of r.jobs){
        const signature=jobEvidence(j);
-       if(seen.has(j.id)||(jobs.has(j.id)&&jobs.get(j.id)!==signature)){inconsistent=true;break;}
-       seen.add(j.id);jobs.set(j.id,signature);
+       if(seen.has(j.id)||(jobs.has(j.id)&&jobs.get(j.id).signature!==signature)){inconsistent=true;break;}
+       seen.add(j.id);jobs.set(j.id,{signature,job:j});
      }
    }
    const complete=candidates.filter(r=>!r.partial_jobs);
    // A full receipt must describe every observed job and its final time.
    if(complete.some(r=>r.jobs.length!==jobs.size)||new Set(complete.map(r=>t(r.completed_at))).size>1)inconsistent=true;
+   // Registration-only proves the immutable attempt never produced jobs.
+   if(jobs.size&&candidates.some(r=>r.registration_only))inconsistent=true;
    if(inconsistent){conflicts++;continue;}
-   const best=(complete.length?complete:candidates).slice().sort((a,b)=>b.jobs.length-a.jobs.length||t(b.completed_at)-t(a.completed_at))[0];
-   runs.push(best);
+   if(complete.length){runs.push(complete[0]);continue;}
+   // Complementary trusted partial shards may contain different observed jobs.
+   // Retain their exact union and latest observed completion, but never upgrade
+   // the attempt to complete or infer unobserved queue/runner intervals.
+   const best=candidates.slice().sort((a,b)=>t(b.completed_at)-t(a.completed_at)||b.jobs.length-a.jobs.length)[0];
+   const observed=[...jobs.values()].map(x=>x.job).sort((a,b)=>t(a.queued_at)-t(b.queued_at)||t(a.started_at)-t(b.started_at)||a.id-b.id);
+   runs.push({...best,jobs:observed,partial_jobs:true});
  }
  return {runs,archive_conflicts:conflicts,archive_duplicate_rows:duplicates,archive_historical_rows_superseded:ignoredHistorical};
 }

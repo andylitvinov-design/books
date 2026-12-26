@@ -371,3 +371,21 @@ test('CSV and detail preserve unknown waits on partial archive and observed zero
  assert.equal(stageObservedMs(partial,'runner_wait'),null);assert.equal(stageObservedMs(full,'runner_wait'),0);
  assert.equal(Object.values(partial.stages_ms).reduce((s,n)=>s+n,0),partial.elapsed_ms);
 });
+
+test('consistent complementary partial receipts retain every observed job without claiming complete coverage',()=>{
+ const a={...run(77,1234,-20,-5,[job(701,-20,-18)]),base:'codex/public-book-library',partial_jobs:true};
+ const b={...a,completed_at:at(-4),jobs:[job(702,-9,-5)]};
+ for(const rows of [[a,b],[b,a]]){
+  const o=reconcileArchiveRows(rows.map(archiveComment));
+  assert.equal(o.archive_conflicts,0);assert.equal(o.runs.length,1);
+  assert.equal(o.runs[0].partial_jobs,true);
+  assert.equal(o.runs[0].completed_at,b.completed_at);
+  assert.deepEqual(o.runs[0].jobs.map(j=>j.id),[701,702]);
+  assert.equal(summarizePR(77,o.runs).partial,true);
+ }
+});
+test('registration-only startup failure contradicts later runner evidence for the same immutable attempt',()=>{
+ const r=registration(),withJob={...r,registration_only:false,empty_job_reason:undefined,jobs:[job(701,-8,-7)]};
+ const o=reconcileArchiveRows([r,withJob].map(archiveComment));
+ assert.equal(o.archive_conflicts,1);assert.equal(o.runs.length,0);
+});
