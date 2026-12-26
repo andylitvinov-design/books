@@ -27,7 +27,7 @@ test("root and former welcome link open My Coach directly; locale aliases still 
  assert.equal(resolveHomeEntry({lang:"unknown"}).redirectTo,"/en/my-coach?lang=unknown");
  assert.ok(entryRules.every(row=>row.permanent===false));
  for(const path of ["/en/my-page","/ru/my-coach/programs","/es/services","/en/app/messages","/api/app/bootstrap","/privacy","/sitemap.xml"])assert.equal(destination(path),undefined);
- assert.match(read("app/[locale]/my-coach/page.jsx"),/<MyCoachCatalog locale=\{locale\}/);
+ assert.match(read("app/[locale]/my-coach/page.jsx"),/<MyCoachCatalog studioCardsEnabled=\{coachStudioCardsApproved\(\)\} locale=\{locale\}/);
  assert.match(read("app/[locale]/my-coach/page.jsx"),/locales = \['en', 'ru', 'es'\]/);
 });
 
@@ -38,7 +38,7 @@ test("visible brand links use the actual localized My Coach destination, not a r
  const audit=read("scripts/verify-release-reaudit.mjs");
  const brand=read("components/holistic-house-brand.tsx");
  assert.ok(header.includes('<HolisticHouseBrand locale={locale}'));
- assert.ok(catalog.includes('<HolisticHouseBrand locale={lang}'));
+ assert.ok(catalog.includes('<HolisticHouseBrand locale={lang} dark'));
  assert.ok(brand.includes('const href = `/${locale}/my-coach`'));
  assert.ok(brand.includes('href={href}') && brand.includes('prefetch={false}'));
  assert.ok(audit.includes("privateWordmark).toHaveAttribute('href', '/en/my-coach')"));

@@ -4,6 +4,8 @@ import {ArrowRight,Check,ChevronDown,PlayCircle,Search,Square,X} from 'lucide-re
 import {PUBLIC_COACH_RAIL_IDS,PUBLIC_COACH_TOPICS,getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import {getCoachPresentation} from '@/lib/coaching/persona-presentations.mjs'
 import {coachIntroAudioPath} from '@/lib/personal-coaching/direct-coach-intro-audio.mjs'
+import {coachModuleMotionMedia,coachModuleStaticMedia} from '@/lib/coaching/coach-module-media.mjs'
+import {MY_COACH_STATIC_ARTWORK} from '@/lib/coaching/my-coach-static-artwork.mjs'
 import styles from './my-coach-course-launch.module.css'
 
 const COPY={
@@ -12,7 +14,12 @@ const COPY={
  es:{title:'Todos los coaches',subtitle:'Encuentra el estilo que mejor encaja contigo.',search:'Buscar coaches y temas',topic:'Enfoque',all:'Todos los temas',close:'Cerrar',choose:'Elegir coach',selected:'Seleccionado',style:'Carácter y estilo',approach:'Enfoque',suitable:'Adecuado para',listen:'Escuchar mi voz',stop:'Detener audio',error:'Grabación no disponible',empty:'No hay coaches para estos filtros.',topics:{clarity:'Claridad',resilience:'Calma y apoyo',relationships:'Relaciones',career:'Carrera y negocio',meaning:'Sentido',habits:'Hábitos',creativity:'Creatividad',decisions:'Decisiones'}}
 }
 export function courseCoachPortrait(id){
- return '/images/holistic-house/my-coach-motion/'+(id==='harry'?'harry-soft-still.webp':id==='genie'?'genie-natural-opening-v2.webp':id==='caesar'?'caesar-emblem.svg':id+'-still.webp')
+ const motion=coachModuleMotionMedia(id)
+ if(motion?.poster)return motion.poster
+ const media=coachModuleStaticMedia(id)
+ if(media)return media.directoryPortrait
+ if(id==='genie')return MY_COACH_STATIC_ARTWORK.genie256
+ return '/images/holistic-house/my-coach-motion/'+(id==='harry'?'harry-soft-still.webp':id==='caesar'?'caesar-emblem.svg':id+'-still.webp')
 }
 export default function MyCoachCourseDirectory({lang,selectedId,onChoose,onClose,trigger}){
  const t=COPY[lang]||COPY.en
