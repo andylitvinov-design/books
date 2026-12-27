@@ -239,6 +239,11 @@
   .cardPortrait{min-height:131px;border-radius:13px}
   .avatarSymbol{width:68px;height:68px;font-size:40px}
   .cardBody{padding:6px 19px 3px 0}
+  .cardGrid > article[data-my-coach-card] > .cardBody:not(:focus-within){
+    /* Leave portraits observable in WebKit and reveal full keyboard focus rings. */
+    content-visibility:auto;
+    contain-intrinsic-block-size:auto 322px;
+  }
   .cardBody h2{font-size:19px}
   .role{font-size:11px;line-height:1.27;margin-bottom:5px}
   .cardTags{gap:3px;margin-bottom:5px}

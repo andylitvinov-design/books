@@ -320,7 +320,11 @@ test('all lazy directory portraits keep real layout boxes for observation and de
  const css=readFileSync(new URL('../components/my-coach-catalog.module.css',import.meta.url),'utf8')
  const catalog=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
  const contained=[...css.matchAll(/([^{}]+)\{[^{}]*content-visibility:\s*auto\b/g)].map(m=>m[1].trim())
- assert.deepEqual(contained,[],'WebKit must see real boxes for AI and human directory cards')
+ assert.deepEqual(contained,['.cardGrid > article[data-my-coach-card] > .cardBody:not(:focus-within)'],
+   'Only the unfocused copy may be skipped. WebKit must see both the portrait and its ancestors.')
+ const ai=catalog.match(/<article[^>]*data-my-coach-card=\{persona\.id\}[\s\S]*?<\/article>/)?.[0]
+ assert.ok(ai)
+ assert.match(ai,/>\s*<div className=\{styles\.cardPortrait\}[^>]*>\s*<MyCoachMotionMedia [^>]*deferDirectoryPoster\s*\/>\s*<span[^>]*>[^<]*<\/span>\s*<\/div>\s*<div className=\{styles\.cardBody\}>/)
  const human=catalog.match(/<article[^>]*data-my-coach-human-card="andrey-litvinov"[\s\S]*?<\/article>/)?.[0]
  assert.ok(human)
  assert.doesNotMatch(human,/\bdata-my-coach-card=/)
