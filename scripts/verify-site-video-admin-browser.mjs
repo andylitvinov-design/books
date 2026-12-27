@@ -332,6 +332,10 @@ try{
   storeServer.listen(443,'127.0.0.1')
   await once(storeServer,'listening')
 
+  // Launching next dev directly skips predev. Build the same pinned local
+  // covers before Next indexes public/ so the streamed page never races
+  // missing priority images and their development 404 routes.
+  await exec(process.execPath, ['scripts/build-public-card-artwork.mjs'])
   const log=createWriteStream(evidence+'/admin-dev.log')
   // Keep both authenticated tabs on one dev worker throughout the full
   // multi-route journey. Webpack dev retained enough compiler state to
@@ -457,6 +461,20 @@ try{
         await fill(title)
         await expect(editor.locator('.site-video-admin-button--primary')).toBeDisabled()
         const destination = await editor.locator('.site-video-editor-heading > a').getAttribute('href')
+        if (slot.id === 'homeopathy-intro') {
+          // Verify invalidation of a previously read public document too.
+          // The separate owner context must never supply this request.
+          assert.equal(destination, '/' + locale + '/homeopathy')
+          const before = await publicContext.request.get(origin + destination, {maxRedirects: 0})
+          try {
+            assert.equal(before.status(), 200)
+            const markup = await before.text()
+            assert.ok(markup.includes('remedies-book-grid'))
+            assert.ok(!markup.includes(title))
+          } finally {
+            await before.dispose()
+          }
+        }
         if (slot.id === 'book-detail') {
           // The first compilation of the real book detail route can coincide
           // with its short public Redis read. Warm the renderer before writing
@@ -520,6 +538,9 @@ try{
           // and the parent router can be ready while the player is still
           // disabled. Finish hydrating it before the next real publication.
           await page.waitForLoadState('load')
+          const covers = page.locator('main.homeopathy-shell .remedies-book-grid img:not([loading="lazy"])')
+          assert.ok(await covers.count() >= 2, 'Missing priority book covers')
+          await covers.evaluateAll(images => Promise.all(images.map(image => image.decode())))
           const placements = slot.id === 'homeopathy-intro'
             ? ['homeopathy-intro'] : ['homeopathy-intro', 'homeopathy-faq']
           for (const id of placements) {

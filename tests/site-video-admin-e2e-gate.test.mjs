@@ -67,6 +67,16 @@ test('both published slots stay interactive in their own locale after FAQ replac
   assert.match(check,/assert\.deepEqual\(pageErrors, \[\]/)
 })
 
+test('owner publication reads the anonymous page first and loads the real priority covers',()=>{
+  const generate=source.indexOf("await exec(process.execPath, ['scripts/build-public-card-artwork.mjs'])")
+  assert.ok(generate>=0 && generate<source.indexOf('app=spawn('))
+  const loop=source.slice(source.indexOf('for (const slot of publicSlots)'))
+  const before=loop.indexOf('await publicContext.request.get(origin + destination')
+  assert.ok(before>=0 && before<loop.indexOf("await save('publish')"))
+  assert.match(loop,/!markup\.includes\(title\)/)
+  assert.match(loop,/await save\('publish'\)[\s\S]*await navigate\(destination\)[\s\S]*remedies-book-grid[\s\S]*image\.decode\(\)/)
+})
+
 test('same-document anchor navigation reloads published snapshot without popstate recursion',()=>{
   for (const script of [source, publicSource]) {
     assert.match(script,/const sameDocument\s*=/);
