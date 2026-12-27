@@ -36,7 +36,7 @@ export default function GoalLandingSections({locale='en',showHeading=true,stageS
   {t.program&&<div className={styles.includes} data-egyptian-program-downloads>
     <h3>{{ru:'Скачать программу (PDF)',en:'Download the program (PDF)',es:'Descargar el programa (PDF)'}[locale] || 'Download the program (PDF)'}</h3>
     {(locale==='ru'?['ru','en']:['en','ru']).map(lang=><a key={lang} className={styles.stageStart}
-      href={egyptianGoalReportPdf(lang)} download={'egyptian-coaching-program-'+lang+'-20261225.pdf'} hrefLang={lang}>
+      href={egyptianGoalReportPdf(lang)} download={'egyptian-coaching-program-'+lang+'-20261227.pdf'} hrefLang={lang}>
       {lang==='ru'?'Русский (PDF)':'English (PDF)'}
     </a>)}
   </div>}
