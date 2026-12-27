@@ -261,7 +261,8 @@ test('deferred directories and known closed controls retain their roots, visible
  const detachedPopover=make('div',{'data-hh-credit-details':''},[content()]);
  const media=make('div',{'data-coach-motion-context':'card'},[content()]);
  const portrait=make('div',{class:'portrait','data-persona':'mira'},[media]);
- const article=make('article',{class:'card'},[portrait,content()]);
+ const cardBody=make('div',{class:'cardBody'},[content(),make('button')]);
+ const article=make('article',{class:'card','data-my-coach-card':'mira'},[portrait,cardBody,content(),make('button')]);
  const grid=make('div',{class:'grid'},[article]);
  const directories=[make('section',{'data-my-coach-deferred':'','data-directory':'ai'},[grid,content()]),make('section',{'data-my-coach-deferred':'','data-directory':'human'},[content()])];
  const protectedDirectoryCopy=content(),protectedDirectory=make('section',{'data-my-coach-deferred':''},[protectedDirectoryCopy,sheet()]);
@@ -280,7 +281,9 @@ test('deferred directories and known closed controls retain their roots, visible
    for(const n of [directories[1],closed,closedCredits.popover,media])assert.equal(n.childNodes.length,0);
    assert.deepEqual(directories[0].childNodes,[grid]);
    assert.deepEqual(grid.childNodes,[article]);
-   assert.deepEqual(article.childNodes,[portrait]);
+   assert.deepEqual(article.childNodes,[portrait,cardBody]);
+   assert.equal(cardBody.childNodes.length,0);
+   assert.equal(cardBody.attrs.find(a=>a.name==='class').value,'cardBody');
    assert.deepEqual(portrait.childNodes,[media]);
    assert.equal(portrait.parentNode,article);
    assert.equal(media.parentNode,portrait);
