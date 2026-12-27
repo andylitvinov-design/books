@@ -105,13 +105,13 @@ test('Personal Goal About, Greek and Egyptian keep canonical sessions and isolat
   assert.ok(about.lessons.every(x=>x.channel===null && x.bonus===null))
   assert.equal(new Set(greek.lessons.map(x=>x.channel)).size,8)
   assert.ok(greek.lessons.every(x=>x.channel && x.bonus===null))
-  assert.equal(new Set(egyptian.lessons.map(x=>x.channel)).size,7)
+  assert.equal(new Set(egyptian.lessons.map(x=>x.channel)).size,8)
   assert.equal(new Set(greek.lessons.map(x=>x.channelPurpose)).size,8)
-  assert.equal(new Set(egyptian.lessons.map(x=>x.channelPurpose)).size,7)
+  assert.equal(new Set(egyptian.lessons.map(x=>x.channelPurpose)).size,8)
   assert.deepEqual(egyptian.lessons.map(x=>x.channel),{
-   ru:['Канал Исиды','Канал Мина','Канал Осириса','Канал Маат','Канал Хатхор','Канал Ра','Канал Гора','Канал Хатхор'],
-   en:['Isis channel','Min channel','Osiris channel','Ma’at channel','Hathor channel','Ra channel','Horus channel','Hathor channel'],
-   es:['Canal de Isis','Canal de Min','Canal de Osiris','Canal de Maat','Canal de Hathor','Canal de Ra','Canal de Horus','Canal de Hathor']
+   ru:['Канал Исиды','Канал Хатхор','Канал Осириса','Канал Маат','Канал Мина','Канал Ра','Канал Гора','Канал Тота'],
+   en:['Isis channel','Hathor channel','Osiris channel','Ma’at channel','Min channel','Ra channel','Horus channel','Thoth channel'],
+   es:['Canal de Isis','Canal de Hathor','Canal de Osiris','Canal de Maat','Canal de Min','Canal de Ra','Canal de Horus','Canal de Thot']
   }[locale])
   assert.ok([...greek.lessons,...egyptian.lessons].every(x=>x.channelPurpose?.trim()))
   assert.ok(about.lessons.every(x=>x.channelPurpose===null))
@@ -120,7 +120,7 @@ test('Personal Goal About, Greek and Egyptian keep canonical sessions and isolat
  }
  const greek=getPersonalGoalLanding('ru','greek'),egyptian=getPersonalGoalLanding('ru','egyptian')
  for(const [i,n] of ['Гермеса','Диониса, Эроса и Пана','Ареса и Артемиды','Афины','Деметры','Посейдона','Зевса','Аполлона / Афродиты'].entries())assert.ok(greek.lessons[i].channel.includes(n))
- assert.ok(egyptian.lessons[1].channel.includes('Мина')&&egyptian.lessons[2].channel.includes('Осириса'))
+ assert.ok(egyptian.lessons[1].channel.includes('Хатхор')&&egyptian.lessons[2].channel.includes('Осириса'))
  const page=read('app/[locale]/business/page.tsx')
  assert.ok(page.includes('data-personal-goal-tradition-tabs'))
  assert.ok(page.includes('goalTradition={tradition}'))
@@ -151,7 +151,7 @@ test('Personal Goal tradition and talisman tabs have eight standalone full scree
 
 test('Personal Goal channel galleries map exactly to all deity groups and real local photos',async()=>{
  const {GOAL_CHANNEL_PHOTOS,getGoalChannelPhotos,goalChannelPhotoPath,goalChannelPhotoSource,goalChannelPhotoLicense}=await import('../lib/goal-channel-photos.mjs')
- const expected={greek:[['hermes'],['dionysus-eros','pan'],['ares','artemis'],['athena'],['demeter'],['poseidon'],['zeus'],['apollo','aphrodite']],egyptian:[['isis'],['min'],['osiris'],['maat'],['hathor'],['amun-ra'],['horus'],['hathor']]}
+ const expected={greek:[['hermes'],['dionysus-eros','pan'],['ares','artemis'],['athena'],['demeter'],['poseidon'],['zeus'],['apollo','aphrodite']],egyptian:[['isis'],['hathor'],['osiris'],['maat'],['min'],['amun-ra'],['horus'],['thoth']]}
  const ids=[]
  for(const tradition of ['greek','egyptian']){
   assert.deepEqual(GOAL_CHANNEL_PHOTOS[tradition].map(group=>group.map(p=>p.id)),expected[tradition])
@@ -174,8 +174,7 @@ test('Personal Goal channel galleries map exactly to all deity groups and real l
   }
  }
  assert.equal(ids.length,19)
- assert.equal(new Set(ids).size,18)
- assert.deepEqual(getGoalChannelPhotos('egyptian',8),getGoalChannelPhotos('egyptian',5))
+ assert.equal(new Set(ids).size,19)
  assert.deepEqual(getGoalChannelPhotos('about',1),[])
  assert.deepEqual(getGoalChannelPhotos('talisman',1),[])
  const ui=read('components/goal-landing-sections.jsx')
@@ -204,17 +203,33 @@ test('Egyptian landing uses the owner plan and approved channel photos without c
  const ru=getPersonalGoalLanding('ru','egyptian')
  assert.deepEqual(ru.lessons.map(x=>x.title),['Выбор цели','Импульс роста','Снятие ступора','Программа перемен','Личная уникальность','Масштаб явления','Достижение победы','Новые горизонты'])
  assert.deepEqual([...new Set(ru.lessons.map(x=>x.phase))],['Часть А. Активация','Часть Б. Достижение'])
- assert.deepEqual(getGoalChannelPhotos('egyptian',2).map(photo=>photo.id),['min'])
+ assert.deepEqual(getGoalChannelPhotos('egyptian',2).map(photo=>photo.id),['hathor'])
+ assert.deepEqual(getGoalChannelPhotos('egyptian',5).map(photo=>photo.id),['min'])
  assert.equal(getGoalChannelPhotos('egyptian',3)[0].id,'osiris')
- assert.deepEqual(getGoalChannelPhotos('egyptian',8).map(photo=>photo.id),['hathor'])
+ assert.deepEqual(getGoalChannelPhotos('egyptian',8).map(photo=>photo.id),['thoth'])
  for(const lang of ['ru','en','es']){
   const t=getPersonalGoalLanding(lang,'egyptian')
   assert.ok(t.notice.length>100)
   assert.deepEqual(t.lessons.map(x=>x.bonuses.length),[1,2,2,2,2,2,2,2])
+  assert.deepEqual([t.lessons[1].channel,t.lessons[4].channel,t.lessons[7].channel],{
+   ru:['Канал Хатхор','Канал Мина','Канал Тота'],
+   en:['Hathor channel','Min channel','Thoth channel'],
+   es:['Canal de Hathor','Canal de Min','Canal de Thot']
+  }[lang])
+  assert.deepEqual(t.lessons[1].bonuses,{
+   ru:['Подкачка через артефакт в канале Хатхор.','По желанию: обсуждение гомеопатии в контексте силы и уверенности.'],
+   en:['Symbolic work with an artifact in the Hathor channel.','Optional discussion of homeopathy in the context of strength and confidence.'],
+   es:['Trabajo simbólico con un artefacto en el canal de Hathor.','Conversación opcional sobre homeopatía en el contexto de la fuerza y la confianza.']
+  }[lang])
+  assert.deepEqual(t.lessons[4].bonuses,{
+   ru:['Подкачка в канале Мина.','Расширенная сефиротическая мандала.'],
+   en:['Symbolic work in the Min channel.','An extended Sephirotic mandala.'],
+   es:['Trabajo simbólico en el canal de Min.','Un mandala sefirótico ampliado.']
+  }[lang])
   assert.deepEqual(t.lessons[7].bonuses,{
-   ru:['Диагностика возможностей и подкачка в канале Хатхор.','Гипнокоррекция личных ограничений через «Поля Иару».'],
-   en:['Review possibilities and work symbolically with the Hathor channel.','A guided practice with the Fields of Iaru to reflect on personal limitations.'],
-   es:['Revisión de oportunidades y trabajo simbólico en el canal de Hathor.','Práctica guiada de los Campos de Iaru para reflexionar sobre límites personales.']
+   ru:['Диагностика возможностей и подкачка в канале Тота.','Гипнокоррекция личных ограничений через «Поля Иару».'],
+   en:['Review possibilities and work symbolically with the Thoth channel.','A guided practice with the Fields of Iaru to reflect on personal limitations.'],
+   es:['Revisión de oportunidades y trabajo simbólico en el canal de Thot.','Práctica guiada de los Campos de Iaru para reflexionar sobre límites personales.']
   }[lang])
   assert.deepEqual(t.lessons.map(x=>x.sessionId),getGoalLanding(lang).lessons.map(x=>x.sessionId))
  }

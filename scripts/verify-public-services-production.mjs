@@ -1047,7 +1047,7 @@ try {
       });
       assert.ok(goalCtas.fits&&goalCtas.row,"Personal goal hero must show Request Details and a smaller adjacent PDF: "+JSON.stringify(goalCtas));
       if(width===390){
-        const exactHashes={ru:"7770492d266ef8ac143760cc6e6ab29ce8e53147d73a7c71c5871da9ff1864ee",en:"8687288a9e082ee8760ce6aa2df3132d27435df4d02e46d19c7cde3760579f91"};
+        const exactHashes={ru:"c8330f5d59e5087b75d1fe001bfca2a18686df26a68698127738d1d8c6630c17",en:"cb75072cfa19ca4e6f0c3d213ecaa3911d8c647da65750927575f86f7302fefc"};
         const response=await page.request.get(origin+personalPdfHref);
         assert.ok(response.ok(),"Approved personal goal PDF must be served by the isolated build");
         assert.equal(createHash("sha256").update(await response.body()).digest("hex"),exactHashes[brochureLocale]);
@@ -1120,7 +1120,7 @@ try {
           } else {
             await expect(screen.locator("ul li")).toHaveCount(3);
           }
-          const photoIds=tradition==="greek"?[["hermes"],["dionysus-eros","pan"],["ares","artemis"],["athena"],["demeter"],["poseidon"],["zeus"],["apollo","aphrodite"]]:tradition==="egyptian"?[["isis"],["min"],["osiris"],["maat"],["hathor"],["amun-ra"],["horus"],["hathor"]]:null;
+          const photoIds=tradition==="greek"?[["hermes"],["dionysus-eros","pan"],["ares","artemis"],["athena"],["demeter"],["poseidon"],["zeus"],["apollo","aphrodite"]]:tradition==="egyptian"?[["isis"],["hathor"],["osiris"],["maat"],["min"],["amun-ra"],["horus"],["thoth"]]:null;
           if(photoIds){
             await screen.scrollIntoViewIfNeeded();
             const images=screen.locator("[data-goal-channel-photo]");

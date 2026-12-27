@@ -69,7 +69,7 @@ test('new header edition is shared by hero and Egyptian detail links, without re
  assert.match(read('components/goal-landing-sections.jsx'),/href=\{egyptianGoalReportPdf\(lang\)\}/)
 })
 test('the channel-corrected decorative-header edition has the exact fixed RU and EN bytes',()=>{
- const hashes={ru:'7770492d266ef8ac143760cc6e6ab29ce8e53147d73a7c71c5871da9ff1864ee',en:'8687288a9e082ee8760ce6aa2df3132d27435df4d02e46d19c7cde3760579f91'}
+ const hashes={ru:'c8330f5d59e5087b75d1fe001bfca2a18686df26a68698127738d1d8c6630c17',en:'cb75072cfa19ca4e6f0c3d213ecaa3911d8c647da65750927575f86f7302fefc'}
  for(const [locale,hash] of Object.entries(hashes)){
   const bytes=readFileSync(new URL('../public'+egyptianGoalReportPdf(locale),import.meta.url))
   assert.equal(createHash('sha256').update(bytes).digest('hex'),hash)
