@@ -44,7 +44,11 @@ test('Alchemy booking hides personal PayPal links until the confirmed session en
   assert.match(capture, /\/api\/payments\/paypal\//)
   assert.match(alchemy, /bookingSku=\{selected === "30"/)
   assert.doesNotMatch(alchemy, /data-alchemy-payment-disclosure|\/api\/payments\/paypal/)
-  assert.match(landing, /bookingSku="personal-session-60"/)
+  // Hero must require an explicit format choice instead of silently fixing €100.
+  assert.match(landing, /href="#alchemy-options-title" data-alchemy-choose-format/)
+  assert.doesNotMatch(landing, /bookingSku="personal-session-60"|data-alchemy-payment-disclosure|\/api\/payments\/paypal/)
+  assert.match(alchemy, /bookingSku=\{selected === "30" \? "express-consultation-30" : "personal-session-60"\}/)
+  assert.match(alchemy, /bookingSku=\{format === "30" \? "express-consultation-30" : "personal-session-60"\}/)
   assert.match(chooser, /paidReady && paymentExpanded/)
   assert.match(chooser, /data-booking-cart-link/)
   assert.match(cart, /<PersonalCart/)
@@ -76,3 +80,4 @@ test('video checkout endpoint redirects only fixed SKUs, cannot mark a video pai
   assert.match(source,/Referrer-Policy/)
   assert.doesNotMatch(source,/request\.json|markAsPaid|capture\(|confirmPayment|grantEntitlement|clientSecret|videoBrief/)
 })
+

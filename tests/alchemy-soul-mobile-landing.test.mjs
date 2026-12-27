@@ -19,8 +19,10 @@ test("single turquoise mobile landing reuses the approved PR498 media and the fi
   assert.match(form, /ContactChannelChooser/);
   assert.match(form, /whatsappEnquiryUrl/);
   assert.doesNotMatch(form, /window\.location\.assign/);
-  assert.match(landing, /<ContactChannelChooser locale=\{locale\} whatsappUrl=\{heroWhatsApp\}/);
-  assert.match(landing, /compactPhone compactTrigger stayAfterSave/);
+  assert.match(landing, /href="#alchemy-options-title" data-alchemy-choose-format/);
+  assert.match(form, /compactPhone compactTrigger stayAfterSave/);
+  assert.doesNotMatch(landing, /bookingSku="personal-session-60"/);
+  assert.match(landing, /data-alchemy-hero-outcomes/);
   assert.doesNotMatch(form, /fetch\(|localStorage|sendBeacon/);
   assert.match(form, /hh-alchemy-selected-format/);
   assert.match(form, /Availability and payment are confirmed separately/);

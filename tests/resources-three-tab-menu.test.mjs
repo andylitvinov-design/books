@@ -82,3 +82,18 @@ test('both Services routes share the legacy talisman deep link and keep the defa
  assert.ok(dashboard.includes("open={initialResource==='talismans'}"))
  assert.equal(DEFAULT_RESOURCE_TAB,'advanced')
 })
+
+import { ALCHEMY_OVERVIEW } from '../lib/app/author-approaches.mjs'
+test('Alchemy overview explains the offer and points to the same real format picker',()=>{
+  for(const l of ['en','ru','es']){
+    assert.match(ALCHEMY_OVERVIEW[l].prices,/€50/);
+    assert.match(ALCHEMY_OVERVIEW[l].prices,/€100/);
+    assert.match(ALCHEMY_OVERVIEW[l].next,/WhatsApp.*Telegram/);
+    assert.ok(ALCHEMY_OVERVIEW[l].choose&&ALCHEMY_OVERVIEW[l].details);
+  }
+  const profile=read('components/app/profile-goal-console.jsx');
+  assert.match(profile,/presentation==='alchemy' \? [\s\S]*?services\/alchemy-of-soul#alchemy-options-title[\s\S]*?data-alchemy-overview-format[\s\S]*? : <ProfileProgramRequest/);
+  const intro=read('components/app/author-approach-intro.jsx');
+  assert.match(intro,/services\/alchemy-of-soul#alchemy-method-title/);
+  assert.match(intro,/data-alchemy-overview-method/);
+})
