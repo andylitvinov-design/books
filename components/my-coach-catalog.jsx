@@ -345,6 +345,33 @@ const DirectoryCardContent = memo(function DirectoryCardContent({
   </>
 })
 
+// Closed cards receive the same boolean child on each selection. Keep their
+// portraits, favorite buttons and links out of the tap's render path.
+const DirectoryCard = memo(function DirectoryCard({
+  persona, lang, presentationFormat, choose, isSelected, isExpanded, withCourse,
+  preferencesBusy, isFavorite, toggleFavorite, children,
+}) {
+  const t = words[lang]
+  return <article className={isSelected ? styles.cardSelected : styles.card}
+    data-my-coach-card={persona.id}>
+    <div className={styles.cardPortrait} data-persona={persona.id} aria-hidden="true">
+      <MyCoachMotionMedia personaId={persona.id} phase="idle" context="card" deferDirectoryPoster />
+      <span className={styles.avatarSymbol} data-palette={persona.palette}>{persona.symbol}</span>
+    </div>
+    <div className={styles.cardBody}>
+      <DirectoryCardContent persona={persona} lang={lang} presentationFormat={presentationFormat}
+        choose={choose} isSelected={isSelected} isExpanded={isExpanded} withCourse={withCourse} />
+    </div>
+    <button type="button" className={styles.heart}
+      disabled={preferencesBusy} onClick={() => toggleFavorite(persona.id)}
+      aria-label={(isFavorite ? t.unfavorite : t.favorite) + ': ' + localCoachText(persona.name, lang)}
+      aria-pressed={isFavorite}>
+      <Heart size={21} fill={isFavorite ? 'currentColor' : 'none'} aria-hidden="true" />
+    </button>
+    {children}
+  </article>
+})
+
 export default function MyCoachCatalog({ locale = 'en', clarityDay = null, courseRunId = null, goalCourseId = null, catalogData, studioCardsEnabled = false, clientCoachEnabled = false }) {
   const lang = words[locale] ? locale : 'en'
   const t = words[lang]
@@ -480,7 +507,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const presentationFormat=goalCourseId||clarityDay?null:coachPresentationFormatForSource(sourceFormat,directionExplicit?courseDirection:null)
   const startHref = coachPresentationHref(introductoryCoachHref(selectedHref),presentationFormat)
   const selectedName = localCoachText(selected.name, lang)
-  const followupPreview = coachStagePrompt(selected.id, 'goal', lang, safeSettings)
+  const followupPreview = expandedId === selected.id ? coachStagePrompt(selected.id, 'goal', lang, safeSettings) : null
   // Reuse the website's service-specific, privacy-filtered messenger handoff.
   // Opening a channel is not a booking or a saved CRM enquiry.
   const humanMessageUrl = whatsappEnquiryUrl({
@@ -504,12 +531,20 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
     setCourseDirection(mode); setDirectoryMode('all'); setTopic('all')
     if(!coachInDirection(selected,mode)){
       const next=PUBLIC_COACH_RAIL_IDS.map(getCoachPersona).find(persona=>coachInDirection(persona,mode))
-      if(next){setSelectedId(next.id);setSelectedMethod('');setSettings(normalizeCoachSettings(next.id))}
+      if(next){
+        setExpandedId(null)
+        setSelectedId(next.id)
+        setSelectedMethod('')
+        setSettings(normalizeCoachSettings(next.id))
+      }
     }
   }
   const directionCourses=courseDirection==='magic'?magicOptions:featuredOptions.filter(course=>landingCourseGroups[courseDirection].includes(course.id)||(courseDirection==='relax'&&course.id==='new-year-dream-session')||(courseDirection==='business'&&course.id==='express-coaching'))
   const compactCourses=courseDirection==='magic'?magicOptions:landingCourseGroups[courseDirection].map(id=>featuredOptions.find(course=>course.id===id)).filter(Boolean)
-  const toggleFavorite=id=>void preferences.write({action:'set-favorite',personaId:id,selected:!favorites.includes(id)})
+  const writePreference = preferences.write
+  const toggleFavorite = useCallback(id => {
+    void writePreference({action:'set-favorite',personaId:id,selected:!favorites.includes(id)})
+  }, [favorites, writePreference])
   const preferenceCopy=({en:{loading:'Checking saved choices…',saving:'Saving choices…',error:'Could not confirm your saved choices.',retry:'Retry',conflict:'Choices changed in another tab or device.'},ru:{loading:'Проверяем сохранённый выбор…',saving:'Сохраняем выбор…',error:'Не удалось подтвердить сохранение выбора.',retry:'Повторить',conflict:'Выбор изменился в другой вкладке или на другом устройстве.'},es:{loading:'Comprobando tus preferencias…',saving:'Guardando tus preferencias…',error:'No se pudo confirmar tu selección.',retry:'Reintentar',conflict:'La selección cambió en otra pestaña o dispositivo.'}})[lang]
   return <main className={[styles.root,heroStyles.catalogRoot].join(' ')} data-my-coach-catalog lang={lang}>
       <MyCoachCatalogIconDefs />
@@ -621,7 +656,11 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
               onClick={() => {
                 activation.current?.activate(id)
                 const defaults=normalizeCoachSettings(id)
-                if(id!==selectedId){setSelectedMethod('');setSelectedId(id)}
+                if(id!==selectedId){
+                  setExpandedId(null)
+                  setSelectedMethod('')
+                  setSelectedId(id)
+                }
                 if(id!==selectedId||Object.keys(defaults).some(key=>settings[key]!==defaults[key]))setSettings(defaults)
               }}>
               <span className={heroStyles.railPortrait} data-persona={id} data-genie-roster-photo={id==='genie'?'webp':undefined} aria-hidden="true">
@@ -790,24 +829,11 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           {visibleEditorialPreviews.map(preview=><MyCoachEditorialCard key={preview.id} preview={preview} locale={lang} categories={categories} open={editorialOpenId===preview.id} onToggle={()=>setEditorialOpenId(current=>current===preview.id?null:preview.id)}/>)}
           {displayedCoaches.map(persona => {
             const isSelected = selected.id === persona.id
-            const isExpanded = expandedId === persona.id
+            const isExpanded = isSelected && expandedId === persona.id
             const isFavorite = favorites.includes(persona.id)
-            return <article key={persona.id} className={isSelected ? styles.cardSelected : styles.card}
-              data-my-coach-card={persona.id}>
-              <div className={styles.cardPortrait} data-persona={persona.id} aria-hidden="true">
-                <MyCoachMotionMedia personaId={persona.id} phase="idle" context="card" deferDirectoryPoster />
-                <span className={styles.avatarSymbol} data-palette={persona.palette}>{persona.symbol}</span>
-              </div>
-              <div className={styles.cardBody}>
-                <DirectoryCardContent persona={persona} lang={lang} presentationFormat={presentationFormat}
-                  choose={choose} isSelected={isSelected} isExpanded={isExpanded} withCourse={withCourse} />
-              </div>
-              <button type="button" className={styles.heart}
-                disabled={preferencesBusy} onClick={() => toggleFavorite(persona.id)}
-                aria-label={(isFavorite ? t.unfavorite : t.favorite) + ': ' + localCoachText(persona.name, lang)}
-                aria-pressed={isFavorite}>
-                <Heart size={21} fill={isFavorite ? 'currentColor' : 'none'} aria-hidden="true" />
-              </button>
+            return <DirectoryCard key={persona.id} persona={persona} lang={lang} presentationFormat={presentationFormat}
+              choose={choose} isSelected={isSelected} isExpanded={isExpanded} withCourse={withCourse}
+              preferencesBusy={preferencesBusy} isFavorite={isFavorite} toggleFavorite={toggleFavorite}>
               {isExpanded && (
                 <section id={'my-coach-profile-' + persona.id} className={styles.profile} aria-label={t.profile}
         data-my-coach-selected={selected.id}>
@@ -876,7 +902,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
         <p className={styles.privacy}>{t.privacy}</p>
       </section>
               )}
-            </article>
+            </DirectoryCard>
           })}
         </div> : <div className={styles.empty}>
           <p>{t.noResults}</p>
