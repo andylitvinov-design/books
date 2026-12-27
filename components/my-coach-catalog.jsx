@@ -546,9 +546,10 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
     void writePreference({action:'set-favorite',personaId:id,selected:!favorites.includes(id)})
   }, [favorites, writePreference])
   const preferenceCopy=({en:{loading:'Checking saved choices…',saving:'Saving choices…',error:'Could not confirm your saved choices.',retry:'Retry',conflict:'Choices changed in another tab or device.'},ru:{loading:'Проверяем сохранённый выбор…',saving:'Сохраняем выбор…',error:'Не удалось подтвердить сохранение выбора.',retry:'Повторить',conflict:'Выбор изменился в другой вкладке или на другом устройстве.'},es:{loading:'Comprobando tus preferencias…',saving:'Guardando tus preferencias…',error:'No se pudo confirmar tu selección.',retry:'Reintentar',conflict:'La selección cambió en otra pestaña o dispositivo.'}})[lang]
-  return <main className={[styles.root,heroStyles.catalogRoot].join(' ')} data-my-coach-catalog lang={lang}>
-      <MyCoachCatalogIconDefs />
-    <div className={styles.frame}>
+  // Portrait taps must update the hero and every coach-specific link in
+  // one commit. Reuse the independent controls and SVG definitions.
+  const icons = useMemo(() => <MyCoachCatalogIconDefs />, [])
+  const header = useMemo(() => (
       <header className={[styles.brandHeader, heroStyles.stickyHeader].join(' ')}>
         <HolisticHouseBrand locale={lang} dark />
         <nav className={[styles.brandActions, heroStyles.brandControls].join(' ')} aria-label={hw.nav}>
@@ -568,6 +569,75 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           <HeaderCreditProfile locale={lang} compactOnMobile />
         </nav>
       </header>
+  ), [lang,hw])
+  const filterPanel = useMemo(() => (<>
+        <div className={[styles.visualTopics, styles.compactTopics].join(' ')}
+          role="group" aria-label={d.topicsLabel}>
+          <span className={styles.topicPrefix}>{d.topicsLabel}</span>
+          {[
+            {id:'resilience',label:d.antistress,icon:Flower2},
+            {id:'relationships',label:categories.relationships,icon:Heart},
+            {id:'career',label:d.goals,icon:Target},
+            {id:'habits',label:d.energy,icon:Zap},
+          ].map(item => {
+            const Icon = item.icon
+            return <button key={item.id} type="button" aria-pressed={topic === item.id}
+              className={topic === item.id ? styles.compactTopicActive : styles.compactTopic}
+              onClick={() => setTopic(current => current === item.id ? 'all' : item.id)}>
+              <Icon size={17} strokeWidth={1.8} aria-hidden="true"/><span>{item.label}</span>
+            </button>
+          })}
+        </div>
+
+        <div className={styles.typePills} role="group" aria-label={t.topics}>
+          <label className={styles.sortControl}>
+            <Sparkles size={18} aria-hidden="true"/>
+            <span className={styles.srOnly}>{d.recommended}</span>
+            <select value={sortBy} onChange={event => setSortBy(event.target.value)}>
+              <option value="suggested">{d.recommended}</option>
+              <option value="all">{d.allSort}</option>
+            </select>
+          </label>
+          <div className={styles.quickActions}>
+            <button type="button" className={onlyFavorites ? styles.pillActive : styles.pill}
+              aria-pressed={onlyFavorites} onClick={() => setOnlyFavorites(value => !value)}>
+              <Heart size={18} fill={onlyFavorites ? 'currentColor' : 'none'} aria-hidden="true"/>
+              <span>{t.favorites}</span>
+            </button>
+            <button type="button" className={styles.introSmall}
+              aria-label={d.introAction}
+              onClick={() => document.getElementById('my-coach-top')?.scrollIntoView({
+                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+                block: 'start',
+              })}>
+              <BookOpen size={16} aria-hidden="true"/><span>{d.introAction}</span>
+            </button>
+          </div>
+        </div>
+        <div id="my-coach-filter-panel" hidden={!showFilters} className={showFilters ? styles.filterPanel : styles.filterPanelHidden}>
+          <div className={styles.topicRail} role="group" aria-label={t.topics}>
+            <button type="button" aria-pressed={topic === 'all'} className={topic === 'all' ? styles.topicActive : styles.topicChip}
+              onClick={() => setTopic('all')}>{d.allTopics}</button>
+            {PUBLIC_COACH_TOPICS.map(key => ['resilience', 'relationships', 'career', 'habits'].includes(key) ? null : <button type="button" key={key} aria-pressed={topic === key}
+              className={topic === key ? styles.topicActive : styles.topicChip} onClick={() => setTopic(key)}>{categories[key]}</button>)}
+          </div>
+          <label className={styles.paceFilter}><span>{d.pace}</span>
+            <select value={paceFilter} onChange={e => setPaceFilter(e.target.value)}>
+              <option value="any">{d.anyPace}</option>
+              <option value="slow">{t.slow}</option>
+              <option value="balanced">{t.balanced}</option>
+              <option value="fast">{t.fast}</option>
+            </select>
+          </label>
+          <button type="button" className={styles.clearFilters}
+            onClick={() => { setTopic('all'); setSearch(''); setPaceFilter('any'); setOnlyFavorites(false); setSortBy('all') }}>
+            <RotateCcw size={15} aria-hidden="true" />{d.clear}</button>
+        </div>
+  </>), [categories,d,onlyFavorites,paceFilter,showFilters,sortBy,t,topic])
+  return <main className={[styles.root,heroStyles.catalogRoot].join(' ')} data-my-coach-catalog lang={lang}>
+    {icons}
+    <div className={styles.frame}>
+      {header}
 
       <section className={[styles.hero, heroStyles.landing].join(' ')} id="my-coach-top" aria-labelledby="my-coach-heading">
         <div className={[styles.heroCopy, heroStyles.heroHeading].join(' ')}>
@@ -763,68 +833,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
       </div>
       {coachModes && <section className={styles.discover} aria-label={t.topics} hidden={directoryMode === 'human'} data-my-coach-deferred>
 
-        <div className={[styles.visualTopics, styles.compactTopics].join(' ')}
-          role="group" aria-label={d.topicsLabel}>
-          <span className={styles.topicPrefix}>{d.topicsLabel}</span>
-          {[
-            {id:'resilience',label:d.antistress,icon:Flower2},
-            {id:'relationships',label:categories.relationships,icon:Heart},
-            {id:'career',label:d.goals,icon:Target},
-            {id:'habits',label:d.energy,icon:Zap},
-          ].map(item => {
-            const Icon = item.icon
-            return <button key={item.id} type="button" aria-pressed={topic === item.id}
-              className={topic === item.id ? styles.compactTopicActive : styles.compactTopic}
-              onClick={() => setTopic(current => current === item.id ? 'all' : item.id)}>
-              <Icon size={17} strokeWidth={1.8} aria-hidden="true"/><span>{item.label}</span>
-            </button>
-          })}
-        </div>
-
-        <div className={styles.typePills} role="group" aria-label={t.topics}>
-          <label className={styles.sortControl}>
-            <Sparkles size={18} aria-hidden="true"/>
-            <span className={styles.srOnly}>{d.recommended}</span>
-            <select value={sortBy} onChange={event => setSortBy(event.target.value)}>
-              <option value="suggested">{d.recommended}</option>
-              <option value="all">{d.allSort}</option>
-            </select>
-          </label>
-          <div className={styles.quickActions}>
-            <button type="button" className={onlyFavorites ? styles.pillActive : styles.pill}
-              aria-pressed={onlyFavorites} onClick={() => setOnlyFavorites(value => !value)}>
-              <Heart size={18} fill={onlyFavorites ? 'currentColor' : 'none'} aria-hidden="true"/>
-              <span>{t.favorites}</span>
-            </button>
-            <button type="button" className={styles.introSmall}
-              aria-label={d.introAction}
-              onClick={() => document.getElementById('my-coach-top')?.scrollIntoView({
-                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-                block: 'start',
-              })}>
-              <BookOpen size={16} aria-hidden="true"/><span>{d.introAction}</span>
-            </button>
-          </div>
-        </div>
-        <div id="my-coach-filter-panel" hidden={!showFilters} className={showFilters ? styles.filterPanel : styles.filterPanelHidden}>
-          <div className={styles.topicRail} role="group" aria-label={t.topics}>
-            <button type="button" aria-pressed={topic === 'all'} className={topic === 'all' ? styles.topicActive : styles.topicChip}
-              onClick={() => setTopic('all')}>{d.allTopics}</button>
-            {PUBLIC_COACH_TOPICS.map(key => ['resilience', 'relationships', 'career', 'habits'].includes(key) ? null : <button type="button" key={key} aria-pressed={topic === key}
-              className={topic === key ? styles.topicActive : styles.topicChip} onClick={() => setTopic(key)}>{categories[key]}</button>)}
-          </div>
-          <label className={styles.paceFilter}><span>{d.pace}</span>
-            <select value={paceFilter} onChange={e => setPaceFilter(e.target.value)}>
-              <option value="any">{d.anyPace}</option>
-              <option value="slow">{t.slow}</option>
-              <option value="balanced">{t.balanced}</option>
-              <option value="fast">{t.fast}</option>
-            </select>
-          </label>
-          <button type="button" className={styles.clearFilters}
-            onClick={() => { setTopic('all'); setSearch(''); setPaceFilter('any'); setOnlyFavorites(false); setSortBy('all') }}>
-            <RotateCcw size={15} aria-hidden="true" />{d.clear}</button>
-        </div>
+        {filterPanel}
         {(displayedCoaches.length || visibleEditorialPreviews.length) ? <div className={styles.cardGrid}>
           {visibleEditorialPreviews.map(preview=><MyCoachEditorialCard key={preview.id} preview={preview} locale={lang} categories={categories} open={editorialOpenId===preview.id} onToggle={()=>setEditorialOpenId(current=>current===preview.id?null:preview.id)}/>)}
           {displayedCoaches.map(persona => {

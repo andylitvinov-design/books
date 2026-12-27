@@ -174,6 +174,39 @@ test('catalogue loader pins both representations, starts once on paint or input 
  }
 })
 
+test('an early change of coach makes the initial Talk link inert until cancellation or handoff',async()=>{
+ const {loadCatalogueResources}=await import('../lib/public-snapshot-hydration.mjs')
+ const {runInNewContext}=await import('node:vm')
+ const link={inert:false,toggleAttribute(name,on){assert.equal(name,'inert');this.inert=on}}
+ const rail={closest:()=>({querySelector:selector=>{
+  assert.match(selector,/data-my-coach-hero-start.*data-my-coach-mira-talk.*:not\(\[inert\]\)/)
+  return link
+ }})}
+ let click
+ runInNewContext('('+loadCatalogueResources.toString()+')([])',{
+  document:{querySelector:()=>rail,querySelectorAll:()=>[]},window:{},
+  requestAnimationFrame:()=>{},setTimeout:()=>{},
+  addEventListener(name,fn){if(name==='click')click=fn},removeEventListener(){},
+ })
+ function choose(persona){
+  const button={parentNode:rail,querySelector:()=>({dataset:{persona}}),
+   getAttribute:key=>key==='aria-pressed'?String(persona==='mira'):null,
+   setAttribute(){},removeAttribute(){}}
+  click({isTrusted:true,type:'click',stopPropagation(){},
+   target:{closest:selector=>selector==='button[type="button"]'?button:null}})
+ }
+ assert.equal(link.inert,false)
+ choose('merlin')
+ assert.equal(link.inert,true)
+ choose('mira')
+ assert.equal(link.inert,false)
+ choose('merlin')
+ choose('harry')
+ assert.equal(link.inert,true)
+ assert.equal(rail.takePortraitSelection(),'harry')
+ assert.equal(link.inert,false)
+})
+
 test('only a trusted public portrait click queues a choice before hydration and listeners detach at handoff',async()=>{
  const {loadCatalogueResources}=await import('../lib/public-snapshot-hydration.mjs')
  const {runInNewContext}=await import('node:vm')
