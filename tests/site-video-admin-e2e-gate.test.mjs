@@ -104,3 +104,11 @@ test('video language buttons accept the first click only once the editor has sub
   assert.match(ui,/site-video-language-picker[^]*?aria-pressed=\{locale === language\} disabled=\{!editorReady \|\| pending\}/)
   assert.match(source,/await videoLanguage\.nth\(1\)\.click\(\)\s*await expect\(videoLanguage\.nth\(1\)\)\.toHaveAttribute\('aria-pressed', 'true'\)/)
 })
+
+test('the editor worker collects earlier without overriding Next memory limits or replaying actions',()=>{
+  const spawn=source.slice(source.indexOf('app=spawn(process.execPath'),source.indexOf('app.stdout.pipe(log)'))
+  assert.match(spawn,/\['--optimize-for-size','--heap-growing-percent=15',\s*'node_modules\/next\/dist\/bin\/next','dev'/)
+  assert.doesNotMatch(spawn,/max[-_]old[-_]space[-_]size|NEXT_DISABLE_MEM_OVERRIDE|NODE_OPTIONS/)
+  assert.match(spawn,/HH_APP_TEST_RUNTIME:'isolated'/)
+  assert.match(spawn,/HH_APP_PRODUCTION_APPROVED:'false'/)
+})

@@ -820,10 +820,26 @@ async function verifyDirectoryModeToggle(page,item,browserName){
 // The actual server-rendered portrait must stay visible even when hydration
 // never starts. Separate true no-JS and network chunk-failure cases.
 async function verifyGenieRailArtwork(page,browserName,mode){
- const img=page.locator('[data-my-coach-rail] [data-persona="genie"] img').first();
+ const selector='[data-my-coach-rail] [data-persona="genie"] img';
+ const img=page.locator(selector).first();
  await img.waitFor({state:'visible',timeout:15000});
- await img.evaluate(el=>el.decode());
+ // WebKit can replace the fallback with the selected picture candidate
+ // during layout. Decode the actual complete candidate and reject a change
+ // during decode. Never swallow EncodingError or substitute another image.
+ await page.waitForFunction(async selector=>{
+  const el=document.querySelector(selector);
+  if(!el?.complete||!el.naturalWidth||!el.currentSrc)return false;
+  const src=el.currentSrc;
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  return el.isConnected&&el.complete&&el.currentSrc===src&&el.naturalWidth>0;
+ },selector,{timeout:15000});
+ const decodedSrc=await img.evaluate(async el=>{
+  const src=el.currentSrc;
+  await el.decode();
+  return src;
+ });
  const image=await img.evaluate(el=>({src:el.currentSrc,fallback:el.getAttribute('src'),srcSet:el.getAttribute('srcset'),sizes:el.getAttribute('sizes'),decoded:el.complete&&el.naturalWidth>0,cssWidth:el.getBoundingClientRect().width,encodedBytes:performance.getEntriesByName(el.currentSrc,'resource').at(-1)?.encodedBodySize??null}));
+ assert.equal(image.src,decodedSrc,'Genie must display the decoded responsive candidate');
  assert.ok(image.decoded&&image.cssWidth>0,'Genie rail must remain visible');
  const {genie256,genie512}=MY_COACH_STATIC_ARTWORK;
  for(const src of [genie256,genie512])assert.match(src,/^\/images\/holistic-house\/static-card-media\/pixel-exact-[a-f0-9]{64}\.webp$/);

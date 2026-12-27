@@ -24,7 +24,9 @@ function fixture({ key = 'home-entry', path = '/', navigationAvailable = true, c
     addEventListener(type, fn) { const group = listeners.get(type) ?? []; group.push(fn); listeners.set(type, group); },
     removeEventListener(type, fn) { listeners.set(type, (listeners.get(type) ?? []).filter(handler => handler !== fn)); },
   };
-  if (navigationAvailable) window.navigation = { currentEntry: { key }, addEventListener(type, fn) { const group = navigationListeners.get(type) ?? []; group.push(fn); navigationListeners.set(type, group); } };
+  if (navigationAvailable) window.navigation = { currentEntry: { key },
+    removeEventListener(type, fn) { navigationListeners.set(type, (navigationListeners.get(type) ?? []).filter(handler => handler !== fn)); },
+    addEventListener(type, fn) { const group = navigationListeners.get(type) ?? []; group.push(fn); navigationListeners.set(type, group); } };
   const document = { body: { dataset: { cspClass } }, visibilityState: 'visible', addEventListener(type, fn) { documentListeners.set(type, fn); }, removeEventListener(type) { documentListeners.delete(type); } };
   class Element { closest() { return this; } }
   runInNewContext(CSP_PREHYDRATION_SCRIPT, { window, document });
@@ -510,4 +512,25 @@ test('parser-time CSP guard compacts only static trivia and retains every execut
   assert.deepEqual(tokens(CSP_PREHYDRATION_SCRIPT),tokens(CSP_PREHYDRATION_SOURCE),'every nontrivia token is unchanged');
   assert.doesNotThrow(()=>new Function(CSP_PREHYDRATION_SCRIPT));
   assert.ok(Buffer.byteLength(CSP_PREHYDRATION_SOURCE)-Buffer.byteLength(CSP_PREHYDRATION_SCRIPT)>2500);
+});
+
+test('a programmatic cross-policy push replaces the document before a delayed pathname render', async () => {
+  const page = fixture({path:'/en/about'});
+  page.remountEffects();
+  const target='/en/academy/reiki/tantra-reiki?source=course#start';
+  page.changeEntry('tantra',target,'push');
+  await Promise.resolve();
+  assert.deepEqual(page.replacements,['https://example.test'+target]);
+  page.flushPathnameEffect();
+  assert.equal(page.replacements.length,1);
+  page.assertNextUnchanged();
+});
+
+test('a superseded push cannot reload the outgoing destination', async () => {
+  const page = fixture({path:'/en/about'});
+  page.changeEntry('tantra','/en/academy/reiki/tantra-reiki','push');
+  page.changeEntry('services','/en/services','push');
+  await Promise.resolve();
+  assert.deepEqual(page.replacements,[]);
+  page.assertNextUnchanged();
 });
