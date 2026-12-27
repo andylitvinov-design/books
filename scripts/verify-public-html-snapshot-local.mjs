@@ -769,6 +769,8 @@ async function verifyDirectoryMedia(page,item,browserName,requests){
  assert.ok(before.length>0,item.path+' no far, unrequested directory poster');
  const chosen=before.find(n=>n.persona==='merlin')||before[0];
  const target=page.locator('[data-coach-motion-context="card"][data-coach-motion-media="'+chosen.persona+'"]');
+ const card=page.locator('[data-my-coach-card="'+chosen.persona+'"]');
+ const reserved=await card.boundingBox();
  await target.scrollIntoViewIfNeeded();
  const image=target.locator('img').first();
  await image.waitFor({state:'visible',timeout:15000});
@@ -781,6 +783,15 @@ async function verifyDirectoryMedia(page,item,browserName,requests){
  assert.equal(result.priority,'low');
  assert.ok(requests.has(new URL(result.src,base).href),item.path+' missing real directory poster request');
  assert.equal(await target.getAttribute('data-coach-directory-poster'),'requested');
+ // A large placeholder collapse can move the next button between
+ // pointerdown and click. Measure the live controls, not just their parent.
+ const rendered=await card.boundingBox();
+ assert.ok(reserved&&rendered&&Math.abs(reserved.height-rendered.height)<44,
+   item.path+' lazy card height changed by a full touch target or more');
+ for(const selector of ['button[aria-controls="my-coach-profile-'+chosen.persona+'"]','button[aria-pressed]']){
+   const box=await card.locator(selector).boundingBox();
+   assert.ok(box&&box.width>=44&&box.height>=44,item.path+' mobile touch target smaller than 44 × 44 CSS pixels: '+selector);
+ }
  console.log(JSON.stringify({check:'directory-media-near-viewport',path:item.path,browser:browserName,unrequestedBeforeScroll:before.length,loadedAfterScroll:chosen.persona,src:result.src}));
  // The following hydration interaction must not race an unfinished WebKit
  // scroll or lazy-card relayout. Use instant positioning, not a fixed delay.

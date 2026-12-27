@@ -245,7 +245,9 @@
   .cardGrid > article[data-my-coach-card] > .cardBody:not(:focus-within){
     /* Leave portraits observable in WebKit and reveal full keyboard focus rings. */
     content-visibility:auto;
-    contain-intrinsic-block-size:auto 322px;
+    /* The collapsed copy measures ~184px including 9px padding.
+       Reserve its content box until the browser knows the real size. */
+    contain-intrinsic-block-size:auto 175px;
   }
   .cardBody h2{font-size:19px}
   .role{font-size:11px;line-height:1.27;margin-bottom:5px}
@@ -254,10 +256,19 @@
   .cardMeta{font-size:9px;margin:0 0 5px;gap:4px}
   .cardMeta svg{width:11px}
   .heart{right:8px;top:8px}
+  .cardGrid > article[data-my-coach-card] > .heart{
+    top:1px;right:1px;width:44px;height:44px;padding:0;
+    align-items:center;justify-content:center;touch-action:manipulation;
+  }
   .heart svg{width:19px}
   .cardButton{font-size:10px;padding:8px 9px;min-height:33px}
   .cardButton svg{width:12px}
   .viewProfile{font-size:10px;padding:6px 0}
+  /* A 23px target can slip out from under a finger when a lazy card
+     settles on focus. Give the actual button room, without an overlay. */
+  .cardGrid > article[data-my-coach-card] .viewProfile{
+    min-width:44px;min-height:44px;touch-action:manipulation;
+  }
   .profile{margin-top:22px;padding:18px;border-radius:18px}
   .profileHead{gap:12px}
   .avatarLarge{width:73px;height:73px;font-size:35px}
