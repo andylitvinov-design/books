@@ -254,3 +254,50 @@ test('automatic hydration yields the second paint, while input wins the queued t
   assert.equal(events.size,0)
  }
 })
+
+test('automatic catalogue startup follows first content even when frames run before paint',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const {loadCatalogueResources}=await import('../lib/public-snapshot-hydration.mjs')
+ for(const trigger of ['paint','pointerdown','keydown','beforeprint','visibilitychange','deadline','unsupported']){
+  const frames=[],timers=new Map(),events=new Map(),loaded=[]
+  let observer,disconnected=false
+  class PerformanceObserver{
+   static supportedEntryTypes=['paint']
+   constructor(cb){observer=name=>cb({getEntries:()=>[{name}]})}
+   observe(opts){
+    assert.equal(opts.type,'paint')
+    assert.equal(opts.buffered,true)
+    if(trigger==='unsupported')throw Error('buffered observation unavailable')
+   }
+   disconnect(){disconnected=true}
+  }
+  const sheet={disabled:true}
+  const document={hidden:false,querySelector:()=>null,querySelectorAll:()=>[sheet],
+   createElement:()=>({}),head:{appendChild:node=>loaded.push(node.src)}}
+  runInNewContext('('+loadCatalogueResources.toString()+')([["/boot.js","hash"]])',{
+   window:{},document,PerformanceObserver,requestAnimationFrame:fn=>frames.push(fn),setTimeout:(fn,ms)=>timers.set(ms,fn),
+   addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:name=>events.delete(name)})
+  if(trigger!=='unsupported'){
+   observer('first-paint')
+   assert.equal(frames.length,0)
+   assert.equal(sheet.disabled,true)
+   assert.deepEqual(loaded,[])
+   if(trigger==='paint')observer('first-contentful-paint')
+   else if(trigger==='deadline')timers.get(750)()
+   else events.get(trigger)()
+  }
+  if(trigger==='paint'||trigger==='unsupported'){
+   frames.shift()()
+   frames.shift()()
+   assert.deepEqual(loaded,[])
+   timers.get(0)()
+  }
+  assert.equal(disconnected,true)
+  assert.equal(sheet.disabled,false)
+  assert.equal(events.size,0)
+  observer('first-contentful-paint')
+  for(const fn of timers.values())fn()
+  assert.equal(frames.length,0)
+  assert.deepEqual(loaded,['/boot.js'])
+ }
+})
