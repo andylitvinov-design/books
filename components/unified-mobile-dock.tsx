@@ -54,8 +54,6 @@ export function UnifiedMobileDock({ initialLocale = "en" }: { initialLocale?: Pu
         const node = navRef.current;
         if (!node || !node.isConnected) return;
         const rect = node.getBoundingClientRect();
-        if (rect.height > 0)
-          document.body.style.setProperty("--hh-unified-nav-height", rect.height + "px");
         const focused = document.activeElement as HTMLElement | null;
         const editing = focused?.matches("input, textarea, [contenteditable=true]") || focused?.isContentEditable;
         const visualHeight = viewport?.height ?? innerHeight;
@@ -71,7 +69,7 @@ export function UnifiedMobileDock({ initialLocale = "en" }: { initialLocale?: Pu
         // Re-measure on scroll; an aligned dock causes no further style write.
         if (viewport && rect.height > 0 && window.innerWidth < 760 && !hideForKeyboard) {
           const currentOffset = Number.parseFloat(node.style.bottom) || 0;
-          const visualBottom = viewport.offsetTop + viewport.height;
+          const visualBottom = visualOffsetTop + visualHeight;
           const nextOffset = visualDockBottomOffset({
             dockBottom: rect.bottom, visualBottom, currentOffset,
           });
@@ -80,6 +78,11 @@ export function UnifiedMobileDock({ initialLocale = "en" }: { initialLocale?: Pu
         } else if (node.style.bottom) {
           node.style.removeProperty("bottom");
         }
+        // This inherited property can invalidate the entire catalogue. Read
+        // viewport geometry first, then publish only a changed reservation.
+        const height = rect.height + "px";
+        if (rect.height > 0 && document.body.style.getPropertyValue("--hh-unified-nav-height") !== height)
+          document.body.style.setProperty("--hh-unified-nav-height", height);
         setKeyboardOpen(previous => previous === hideForKeyboard ? previous : hideForKeyboard);
         // Share measured iOS keyboard visibility with the single Messenger page.
         // Retained focus after keyboard dismissal must not hide the composer.

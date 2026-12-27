@@ -101,3 +101,13 @@ test('signed visual dock helper has matching TypeScript declaration',()=>{
  assert.match(declaration,/export declare function visualDockBottomOffset\(input\?: VisualDockBottomOffsetInput\): number;/)
  assert.match(implementation,/export function visualDockBottomOffset\(/)
 });
+
+test('dock reserves height only after viewport reads and only when changed',()=>{
+ const dock=read('components/unified-mobile-dock.tsx')
+ const update=dock.slice(dock.indexOf('const update ='),dock.indexOf('const observer ='))
+ const write=update.indexOf('style.setProperty("--hh-unified-nav-height"')
+ assert.ok(write>0 && update.indexOf('const visualHeight')<write && update.indexOf('window.innerWidth')<write)
+ assert.match(update,/rect.height > 0 && document.body.style.getPropertyValue\("--hh-unified-nav-height"\) !== height/)
+ assert.doesNotMatch(update.slice(write),/getBoundingClientRect|viewport\??\.|innerWidth|innerHeight/)
+ assert.match(dock,/new ResizeObserver\(update\)/)
+})
