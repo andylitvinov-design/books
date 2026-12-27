@@ -461,15 +461,16 @@ try{
         await fill(title)
         await expect(editor.locator('.site-video-admin-button--primary')).toBeDisabled()
         const destination = await editor.locator('.site-video-editor-heading > a').getAttribute('href')
-        if (slot.id === 'homeopathy-intro') {
+        if (slot.id === 'homeopathy-intro' || slot.id === 'services-intro') {
           // Verify invalidation of a previously read public document too.
           // The separate owner context must never supply this request.
-          assert.equal(destination, '/' + locale + '/homeopathy')
+          const library = slot.id === 'homeopathy-intro'
+          assert.equal(destination, '/' + locale + (library ? '/homeopathy' : '/services?assist=quiz#meet-andrey'))
           const before = await publicContext.request.get(origin + destination, {maxRedirects: 0})
           try {
             assert.equal(before.status(), 200)
             const markup = await before.text()
-            assert.ok(markup.includes('remedies-book-grid'))
+            assert.ok(markup.includes(library ? 'remedies-book-grid' : 'data-services-unified-panel'))
             assert.ok(!markup.includes(title))
           } finally {
             await before.dispose()

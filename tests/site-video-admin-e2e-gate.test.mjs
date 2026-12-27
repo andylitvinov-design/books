@@ -71,6 +71,7 @@ test('owner publication reads the anonymous page first and loads the real priori
   const generate=source.indexOf("await exec(process.execPath, ['scripts/build-public-card-artwork.mjs'])")
   assert.ok(generate>=0 && generate<source.indexOf('app=spawn('))
   const loop=source.slice(source.indexOf('for (const slot of publicSlots)'))
+  assert.ok(loop.includes("if (slot.id === 'homeopathy-intro' || slot.id === 'services-intro')"))
   const before=loop.indexOf('await publicContext.request.get(origin + destination')
   assert.ok(before>=0 && before<loop.indexOf("await save('publish')"))
   assert.match(loop,/!markup\.includes\(title\)/)
