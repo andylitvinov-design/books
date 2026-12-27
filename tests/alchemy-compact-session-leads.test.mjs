@@ -4,12 +4,13 @@ import test from "node:test";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
-test("Alchemy shows the short phone request from all three paid session CTAs", () => {
+test("Alchemy selects the paid format before opening the protected request", () => {
   const form = read("components/alchemy-soul-lead-form.tsx");
   const landing = read("components/alchemy-soul-landing.tsx");
 
   assert.equal((form.match(/compactPhone compactTrigger stayAfterSave/g) || []).length, 2);
-  assert.match(landing, /<ContactChannelChooser locale=\{locale\} whatsappUrl=\{heroWhatsApp\} label=\{t\.cta\}\s+compactPhone compactTrigger stayAfterSave/);
+  assert.match(landing, /href="#alchemy-options-title" data-alchemy-choose-format/);
+  assert.doesNotMatch(landing, /bookingSku="personal-session-60"/);
   assert.match(form, /resetKey=\{format \+ ":" \+ topic\}/);
   assert.match(form, /resetKey=\{selected\}/);
   assert.match(form, /publicTopic=\{t\.formatField \+ ": " \+ t\.formatNames\[format\] \+ "; " \+ t\.topicField \+ ": " \+ t\.topicNames\[topic\]\}/);
