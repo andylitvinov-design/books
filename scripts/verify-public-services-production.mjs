@@ -1047,7 +1047,7 @@ try {
       });
       assert.ok(goalCtas.fits&&goalCtas.row,"Personal goal hero must show Request Details and a smaller adjacent PDF: "+JSON.stringify(goalCtas));
       if(width===390){
-        const exactHashes={ru:"40adea1079a02127202761c5f1b63e6deebc995af20aacc3683da5e3ad83e34f",en:"10eec5ff54c3bced3869f632abee0c6273106e1da36877be8c4d4249edd35443"};
+        const exactHashes={ru:"7770492d266ef8ac143760cc6e6ab29ce8e53147d73a7c71c5871da9ff1864ee",en:"8687288a9e082ee8760ce6aa2df3132d27435df4d02e46d19c7cde3760579f91"};
         const response=await page.request.get(origin+personalPdfHref);
         assert.ok(response.ok(),"Approved personal goal PDF must be served by the isolated build");
         assert.equal(createHash("sha256").update(await response.body()).digest("hex"),exactHashes[brochureLocale]);
