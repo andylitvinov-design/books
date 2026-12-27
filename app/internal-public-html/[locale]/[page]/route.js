@@ -2,7 +2,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {PUBLIC_DOCUMENTS,snapshotFileName,SNAPSHOT_REWRITE} from '@/lib/public-html-snapshot-policy.mjs';
 
-import {snapshotRepresentation} from '@/lib/public-html-snapshot-encoding.mjs';
+import {blockingStyleHints,snapshotRepresentation} from '@/lib/public-html-snapshot-encoding.mjs';
 
 // The HTML is generated during the build, never from the visitor's request.
 // The function only reads that immutable artifact on a CDN miss.
@@ -12,12 +12,14 @@ const noStore={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofo
 // Mira uses the same small first frame at every width. A media query in
 // the HTTP hint can be evaluated before the viewport meta tag is parsed.
 // Start that frame first, retaining the original high-priority poster.
-function heroPreloads(src){
+function heroPreloads(src,blockingStyles){
   const hints=['<'+src+'>; rel=preload; as="image"; fetchpriority="high"'];
   if(src==='/images/holistic-house/my-coach-motion/mira-natural-calm-v2.webp'){
     hints.unshift('</images/holistic-house/my-coach-motion/mira-still.webp>; rel=preload; as="image"; fetchpriority="high"');
   }
-  return hints.join(', ');
+  // Dispatch the critical sheets with the poster instead of waiting for
+  // HTML parsing. The matching stylesheet links still own the cascade.
+  return [...hints,...blockingStyleHints(blockingStyles)].join(', ');
 }
 async function serve(request,{params},head=false){
   const {locale,page}=await params;
@@ -43,7 +45,7 @@ async function serve(request,{params},head=false){
         ?'public, s-maxage=86400, stale-while-revalidate=60'
         :'public, s-maxage=300, stale-while-revalidate=60',
       ...(item.page==='my-coach'&&snapshot.heroSrc
-        ?{Link:heroPreloads(snapshot.heroSrc)}:{}),
+        ?{Link:heroPreloads(snapshot.heroSrc,snapshot.blockingStyles)}:{}),
       'Content-Security-Policy':snapshot.csp,
       'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',
       'Referrer-Policy':'strict-origin-when-cross-origin',

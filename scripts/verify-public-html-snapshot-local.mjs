@@ -97,10 +97,12 @@ for(const item of PUBLIC_DOCUMENTS){
   assert.ok(hero,item.path+' eager hero missing');
   const src=attrs(hero).src;
   const hints=(first.headers.get('link')||'').split(', ');
+  const styles=[...new Set(linked.filter(n=>!attrs(n).media).map(n=>attrs(n).href))].slice(0,2);
   assert.deepEqual(hints,[
    '</images/holistic-house/my-coach-motion/mira-still.webp>; rel=preload; as="image"; fetchpriority="high"',
-   '<'+src+'>; rel=preload; as="image"; fetchpriority="high"'
-  ],item.path+' lightweight frame then original poster');
+   '<'+src+'>; rel=preload; as="image"; fetchpriority="high"',
+   ...styles.map(href=>'<'+href+'>; rel=preload; as="style"')
+  ],item.path+' lightweight frame then original poster and matching critical sheets');
   // The root 404 boundary used to import the unrelated locale home entry
   // even on successful catalog responses. Keep that dependency out.
   assert.ok(!nodes.some(n=>n.tagName==='script'&&decodeURIComponent(attrs(n).src||'').includes('/chunks/app/[locale]/page-')),item.path+' unrelated homepage entry');

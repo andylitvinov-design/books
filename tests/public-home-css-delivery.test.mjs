@@ -391,3 +391,15 @@ test('only adjacent compatible critical sheets share a request and keep both res
   assert.ok(out.includes('<noscript>'+a+'</noscript>')&&out.includes('<noscript>'+next+'</noscript>'));
  }
 });
+
+test('only emitted blocking styles without media conditions join image preloads',async()=>{
+ const hints=[];
+ const capture=href=>hints.push(href);
+ const out=await optimizePublicHomeCss({...args,extract:async({href})=>'.x{color:red}'.repeat(href.endsWith('a.css')?400:450),onBlockingStyle:capture});
+ const linked=[...out.matchAll(/<link rel="stylesheet" href="([^"]+)" data-hh-critical-css=""/g)].map(m=>m[1]);
+ assert.equal(linked.length,2);
+ assert.deepEqual(hints,[linked[0]]);
+ await optimizePublicHomeCss({...args,onBlockingStyle:capture});
+ await optimizePublicHomeCss({...args,onBlockingStyle:capture,extract:async()=>'',onBudgetFallback:()=>{}});
+ assert.deepEqual(hints,[linked[0]],'no hints for inline CSS or original sheets on fallback');
+});

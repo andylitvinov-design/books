@@ -3,7 +3,7 @@ import { HolisticHouseBrand } from './holistic-house-brand'
 import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/goal-entry-link.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-entry-link.mjs'
 
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import useCoachCatalogPreferences from './use-coach-catalog-preferences'
 import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
 import Link from 'next/link'
@@ -317,6 +317,34 @@ const courseSelectorCopy = {
 
 const normalizeSearch = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ё/g, 'е').trim()
 
+// A rail tap changes the selected card and hero. Do not rebuild the other
+// profile links and session controls. Locale, course binding and selection must
+// still propagate synchronously to every affected control.
+const DirectoryCardContent = memo(function DirectoryCardContent({
+  persona, lang, presentationFormat, choose, isSelected, isExpanded, withCourse,
+}) {
+  const t = words[lang]
+  const d = designCopy[lang]
+  const categories = topicText[lang]
+  return <>
+    <h2><Link href={coachProfileHref(lang,persona.id,presentationFormat)} prefetch={false} style={{color:'inherit'}} aria-label={t.profile+': '+localCoachText(persona.name,lang)}>{localCoachText(persona.name, lang)}</Link></h2>
+    <p className={styles.role}>{localCoachText(persona.role, lang)}</p>
+    <div className={styles.cardTags}>
+      <span>{categories[persona.topic]}</span>
+      {persona.related.slice(0, 2).map(tag => <span key={tag}>{categories[tag]}</span>)}
+    </div>
+    <p className={styles.cardMeta}><Sparkles size={13} aria-hidden="true" /> {d.aiPersona} <span aria-hidden="true">·</span> {d.language}</p>
+    <Link href={coachProfileHref(lang,persona.id,presentationFormat)} prefetch={false} style={{display:'inline-flex',alignItems:'center',minHeight:44,fontWeight:700,textDecoration:'underline',color:'inherit'}}>{t.profile} <ArrowRight size={14}/></Link>
+    <div className={styles.cardFooter}>
+      <button type="button" className={styles.viewProfile} onClick={() => choose(persona.id, isSelected)}
+        aria-expanded={isExpanded} aria-controls={'my-coach-profile-' + persona.id}>{d.showProfile}</button>
+      <MyCoachExpressStart locale={lang} className={styles.cardButton}
+        href={coachPresentationHref(introductoryCoachHref(withCourse(coachSessionHref(lang, persona.id, normalizeCoachSettings(persona.id)))),presentationFormat)}>
+        {d.startNow}<ArrowRight size={16} aria-hidden="true" /></MyCoachExpressStart>
+    </div>
+  </>
+})
+
 export default function MyCoachCatalog({ locale = 'en', clarityDay = null, courseRunId = null, goalCourseId = null, catalogData, studioCardsEnabled = false, clientCoachEnabled = false }) {
   const lang = words[locale] ? locale : 'en'
   const t = words[lang]
@@ -447,7 +475,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const updateSettings = (field, value) => setSettings(previous =>
     normalizeCoachSettings(selected.id, { ...previous, [field]: value }))
   const safeMethod=selectedMethod&&resolveCoachMethodId(selected.id,selectedMethod)||''
-  const withCourse = href => goalCoachHref(clarityCoachHref(href,clarityDay,courseRunId),goalCourseId)
+  const withCourse = useCallback(href => goalCoachHref(clarityCoachHref(href,clarityDay,courseRunId),goalCourseId), [clarityDay,courseRunId,goalCourseId])
   const selectedHref = withCourse(coachSessionHref(lang, selected.id, safeSettings, safeMethod))
   const presentationFormat=goalCourseId||clarityDay?null:coachPresentationFormatForSource(sourceFormat,directionExplicit?courseDirection:null)
   const startHref = coachPresentationHref(introductoryCoachHref(selectedHref),presentationFormat)
@@ -459,15 +487,15 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
     locale: lang, service: h.role, request: h.contactRequest,
     pagePath: '/' + lang + '/services/imagery-therapy',
   })
-  const choose = (id) => {
+  const choose = useCallback((id, isSelected) => {
     activation.current?.activate(id)
     setExpandedId(open => open === id ? null : id)
-    if (id !== selectedId) {
+    if (!isSelected) {
       setSelectedId(id)
       setSelectedMethod('')
       setSettings(normalizeCoachSettings(id))
     }
-  }
+  }, [])
   const selectDirection = mode => {
     if(mode==='all'){setDirectoryAll(true);setDirectoryMode('all');setTopic('all');return}
     if(!Object.hasOwn(landingCourseGroups,mode))return
@@ -771,21 +799,8 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                 <span className={styles.avatarSymbol} data-palette={persona.palette}>{persona.symbol}</span>
               </div>
               <div className={styles.cardBody}>
-                <h2><Link href={coachProfileHref(lang,persona.id,presentationFormat)} prefetch={false} style={{color:'inherit'}} aria-label={t.profile+': '+localCoachText(persona.name,lang)}>{localCoachText(persona.name, lang)}</Link></h2>
-                <p className={styles.role}>{localCoachText(persona.role, lang)}</p>
-                <div className={styles.cardTags}>
-                  <span>{categories[persona.topic]}</span>
-                  {persona.related.slice(0, 2).map(tag => <span key={tag}>{categories[tag]}</span>)}
-                </div>
-                <p className={styles.cardMeta}><Sparkles size={13} aria-hidden="true" /> {d.aiPersona} <span aria-hidden="true">·</span> {d.language}</p>
-                <Link href={coachProfileHref(lang,persona.id,presentationFormat)} prefetch={false} style={{display:'inline-flex',alignItems:'center',minHeight:44,fontWeight:700,textDecoration:'underline',color:'inherit'}}>{t.profile} <ArrowRight size={14}/></Link>
-                <div className={styles.cardFooter}>
-                  <button type="button" className={styles.viewProfile} onClick={() => choose(persona.id)}
-                    aria-expanded={isExpanded} aria-controls={'my-coach-profile-' + persona.id}>{d.showProfile}</button>
-                  <MyCoachExpressStart locale={lang} className={styles.cardButton}
-                    href={coachPresentationHref(introductoryCoachHref(withCourse(coachSessionHref(lang, persona.id, normalizeCoachSettings(persona.id)))),presentationFormat)}>
-                    {d.startNow}<ArrowRight size={16} aria-hidden="true" /></MyCoachExpressStart>
-                </div>
+                <DirectoryCardContent persona={persona} lang={lang} presentationFormat={presentationFormat}
+                  choose={choose} isSelected={isSelected} isExpanded={isExpanded} withCourse={withCourse} />
               </div>
               <button type="button" className={styles.heart}
                 disabled={preferencesBusy} onClick={() => toggleFavorite(persona.id)}

@@ -46,12 +46,14 @@ if(process.env.HH_PUBLIC_HTML_STATIC_PILOT==='true') {
         const csp=response.headers.get('content-security-policy')||'';
         const staticDir=resolve('.next/static');
         let html=await response.text(),heroSrc;
+        const blockingStyles=new Set();
         if(item.page==='my-coach') {
           const [{parse,serialize},{default:Beasties}]=await Promise.all([
             import('parse5'),import('beasties')
           ]);
           heroSrc=assertPublicMyCoachFirstFrame(html,parse,item.locale);
           html=await optimizePublicHomeCss({html,csp,item,staticDir,parse,serialize,
+            onBlockingStyle:href=>blockingStyles.add(href),
             extract:args=>extractCriticalSheet({...args,Beasties}),
             onBudgetFallback:bytes=>console.warn('Critical CSS budget miss; keeping original stylesheets:',item.path,bytes)});
         }
@@ -59,6 +61,7 @@ if(process.env.HH_PUBLIC_HTML_STATIC_PILOT==='true') {
         assertPublicSnapshotBudget(secured,item);
         const snapshot=encodePublicSnapshot(secured);
         if(heroSrc)snapshot.heroSrc=heroSrc;
+        if(blockingStyles.size)snapshot.blockingStyles=[...blockingStyles].slice(0,2);
         snapshots.push([resolve(dir,snapshotFileName(item)),snapshot]);
       }
       for(const [file,snapshot] of snapshots){
