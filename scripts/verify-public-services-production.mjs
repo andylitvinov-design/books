@@ -1032,12 +1032,12 @@ try {
       const goalRequest=business.locator("[data-goal-program-landing] [data-program-request-trigger]");
       await expect(goalRequest).toHaveCount(1);
       const personalPdf=business.locator("[data-goal-program-landing] [data-personal-goal-report-pdf]");
-      const personalPdfHref="/reports/egyptian-goal-program/"+brochureLocale+"-a4-20261225.pdf";
+      const personalPdfHref="/reports/egyptian-goal-program/"+brochureLocale+"-a4-20261227.pdf";
       await expect(personalPdf).toHaveCount(1);
       await expect(personalPdf).toBeVisible();
       await expect(personalPdf).toHaveAttribute("href",personalPdfHref);
       await expect(personalPdf).toHaveAttribute("hreflang",brochureLocale);
-      await expect(personalPdf).toHaveAttribute("download","egyptian-coaching-program-"+brochureLocale+"-20261225.pdf");
+      await expect(personalPdf).toHaveAttribute("download","egyptian-coaching-program-"+brochureLocale+"-20261227.pdf");
       if(locale==="es")await expect(personalPdf).toContainText("EN");
       await page.evaluate(()=>document.fonts.ready);
       const goalCtas=await business.locator("[data-goal-program-landing]").evaluate(root=>{
@@ -1098,8 +1098,8 @@ try {
           await expect(pdf.getByRole("link")).toHaveCount(2);
           for(const lang of ["ru","en"]) {
             const link=pdf.locator('a[hreflang="'+lang+'"]');
-            await expect(link).toHaveAttribute("href","/reports/egyptian-goal-program/"+lang+"-a4-20261225.pdf");
-            await expect(link).toHaveAttribute("download","egyptian-coaching-program-"+lang+"-20261225.pdf");
+            await expect(link).toHaveAttribute("href","/reports/egyptian-goal-program/"+lang+"-a4-20261227.pdf");
+            await expect(link).toHaveAttribute("download","egyptian-coaching-program-"+lang+"-20261227.pdf");
           }
         }
         await expect(overview.locator("[data-goal-session-support]")).toHaveCount(tradition==="talisman"?8:0);
@@ -1120,7 +1120,7 @@ try {
           } else {
             await expect(screen.locator("ul li")).toHaveCount(3);
           }
-          const photoIds=tradition==="greek"?[["hermes"],["dionysus-eros","pan"],["ares","artemis"],["athena"],["demeter"],["poseidon"],["zeus"],["apollo","aphrodite"]]:tradition==="egyptian"?[["isis"],["min","tefnut"],["osiris"],["maat"],["hathor"],["amun-ra"],["horus"],["thoth"]]:null;
+          const photoIds=tradition==="greek"?[["hermes"],["dionysus-eros","pan"],["ares","artemis"],["athena"],["demeter"],["poseidon"],["zeus"],["apollo","aphrodite"]]:tradition==="egyptian"?[["isis"],["min"],["osiris"],["maat"],["hathor"],["amun-ra"],["horus"],["hathor"]]:null;
           if(photoIds){
             await screen.scrollIntoViewIfNeeded();
             const images=screen.locator("[data-goal-channel-photo]");

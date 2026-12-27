@@ -57,21 +57,29 @@ test('both layouts retain two-column buttons and full-width contact disclosure',
  assert.match(css,/data-personal-goal-pdf=true\] \.options\{grid-column:1\/-1\}/)
 })
 test('all four approved assets are actual six-page A4 PDFs',()=>{
- for(const p of ['egyptian-goal-program/ru-a4-20261225.pdf','egyptian-goal-program/en-a4-20261225.pdf','business-program/ru-a4-20261215.pdf','business-program/en-a4-20261215.pdf']){
+ for(const p of ['egyptian-goal-program/ru-a4-20261227.pdf','egyptian-goal-program/en-a4-20261227.pdf','business-program/ru-a4-20261215.pdf','business-program/en-a4-20261215.pdf']){
   const buf=readFileSync(new URL('../public/reports/'+p,import.meta.url));const pdf=buf.toString('latin1')
   assert.ok(pdf.startsWith('%PDF-'));assert.equal((pdf.match(/\/Type\s*\/Page\b/g)||[]).length,6);assert.ok(buf.length<600000)
  }
 })
 
 test('new header edition is shared by hero and Egyptian detail links, without replacing old URLs',()=>{
- assert.equal(egyptianGoalReportPdf('ru'),'/reports/egyptian-goal-program/ru-a4-20261225.pdf')
+ assert.equal(egyptianGoalReportPdf('ru'),'/reports/egyptian-goal-program/ru-a4-20261227.pdf')
  assert.equal(egyptianGoalReportPdf('es'),egyptianGoalReportPdf('en'))
  assert.match(read('components/goal-landing-sections.jsx'),/href=\{egyptianGoalReportPdf\(lang\)\}/)
 })
-test('the approved decorative-header edition has the exact fixed RU and EN bytes',()=>{
- const hashes={ru:'40adea1079a02127202761c5f1b63e6deebc995af20aacc3683da5e3ad83e34f',en:'10eec5ff54c3bced3869f632abee0c6273106e1da36877be8c4d4249edd35443'}
+test('the channel-corrected decorative-header edition has the exact fixed RU and EN bytes',()=>{
+ const hashes={ru:'7770492d266ef8ac143760cc6e6ab29ce8e53147d73a7c71c5871da9ff1864ee',en:'8687288a9e082ee8760ce6aa2df3132d27435df4d02e46d19c7cde3760579f91'}
  for(const [locale,hash] of Object.entries(hashes)){
   const bytes=readFileSync(new URL('../public'+egyptianGoalReportPdf(locale),import.meta.url))
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),hash)
+ }
+})
+
+test('previous approved PDF edition stays byte-for-byte immutable',()=>{
+ const hashes={ru:'40adea1079a02127202761c5f1b63e6deebc995af20aacc3683da5e3ad83e34f',en:'10eec5ff54c3bced3869f632abee0c6273106e1da36877be8c4d4249edd35443'}
+ for(const [locale,hash] of Object.entries(hashes)){
+  const bytes=readFileSync(new URL('../public/reports/egyptian-goal-program/'+locale+'-a4-20261225.pdf',import.meta.url))
   assert.equal(createHash('sha256').update(bytes).digest('hex'),hash)
  }
 })

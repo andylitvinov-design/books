@@ -130,8 +130,8 @@ async function assertCompactGoal(page,locale,id,exerciseStages=false){
   const brochure=hero.locator("[data-personal-goal-report-pdf]");
   await expect(brochure).toHaveCount(1);
   await expect(brochure).toBeVisible();
-  await expect(brochure).toHaveAttribute("href","/reports/egyptian-goal-program/"+brochureLocale+"-a4-20261225.pdf");
-  await expect(brochure).toHaveAttribute("download","egyptian-coaching-program-"+brochureLocale+"-20261225.pdf");
+  await expect(brochure).toHaveAttribute("href","/reports/egyptian-goal-program/"+brochureLocale+"-a4-20261227.pdf");
+  await expect(brochure).toHaveAttribute("download","egyptian-coaching-program-"+brochureLocale+"-20261227.pdf");
   await expect(brochure).toHaveAttribute("hreflang",brochureLocale);
   if(locale==="es")await expect(brochure).toContainText("EN");
   await page.evaluate(()=>document.fonts.ready);
