@@ -57,6 +57,16 @@ test('shared homeopathy players wait for hydration before another publication',(
   assert.match(source,/assert\.deepEqual\(pageErrors,\s*\[\]/)
 })
 
+test('both published slots stay interactive in their own locale after FAQ replaces the document',()=>{
+  const check=source.slice(source.indexOf("if (slot.id === 'homeopathy-intro'"),source.indexOf('pass(`All ${publicSlots.length}'))
+  assert.match(check,/\['homeopathy-intro', 'homeopathy-faq'\]/)
+  assert.ok(check.includes('[data-video-slot="${id}"][data-video-locale="${locale}"]'))
+  assert.ok(check.includes('await expect(section).toContainText(`QA ${id} ${locale}`)'))
+  assert.match(check,/button\.site-video-play[\s\S]*await expect\(play\)\.toBeEnabled\(\)/)
+  assert.ok(check.includes("await expect(play).toHaveAttribute('aria-busy', 'false')"))
+  assert.match(check,/assert\.deepEqual\(pageErrors, \[\]/)
+})
+
 test('same-document anchor navigation reloads published snapshot without popstate recursion',()=>{
   for (const script of [source, publicSource]) {
     assert.match(script,/const sameDocument\s*=/);

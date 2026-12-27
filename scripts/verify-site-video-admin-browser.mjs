@@ -266,8 +266,7 @@ async function navigate(target){
   await expect(page.locator('main').first()).toBeVisible()
   // The intro and FAQ publish to the same document. Its server-rendered
   // player can be visible while React is still attaching the router. Wait
-  // for the same mounted-router signal as the release history checks before
-  // the next publication can reload the page. Page errors stay fatal.
+  // for the mounted router here and the actual player controls below.
   if(await page.locator('main.homeopathy-shell').count()){
     await page.waitForFunction(()=>history.pushState.toString().includes('__NA'))
   }
@@ -516,6 +515,23 @@ try{
           await page.reload({ waitUntil: 'domcontentloaded' })
         }
         await expect(page.locator('.site-video-player').filter({ hasText: title })).toHaveCount(1)
+        if (slot.id === 'homeopathy-intro' || slot.id === 'homeopathy-faq') {
+          // Both records invalidate the same document. A visible SSR title
+          // and the parent router can be ready while the player is still
+          // disabled. Finish hydrating it before the next real publication.
+          await page.waitForLoadState('load')
+          const placements = slot.id === 'homeopathy-intro'
+            ? ['homeopathy-intro'] : ['homeopathy-intro', 'homeopathy-faq']
+          for (const id of placements) {
+            const section = page.locator(`main.homeopathy-shell [data-video-slot="${id}"][data-video-locale="${locale}"]`)
+            const play = section.locator('button.site-video-play')
+            await expect(section).toContainText(`QA ${id} ${locale}`)
+            await expect(play).toBeVisible()
+            await expect(play).toBeEnabled()
+            await expect(play).toHaveAttribute('aria-busy', 'false')
+          }
+          assert.deepEqual(pageErrors, [], `Public player hydration failed at ${slot.id} (${locale})`)
+        }
       }
       pass(`All ${publicSlots.length} ${locale.toUpperCase()} owner-managed placements publish via real actions; retired Home intro cannot leak`)
     }
