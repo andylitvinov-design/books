@@ -826,18 +826,22 @@ async function verifyGenieRailArtwork(page,browserName,mode){
  // WebKit can replace the fallback with the selected picture candidate
  // during layout. Decode the actual complete candidate and reject a change
  // during decode. Never swallow EncodingError or substitute another image.
- await page.waitForFunction(async selector=>{
-  const el=document.querySelector(selector);
-  if(!el?.complete||!el.naturalWidth||!el.currentSrc)return false;
-  const src=el.currentSrc;
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  return el.isConnected&&el.complete&&el.currentSrc===src&&el.naturalWidth>0;
- },selector,{timeout:15000});
+ // Poll from the test process. In the no-JS case the page itself cannot
+ // schedule animation frames. Require two complete, identical observations.
+ let stableSrc='';
+ const deadline=Date.now()+15000;
+ for(;;){
+  assert.ok(Date.now()<deadline,'Genie responsive candidate did not settle');
+  const src=await img.evaluate(el=>el.isConnected&&el.complete&&el.naturalWidth>0?el.currentSrc:'');
+  if(src&&src===stableSrc)break;
+  stableSrc=src;
+  await new Promise(resolve=>setTimeout(resolve,40));
+ }
  const decodedSrc=await img.evaluate(async el=>{
-  const src=el.currentSrc;
   await el.decode();
-  return src;
+  return el.currentSrc;
  });
+ assert.equal(decodedSrc,stableSrc,'Genie source changed during decode');
  const image=await img.evaluate(el=>({src:el.currentSrc,fallback:el.getAttribute('src'),srcSet:el.getAttribute('srcset'),sizes:el.getAttribute('sizes'),decoded:el.complete&&el.naturalWidth>0,cssWidth:el.getBoundingClientRect().width,encodedBytes:performance.getEntriesByName(el.currentSrc,'resource').at(-1)?.encodedBodySize??null}));
  assert.equal(image.src,decodedSrc,'Genie must display the decoded responsive candidate');
  assert.ok(image.decoded&&image.cssWidth>0,'Genie rail must remain visible');
