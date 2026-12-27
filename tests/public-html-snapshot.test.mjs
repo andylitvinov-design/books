@@ -230,3 +230,27 @@ test('missing chunk scenarios require a real browser 404 from the interrupted na
  assert.ok(scope.indexOf('page.waitForResponse(')>=0&&scope.indexOf('page.waitForResponse(')<scope.indexOf('page.reload('));
  assert.ok(scope.includes('assert.ok(missing>0'));
 })
+
+test('automatic hydration yields the second paint, while input wins the queued task exactly once',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const {loadCatalogueResources}=await import('../lib/public-snapshot-hydration.mjs')
+ for(const trigger of ['task','pointerdown','deadline']){
+  const frames=[],timers=new Map(),events=new Map(),loaded=[]
+  const document={hidden:false,querySelector:()=>null,querySelectorAll:()=>[],
+   createElement:()=>({}),head:{appendChild:node=>loaded.push(node.src)}}
+  runInNewContext('('+loadCatalogueResources.toString()+')([["/boot.js","hash"]])',{
+   window:{},document,requestAnimationFrame:fn=>frames.push(fn),setTimeout:(fn,ms)=>timers.set(ms,fn),
+   addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:name=>events.delete(name)})
+  frames.shift()()
+  frames.shift()()
+  assert.deepEqual(loaded,[])
+  assert.equal(typeof timers.get(750),'function')
+  assert.equal(typeof timers.get(0),'function')
+  if(trigger==='pointerdown')events.get(trigger)()
+  else timers.get(trigger==='deadline'?750:0)()
+  assert.deepEqual(loaded,['/boot.js'])
+  for(const fn of timers.values())fn()
+  assert.deepEqual(loaded,['/boot.js'])
+  assert.equal(events.size,0)
+ }
+})
