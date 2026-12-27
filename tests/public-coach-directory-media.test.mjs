@@ -316,11 +316,11 @@ test('public coach registry preserves canonical metadata, links and all settings
  assert.match(read('components/my-coach-motion-media.jsx'),/from ['"][^'"]*public-persona-ids\.mjs['"]/);
 });
 
-test('mobile layout containment excludes the native lazy human portrait',()=>{
+test('all lazy directory portraits keep real layout boxes for observation and decoding',()=>{
  const css=readFileSync(new URL('../components/my-coach-catalog.module.css',import.meta.url),'utf8')
  const catalog=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
  const contained=[...css.matchAll(/([^{}]+)\{[^{}]*content-visibility:\s*auto\b/g)].map(m=>m[1].trim())
- assert.deepEqual(contained,['.cardGrid > article[data-my-coach-card]:not(:focus-within)'])
+ assert.deepEqual(contained,[],'WebKit must see real boxes for AI and human directory cards')
  const human=catalog.match(/<article[^>]*data-my-coach-human-card="andrey-litvinov"[\s\S]*?<\/article>/)?.[0]
  assert.ok(human)
  assert.doesNotMatch(human,/\bdata-my-coach-card=/)

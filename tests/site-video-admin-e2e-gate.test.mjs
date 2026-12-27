@@ -105,9 +105,11 @@ test('video language buttons accept the first click only once the editor has sub
   assert.match(source,/await videoLanguage\.nth\(1\)\.click\(\)\s*await expect\(videoLanguage\.nth\(1\)\)\.toHaveAttribute\('aria-pressed', 'true'\)/)
 })
 
-test('the editor worker collects earlier without overriding Next memory limits or replaying actions',()=>{
+test('one isolated editor worker uses Turbopack without overriding Next memory limits or replaying actions',()=>{
   const spawn=source.slice(source.indexOf('app=spawn(process.execPath'),source.indexOf('app.stdout.pipe(log)'))
-  assert.match(spawn,/\['--optimize-for-size','--heap-growing-percent=15',\s*'node_modules\/next\/dist\/bin\/next','dev'/)
+  assert.ok(spawn.includes("['node_modules/next/dist/bin/next','dev','--turbopack','-p','3100','-H','127.0.0.1']"))
+  assert.equal(source.match(/app=spawn\(process\.execPath/g)?.length,1)
+  assert.doesNotMatch(spawn,/--disable-source-maps/)
   assert.doesNotMatch(spawn,/max[-_]old[-_]space[-_]size|NEXT_DISABLE_MEM_OVERRIDE|NODE_OPTIONS/)
   assert.match(spawn,/HH_APP_TEST_RUNTIME:'isolated'/)
   assert.match(spawn,/HH_APP_PRODUCTION_APPROVED:'false'/)

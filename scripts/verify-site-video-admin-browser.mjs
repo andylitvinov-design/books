@@ -327,12 +327,10 @@ try{
   await once(storeServer,'listening')
 
   const log=createWriteStream(evidence+'/admin-dev.log')
-  // Compile many independent book, catalogue and editor routes in a single
-  // isolated dev server. Collect temporary Webpack objects sooner instead of
-  // growing through Next's restart threshold during an in-flight navigation.
-  // Keep Next's own heap cap, restart guard, browser actions and timeouts.
-  app=spawn(process.execPath,['--optimize-for-size','--heap-growing-percent=15',
-    'node_modules/next/dist/bin/next','dev','--disable-source-maps','-p','3100','-H','127.0.0.1'],{
+  // Keep both authenticated tabs on one dev worker throughout the full
+  // multi-route journey. Webpack dev retained enough compiler state to
+  // restart Next mid-action. The production Webpack build stays independent.
+  app=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--turbopack','-p','3100','-H','127.0.0.1'],{
     env:{...process.env,NODE_ENV:'development',
       PRESCRIPTIONS_ADMIN_TOKEN:testToken,PRESCRIPTIONS_ADMIN_PIN:'',
       PRESCRIPTIONS_KV_REST_API_URL:'https://127.0.0.1',
