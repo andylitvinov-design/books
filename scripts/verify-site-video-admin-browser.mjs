@@ -264,6 +264,13 @@ async function navigate(target){
   assert.equal(response.status(),200,target)
   if(destination.hash)await expect(page).toHaveURL(destination.href)
   await expect(page.locator('main').first()).toBeVisible()
+  // The intro and FAQ publish to the same document. Its server-rendered
+  // player can be visible while React is still attaching the router. Wait
+  // for the same mounted-router signal as the release history checks before
+  // the next publication can reload the page. Page errors stay fatal.
+  if(await page.locator('main.homeopathy-shell').count()){
+    await page.waitForFunction(()=>history.pushState.toString().includes('__NA'))
+  }
 }
 // Keep first-paint fast; the real user must deliberately open discovery
 // before the source-backed testimonial videos are expected in the DOM.

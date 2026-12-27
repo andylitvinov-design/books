@@ -51,6 +51,12 @@ test('video editor reconciles locale after independently hydrated header and man
 
 
 
+test('shared homeopathy players wait for hydration before another publication',()=>{
+  const navigate=source.slice(source.indexOf('async function navigate(target)'),source.indexOf('\n}',source.indexOf('async function navigate(target)')))
+  assert.match(navigate,/main\.homeopathy-shell[\s\S]*await page\.waitForFunction\(\(\)=>history\.pushState\.toString\(\)\.includes\('__NA'\)\)/)
+  assert.match(source,/assert\.deepEqual\(pageErrors,\s*\[\]/)
+})
+
 test('same-document anchor navigation reloads published snapshot without popstate recursion',()=>{
   for (const script of [source, publicSource]) {
     assert.match(script,/const sameDocument\s*=/);

@@ -185,6 +185,9 @@
 .primary:hover{background:#8d2738}
 .sessionNote{margin:16px 0 0;line-height:1.55;color:#425d59;font-size:13px}
 .privacy{color:#758781;font-size:12px;line-height:1.5;margin:10px 0 0}
+/* The short-lived status sits under the fixed dock's shadow. Keep its
+   glyphs on one composited layer as deferred styles finish loading. */
+.privacy[data-my-coach-catalog-preferences]{color:#435b51;transform:translateZ(0)}
 .secondaryNav{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;margin:27px 0 0}
 .secondaryNav a{display:flex;gap:8px;align-items:center;color:#237a76;font-weight:750;text-decoration:none}
 .srOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
