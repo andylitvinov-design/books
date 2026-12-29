@@ -40,3 +40,25 @@ test('a verified functional LIVE receipt unlocks a typed successor, independent 
  const plan=f2(a,{...options,verifiedEvidence:r=>r.id===id(3)&&r.state==='LIVE_VERIFIED',limit:3})
  assert.deepEqual(plan.selected,[id(4),id(2),id(1)])
 })
+
+
+test('both planners reject case aliases of an identical UUID instead of scheduling duplicate tasks',()=>{
+ const duplicate=[rows[0],{...rows[0],id:rows[0].id.toUpperCase()}]
+ assert.throws(()=>f2(f2Input(duplicate),options),/INVALID_TASK/)
+ assert.equal(preview(previewInput(duplicate)).reason,'INVALID_TASK')
+})
+test('both planners resolve mixed-case dependency UUIDs to the same canonical task and evidence',()=>{
+ const mixed=[{...rows[2],id:rows[2].id.toUpperCase()},{...rows[3],depends:rows[2].id}]
+ const tasks=f2Input(mixed)
+ tasks[0].ownerId=ownerId.toUpperCase()
+ const plan=f2(tasks,{...options,ownerId:ownerId.toUpperCase(),verifiedEvidence:r=>r.id===id(3)&&r.ownerId===ownerId})
+ assert.equal(plan.decisions.find(r=>r.taskId===id(4)).status,'DEPENDENCY_BLOCKED')
+ assert.equal(preview(previewInput(mixed)).blocked.find(r=>r.id===id(4)).reason,'FAILED_DEPENDENCY')
+})
+test('case aliases cannot conceal repeated prerequisite edges or a self-cycle',()=>{
+ const a=f2Input([rows[0],rows[1]])
+ a[1].dependencies=[{taskId:a[0].id,requires:'verified'},{taskId:a[0].id.toUpperCase(),requires:'live'}]
+ assert.throws(()=>f2(a,options),/INVALID_TASK/)
+ a[1].dependencies=[{taskId:a[1].id.toUpperCase(),requires:'verified'}]
+ assert.throws(()=>f2(a,options),/CYCLE/)
+})
