@@ -1,4 +1,5 @@
 import test from 'node:test'
+import './coach-opening-evidence-provenance.test.mjs'
 import assert from 'node:assert/strict'
 import {
   COACH_OPENING_IDS,COACH_OPENING_PUBLIC_IDS,COACH_OPENING_QUESTION_BANK,
