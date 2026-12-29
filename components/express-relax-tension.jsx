@@ -20,6 +20,12 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
  const [state,setState]=useState(empty),[input,setInput]=useState({before:'',after:''}),[chosenTopic,setChosenTopic]=useState(''),[ready,setReady]=useState(false)
  const [legacyDismissed,setLegacyDismissed]=useState({})
  const [voiceState,setVoiceState]=useState('idle'),[voiceDraft,setVoiceDraft]=useState(null),[hasLocalVoice,setHasLocalVoice]=useState(false)
+ // A locally recognized draft belongs to this exact private offer, not just
+ // the mounted rating card. A resumed attempt may reuse its UI key/sequence.
+ const voiceScope=assessment?JSON.stringify([accountId,snapshot?.id,spec.releaseId,spec.coachId,spec.locale,assessment.scope?.attemptId,assessment.scope?.revision,assessment.sequence,assessment.when,assessment.target,assessment.topic,assessment.skipOnly]):null
+ const scopedVoiceDraft=voiceScope!==null&&voiceDraft?.scope===voiceScope&&validTensionRating(voiceDraft.value)?voiceDraft.value:null
+ const voiceScopeRef=useRef(voiceScope)
+ voiceScopeRef.current=voiceScope
  const voiceGeneration=useRef(0),voiceCleanup=useRef(null),voiceAbort=useRef(null)
  const localVoiceReadyRef=useRef(localVoiceReady)
  localVoiceReadyRef.current=localVoiceReady
@@ -30,9 +36,10 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
   }
  },[localVoiceReady,voiceState])
  useEffect(()=>{
+  setVoiceDraft(null);setVoiceState('idle')
   setHasLocalVoice(liveCompact&&Boolean(localTensionRecognition(window)))
   return ()=>{voiceGeneration.current++;voiceAbort.current?.abort();voiceCleanup.current?.()}
- },[liveCompact,assessment?.sequence,assessment?.scope?.attemptId])
+ },[liveCompact,voiceScope])
  const id=snapshot?.id
  useEffect(()=>{
   if(!id||!accountId){setState(empty);setReady(false);return}
@@ -115,13 +122,13 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
       const generation=++voiceGeneration.current
       voiceAbort.current?.abort()
       const abort=new AbortController();voiceAbort.current=abort
-      const current=()=>voiceGeneration.current===generation&&localVoiceReadyRef.current&&isAssessmentCurrent?.()===true
+      const current=()=>voiceGeneration.current===generation&&voiceScopeRef.current===voiceScope&&localVoiceReadyRef.current&&isAssessmentCurrent?.()===true
       setVoiceDraft(null);setVoiceState('checking')
       const cleanup=await choosePrivateTensionVoice({Speech:localTensionRecognition(window),locale:spec.locale,current,signal:abort.signal,
-        onDraft:setVoiceDraft,onState:state=>{if(current())setVoiceState(state)}})
+        onDraft:value=>{if(current())setVoiceDraft({scope:voiceScope,value})},onState:state=>{if(current())setVoiceState(state)}})
       if(!current())cleanup?.();else voiceCleanup.current=cleanup
     }}>{ru?'Сказать число':'Say a number'}</button>}
-   {voiceDraft!==null&&voiceState==='confirm'&&<button type="button" onClick={()=>submit(when,voiceDraft)} disabled={!ratingReady||navigationBusy}>{t.confirm} · {voiceDraft}/10</button>}
+   {scopedVoiceDraft!==null&&voiceState==='confirm'&&<button type="button" onClick={()=>{if(voiceScopeRef.current===voiceScope)submit(when,scopedVoiceDraft)}} disabled={!ratingReady||navigationBusy}>{t.confirm} · {scopedVoiceDraft}/10</button>}
    {voiceState==='listening'&&<small role="status">{ru?'Назовите одно число от 0 до 10.':'Say one number from 0 to 10.'}</small>}
    {['unavailable','retry'].includes(voiceState)&&<small role="status">{ru?'Локальное распознавание недоступно или не распознало число. Можно выбрать цифру.':'Private speech recognition unavailable or unmatched. You can select a number.'}</small>}
    <button type="button" className={styles.liveTensionSkip} disabled={navigationBusy||attuned&&!ratingReady} onClick={()=>skipRating(when)}>{ru?'Пропустить':'Skip'}</button>
