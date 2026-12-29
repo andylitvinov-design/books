@@ -30,7 +30,7 @@ test('playing clears timeout; an old element or wrong source cannot update the a
 test('an invalidated attempt cannot cancel a newer attempt; a real error clears source',()=>{
  const h=harness();h.toggle();const old=[...h.timers.values()][0];h.ctx.stop();h.toggle();old()
  assert.equal(h.statuses.at(-1),'loading')
- h.events.onError({currentTarget:h.el});assert.equal(h.statuses.at(-1),'unavailable');assert.equal(h.ctx.source.current,'')
+ h.el.error={code:2};h.events.onError({currentTarget:h.el});assert.equal(h.statuses.at(-1),'unavailable');assert.equal(h.ctx.source.current,'')
 })
 test('portrait practice errors use current page language and refer to video',()=>{
  const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
@@ -58,4 +58,21 @@ test('stale pause, active playback and normal completion do not replace current 
  h.events.onEnded({currentTarget:h.el});assert.equal(h.statuses.at(-1),'ended')
  h.el.ended=false;h.ctx.stop();h.events.onPause({currentTarget:h.el})
  assert.equal(h.statuses.at(-1),'idle')
+})
+
+test('late same-source ended, error and playing events cannot settle a fresh attempt',()=>{
+ const h=harness()
+ h.toggle();h.ctx.stop();h.toggle()
+ assert.equal(h.statuses.at(-1),'loading')
+ assert.equal(h.timers.size,1)
+ h.el.ended=false;h.events.onEnded({currentTarget:h.el})
+ assert.equal(h.statuses.at(-1),'loading');assert.equal(h.timers.size,1)
+ h.el.error=null;h.events.onError({currentTarget:h.el})
+ assert.equal(h.statuses.at(-1),'loading');assert.equal(h.timers.size,1)
+ h.el.paused=true;h.events.onPlaying({currentTarget:h.el})
+ assert.equal(h.statuses.at(-1),'loading');assert.equal(h.timers.size,1)
+ h.el.paused=false;h.events.onPlaying({currentTarget:h.el})
+ assert.equal(h.statuses.at(-1),'playing');assert.equal(h.timers.size,0)
+ h.el.ended=true;h.events.onEnded({currentTarget:h.el})
+ assert.equal(h.statuses.at(-1),'ended')
 })
