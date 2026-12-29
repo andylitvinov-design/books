@@ -223,8 +223,8 @@ test('a paraphrased method lead does not freeze stage two, and its answer never 
  assert.equal(cap.currentCheckpoint(),'practice_focus')
 })
 
-function setupPermission(locale='ru',delivery='complete'){
- const session=make('mira',locale,'express');
+function setupPermission(locale='ru',delivery='complete',coach='mira'){
+ const session=make(coach,locale,'express');
  const {cap,deliver,say,opening}=session;
  deliver(opening(0));say(locale==='ru'?'немного напряжён':'a little tense');
  deliver(opening(1));say(locale==='ru'?'да':'yes');
@@ -232,17 +232,26 @@ function setupPermission(locale='ru',delivery='complete'){
  if(delivery!=='none')deliver(opening(2),{audio:delivery!=='silent',drain:delivery!=='undrained'});
  return session;
 }
-for(const phrase of ['ну давай','Ну, давай!','ну давайте.'])test('settled markerless permission: '+phrase,()=>{
+for(const phrase of ['ну давай','Ну, давай!','ну давайте.','Ну, давай здесь.','Давай здесь'])test('settled markerless permission: '+phrase,()=>{
  const {cap,say}=setupPermission();say(phrase,{markerless:true});
  assert.equal(cap.currentCheckpoint(),'practice_focus');
  assert.equal(cap.snapshot().rows.filter(row=>row.fieldId==='practice_permission').length,1);
  assert.equal(cap.canPractice(),false);
 });
+for(const coach of ['dion','carmen','cleopatra'])test('module coach exact heard phrase in both finalized and settled mic turns: '+coach,()=>{
+ for(const markerless of [false,true]){
+  const {cap,say}=setupPermission('ru','complete',coach);
+  assert.ok(say('Ну, давай здесь.',{markerless}));
+  assert.equal(cap.currentCheckpoint(),'practice_focus');
+  assert.equal(cap.snapshot().rows.filter(r=>r.fieldId==='practice_permission').length,1);
+  assert.equal(cap.canPractice(),false,'focus and rating still required');
+ }
+});
 for(const [label,phrase,options,delivery] of [
  ['partial','ну давай',{finished:false}],['unfinished turn','ну давай',{turnComplete:false}],['no mic','ну давай',{mic:false}],
  ['no invitation','ну давай',{},'none'],['silent question','ну давай',{},'silent'],['undrained audio','ну давай',{},'undrained'],
  ['question','Ну, давай?',{}],['quoted response','«Ну давай»',{}],['qualified response','Ну давай, хотя я не уверен',{}],
- ['rating','7',{}],['explicit refusal','нет',{finished:true}]
+ ['here question','Ну, давай здесь?',{}],['here quoted','«Ну давай здесь»',{}],['here refusal','Нет, давай здесь',{}],['here no mic','Ну давай здесь',{mic:false}],['here undrained','Ну давай здесь',{},'undrained'],['rating','7',{}],['explicit refusal','нет',{finished:true}]
 ])test('permission does not infer consent from '+label,()=>{
  const {cap,say}=setupPermission('ru',delivery);say(phrase,{markerless:options.finished===undefined,...options,final:options.finished});
  assert.equal(cap.snapshot().rows.some(row=>row.fieldId==='practice_permission'),false);
