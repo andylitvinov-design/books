@@ -41,6 +41,21 @@ export function parseCaptureArgs(argv) {
   return opts
 }
 
+// Only same-origin Next build CSS actually requested as a stylesheet.
+// Return fixed codes rather than request URLs, query strings or response bodies.
+export function buildStylesheetFailure({origin,url,resourceType,status,contentType,failed=false}={}) {
+  let asset;
+  try { asset=new URL(url) } catch { return null }
+  if(asset.origin!==origin||resourceType!=='stylesheet'||
+     !asset.pathname.startsWith('/_next/static/')||!asset.pathname.endsWith('.css'))return null;
+  if(failed)return 'BUILD_STYLESHEET_REQUEST_FAILED';
+  if(status===304||(status>=300&&status<400))return null;
+  if(status>=400)return 'BUILD_STYLESHEET_HTTP';
+  if(status>=200&&status<300&&
+     String(contentType||'').split(';',1)[0].trim().toLowerCase()!=='text/css')return 'BUILD_STYLESHEET_MIME';
+  return null;
+}
+
 export async function capturePublicPage(opts) {
   const { chromium,webkit } = require(process.env.HH_PLAYWRIGHT_PACKAGE||'playwright')
   const browserType=opts.browser==='chromium'?chromium:webkit
@@ -49,8 +64,15 @@ export async function capturePublicPage(opts) {
     const page=await browser.newPage({viewport:{width:opts.width,height:opts.height},deviceScaleFactor:1,
       isMobile:opts.width<=430,hasTouch:opts.width<=430,reducedMotion:'reduce',serviceWorkers:'block'})
     // Only brand-new isolated browser pages. No personal accounts or cookies.
-    const errors=[]
+    const errors=[], assetErrors=new Set()
+    const recordAssetError=detail=>{
+      const code=buildStylesheetFailure({origin:opts.origin,...detail})
+      if(code)assetErrors.add(code)
+    }
     page.on('pageerror',error=>errors.push(error.message))
+    page.on('response',response=>recordAssetError({url:response.url(),resourceType:response.request().resourceType(),
+      status:response.status(),contentType:response.headers()['content-type']}))
+    page.on('requestfailed',request=>recordAssetError({url:request.url(),resourceType:request.resourceType(),failed:true}))
     const response=await page.goto(opts.origin+opts.route,{waitUntil:'domcontentloaded',timeout:90000})
     if(!response||response.status()!==200)throw Error('Public page did not load: HTTP '+(response?.status()??'no response'))
     const finalURL=new URL(page.url())
@@ -92,7 +114,7 @@ export async function capturePublicPage(opts) {
     await writeFile(resolve(opts.out,base+'.json'),JSON.stringify({
       kind:'public guest reference only; browser context is isolated; not account E2E',
       origin:opts.origin,route:opts.route,engine:opts.browser,
-      pageErrors:errors, ...data,
+      pageErrors:errors, assetErrors:[...assetErrors], ...data,
     },null,2)+'\n')
     console.log('Captured '+opts.origin+opts.route+' '+opts.browser+' '+opts.width+'px → '+opts.out)
     return data

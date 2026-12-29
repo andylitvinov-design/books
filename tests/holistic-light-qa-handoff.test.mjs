@@ -82,3 +82,14 @@ test("unrelated repository is rejected before Github writes",async()=>{
     summary:summary(report())}),/Repository safety mismatch/);
   assert.equal(g.requests.length,0);
 });
+
+test("failed Next stylesheet is a high-priority delivery defect, not a route redesign or visual approval",()=>{
+  const finding={code:"BUILD_STYLESHEET_FAILURE",reason:"First-party Next build stylesheet failed: BUILD_STYLESHEET_MIME"};
+  const p=makeActionPlan(summary(report([finding],[],"/ru/holistic-support/mobile",390)));
+  assert.equal(p.nextAction,"REPRODUCE_AND_REPAIR_EXISTING_CODE");
+  assert.equal(p.highest.kind,"infra");
+  assert.match(p.highest.ownerFile,/build stylesheet delivery/i);
+  assert.match(p.highest.action,/status.*MIME/i);
+  assert.match(p.highest.action,/not.*service.worker/i);
+  assert.ok(!p.highest.ownerFile.includes("holistic-support-mobile.tsx"));
+});
