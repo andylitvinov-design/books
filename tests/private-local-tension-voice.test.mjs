@@ -79,11 +79,18 @@ test('a cancelled active recognizer cannot publish a late score',async()=>{
  const stop=new AbortController(),seen=[],drafts=[]
  const cleanup=await choosePrivateTensionVoice({Speech,locale:'en',signal:stop.signal,current:()=>!stop.signal.aborted,onState:s=>seen.push(s),onDraft:v=>drafts.push(v)})
  stop.abort()
+ // #7038 fences all callbacks from a retired assessment, not just scores.
+ // A replacement can start immediately without a late idle event resetting it.
+ const replacement=setup('available','ten'),replacementStates=[],replacementDrafts=[]
+ await choosePrivateTensionVoice({Speech:replacement.Speech,locale:'en',current:()=>true,onState:s=>replacementStates.push(s),onDraft:v=>replacementDrafts.push(v)})
  sendResult({results:[{isFinal:true,0:{transcript:'seven'}}]})
  cleanup?.()
- assert.deepEqual(seen,['listening','idle'])
+ assert.deepEqual(seen,['listening'])
  assert.equal(aborted,1)
  assert.deepEqual(drafts,[])
+ assert.deepEqual(replacementStates,['listening','confirm'])
+ assert.deepEqual(replacementDrafts,[10])
+ assert.deepEqual(replacement.stats(),[1,1])
 })
 test('an already cancelled request does not ask for a local recognition capability',async()=>{
  const gone=new AbortController();gone.abort()
