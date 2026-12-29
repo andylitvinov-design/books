@@ -38,10 +38,16 @@ function ReleaseReadiness({result,locale}) {
   if (!result) return null
   if (result.status==='checked') return <ul role="status">
     <li>Карточка · {cardStatus[result.card]}</li>
-    <li>Протокол · <code>{result.protocolId}</code> · {result.expectedVersion}
+    <li>Основной протокол (встроенный реестр) · <code>{result.protocolId}</code> · {result.expectedVersion}
       {result.protocol==='version_mismatch' && <> · В реестре {result.registeredVersion}</>}
       {' · '}{protocolStatus[result.protocol]}
     </li>
+    {result.dynamicRegistration && <li>Динамический реестр · {{
+      active_revision:'Текущая сохранённая ревизия зарегистрирована для внутренней проверки.',
+      previous_revision_active:'Активна предыдущая ревизия. Текущие изменения ещё не зарегистрированы.',
+      not_registered:'Нет активной регистрации.',
+      unavailable:'Состояние регистрации не подтверждено.',
+    }[result.dynamicRegistration.status]}{result.dynamicRegistration.revision && <> · ред. {result.dynamicRegistration.revision}</>}</li>}
     <li>{locale.toUpperCase()} · {voiceStatus[result.voice]}</li>
   </ul>
   if (result.status==='invalid_language') return <p role="status">Проверьте поля сценария на {result.issue.locale.toUpperCase()}.</p>

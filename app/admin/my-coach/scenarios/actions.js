@@ -10,6 +10,7 @@ import {inspectStudioScenarioRelease} from '@/lib/coaching/studio-scenario-relea
 import {checkStudioSource} from '@/lib/app/studio-validated-source.mjs'
 import {studioSource} from '@/lib/coaching/studio-standard-draft.mjs'
 import {STUDIO_COURSE_KIND,normalizeStudioCourse,assertStudioCourseScenarios,prepareStudioCourseProgram} from '@/lib/coaching/studio-course-draft.mjs'
+import {readStudioScenarioAdminHistoryInTransaction} from '@/lib/app/studio-dynamic-scenario-release-core.mjs'
 
 async function access(callback) {
   const actor = await requireAdminActor()
@@ -67,7 +68,9 @@ export async function checkScenarioRelease(selection) {
       join app_private.my_coach_studio_drafts coach on coach.owner_id=scenario.owner_id and coach.id=$2
       where scenario.id=$1 and scenario.owner_id=$3 and (scenario.source->>'kind') is distinct from $4`, [id, coachId, owner, STUDIO_COURSE_KIND])).rows[0]
     return inspectStudioScenarioRelease({
-      saved:row, revision, locale, coachRevision, sourceRows:rows,
+      saved:row, revision, locale, coachRevision, sourceRows:rows, sourceId:id,
+      readDynamic:process.env.HH_STUDIO_DYNAMIC_SCENARIO_ENABLED==='true'
+        ? ()=>readStudioScenarioAdminHistoryInTransaction(db,{id:owner},{sourceId:id,revision}) : undefined,
       coach:row && {...row, revision:row.coach_revision},
       readProtocol:async sessionId => (await db.query(`select head.version, template.payload
         from app_private.protocol_template_heads head
