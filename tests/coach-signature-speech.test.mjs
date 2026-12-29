@@ -169,3 +169,30 @@ test('adaptive reactions carry concrete behavior on existing Director paths with
   assert.ok(coachLivePersonalityGuidance('Required current stage.',distressed).includes(coachAdaptiveReaction('support')))
  }
 })
+const judgment=' Answer first: your character’s view + reason when invited; facts first.'
+test('invited judgment never displaces the answer action and its no-humor/no-metaphor restrictions',()=>{
+ for(const personaId of EXPECTED_PUBLIC_COACH_IDS)for(const locale of ['en','ru','es']){
+  const turn=coachPersonalityTurn({personaId,locale,stage:'reality',interventionId:'answer_first'})
+  assert.equal(turn.judgmentLiveGuidance,judgment)
+  assert.equal(turn.humorAllowed,false)
+  assert.equal(turn.metaphorAllowed,false)
+  for(let n=0;n<=620;n++){
+   const prefix='X'.repeat(n)
+   const without=coachLivePersonalityGuidance(prefix,{...turn,judgmentLiveGuidance:''})
+   const actual=coachLivePersonalityGuidance(prefix,turn)
+   assert.ok(actual.startsWith(prefix)&&actual.length<=620)
+   for(const cue of [' No jokes.',' No metaphors.'])if(without.includes(cue))assert.ok(actual.includes(cue),personaId+' '+locale+' '+n+' '+cue)
+   if(actual.includes(judgment))assert.match(actual,/Answer briefly\.|Delivery: answer|Voice delivery: answer/)
+  }
+ }
+})
+test('roomy direct answer retains invited judgment; opening, profile, refusal and distress do not get it',()=>{
+ const t=coachPersonalityTurn({personaId:'max',stage:'reality',interventionId:'answer_first'})
+ const prefix='Consent and course.'
+ assert.ok(coachLivePersonalityGuidance(prefix,t).includes(judgment))
+ for(const extra of [{openingProgress:{completed:false}},{profileProgress:{}}])assert.ok(!withCoachLivePersonality({guidance:prefix,...extra},t).guidance.includes(judgment))
+ for(const special of [{noAdvice:true},{interventionId:'respect_no'},{interventionId:'allow_close'},{empathy:{emotion:'fear',evidence:'explicit_current_self_report',certainty:'explicit'}}]){
+  const q=coachPersonalityTurn({personaId:'max',stage:'reality',interventionId:'answer_first',...special})
+  assert.ok(!coachLivePersonalityGuidance(prefix,q).includes(judgment))
+ }
+})
