@@ -1,3 +1,4 @@
+import {resolveSmartStartReview} from '../lib/coaching/smart-start-local-review.mjs'
 import {standardVoicePracticeEntry} from '../lib/coaching/meditation-live-entry.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -206,7 +207,7 @@ test('Smart Start enters the ordinary audio-session screen directly; manual choi
  assert.match(guide,/if\(!consent\)flushSync\(\(\)=>setConsent\(true\)\)\s*return speech\.current\.startSession\(\)===true/)
  assert.match(guide,/data-smart-start-clock/)
  assert.match(guide,/if\(!receipt\.terminalVerified\)/)
- assert.match(guide,/onPick\(selected\.choice\)/)
+ assert.match(guide,/selected\.scope===reviewScopeRef\.current\?resolveSmartStartReview\(optionsRef\.current,selected\.choice\):null[\s\S]*onPick\(currentChoice\)/)
 })
 
 
@@ -274,14 +275,14 @@ test('only current free offers can be selected in the shared picker, including n
 test('selecting a live suggestion waits for verified closure and cannot finish the same stream twice',()=>{
  const guide=read('my-coach-smart-guide')
  for(const verified of [false,true]){
-  const calls=[],choice={id:'example'},noop=()=>{}
-  const scope={voice:true,directVoice:()=>false,closing:false,closure:{current:null},review:{current:null},deadlineAt:1000,
+  const calls=[],choice={id:'example',href:'/example',credits:0},noop=()=>{}
+  const scope={voice:true,directVoice:()=>false,closing:false,closure:{current:null},review:{current:null},deadlineAt:1000,optionsRef:{current:[choice]},reviewScopeRef:{current:'fixture-scope'},resolveSmartStartReview,
    speech:{current:{hasLiveSession:()=>true,finishAcquaintance:()=>{calls.push('finish');return true}}},
    alive:{current:true},admission:{current:true},setClosing:noop,setSpeaking:noop,setConsent:noop,
    setDeadlineAt:noop,onVoicePhase:noop,setProblem:noop,setSuggestion:noop,clearPreview:noop,liveChoiceKey:{current:null},phaseRef:{current:'listening'},w:{},onPick:row=>calls.push(row)}
   const review=runInNewContext(part(guide,' function reviewChoice(choice,event)',' const describes=')+'\nreviewChoice',scope)
   const close=runInNewContext('('+part(guide,'  onClose:receipt=>','\n }\n // A recommendation').split('onClose:')[1]+')',scope)
-  review(choice);review({id:'other'})
+  review(choice,{nativeEvent:{isTrusted:true}});review({id:'other'},{nativeEvent:{isTrusted:true}})
   assert.deepEqual(calls,['finish'])
   close({terminalVerified:verified})
   assert.deepEqual(calls,verified?['finish',choice]:['finish'])

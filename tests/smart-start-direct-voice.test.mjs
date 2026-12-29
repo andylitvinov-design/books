@@ -34,10 +34,12 @@ test('release and expiry close unused playback without returning a reusable gran
 })
 const source=readFileSync(new URL('../components/my-coach-smart-guide.jsx',import.meta.url),'utf8')
 const part=(s,start,end)=>s.slice(s.indexOf(start),s.indexOf(end,s.indexOf(start)))
+const express={id:'express-relax',sessionId:'anti_stress_mini',href:'/en/express',credits:0}, other={id:'other',href:'/en/other',credits:0}, click={nativeEvent:physical}
 function harness({live=true,allow=true}={}){
  const calls=[],review={current:null}
  const playback={release:()=>calls.push('release')}
- const context={voice:true,directVoice:c=>c.id==='express-relax',closing:false,closure:{current:null},
+ const optionsRef={current:[express,other]},reviewScopeRef={current:'fixture-scope'}
+ const context={voice:true,directVoice:c=>c.id==='express-relax',closing:false,closure:{current:null},optionsRef,reviewScopeRef,resolveSmartStartReview,
     speech:{current:{hasLiveSession:()=>live,finishAcquaintance:()=>{calls.push('close');return true}}},deadlineAt:1000,
     onPick:c=>calls.push('review '+c.id),onStartChoice:(row,event,hand)=>{calls.push(['start',row.id,event?.isTrusted??false,hand===playback]);return allow},
     review,prepareSmartStartPlayback:ev=>ev.isTrusted?playback:null,window:{AudioContext:Audio},setProblem:p=>calls.push(p),
@@ -47,9 +49,8 @@ function harness({live=true,allow=true}={}){
  const closeFn=part(source,'  onClose:receipt=>{','\n }\n // A recommendation')
  assert.ok(closeFn.includes('terminalVerified'))
  const f=runInNewContext(choiceFn+'\nconst handlers={'+closeFn+'};({reviewChoice,close:handlers.onClose})',context)
- return {...f,calls}
+ return {...f,calls,optionsRef,reviewScopeRef}
 }
-const express={id:'express-relax'}, click={nativeEvent:physical}
 test('a disclosed Express tap closes Smart Start before starting the new call',()=>{
  const h=harness();h.reviewChoice(express,click)
  assert.deepEqual(h.calls,['close'])
@@ -64,8 +65,8 @@ test('idle guide starts Express on same tap but model-only suggestions or other 
  const first=harness({live:false});first.reviewChoice(express,click)
  assert.deepEqual(first.calls,[['start','express-relax',true,false]])
  const second=harness({live:false});second.reviewChoice(express)
- second.reviewChoice({id:'other'},click)
- assert.deepEqual(second.calls,['review express-relax','review other'])
+ second.reviewChoice(other,click)
+ assert.deepEqual(second.calls,['review other'])
 })
 
 test('local preview preserves exact canonical choice and rejects stale or untrusted confirmation',()=>{
@@ -101,4 +102,15 @@ test('actual preview action never ends the live session; explicit confirmed choi
  f.confirmPreview(click);f.confirmPreview(click);assert.deepEqual(actions,['goal'])
  assert.match(source,/onSelect:reviewChoice/)
  assert.match(source,/onClick=\{event=>previewChoice\(row,event\)\}/)
+})
+
+test('untrusted review gesture cannot close or navigate the live call',()=>{
+ const h=harness();h.reviewChoice(express,{nativeEvent:{isTrusted:false}});h.reviewChoice(other);assert.deepEqual(h.calls,[])
+})
+test('foreign or stale option cannot close live Smart Start',()=>{
+ for(const choice of [{...express,href:'/other'},{id:'missing',href:'/unknown',credits:0}]){const h=harness();h.reviewChoice(choice,click);assert.deepEqual(h.calls,[])}
+ const h=harness();h.optionsRef.current=[{...express,credits:1}];h.reviewChoice(express,click);assert.deepEqual(h.calls,[])
+})
+test('scope or option changes during verified close cannot launch stale destination',()=>{
+ for(const mutate of [h=>{h.reviewScopeRef.current='different-scope'},h=>{h.optionsRef.current=[]},h=>{h.optionsRef.current=[{...express,credits:1}] }]){const h=harness();h.reviewChoice(express,click);mutate(h);h.close({terminalVerified:true});assert.deepEqual(h.calls,['close','failed','release'])}
 })
