@@ -80,3 +80,17 @@ test('verified audit with impossible LIVE edge blocks descendants, but preserves
    [id(2),'FAILED_DEPENDENCY',[id(1)]],[id(3),'FAILED_DEPENDENCY',[id(2)]],
    [id(6),'WAITING_DEPENDENCY_EVIDENCE',[id(5)]]]);
 });
+
+test('running and awaiting-evidence tasks retain resource conflicts even when lock list is empty',()=>{
+ for(const state of ['running','awaiting_evidence']){
+  const resource='repo:books/pr/6806';
+  const r=plan(snapshot([row(1,{state,resources:[resource]}),row(2,{resources:[resource]}),row(3,{resources:['repo:books/pr/100']})]));
+  assert.deepEqual(ids(r),[id(3)],state);
+  assert.equal(r.blocked.find(x=>x.id===id(2)).reason,'RESOURCE_HELD',state);
+ }
+});
+test('completed work does not hold a lock and explicit resource locks still do',()=>{
+ const resource='repo:books/pr/6806';const tasks=[row(1,{state:'completed_verified',verifiedEvidence:true,resources:[resource]}),row(2,{resources:[resource]})];
+ assert.deepEqual(ids(plan(snapshot(tasks))),[id(2)]);
+ assert.equal(plan(snapshot(tasks,[],{activeResources:[resource]})).blocked.find(x=>x.id===id(2)).reason,'RESOURCE_HELD');
+});
