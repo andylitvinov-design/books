@@ -90,3 +90,16 @@ test('v2 archive provenance, timestamps, unique IDs and exact ratings fail close
  assert.equal(ratingsFromCoachProtocol({...record,profileCheckin:{...record.profileCheckin,
   ratings:[{axis:'love',kind:'partial',current:null,desired:12}]}}),null)
 })
+
+test('both coach protocol editions require an actual, timezone-bound completion date; no invented import timestamp',()=>{
+ for(const version of ['hh-coach-profile-intake-v1','hh-coach-profile-intake-v2']){
+  const base={provenance:'client_reviewed_dialogue',profileCheckin:{version,completed:false,ratings:[{axis:'anchor',kind:'rated',current:0,desired:8,quote:'0 8'}]}}
+  for(const completedAt of [undefined,null,'','not a date','2026-02-30T17:00:00Z','2026-11-22T24:00:00Z','2026-11-22T17:00:00','2026-11-22T17:00:00+99:00']){
+   assert.equal(ratingsFromCoachProtocol({...base,completedAt}),null,version+' '+completedAt)
+  }
+  for(const completedAt of ['2026-11-22T17:00:00.000Z','2026-11-22T12:00:00-05:00','2026-11-22T18:30:00+01:30']){
+   const imported=ratingsFromCoachProtocol({...base,completedAt})
+   assert.deepEqual(imported.anchor,{current:'0',desired:'8',source:'coach',recordedAt:time})
+  }
+ }
+})
