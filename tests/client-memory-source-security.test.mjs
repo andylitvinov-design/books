@@ -58,7 +58,8 @@ test('encryption uses authenticated owner-bound context; no raw private logging'
 test('read uses consent before task replay and never writes memory by inference',()=>{
  assert.match(core,/userConfirmed!==true/)
  assert.match(core,/consent\?\.memory_enabled/)
- assert.match(owner,/if \(!settings\?\.memory_enabled\) return null/)
+ assert.match(owner,/if \(settings\?\.memory_enabled!==true\) return null/)
+ assert.match(owner,/AND \(\$2::boolean OR privacy_class='general'\)/)
  assert.match(bridge,/if\(!memory\)return null/)
 })
 test('no external provider, new cron, workflow or dangerous logout override',()=>{
