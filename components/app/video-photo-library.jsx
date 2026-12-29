@@ -38,6 +38,8 @@ export default function VideoPhotoLibrary({locale='en',onSelectPhoto,disabled=fa
   const [previews,setPreviews]=useState([])
   // Signed private previews expire after 120 seconds on the server.
   const lastLoadedAt=useRef(0)
+  // A signed-list receipt must never overwrite a newer confirmed mutation/readback.
+  const photoReadEpoch=useRef(0)
   const latestDraft=useRef(draftPhoto)
   // The main editor picker is local-only until the owner explicitly saves.
   // A new file opens the existing private-library consent flow, not a second picker.
@@ -60,15 +62,16 @@ export default function VideoPhotoLibrary({locale='en',onSelectPhoto,disabled=fa
     const load=async()=>{
       if(reading)return
       reading=true
+      const epoch=++photoReadEpoch.current
       try{
         const result=await request('/api/app/video-photos')
-        if(active){
+        if(active&&epoch===photoReadEpoch.current){
           setPhotos(result.photos||[])
           setStatus('ready')
           lastLoadedAt.current=Date.now()
         }
       }catch(e){
-        if(active)setStatus(e.status===401||e.status===403?'guest':'unavailable')
+        if(active&&epoch===photoReadEpoch.current)setStatus(e.status===401||e.status===403?'guest':'unavailable')
       }finally{reading=false}
     }
     void load()
@@ -87,18 +90,22 @@ export default function VideoPhotoLibrary({locale='en',onSelectPhoto,disabled=fa
     }
   },[opened,rail])
   async function refresh(){
+    const epoch=++photoReadEpoch.current
     const result=await request('/api/app/video-photos')
-    setPhotos(result.photos||[])
-    setStatus('ready')
-    lastLoadedAt.current=Date.now()
+    if(epoch===photoReadEpoch.current){
+      setPhotos(result.photos||[])
+      setStatus('ready')
+      lastLoadedAt.current=Date.now()
+    }
     return result.photos||[]
   }
   async function retry(){
     if(busy)return
     setStatus('idle')
     setError('')
+    const epoch=photoReadEpoch.current+1
     try{await refresh()}
-    catch(e){setStatus(e.status===401||e.status===403?'guest':'unavailable')}
+    catch(e){if(epoch===photoReadEpoch.current)setStatus(e.status===401||e.status===403?'guest':'unavailable')}
   }
   function actionError(e){
     const copy={
