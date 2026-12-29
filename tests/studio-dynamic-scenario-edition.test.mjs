@@ -49,14 +49,14 @@ test('first edition may register only without preexisting history or a head',asy
 
 test('admin history does not silently return an unpublish snapshot superseded by a pointer change',async()=>{
  const source=fixture(3),row=compileStandardScenario(source),template=standardScenarioCandidateTemplate(row)
- const head={source_id:sourceId,active_release_id:null,revision:5}
+ const head={source_id:sourceId,slug:source.slug,active_release_id:null,revision:5}
  const history=[{release_id:oldRelease,revision:4,session_id:row.id,template_version:template.templateVersion}]
  for(const change of [true,false]){
   let reads=0;const calls=[]
   const db={async query(sql,args){calls.push(sql)
    if(sql.includes('my_coach_scenario_sources'))return {rows:[{owner_id:actor.id,id:sourceId,revision:7,source}]}
-   if(sql.startsWith('select source_id,active_release_id,revision from app_private.studio_scenario_heads')){
-    assert.deepEqual(args,[source.slug,actor.id]);reads++
+   if(sql.startsWith('select source_id,slug,active_release_id,revision from app_private.studio_scenario_heads')){
+    assert.deepEqual(args,[source.slug,actor.id,sourceId]);reads++
     return {rows:[change&&reads===2?{...head,active_release_id:oldRelease,revision:6}:head]}
    }
    if(sql.startsWith('select release_id,revision,session_id,template_version'))return {rows:history}
