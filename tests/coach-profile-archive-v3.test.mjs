@@ -204,3 +204,17 @@ test('live result, Clarity and saved archive use one shared read-only chart',()=
   assert.ok(ui.includes('<CoachRatingRadar axes='))
  }
 })
+
+test('an interrupted client answer cannot establish profile evidence even when it looks final',()=>{
+ assert.throws(()=>applyCoachProfileAnswerV3(initial,q,{...turn,interrupted:true}),/COACH_PROFILE_SESSION_INVALID/)
+ // The server event and stored transcript both must be eligible; neither can
+ // launder an interrupted row by matching its content or final flag.
+ assert.throws(()=>buildCoachProfileArchiveV3({...ledger,transcript:[assistant,{...turn,interrupted:true}]}),/COACH_PROFILE_ARCHIVE_INVALID/)
+ assert.throws(()=>buildCoachProfileArchiveV3({...ledger,events:[{...ledger.events[0],turn:{...turn,interrupted:true}}]}))
+ const block=buildCoachProfileArchiveV3(ledger)
+ for(const flag of [{interrupted:true},{interim:true},{final:false}]){
+  assert.throws(()=>validateCoachProfileArchiveV3(block,{...protocol,turns:[protocol.turns[0],{...protocol.turns[1],...flag}]}),/COACH_PROFILE_ARCHIVE_INVALID/)
+  assert.throws(()=>validateCoachProfileArchiveV3(block,{...protocol,turns:[{...protocol.turns[0],...flag},protocol.turns[1]]}),/COACH_PROFILE_ARCHIVE_INVALID/)
+ }
+ assert.equal(validateCoachProfileArchiveV3(block,protocol).prefix.length,2)
+})
