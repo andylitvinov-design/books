@@ -62,3 +62,23 @@ test('case aliases cannot conceal repeated prerequisite edges or a self-cycle',(
  a[1].dependencies=[{taskId:a[1].id.toUpperCase(),requires:'verified'}]
  assert.throws(()=>f2(a,options),/CYCLE/)
 })
+
+test('ready planner rejects sparse task resources rather than treating unknown locks as free',()=>{
+ const rows1=f2Input([rows[0]])
+ rows1[0].resources=Array(1)
+ assert.throws(()=>f2(rows1,options),/INVALID_TASK/)
+})
+test('read-only preview rejects sparse task resources rather than treating unknown locks as free',()=>{
+ const view=previewInput([rows[0]]);view.tasks[0].resources=Array(1)
+ assert.equal(preview(view).reason,'INVALID_TASK')
+})
+test('both planners reject sparse active locks',()=>{
+ assert.equal(preview({...previewInput([rows[0]]),activeResources:Array(1)}).reason,'INVALID_RESOURCE')
+ assert.throws(()=>f2(f2Input([rows[0]]),{...options,activeResourceKeys:Array(1)}),/INVALID_SCOPE/)
+})
+
+test('ready planner rejects sparse prerequisite arrays with a stable validation failure',()=>{
+ const graph=f2Input([rows[0],rows[1]])
+ graph[1].dependencies=Array(1)
+ assert.throws(()=>f2(graph,options),/INVALID_TASK/)
+})
