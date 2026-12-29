@@ -1,6 +1,6 @@
 'use client'
-import {useEffect,useMemo,useState} from 'react'
-import {tarotPickerMessage,TAROT_CARDS,tarotDeckKey,validateTarotDeck,tarotSelection,tarotCardMatches,tarotPositions,tarotDiscussionDraft,tarotCheckpointAnswer,readTarotCheckpointAnswer,readTarotDiscussion,TAROT_DECKS} from '@/lib/coaching/coach-tarot-catalog.mjs'
+import {useEffect,useMemo,useRef,useState} from 'react'
+import {submitTarotPickerDraft,tarotPickerMessage,TAROT_CARDS,tarotDeckKey,validateTarotDeck,tarotSelection,tarotCardMatches,tarotPositions,tarotDiscussionDraft,tarotCheckpointAnswer,readTarotCheckpointAnswer,readTarotDiscussion,TAROT_DECKS} from '@/lib/coaching/coach-tarot-catalog.mjs'
 import illustratedDeck from '@/lib/coaching/coach-tarot-rws-1909.json'
 import styles from './coach-tarot-picker.module.css'
 const copy={
@@ -37,6 +37,8 @@ function CardFace({card,deck}){
 function Picker({accountId,locale,disabled,onDraft,onClose,placement,purpose,visible,question,reading}){
  const u=topicCopy[locale]||topicCopy.en
  const [edit,setEdit]=useState(null),[zoom,setZoom]=useState(null)
+ const submitLatch=useRef(false)
+ useEffect(()=>{if(!visible)submitLatch.current=false},[visible])
  const topic=edit?.source===question?edit.value:question
  const needsTopic=reading&&purpose!=='checkpoint'
  const t=copy[locale]||copy.en
@@ -81,7 +83,7 @@ function Picker({accountId,locale,disabled,onDraft,onClose,placement,purpose,vis
    <div className={styles.grid}>{cards.map(c=>{const index=selected.indexOf(c.id);return <button type="button" key={c.id} disabled={disabled||index<0&&selected.length===count} aria-pressed={index>=0} aria-label={c.title[locale]} onClick={()=>{setSelected(old=>tarotSelection(old,c.id,count)||old);setZoom(null)}}><CardFace card={c} deck={deck}/><span>{c.title[locale]}</span>{index>=0&&<b>{index+1}</b>}</button>})}{!cards.length&&<p>{t.noResults}</p>}</div>
    {selected.length===count&&<details className={styles.meanings}><summary>{meaningLabel}</summary>{selected.map((id,i)=>{const c=TAROT_CARDS.find(x=>x.id===id);return <p key={id}><strong>{tarotPositions(locale,count)[i]} · {c.title[locale]}</strong> — {c.meaning[locale]}</p>})}</details>}
    {needsTopic&&selected.length===count&&!message&&<p role="status">{topicPresent?u.long:u.missing}</p>}
-   <button className={styles.submit} type="button" disabled={disabled||!message} onClick={()=>{if(message&&onDraft(message)===true)onClose()}}>{insertLabel}</button>
+   <button className={styles.submit} type="button" disabled={disabled||!message} onClick={event=>{if(submitTarotPickerDraft(submitLatch,{trusted:event.nativeEvent.isTrusted,visible,disabled,message,onDraft}))onClose()}}>{insertLabel}</button>
   </>}
  </section>
 }
