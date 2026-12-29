@@ -103,3 +103,33 @@ test('both coach protocol editions require an actual, timezone-bound completion 
   }
  }
 })
+
+test('stored and posted vector ratings reject malformed civil dates and timezone-free instants',()=>{
+ const invalid=[undefined,null,'','2026-02-30T17:00:00Z','2025-02-29T17:00:00Z','2026-11-22T24:00:00Z','2026-11-22T17:00:00','2026-11-22T17:00:00+99:00','2026-11-22T17:00:00Z extra']
+ for(const track of ['inner','outer'])for(const source of ['self','coach']){
+  const id=track==='inner'?'anchor':'body_health'
+  for(const recordedAt of invalid){
+   const x=emptyDevelopmentVectors();x[track].ratings[id]={current:0,desired:8,source,recordedAt}
+   assert.equal(normalizeDevelopmentVectors(x),null,track+' '+source+' '+recordedAt)
+  }
+  for(const recordedAt of ['2026-11-22T17:00:00Z','2026-11-22T12:00:00-05:00','2026-11-22T18:30:00+01:30']){
+   const x=emptyDevelopmentVectors();x[track].ratings[id]={current:0,desired:8,source,recordedAt}
+   assert.deepEqual(normalizeDevelopmentVectors(x)[track].ratings[id],{current:0,desired:8,source,recordedAt:time})
+  }
+ }
+})
+
+test('untouched imported or existing ratings must have their actual date rather than save time',()=>{
+ for(const track of ['inner','outer'])for(const source of ['self','coach']){
+  const id=track==='inner'?'anchor':'body_health'
+  for(const recordedAt of [undefined,null,'','2026-02-30T17:00:00Z','2026-11-22T17:00:00']){
+   const d=toVectorDraft(emptyDevelopmentVectors());d[track].ratings[id]={current:'0',desired:'8',source,recordedAt}
+   assert.equal(fromVectorDraft(d,{now:time}),null,track+' '+source+' '+recordedAt)
+  }
+  const d=toVectorDraft(emptyDevelopmentVectors());d[track].ratings[id]={current:'0',desired:'8',source,recordedAt:'2026-11-22T12:00:00-05:00'}
+  assert.deepEqual(fromVectorDraft(d,{now:'2026-12-29T00:00:00Z'})[track].ratings[id],{current:0,desired:8,source,recordedAt:time})
+  // A genuinely edited value gets the edit/save instant and self provenance.
+  d[track].ratings[id].recordedAt=undefined
+  assert.deepEqual(fromVectorDraft(d,{now:time,touched:{[track+':'+id]:true}})[track].ratings[id],{current:0,desired:8,source:'self',recordedAt:time})
+ }
+})
