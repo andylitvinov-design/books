@@ -31,6 +31,8 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
  const previewRef=useRef(null),previewRevision=useRef(0),phaseRef=useRef('idle'),liveChoiceKey=useRef(null)
  const clearPreview=()=>{previewRevision.current+=1;previewRef.current=null;setLocalPreview(null)}
  const previewScope=JSON.stringify([accountId,personaId,lang,contextScenarioId])
+ const optionsRef=useRef(options),reviewScopeRef=useRef(previewScope)
+ optionsRef.current=options;reviewScopeRef.current=previewScope
  useEffect(()=>{previewRevision.current+=1;previewRef.current=null;setLocalPreview(null)},[previewScope])
  const previewCopy=({
   ru:{continue:'Завершить подбор и перейти к сессии',back:'Вернуться к разговору',note:'Вы можете продолжать разговор, пока смотрите предложение.'},
@@ -125,8 +127,10 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
    if(!receipt.terminalVerified){selected?.playback?.release();setProblem(receipt.status==='not_started'?w.failed:w.unverified);setSuggestion(null);return}
    if(!selected){setSuggestion(null);return}
    try{
-    if(selected.playback&&onStartChoice?.(selected.choice,null,selected.playback))return
-    onPick(selected.choice)
+    const currentChoice=selected.scope===reviewScopeRef.current?resolveSmartStartReview(optionsRef.current,selected.choice):null
+    if(!currentChoice){setProblem(w.failed);setSuggestion(null);return}
+    if(selected.playback&&onStartChoice?.(currentChoice,null,selected.playback))return
+    onPick(currentChoice)
    }finally{selected.playback?.release()}
   }
  }
@@ -134,16 +138,18 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
  // button action may prime playback, then wait for verified relay closure.
  const destinationNotice=notice+'-destination'
  function reviewChoice(choice,event){
-  if(!choice||closing||closure.current==='closing'||closure.current==='unverified')return
   const nativeEvent=event?.nativeEvent
-  const direct=voice&&directVoice?.(choice)&&nativeEvent?.isTrusted===true
+  if(nativeEvent?.isTrusted!==true||!alive.current||closing||closure.current==='closing'||closure.current==='unverified')return
+  choice=resolveSmartStartReview(optionsRef.current,choice)
+  if(!choice)return
+  const direct=voice&&directVoice?.(choice)
   if(!voice||!speech.current?.hasLiveSession()){
    if(!direct||!onStartChoice?.(choice,nativeEvent))onPick(choice)
    return
   }
   if(!deadlineAt||review.current)return
   const playback=direct?prepareSmartStartPlayback(nativeEvent,{Audio:window.AudioContext||window.webkitAudioContext}):null
-  review.current={choice,playback}
+  review.current={choice,playback,scope:reviewScopeRef.current}
   if(!speech.current.finishAcquaintance()){review.current=null;playback?.release();setProblem(w.failed)}
  }
  // A review is not a destination selection: keep the existing live window open.
