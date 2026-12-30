@@ -24,7 +24,7 @@ export async function POST(request){
   const json=(data,status)=>{const res=NextResponse.json(data,{status,headers:PRIVATE_HEADERS});return auth?auth.apply(res):res}
   try{
     const config=getAppConfig()
-    if(requireSameOrigin(request,config)!=='https://holistichouse.vercel.app')return json({error:'ACCESS_DENIED'},403)
+    if(!['https://holistichouse.vercel.app','https://holistichouse.pro'].includes(requireSameOrigin(request,config)))return json({error:'ACCESS_DENIED'},403)
     const body=await readBody(request,512)
     auth=createRequestAuth(request,config)
     let actor
