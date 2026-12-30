@@ -31,6 +31,8 @@ const section=(start,end)=>{
   assert.ok(from>=0&&to>from,'component helper boundaries: '+start)
   return component.slice(from,to)
 }
+// The extracted VM slices must run the actual shared invalidation helper.
+const directorSidebandInvalidation=section('  function invalidateDirectorSideband(','  function canSendSideband(')
 const helpers=[
   section('function audioTranscription(','\n\n'),
   section('  function silence(r){','  function teardown(r){'),
@@ -460,7 +462,7 @@ test('transport boundaries archive actual final client words without a model rep
       boundary==='pause'?section('  function pauseSession(','  function releasePausedCapture('):
       boundary==='park'?section('  function parkPausedSocket(','  function failPausedResume('):
       section('  function connect(','  function scheduleReconnect(')
-    const result=runInNewContext(source+'\n'+(boundary==='stop'?'stop':boundary==='pause'?'pauseSession':boundary==='park'?'parkPausedSocket':'connect'),{
+    const result=runInNewContext(directorSidebandInvalidation+'\n'+source+'\n'+(boundary==='stop'?'stop':boundary==='pause'?'pauseSession':boundary==='park'?'parkPausedSocket':'connect'),{
       ordinaryIdleParkedTurn,runtime:h.runtime,generation:{current:0},starting:{current:false},propsRef:h.propsRef,
       retainFinalizedInput:h.retainFinalizedInput,commitOutput(){assert.fail('no coach reply exists')},
       teardown:state=>{state.ended=true},clearTurnAccounting(){},setAudioNeedsGesture(){},phaseChange(){},notify(){},
@@ -968,7 +970,7 @@ test('socket rollover drains a completed reply and resumes the original credenti
     section('  function preserveUnconfirmedInput(','  function commitInput(')+
     section('  function finishAudibleTurn(','  // A local playback fault')+
     section('  function connect(','  async function getToken(')
-  const methods=runInNewContext(code+'\n({connect,finishAudibleTurn,maybeReconnectOnGoAway})',{
+  const methods=runInNewContext(directorSidebandInvalidation+'\n'+code+'\n({connect,finishAudibleTurn,maybeReconnectOnGoAway})',{
     WebSocket:MockSocket,geminiLiveSetupForToken,geminiLiveSocketUrl,
     GeminiLiveBargeGate,GeminiLiveBargeDetector,LIVE_START_TIMEOUT_MS:10000,
     notify(){},phaseChange(){},stop(){stops++},flushSideband(){},
@@ -1188,7 +1190,7 @@ test('visibility pause parks microphone and preserves same socket, token and his
     context:{suspend:()=>Promise.resolve()},player:{setVolume(){}},pendingMic:[1],
     replyWatch:{clear(){}},modelTurnComplete:true,duplexCapture:new NativeDuplexCapture()}
   r.duplexCapture.sample({samples:new Float32Array([.2]),level:.2,frameMs:32,blocked:true,audible:true})
-  const methods=runInNewContext(section('  function pauseSession(','  function interrupt(){')+
+  const methods=runInNewContext(directorSidebandInvalidation+'\n'+section('  function pauseSession(','  function interrupt(){')+
     '\n({pauseSession,parkPausedSocket})',{
     ordinaryIdleParkedTurn,runtime:{current:r},propsRef:{current:{}},GeminiLiveBargeDetector,Date,
     phaseChange:value=>phases.push(value),notify:value=>notices.push(value),
@@ -1237,7 +1239,7 @@ function pausedMicrophoneHarness({muted=false,frames=true,pending=false}={}){
   const phases=[],notices=[],timers=new Map()
   let calls=0,installations=0,releaseMic,emitFrame
   const document={visibilityState:'visible'}
-  const methods=runInNewContext(section('  function pauseSession(','  function interrupt(){')+
+  const methods=runInNewContext(directorSidebandInvalidation+'\n'+section('  function pauseSession(','  function interrupt(){')+
     '\n({resumePausedSession,pauseSession})',{
     ordinaryIdleParkedTurn,waitForParkedProviderTurn,runtime:{current:r},propsRef:{current:{enabled:true,canStart:true}},document,
     navigator:{mediaDevices:{getUserMedia(){
@@ -1956,11 +1958,11 @@ test('a deliberate parked continuation reopens the same stalled socket for one w
 
 test('slow Director evidence never inserts a stale optional cue into new speech or a paused call',async()=>{
  const source=section('  async function checkpoint(','  function preserveUnconfirmedInput(')
- for(const later of ['same-turn','new-mic-turn','pause-resume','paused']){
+ for(const later of ['same-turn','new-mic-turn','pause-resume','paused','reconnected','not-ready']){
   let respond
   const events=[]
   const r={history:[],openingHistory:[],characterSeenIds:new Set(),checkpointSerial:0,liveTurnEpoch:1,pauseEpoch:0,
-   pendingDirectorHint:'',abort:new AbortController()}
+   socket:{readyState:1},speechEpoch:1,ready:true,pendingDirectorHint:'',abort:new AbortController()}
   const checkpoint=runInNewContext(source+'\ncheckpoint',{
    audioTranscription:v=>v,coachCharacterObservedIds:()=>[],TextEncoder,
    propsRef:{current:{onDirectorProgress:()=>events.push('verified-ui')}},
@@ -1971,6 +1973,8 @@ test('slow Director evidence never inserts a stale optional cue into new speech 
   if(later==='new-mic-turn')r.liveTurnEpoch++
   if(later==='pause-resume')r.pauseEpoch++
   if(later==='paused')r.paused=true
+  if(later==='reconnected'){r.socket={readyState:1};r.speechEpoch++}
+  if(later==='not-ready')r.ready=false
   respond({ok:true,json:async()=>({schema:'HH_GEMINI_LIVE_DIRECTOR_V1',source:'director-client-evidence',sessionProgress:{source:'director-client-evidence'}})})
   await pending
   assert.deepEqual(events,later==='same-turn'?['verified-ui','optional-cue']:['verified-ui'],later)
