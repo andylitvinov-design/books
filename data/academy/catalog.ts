@@ -713,6 +713,325 @@ type SpanishEditorialEntry = {
   blocks: readonly { type: AcademyBlock["type"]; source: string; translation: string }[];
 };
 const spanishAcademyEditorial: Readonly<Record<string, SpanishEditorialEntry>> = {
+  "history": {
+    "sourceUrl": "https://psitrends.com/studies/about-us",
+    "notice": "Traducción al español del contenido editorial histórico basado en el archivo original de PsiTrends.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Academy of Temple Arts — historical structure",
+        "translation": "Academia de Artes del Templo — estructura histórica"
+      },
+      {
+        "type": "p",
+        "source": "The PsiTrends archive describes a long-form school that combined Reiki systems, temple and mythological studies, symbolic arts and applied archetypal practice. This page preserves that historical structure rather than presenting every legacy claim or credential as current.",
+        "translation": "El archivo de PsiTrends describe una escuela de formación prolongada que combinaba sistemas de Reiki, estudios de templos y mitología, artes simbólicas y práctica arquetípica aplicada. Esta página conserva esa estructura histórica en lugar de presentar todas las afirmaciones o credenciales antiguas como vigentes."
+      },
+      {
+        "type": "h2",
+        "source": "How learning was organised",
+        "translation": "Cómo se organizaba el aprendizaje"
+      },
+      {
+        "type": "p",
+        "source": "The school used an initiation-based progression combined with individual study, practice with partners, seminars and assessment. Reiki Yggdrasil functioned as one of the organising frameworks for the wider curriculum.",
+        "translation": "La escuela utilizaba una progresión basada en iniciaciones, combinada con estudio individual, práctica en pareja, seminarios y evaluación. Reiki Yggdrasil funcionaba como uno de los marcos organizadores del programa general."
+      },
+      {
+        "type": "h2",
+        "source": "Historical faculties",
+        "translation": "Facultades históricas"
+      },
+      {
+        "type": "p",
+        "source": "The archive groups study into Ancient Egypt, Greek and Roman Mysteries, spiritual studies, Tantra and Vedic heritage, Slavic imagery traditions, Scandinavian runes, Taoism and Sufism, and Pan-American/Maya/Toltec material.",
+        "translation": "El archivo agrupa los estudios en el antiguo Egipto, los misterios griegos y romanos, los estudios espirituales, el Tantra y la herencia védica, las tradiciones eslavas de la imaginería, las runas escandinavas, el taoísmo y el sufismo, y los materiales panamericanos, mayas y toltecas."
+      },
+      {
+        "type": "h2",
+        "source": "Specializations",
+        "translation": "Especializaciones"
+      },
+      {
+        "type": "p",
+        "source": "Historical specializations included relationships and Tantra, archetypal practice and personal development, astrology and symbolic perception, handmade artifacts, and research-oriented study.",
+        "translation": "Las especializaciones históricas incluían las relaciones y el Tantra, la práctica arquetípica y el desarrollo personal, la astrología y la percepción simbólica, los artefactos artesanales y el estudio orientado a la investigación."
+      }
+    ]
+  },
+  "mysteries/archetypes-of-love": {
+    "sourceUrl": "https://psitrends.com/mysteries/mysteries-of-love",
+    "notice": "Traducción al español del contenido editorial histórico basado en el archivo original de PsiTrends.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Mysteries of Love — course map",
+        "translation": "Misterios del Amor — mapa del curso"
+      },
+      {
+        "type": "p",
+        "source": "This course is a series of personal constellation-mysteries, each devoted to a particular theme for inner transformation. The PsiTrends archive describes an archetypal journey through relationships, desire, intimacy, identity and the symbolic “light and shadow” parts of the psyche.",
+        "translation": "Este curso consiste en una serie de constelaciones-misterios personales, cada una dedicada a un tema concreto de transformación interior. El archivo de PsiTrends describe un recorrido arquetípico por las relaciones, el deseo, la intimidad, la identidad y los aspectos simbólicos de «luz y sombra» de la psique."
+      },
+      {
+        "type": "h3",
+        "source": "1. Eros and libido",
+        "translation": "1. Eros y libido"
+      },
+      {
+        "type": "p",
+        "source": "Exploring desire, vitality, hidden wishes and tensions around the life impulse.",
+        "translation": "Exploración del deseo, la vitalidad, los deseos ocultos y las tensiones en torno al impulso vital."
+      },
+      {
+        "type": "h3",
+        "source": "2. Love and sexuality",
+        "translation": "2. Amor y sexualidad"
+      },
+      {
+        "type": "p",
+        "source": "Questions of pleasure, passion, fears, restrictions and permission to experience closeness.",
+        "translation": "Cuestiones relacionadas con el placer, la pasión, los miedos, las restricciones y el permiso para experimentar la cercanía."
+      },
+      {
+        "type": "h3",
+        "source": "3. Yin and Yang",
+        "translation": "3. Yin y Yang"
+      },
+      {
+        "type": "p",
+        "source": "Receiving and acting, openness to support, creativity and the balance of receptive and active qualities.",
+        "translation": "Recibir y actuar, apertura al apoyo, creatividad y equilibrio entre las cualidades receptivas y activas."
+      },
+      {
+        "type": "h3",
+        "source": "4. Feminine and masculine",
+        "translation": "4. Lo femenino y lo masculino"
+      },
+      {
+        "type": "p",
+        "source": "Relationships with maternal and paternal images, women and men, attraction and inner masculine/feminine qualities.",
+        "translation": "Relaciones con las imágenes materna y paterna, con mujeres y hombres, la atracción y las cualidades femeninas y masculinas interiores."
+      },
+      {
+        "type": "h3",
+        "source": "5. Love and rejection",
+        "translation": "5. Amor y rechazo"
+      },
+      {
+        "type": "p",
+        "source": "Patterns of rejecting others, feeling rejected, and excluding parts of oneself.",
+        "translation": "Patrones de rechazo hacia los demás, sensación de rechazo y exclusión de partes de uno mismo."
+      },
+      {
+        "type": "h3",
+        "source": "6. Closeness and freedom",
+        "translation": "6. Cercanía y libertad"
+      },
+      {
+        "type": "p",
+        "source": "The tension between intimacy and autonomy and the personal meaning of both.",
+        "translation": "La tensión entre la intimidad y la autonomía, y el significado personal de ambas."
+      },
+      {
+        "type": "h3",
+        "source": "7. Light and Shadow — Lilith, Eve and Adam",
+        "translation": "7. Luz y sombra — Lilith, Eva y Adán"
+      },
+      {
+        "type": "p",
+        "source": "Using mythic figures to explore disowned wishes, fears, power and identity.",
+        "translation": "Utilización de figuras míticas para explorar los deseos rechazados, los miedos, el poder y la identidad."
+      },
+      {
+        "type": "h3",
+        "source": "8. Life and death",
+        "translation": "8. Vida y muerte"
+      },
+      {
+        "type": "p",
+        "source": "Change, endings, beginnings and what may need to be released when a new phase starts.",
+        "translation": "El cambio, los finales, los comienzos y aquello que quizá sea necesario dejar atrás cuando se inicia una nueva etapa."
+      },
+      {
+        "type": "p",
+        "source": "The page preserves the historical course structure without reproducing legacy therapeutic guarantees or promotional offers.",
+        "translation": "La página conserva la estructura histórica del curso sin reproducir antiguas garantías terapéuticas ni ofertas promocionales."
+      }
+    ]
+  },
+  "runes/runes-business": {
+    "sourceUrl": "https://psitrends.com/studies/adv/runes-business",
+    "notice": "Traducción al español del contenido editorial histórico basado en el archivo original de PsiTrends.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Runes & Business — program structure",
+        "translation": "Runas y negocios — estructura del programa"
+      },
+      {
+        "type": "p",
+        "source": "The archived program uses Scandinavian runes and mythic figures as symbolic models for situation analysis, intuition, planning and decision-making in personal and business contexts.",
+        "translation": "El programa archivado utiliza las runas escandinavas y las figuras míticas como modelos simbólicos para el análisis de situaciones, la intuición, la planificación y la toma de decisiones en contextos personales y empresariales."
+      },
+      {
+        "type": "h3",
+        "source": "Level 1 — Runic diagnostics",
+        "translation": "Nivel 1 — Diagnóstico rúnico"
+      },
+      {
+        "type": "p",
+        "source": "Choosing a direction and learning the basic symbolic language through figures such as Valkyries and Norns.",
+        "translation": "Elección de una dirección y aprendizaje del lenguaje simbólico básico mediante figuras como las valquirias y las nornas."
+      },
+      {
+        "type": "h3",
+        "source": "Level 2 — In-depth diagnostics",
+        "translation": "Nivel 2 — Diagnóstico en profundidad"
+      },
+      {
+        "type": "p",
+        "source": "Comparing options through a model of 24 runic streams and practicing multi-angle situation analysis.",
+        "translation": "Comparación de opciones mediante un modelo de 24 corrientes rúnicas y práctica del análisis de situaciones desde distintos ángulos."
+      },
+      {
+        "type": "h3",
+        "source": "Level 3 — Gods and larger archetypes",
+        "translation": "Nivel 3 — Dioses y arquetipos más amplios"
+      },
+      {
+        "type": "p",
+        "source": "Working with Scandinavian mythic figures as a framework for advice, perspective and ritual symbolism.",
+        "translation": "Trabajo con figuras míticas escandinavas como marco para el consejo, la perspectiva y el simbolismo ritual."
+      },
+      {
+        "type": "h3",
+        "source": "Level 4 — practical rune work",
+        "translation": "Nivel 4 — Trabajo práctico con las runas"
+      },
+      {
+        "type": "p",
+        "source": "Applying the symbolic system to concrete questions in projects, relationships and personal goals.",
+        "translation": "Aplicación del sistema simbólico a preguntas concretas sobre proyectos, relaciones y objetivos personales."
+      },
+      {
+        "type": "h3",
+        "source": "Level 5 — artifacts and Yggdrasil worlds",
+        "translation": "Nivel 5 — Artefactos y mundos de Yggdrasil"
+      },
+      {
+        "type": "p",
+        "source": "Study of the main Scandinavian deities, the Yggdrasil cosmology and symbolic artifact-making.",
+        "translation": "Estudio de las principales deidades escandinavas, la cosmología de Yggdrasil y la elaboración de artefactos simbólicos."
+      }
+    ]
+  },
+  "symbolic/artifacts-talismans": {
+    "sourceUrl": "https://psitrends.com/studies/adv/artifacts",
+    "notice": "Traducción al español del contenido editorial histórico basado en el archivo original de PsiTrends.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Artifacts & Talismans — curriculum",
+        "translation": "Artefactos y talismanes — programa de estudios"
+      },
+      {
+        "type": "p",
+        "source": "The PsiTrends archive frames this as a specialization in symbolic object-making and ritual space design. Holistic House preserves it as historical/esoteric study material rather than as a claim that objects have guaranteed external effects.",
+        "translation": "El archivo de PsiTrends lo presenta como una especialización en la elaboración de objetos simbólicos y el diseño de espacios rituales. Holistic House lo conserva como material de estudio histórico y esotérico, no como una afirmación de que los objetos tengan efectos externos garantizados."
+      },
+      {
+        "type": "h3",
+        "source": "Creating Places of Power",
+        "translation": "Creación de lugares de poder"
+      },
+      {
+        "type": "p",
+        "source": "Designing intentional spaces and using place, objects and ritual structure as supports for attention and practice.",
+        "translation": "Diseño de espacios intencionales y uso del lugar, los objetos y la estructura ritual como apoyos para la atención y la práctica."
+      },
+      {
+        "type": "h3",
+        "source": "Western Mandalas",
+        "translation": "Mandalas occidentales"
+      },
+      {
+        "type": "p",
+        "source": "Constructing geometric and symbolic diagrams to focus a chosen theme or intention.",
+        "translation": "Construcción de diagramas geométricos y simbólicos para centrar la atención en un tema o intención elegidos."
+      },
+      {
+        "type": "h3",
+        "source": "Artifacts and Amulets",
+        "translation": "Artefactos y amuletos"
+      },
+      {
+        "type": "p",
+        "source": "Creating physical symbolic objects for themes such as protection, love, relationships or prosperity within the course’s ritual framework.",
+        "translation": "Creación de objetos simbólicos físicos para temas como la protección, el amor, las relaciones o la prosperidad dentro del marco ritual del curso."
+      },
+      {
+        "type": "h3",
+        "source": "Taoist Talismans",
+        "translation": "Talismanes taoístas"
+      },
+      {
+        "type": "p",
+        "source": "Study of scroll talismans, elemental symbolism and ritual algorithms attributed to Taoist traditions.",
+        "translation": "Estudio de los talismanes en pergaminos, el simbolismo elemental y los procedimientos rituales atribuidos a las tradiciones taoístas."
+      },
+      {
+        "type": "h3",
+        "source": "Ifrits and symbolic helpers",
+        "translation": "Ifrits y ayudantes simbólicos"
+      },
+      {
+        "type": "p",
+        "source": "An advanced historical module describing the construction of imagined or ritual “helpers” linked to an artifact.",
+        "translation": "Módulo histórico avanzado que describe la creación de «ayudantes» imaginados o rituales vinculados a un artefacto."
+      },
+      {
+        "type": "h3",
+        "source": "Kabbalistic talisman work",
+        "translation": "Trabajo cabalístico con talismanes"
+      },
+      {
+        "type": "p",
+        "source": "Use of Kabbalistic symbols and ritual structure in the design of talismans.",
+        "translation": "Uso de símbolos cabalísticos y de la estructura ritual en el diseño de talismanes."
+      },
+      {
+        "type": "h3",
+        "source": "Shrines, living icons and astral helpers",
+        "translation": "Santuarios, iconos vivos y ayudantes astrales"
+      },
+      {
+        "type": "p",
+        "source": "Creating shrine-like compositions and symbolic figures used as anchors for contemplative or ritual practice.",
+        "translation": "Creación de composiciones similares a santuarios y figuras simbólicas utilizadas como anclajes para la práctica contemplativa o ritual."
+      },
+      {
+        "type": "h2",
+        "source": "Talisman, amulet and artifact — distinction in the backup archive",
+        "translation": "Talismán, amuleto y artefacto — distinción en el archivo de respaldo"
+      },
+      {
+        "type": "p",
+        "source": "A separate preserved PsiTrends/Quix page distinguishes three historical categories. A talisman is described as a symbolic written formula or mandala representing an intention; an amulet as a personal carried object associated with a chosen intention; and an artifact as a larger symbolic 'object of power' used within the course's ritual framework.",
+        "translation": "Una página independiente conservada de PsiTrends/Quix distingue tres categorías históricas. El talismán se describe como una fórmula escrita simbólica o un mandala que representa una intención; el amuleto, como un objeto personal que se lleva consigo y se asocia con una intención elegida; y el artefacto, como un «objeto de poder» simbólico de mayor tamaño utilizado dentro del marco ritual del curso."
+      },
+      {
+        "type": "p",
+        "source": "The source also grouped some archetypal mandalas under the artifact category. Holistic House preserves this terminology as historical/esoteric classification rather than a verified claim that an object can produce effects at a distance.",
+        "translation": "La fuente también incluía algunos mandalas arquetípicos en la categoría de artefactos. Holistic House conserva esta terminología como clasificación histórica y esotérica, no como una afirmación verificada de que un objeto pueda producir efectos a distancia."
+      },
+      {
+        "type": "p",
+        "source": "Promotional promises, business case-study outcomes and claims of immediate magical efficacy from the legacy page are deliberately excluded.",
+        "translation": "Se excluyen deliberadamente las promesas promocionales, los resultados de casos empresariales y las afirmaciones de eficacia mágica inmediata de la página antigua."
+      }
+    ]
+  },
   "symbolic/tarot/major-arcana-mysteries": {
     "sourceLocale": "ru",
     "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12343",
@@ -1456,6 +1775,12 @@ function matchedSpanishEditorial(record: AcademySourceRecord, publicBlocks: Acad
   return entry;
 }
 
+function availableSpanishEditorial(record: AcademySourceRecord): SpanishEditorialEntry | undefined {
+  // A catalogue card must never imply a translation when a pinned original has drifted.
+  if (academyVerbatimArchiveIds.has(record.logicalId) || !Object.hasOwn(spanishAcademyEditorial, record.logicalId)) return undefined;
+  return matchedSpanishEditorial(record, academySourceBlocks(record, "es").filter(block => !academyPublicOmitPattern.test(block.text)));
+}
+
 function academySpanishEditorialBlocks(record: AcademySourceRecord, publicBlocks: AcademyBlock[]): AcademyBlock[] | undefined {
   return matchedSpanishEditorial(record, publicBlocks)?.blocks.map(block => ({ type: block.type, text: block.translation }));
 }
@@ -1478,11 +1803,12 @@ function localeRank(record: AcademySourceRecord, locale: PublicLocale) { if (loc
 function academyRecordHasBody(record: AcademySourceRecord) { return academySourceBlocks(record).some((block) => block.type === "p" || block.type === "li"); }
 function compareAcademyRecords(a: AcademySourceRecord, b: AcademySourceRecord, locale: PublicLocale) {
   const bodyRank = Number(!academyRecordHasBody(a)) - Number(!academyRecordHasBody(b));
-  return bodyRank || localeRank(a, locale) - localeRank(b, locale);
+  const spanishRank = locale === "es" ? Number(!availableSpanishEditorial(a)) - Number(!availableSpanishEditorial(b)) : 0;
+  return bodyRank || spanishRank || localeRank(a, locale) - localeRank(b, locale);
 }
 export function preferredAcademyRecords(locale: PublicLocale, filter?: (record: AcademySourceRecord) => boolean) {
   const byId = new Map<string, AcademySourceRecord[]>();
-  for (const record of sourceRecords) { if (filter && !filter(record)) continue; if (locale !== "ru" && record.sourceLocale === "ru") continue; const list = byId.get(record.logicalId) ?? []; list.push(record); byId.set(record.logicalId, list); }
+  for (const record of sourceRecords) { if (filter && !filter(record)) continue; if (locale !== "ru" && record.sourceLocale === "ru" && !(locale === "es" && availableSpanishEditorial(record))) continue; const list = byId.get(record.logicalId) ?? []; list.push(record); byId.set(record.logicalId, list); }
   return [...byId.values()].map((list) => [...list].sort((a, b) => compareAcademyRecords(a, b, locale))[0]).sort((a, b) => a.routeKey.localeCompare(b.routeKey));
 }
 export function recordsForDirection(direction: AcademyDirectionId, locale: PublicLocale) { return preferredAcademyRecords(locale, (record) => record.direction === direction); }
@@ -1506,9 +1832,7 @@ export function academyHasSourceBackedVideo(record: AcademySourceRecord) {
 }
 export function sourceLanguageNotice(record: AcademySourceRecord, locale: PublicLocale) {
   if (locale === "es") {
-    const source = academySourceBlocks(record, "es");
-    const admitted = source.filter(block => !academyPublicOmitPattern.test(block.text));
-    const entry = academyVerbatimArchiveIds.has(record.logicalId) ? undefined : matchedSpanishEditorial(record, admitted);
+    const entry = availableSpanishEditorial(record);
     if (entry) return entry.notice;
   }
   if ((locale === "en" || locale === "ru") && academyLocalizedTranslation(record, locale)?.length) {
