@@ -174,7 +174,7 @@ test("Spanish Academy school, love, runes and artifacts program maps preserve so
 
 test("Spanish catalogue discovers only exact translated Russian sources", async () => {
  const c=await catalogue();
- const expected=["symbolic/tarot/major-arcana-mysteries","symbolic/scandinavian-mysteries","runes/northern-runes","mysteries/maya-aztec/feathered-serpent","mysteries/slavic/fairy-tales-mysteries","mysteries/zoroastrism/eastern-magic"];
+ const expected=["symbolic/tarot/major-arcana-mysteries","symbolic/scandinavian-mysteries","runes/northern-runes","mysteries/maya-aztec/feathered-serpent","mysteries/slavic/fairy-tales-mysteries","mysteries/zoroastrism/eastern-magic","mysteries/egypt/high-wisdom","mysteries/greece-rome/beauty-and-power","mysteries/slavic/shamanism"];
  const es=c.preferredAcademyRecords("es");
  const en=c.preferredAcademyRecords("en");
  for (const key of expected) {
@@ -200,7 +200,8 @@ test("Academy language of parts follows exact translated or original content, no
  assert.equal(loc("runes/runes-business","es"),"es");
  assert.equal(loc("runes/northern-runes","es"),"es");
  assert.equal(loc("path/magister-archetypal-therapies","es"),"en");
- assert.equal(loc("mysteries/egypt/high-wisdom","es"),"ru");
+ assert.equal(loc("mysteries/egypt/high-wisdom","es"),"es");
+ assert.equal(loc("traditions/egypt","es"),"ru");
  assert.equal(loc("reiki/tantra-reiki","es"),"en");
  const russian=c.findAcademyRecord("symbolic/scandinavian-mysteries","es");
  assert.equal(c.academyPublicContentLanguage(russian,"en"),"en");
@@ -243,4 +244,34 @@ test("Spanish Maya, Slavic and Zoroastrian records retain source-pinned historic
   assert.deepEqual(c.mediaForRecord(r),media);assert.deepEqual(r,orig);
   assert.equal(c.academyPublicOmittedCount(r,"es"),c.academyPublicOmittedCount(drift,"es"));
  }
+});
+
+test("Spanish Egyptian, Greco-Roman and Slavic studies preserve complete historical curricula and source isolation", async () => {
+ const c=await catalogue();
+ const cases=[
+  ["mysteries/egypt/high-wisdom",17,"La sabiduría superior de los dioses egipcios"],
+  ["mysteries/greece-rome/beauty-and-power",32,"Belleza y poder de la Antigüedad: Grecia y Roma"],
+  ["mysteries/slavic/shamanism",17,"Chamanismo eslavo"],
+ ];
+ const shown=new Set(c.preferredAcademyRecords("es").map(r=>r.routeKey));
+ for(const [key,count,title] of cases){
+  const r=c.findAcademyRecord(key,"es"),orig=structuredClone(r),media=structuredClone(c.mediaForRecord(r));
+  const ru=c.academyPublicBlocks(r,"ru"),en=c.academyPublicBlocks(r,"en"),es=c.academyPublicBlocks(r,"es");
+  const drift={...r,sourceUrl:"https://example.test/drift"};
+  const raw=c.academyPublicBlocks(drift,"es");
+  assert.equal(r.sourceLocale,"ru");assert.equal(es.length,count);assert.equal(es[0].text,title);
+  assert.deepEqual(es.map(b=>b.type),raw.map(b=>b.type));
+  assert.ok(es.every(b=>!/\p{Script=Cyrillic}/u.test(b.text)));
+  assert.ok(shown.has(key));assert.equal(c.academyPublicContentLanguage(r,"es"),"es");
+  assert.match(c.sourceLanguageNotice(r,"es"),/Traducción al español del original ruso de PsiMaster/);
+  assert.equal(c.sourceLanguageNotice(drift,"es"),"Material original en ruso.");
+  assert.equal(c.academyPublicContentLanguage(drift,"es"),"ru");
+  assert.deepEqual(c.academyPublicBlocks(r,"ru"),ru);assert.deepEqual(c.academyPublicBlocks(r,"en"),en);
+  assert.deepEqual(c.mediaForRecord(r),media);assert.deepEqual(r,orig);
+  assert.equal(c.academyPublicOmittedCount(r,"es"),c.academyPublicOmittedCount(drift,"es"));
+ }
+ const egypt=c.findAcademyRecord("mysteries/egypt/high-wisdom","es");
+ assert.match(c.academyPublicBlocks(egypt,"es")[1].text,/sin las antiguas promesas de curación ni de efectos sobrenaturales/);
+ const slavic=c.findAcademyRecord("mysteries/slavic/shamanism","es");
+ assert.match(c.academyPublicBlocks(slavic,"es")[1].text,/no como técnicas sobrenaturales comprobadas/);
 });

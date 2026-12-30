@@ -713,6 +713,357 @@ type SpanishEditorialEntry = {
   blocks: readonly { type: AcademyBlock["type"]; source: string; translation: string }[];
 };
 const spanishAcademyEditorial: Readonly<Record<string, SpanishEditorialEntry>> = {
+  "mysteries/egypt/high-wisdom": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12455",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Высокая мудрость Египетских Богов",
+        "translation": "La sabiduría superior de los dioses egipcios"
+      },
+      {
+        "type": "p",
+        "source": "Историческая программа PsiMaster по египетской символической традиции. Сохраняется как учебный архив без старых обещаний исцеления и сверхъестественного эффекта.",
+        "translation": "Programa histórico de PsiMaster sobre la tradición simbólica egipcia. Se conserva como archivo de estudio, sin las antiguas promesas de curación ni de efectos sobrenaturales."
+      },
+      {
+        "type": "h2",
+        "source": "7 модулей",
+        "translation": "7 módulos"
+      },
+      {
+        "type": "h3",
+        "source": "1. Осирис",
+        "translation": "1. Osiris"
+      },
+      {
+        "type": "p",
+        "source": "Очищение и завершение старого этапа; образы Ка, Ба, Иб и Хайбид в языке курса.",
+        "translation": "Purificación y cierre de una etapa anterior; las imágenes de Ka, Ba, Ib y Jaibit en el lenguaje del curso."
+      },
+      {
+        "type": "h3",
+        "source": "2. Маат",
+        "translation": "2. Maat"
+      },
+      {
+        "type": "p",
+        "source": "Порядок, баланс и внутренние ориентиры.",
+        "translation": "Orden, equilibrio y orientación interior."
+      },
+      {
+        "type": "h3",
+        "source": "3. Гор",
+        "translation": "3. Horus"
+      },
+      {
+        "type": "p",
+        "source": "Действие, творчество и запуск дела.",
+        "translation": "Acción, creatividad e inicio de proyectos."
+      },
+      {
+        "type": "h3",
+        "source": "4. Исида",
+        "translation": "4. Isis"
+      },
+      {
+        "type": "p",
+        "source": "Стратегия и нестандартные решения.",
+        "translation": "Estrategia y soluciones no convencionales."
+      },
+      {
+        "type": "h3",
+        "source": "5. Хатхор и Тефнут",
+        "translation": "5. Hathor y Tefnut"
+      },
+      {
+        "type": "p",
+        "source": "Поддержка, забота и восстановление как символические темы.",
+        "translation": "Apoyo, cuidado y recuperación como temas simbólicos."
+      },
+      {
+        "type": "h3",
+        "source": "6. Тот",
+        "translation": "6. Thot"
+      },
+      {
+        "type": "p",
+        "source": "Знание, письмо, символические формулы и артефакты.",
+        "translation": "Conocimiento, escritura, fórmulas simbólicas y artefactos."
+      },
+      {
+        "type": "h3",
+        "source": "7. Амун-Ра и Мин-Ра",
+        "translation": "7. Amón-Ra y Min-Ra"
+      },
+      {
+        "type": "p",
+        "source": "Масштаб и выход за привычные рамки.",
+        "translation": "Ampliación de la perspectiva y superación de los límites habituales."
+      }
+    ]
+  },
+  "mysteries/greece-rome/beauty-and-power": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12399",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Красота и Сила Античности. Греция и Рим",
+        "translation": "Belleza y poder de la Antigüedad: Grecia y Roma"
+      },
+      {
+        "type": "p",
+        "source": "Шестимодульная программа PsiMaster, использующая образы античной мифологии как материал для архетипической и образной работы.",
+        "translation": "Programa de seis módulos de PsiMaster que utiliza las imágenes de la mitología clásica como material para el trabajo arquetípico e imaginativo."
+      },
+      {
+        "type": "h2",
+        "source": "1. Базовые архетипы",
+        "translation": "1. Arquetipos básicos"
+      },
+      {
+        "type": "li",
+        "source": "Кибела",
+        "translation": "Cibeles"
+      },
+      {
+        "type": "li",
+        "source": "Зевс",
+        "translation": "Zeus"
+      },
+      {
+        "type": "li",
+        "source": "Персефона / Кора",
+        "translation": "Perséfone / Core"
+      },
+      {
+        "type": "li",
+        "source": "Эрос",
+        "translation": "Eros"
+      },
+      {
+        "type": "h2",
+        "source": "2. Архетипы любви",
+        "translation": "2. Arquetipos del amor"
+      },
+      {
+        "type": "li",
+        "source": "Артемида",
+        "translation": "Artemisa"
+      },
+      {
+        "type": "li",
+        "source": "Гермес",
+        "translation": "Hermes"
+      },
+      {
+        "type": "li",
+        "source": "Афина",
+        "translation": "Atenea"
+      },
+      {
+        "type": "li",
+        "source": "Арес / Марс",
+        "translation": "Ares / Marte"
+      },
+      {
+        "type": "h2",
+        "source": "3. Архетипы красоты",
+        "translation": "3. Arquetipos de la belleza"
+      },
+      {
+        "type": "li",
+        "source": "Музы, грации и сатиры",
+        "translation": "Musas, gracias y sátiros"
+      },
+      {
+        "type": "li",
+        "source": "Дионис",
+        "translation": "Dioniso"
+      },
+      {
+        "type": "li",
+        "source": "Афродита",
+        "translation": "Afrodita"
+      },
+      {
+        "type": "li",
+        "source": "Аполлон",
+        "translation": "Apolo"
+      },
+      {
+        "type": "h2",
+        "source": "4. Страсть жизни",
+        "translation": "4. Pasión por la vida"
+      },
+      {
+        "type": "li",
+        "source": "Деметра",
+        "translation": "Deméter"
+      },
+      {
+        "type": "li",
+        "source": "Пан",
+        "translation": "Pan"
+      },
+      {
+        "type": "li",
+        "source": "Менады",
+        "translation": "Ménades"
+      },
+      {
+        "type": "li",
+        "source": "Посейдон",
+        "translation": "Poseidón"
+      },
+      {
+        "type": "h2",
+        "source": "5. Путь Героя",
+        "translation": "5. El camino del héroe"
+      },
+      {
+        "type": "li",
+        "source": "Геракл",
+        "translation": "Heracles"
+      },
+      {
+        "type": "li",
+        "source": "Персефона",
+        "translation": "Perséfone"
+      },
+      {
+        "type": "li",
+        "source": "Орфей",
+        "translation": "Orfeo"
+      },
+      {
+        "type": "li",
+        "source": "Эрос и Психея",
+        "translation": "Eros y Psique"
+      },
+      {
+        "type": "h2",
+        "source": "6. Жизнь и перерождение",
+        "translation": "6. Vida y renacimiento"
+      },
+      {
+        "type": "li",
+        "source": "Аид",
+        "translation": "Hades"
+      },
+      {
+        "type": "li",
+        "source": "Геката",
+        "translation": "Hécate"
+      },
+      {
+        "type": "li",
+        "source": "Кронос",
+        "translation": "Cronos"
+      },
+      {
+        "type": "li",
+        "source": "Гера и Гестия",
+        "translation": "Hera y Hestia"
+      }
+    ]
+  },
+  "mysteries/slavic/shamanism": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12389",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Славянский шаманизм",
+        "translation": "Chamanismo eslavo"
+      },
+      {
+        "type": "p",
+        "source": "Отдельный двенадцатизанятийный курс PsiMaster по славянским мифологическим образам и шаманской символике. Практики представлены как историко-образный материал, а не как проверенные сверхъестественные технологии.",
+        "translation": "Curso independiente de doce sesiones de PsiMaster sobre imágenes de la mitología eslava y simbolismo chamánico. Las prácticas se presentan como material histórico e imaginativo, no como técnicas sobrenaturales comprobadas."
+      },
+      {
+        "type": "h2",
+        "source": "Модуль 1",
+        "translation": "Módulo 1"
+      },
+      {
+        "type": "li",
+        "source": "Алатырь-камень",
+        "translation": "La piedra Alatyr"
+      },
+      {
+        "type": "li",
+        "source": "Нижний мир / Сбор Души",
+        "translation": "Mundo inferior / Reunión del alma"
+      },
+      {
+        "type": "li",
+        "source": "Верхний мир / Ведагон",
+        "translation": "Mundo superior / Vedagón"
+      },
+      {
+        "type": "li",
+        "source": "Мёртвая вода",
+        "translation": "Agua de muerte"
+      },
+      {
+        "type": "h2",
+        "source": "Модуль 2",
+        "translation": "Módulo 2"
+      },
+      {
+        "type": "li",
+        "source": "Живая вода",
+        "translation": "Agua de vida"
+      },
+      {
+        "type": "li",
+        "source": "Тотем / животное силы",
+        "translation": "Tótem / animal de poder"
+      },
+      {
+        "type": "li",
+        "source": "Сила трав",
+        "translation": "El poder de las hierbas"
+      },
+      {
+        "type": "li",
+        "source": "Горний Мир / Предки",
+        "translation": "Mundo de lo alto / Antepasados"
+      },
+      {
+        "type": "h2",
+        "source": "Модуль 3",
+        "translation": "Módulo 3"
+      },
+      {
+        "type": "li",
+        "source": "Велес",
+        "translation": "Veles"
+      },
+      {
+        "type": "li",
+        "source": "Ярило",
+        "translation": "Yarilo"
+      },
+      {
+        "type": "li",
+        "source": "Лада",
+        "translation": "Lada"
+      },
+      {
+        "type": "li",
+        "source": "Макошь",
+        "translation": "Makosh"
+      }
+    ]
+  },
   "mysteries/maya-aztec/feathered-serpent": {
     "sourceLocale": "ru",
     "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12392",
