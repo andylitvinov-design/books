@@ -174,7 +174,7 @@ test("Spanish Academy school, love, runes and artifacts program maps preserve so
 
 test("Spanish catalogue discovers only exact translated Russian sources", async () => {
  const c=await catalogue();
- const expected=["symbolic/tarot/major-arcana-mysteries","symbolic/scandinavian-mysteries","runes/northern-runes","mysteries/maya-aztec/feathered-serpent","mysteries/slavic/fairy-tales-mysteries","mysteries/zoroastrism/eastern-magic","mysteries/egypt/high-wisdom","mysteries/greece-rome/beauty-and-power","mysteries/slavic/shamanism","applied/archetypal-therapy/big-figures","applied/archetypal-therapy/program","applied/business/demiurges-of-creation","applied/body-psychotherapy-bodynamics","applied/imagery-therapy-symboldrama","applied/hypnotherapy-regressions","mysteries/egyptian-hypno-course","mysteries/guidance-of-gods","mysteries/initiations"];
+ const expected=["symbolic/tarot/major-arcana-mysteries","symbolic/scandinavian-mysteries","runes/northern-runes","mysteries/maya-aztec/feathered-serpent","mysteries/slavic/fairy-tales-mysteries","mysteries/zoroastrism/eastern-magic","mysteries/egypt/high-wisdom","mysteries/greece-rome/beauty-and-power","mysteries/slavic/shamanism","applied/archetypal-therapy/big-figures","applied/archetypal-therapy/program","applied/business/demiurges-of-creation","applied/body-psychotherapy-bodynamics","applied/imagery-therapy-symboldrama","applied/hypnotherapy-regressions","mysteries/egyptian-hypno-course","mysteries/guidance-of-gods","mysteries/initiations","applied/energy-massage","traditions/egypt"];
  const es=c.preferredAcademyRecords("es");
  const en=c.preferredAcademyRecords("en");
  for (const key of expected) {
@@ -201,7 +201,8 @@ test("Academy language of parts follows exact translated or original content, no
  assert.equal(loc("runes/northern-runes","es"),"es");
  assert.equal(loc("path/magister-archetypal-therapies","es"),"en");
  assert.equal(loc("mysteries/egypt/high-wisdom","es"),"es");
- assert.equal(loc("traditions/egypt","es"),"ru");
+ assert.equal(loc("traditions/egypt","es"),"es");
+ assert.equal(loc("traditions/greece","es"),"ru");
  assert.equal(loc("reiki/tantra-reiki","es"),"en");
  const russian=c.findAcademyRecord("symbolic/scandinavian-mysteries","es");
  assert.equal(c.academyPublicContentLanguage(russian,"en"),"en");
@@ -352,4 +353,31 @@ test("Spanish historical mysteries and goal studies preserve exact Russian archi
   assert.deepEqual(c.mediaForRecord(r),media);assert.deepEqual(r,orig);
   assert.equal(c.academyPublicOmittedCount(r,"es"),c.academyPublicOmittedCount(drift,"es"));
  }
+});
+
+test("Spanish energy studies and Egyptian archive preserve historical attribution and health cautions",async()=>{
+ const c=await catalogue();
+ const cases=[
+  ["applied/energy-massage",7,"Curso de masajes energéticos"],
+  ["traditions/egypt",18,"Misterios de Egipto"],
+ ];
+ const shown=new Set(c.preferredAcademyRecords("es").map(r=>r.routeKey));
+ for(const [key,count,title] of cases){
+  const r=c.findAcademyRecord(key,"es"),orig=structuredClone(r),media=structuredClone(c.mediaForRecord(r));
+  const ru=c.academyPublicBlocks(r,"ru"),en=c.academyPublicBlocks(r,"en"),es=c.academyPublicBlocks(r,"es");
+  const drift={...r,sourceUrl:"https://example.test/drift"},raw=c.academyPublicBlocks(drift,"es");
+  assert.equal(r.sourceLocale,"ru");assert.equal(es.length,count);assert.equal(es[0].text,title);
+  assert.deepEqual(es.map(b=>b.type),raw.map(b=>b.type));assert.ok(es.every(b=>!/\p{Script=Cyrillic}/u.test(b.text)));
+  assert.ok(shown.has(key));assert.equal(c.academyPublicContentLanguage(r,"es"),"es");
+  assert.match(c.sourceLanguageNotice(r,"es"),/Traducción al español del original ruso de Psi(?:Master|Trends)/);
+  assert.equal(c.sourceLanguageNotice(drift,"es"),"Material original en ruso.");
+  assert.equal(c.academyPublicContentLanguage(drift,"es"),"ru");
+  assert.deepEqual(c.academyPublicBlocks(r,"ru"),ru);assert.deepEqual(c.academyPublicBlocks(r,"en"),en);
+  assert.deepEqual(c.mediaForRecord(r),media);assert.deepEqual(r,orig);
+  assert.equal(c.academyPublicOmittedCount(r,"es"),c.academyPublicOmittedCount(drift,"es"));
+ }
+ const b=(key,i)=>c.academyPublicBlocks(c.findAcademyRecord(key,"es"),"es")[i].text;
+ assert.match(b("applied/energy-massage",6),/No se presenta como masaje médico ni tratamiento/);
+ assert.match(b("traditions/egypt",2),/no hechos históricos ni efectos demostrados/);
+ assert.match(b("traditions/egypt",14),/no es una promesa de salud/);
 });
