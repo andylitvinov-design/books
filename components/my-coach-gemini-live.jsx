@@ -318,6 +318,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     attempt(()=>r.speechReviewBuffer?.clear());attempt(()=>r.speechReviewQueue?.cancel());r.speechReviewQueue=null
     r.pauseEpoch=(r.pauseEpoch||0)+1
     r.parkedWelcomePending=false
+    invalidateDirectorSideband(r)
     r.turnTiming?.discard()
     // Invalidate an outstanding Play even when iOS delays its permission promise.
     r.resumeInFlight=false
@@ -581,7 +582,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(!text||r.ended)return
     const p=propsRef.current
     const ticket=++r.checkpointSerial
-    const turnEpoch=r.liveTurnEpoch,pauseEpoch=r.pauseEpoch
+    const turnEpoch=r.liveTurnEpoch,pauseEpoch=r.pauseEpoch,connectionEpoch=r.speechEpoch,socket=r.socket
     const previous=Array.isArray(preceding)?preceding:r.history.slice(-10)
     // A typed or ASR turn is sent to the SAME bounded server Director.
     // This does NOT request another text/audio model or persist a transcript.
@@ -628,7 +629,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         // for client words, approval, provider consent, or authoritative state.
         // A slow checkpoint may still update its reviewed UI evidence, but
         // its optional provider cue expires at newer speech or a pause.
-        if(r.paused||r.pauseEpoch!==pauseEpoch||r.liveTurnEpoch!==turnEpoch)return
+        if(r.paused||!r.ready||r.socket!==socket||r.speechEpoch!==connectionEpoch||r.pauseEpoch!==pauseEpoch||r.liveTurnEpoch!==turnEpoch)return
         const guidance=readCoachBackgroundAccent(data)
         // No routine per-turn steering. Only important compact guidance, at
         // the existing safe idle boundary; never wait for it to speak.
@@ -755,6 +756,10 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   // Deliver public Director cues only after the
   // previous audible assistant turn ends and the human microphone is idle.
   // clientContent can interrupt a Google model, even with turnComplete:false.
+  function invalidateDirectorSideband(r){
+    if(r.sidebandTimer){clearTimeout(r.sidebandTimer);r.sidebandTimer=null}
+    r.pendingDirectorHint='';r.latestDirectorHint=''
+  }
   function canSendSideband(r){
     return !r.claritySelection&&!r.ended&&!r.paused&&r.ready&&r.socket?.readyState===1&&
       r.lastAssistantTurnFinished&&!r.speaking&&!r.humanTurnPending&&!r.player?.playing&&
@@ -765,7 +770,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   }
   function flushSideband(r){
     if(!canSendSideband(r)){
-      if(!r.ended&&r.ready&&r.lastAssistantTurnFinished&&
+      if(!r.ended&&!r.paused&&r.ready&&r.lastAssistantTurnFinished&&
          r.pendingDirectorHint&&
          Date.now()-(r.lastHumanAudioAt||0)<=350&&!r.sidebandTimer){
         r.sidebandTimer=setTimeout(()=>{
@@ -1449,6 +1454,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       // so setup, PCM and interruption stay in their original wire order.
       socket.binaryType='arraybuffer'
     }catch{if(resume)retryDirectHandshake(r);else{notify(t.connection);stop()}return}
+    invalidateDirectorSideband(r)
     r.socket=socket
     r.turnTiming?.discard()
     r.speechEpoch=(r.speechEpoch||0)+1
