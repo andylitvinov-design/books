@@ -637,10 +637,89 @@ const academyPublicOmitPattern = /(free online course|limited time|register|regi
 
 const academyVerbatimArchiveIds = new Set(["reiki/tantra-reiki"]);
 
+// Reviewed against the existing admitted English editorial blocks; preserve original sources and omission policy.
+const spanishMysteryEditorial = [
+  {
+    "type": "h2",
+    "source": "Great Mysteries — Archetypes of the Gods",
+    "translation": "Grandes misterios — Arquetipos de los dioses"
+  },
+  {
+    "type": "p",
+    "source": "The PsiTrends archive presents this material as an archetypal method for looking at a life, relationship or business question through figures from ancient mythological traditions.",
+    "translation": "El archivo de PsiTrends presenta este material como un método arquetípico para examinar una cuestión vital, relacional o empresarial a través de figuras de antiguas tradiciones mitológicas."
+  },
+  {
+    "type": "h2",
+    "source": "How the method was structured",
+    "translation": "Cómo se estructuraba el método"
+  },
+  {
+    "type": "h3",
+    "source": "1. Formulate the question",
+    "translation": "1. Formular la pregunta"
+  },
+  {
+    "type": "p",
+    "source": "The first step is to clarify the situation and define a concrete question or intention.",
+    "translation": "El primer paso consiste en aclarar la situación y definir una pregunta o intención concreta."
+  },
+  {
+    "type": "h3",
+    "source": "2. Choose an archetypal lens",
+    "translation": "2. Elegir una perspectiva arquetípica"
+  },
+  {
+    "type": "p",
+    "source": "A mythological figure or tradition is used as a symbolic perspective for associations, reflection and new ways of seeing the problem.",
+    "translation": "Se recurre a una figura mitológica o tradición como perspectiva simbólica para establecer asociaciones, reflexionar y encontrar nuevas maneras de ver el problema."
+  },
+  {
+    "type": "h3",
+    "source": "3. Translate symbols into action",
+    "translation": "3. Traducir los símbolos en acciones"
+  },
+  {
+    "type": "p",
+    "source": "The useful part of the reading is brought back to practical observations, decisions or experiments that can be tested in ordinary life.",
+    "translation": "La parte útil de la lectura se transforma en observaciones prácticas, decisiones o experimentos que puedan comprobarse en la vida cotidiana."
+  },
+  {
+    "type": "h2",
+    "source": "Traditions represented in the archive",
+    "translation": "Tradiciones representadas en el archivo"
+  },
+  {
+    "type": "p",
+    "source": "The source material references Egyptian, Greek, Scandinavian, Taoist, Maya/Aztec and Kabbalistic archetypal systems.",
+    "translation": "El material de origen hace referencia a sistemas arquetípicos egipcios, griegos, escandinavos, taoístas, mayas y aztecas, y cabalísticos."
+  },
+  {
+    "type": "h2",
+    "source": "Egyptian archetypes",
+    "translation": "Arquetipos egipcios"
+  },
+  {
+    "type": "p",
+    "source": "Isis is associated with communication and non-obvious solutions; Hathor with support and beginning; Maat with balance and checking a situation; Thoth with learning and perspective; Horus with action; Ra with scale and vision; Osiris with endings and letting go.",
+    "translation": "Isis se asocia con la comunicación y las soluciones poco evidentes; Hathor, con el apoyo y los comienzos; Maat, con el equilibrio y la comprobación de una situación; Thoth, con el aprendizaje y la perspectiva; Horus, con la acción; Ra, con la amplitud y la visión; Osiris, con los finales y la capacidad de dejar ir."
+  }
+] as const;
+
+function academySpanishEditorialBlocks(record: AcademySourceRecord, publicBlocks: AcademyBlock[]): AcademyBlock[] | undefined {
+  if (record.logicalId !== "mysteries/archetypes-of-gods" || record.sourceLocale !== "en" ||
+      record.sourceUrl !== "https://psitrends.com/mysteries/great-mysteries-archetypes-of-the-gods" ||
+      publicBlocks.length !== spanishMysteryEditorial.length ||
+      !publicBlocks.every((block, index) => block.type === spanishMysteryEditorial[index].type &&
+        block.text === spanishMysteryEditorial[index].source)) return undefined;
+  return spanishMysteryEditorial.map(block => ({ type: block.type, text: block.translation }));
+}
+
 export function academyPublicBlocks(record: AcademySourceRecord, locale?: PublicLocale) {
   const blocks = academySourceBlocks(record, locale);
   if (academyVerbatimArchiveIds.has(record.logicalId)) return blocks;
-  return blocks.filter((block) => !academyPublicOmitPattern.test(block.text));
+  const admitted = blocks.filter((block) => !academyPublicOmitPattern.test(block.text));
+  return locale === "es" ? academySpanishEditorialBlocks(record, admitted) ?? admitted : admitted;
 }
 
 export function academyPublicOmittedCount(record: AcademySourceRecord, locale?: PublicLocale) {
@@ -681,6 +760,9 @@ export function academyHasSourceBackedVideo(record: AcademySourceRecord) {
   return mediaForRecord(record).some((item) => /^[A-Za-z0-9_-]{11}$/.test(youtubeIdFromUrl(item.mediaUrl) ?? ""));
 }
 export function sourceLanguageNotice(record: AcademySourceRecord, locale: PublicLocale) {
+  if (locale === "es" && academySpanishEditorialBlocks(record, academyPublicBlocks(record, "en"))) {
+    return "Traducción al español del texto editorial en inglés, basado en el archivo original de PsiTrends.";
+  }
   if ((locale === "en" || locale === "ru") && academyLocalizedTranslation(record, locale)?.length) {
     if (locale === "ru") return record.sourceProvider === "psimaster"
       ? "Переведено с оригинального русскоязычного источника PsiMaster."
