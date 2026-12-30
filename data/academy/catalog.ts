@@ -713,6 +713,222 @@ type SpanishEditorialEntry = {
   blocks: readonly { type: AcademyBlock["type"]; source: string; translation: string }[];
 };
 const spanishAcademyEditorial: Readonly<Record<string, SpanishEditorialEntry>> = {
+  "mysteries/maya-aztec/feathered-serpent": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12392",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Мистерии Майя и Ацтеков. Шепот Пернатого Змея",
+        "translation": "Misterios mayas y aztecas. El susurro de la Serpiente Emplumada"
+      },
+      {
+        "type": "p",
+        "source": "Исторический курс PsiMaster по пантеону Майя/Ацтеков и работе с целью.",
+        "translation": "Curso histórico de PsiMaster sobre los panteones maya y azteca y el trabajo con los objetivos."
+      },
+      {
+        "type": "h2",
+        "source": "Ключевые фигуры",
+        "translation": "Figuras principales"
+      },
+      {
+        "type": "li",
+        "source": "Иик / Эхекатль",
+        "translation": "Iik / Ehécatl"
+      },
+      {
+        "type": "li",
+        "source": "Чаак / Тлалок",
+        "translation": "Chaac / Tláloc"
+      },
+      {
+        "type": "li",
+        "source": "Кинич Ахау / Ягуар",
+        "translation": "Kinich Ahau / Jaguar"
+      },
+      {
+        "type": "li",
+        "source": "Иш-Чель",
+        "translation": "Ixchel"
+      },
+      {
+        "type": "li",
+        "source": "Ишиим / Юм Кааш",
+        "translation": "Ixiim / Yum Kaax"
+      },
+      {
+        "type": "li",
+        "source": "Ицамна",
+        "translation": "Itzamná"
+      },
+      {
+        "type": "li",
+        "source": "Кетцалькоатль",
+        "translation": "Quetzalcóatl"
+      },
+      {
+        "type": "li",
+        "source": "Шолотль",
+        "translation": "Xólotl"
+      },
+      {
+        "type": "h2",
+        "source": "Дополнительные темы",
+        "translation": "Temas adicionales"
+      },
+      {
+        "type": "li",
+        "source": "К'ух",
+        "translation": "K’uh"
+      },
+      {
+        "type": "li",
+        "source": "Змей Видения",
+        "translation": "Serpiente de la Visión"
+      },
+      {
+        "type": "li",
+        "source": "Календарные циклы Майя",
+        "translation": "Ciclos del calendario maya"
+      },
+      {
+        "type": "h2",
+        "source": "Видео-лекции",
+        "translation": "Clases en vídeo"
+      },
+      {
+        "type": "p",
+        "source": "Сохранились лекции о Кетцалькоатле, принципах работы, Шолотле, Солнце и Юм Кааш; медиа привязываются после проверки ID.",
+        "translation": "Se conservan clases sobre Quetzalcóatl, los principios de trabajo, Xólotl, el Sol y Yum Kaax; los materiales multimedia se vinculan tras verificar sus identificadores."
+      }
+    ]
+  },
+  "mysteries/slavic/fairy-tales-mysteries": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12400",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Славянские сказки и мистерии",
+        "translation": "Cuentos y misterios eslavos"
+      },
+      {
+        "type": "p",
+        "source": "Архетипическая программа вокруг сюжетов славянских сказок и мифов.",
+        "translation": "Programa arquetípico en torno a las historias de los cuentos y mitos eslavos."
+      },
+      {
+        "type": "h2",
+        "source": "Часть 1. Основание мира",
+        "translation": "Parte 1. Los fundamentos del mundo"
+      },
+      {
+        "type": "li",
+        "source": "Алатырь-камень",
+        "translation": "La piedra Alatyr"
+      },
+      {
+        "type": "li",
+        "source": "Дух-помощник / тотем",
+        "translation": "Espíritu auxiliar / tótem"
+      },
+      {
+        "type": "li",
+        "source": "Путь в нижний мир",
+        "translation": "El camino al mundo inferior"
+      },
+      {
+        "type": "li",
+        "source": "Мёртвая вода",
+        "translation": "Agua de muerte"
+      },
+      {
+        "type": "li",
+        "source": "Живая вода",
+        "translation": "Agua de vida"
+      },
+      {
+        "type": "li",
+        "source": "Ведагон",
+        "translation": "Vedagón"
+      },
+      {
+        "type": "li",
+        "source": "Горний мир — предки и Род",
+        "translation": "El mundo superior: antepasados y linaje"
+      },
+      {
+        "type": "h2",
+        "source": "Часть 2. Высшие Предки",
+        "translation": "Parte 2. Los antepasados superiores"
+      },
+      {
+        "type": "p",
+        "source": "Велес, Ярило, Лада, Макошь и другие фигуры традиции.",
+        "translation": "Veles, Yarilo, Lada, Makosh y otras figuras de la tradición."
+      },
+      {
+        "type": "h2",
+        "source": "Часть 3. Мистерии сказок и мифов",
+        "translation": "Parte 3. Misterios de cuentos y mitos"
+      },
+      {
+        "type": "p",
+        "source": "Углубление через символические сюжеты и архетипические расстановки.",
+        "translation": "Profundización mediante relatos simbólicos y constelaciones arquetípicas."
+      }
+    ]
+  },
+  "mysteries/zoroastrism/eastern-magic": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12410",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Зороастризм и Магия Востока",
+        "translation": "Zoroastrismo y magia de Oriente"
+      },
+      {
+        "type": "p",
+        "source": "Исторический марафон PsiMaster по образам света, порядка, истины и ясности. Медицинские формулировки старого периода не переносятся.",
+        "translation": "Maratón histórico de PsiMaster sobre las imágenes de luz, orden, verdad y claridad. No se reproducen las formulaciones médicas de aquella época."
+      },
+      {
+        "type": "h2",
+        "source": "Фигуры курса",
+        "translation": "Figuras del curso"
+      },
+      {
+        "type": "li",
+        "source": "Аша",
+        "translation": "Asha"
+      },
+      {
+        "type": "li",
+        "source": "Чиста",
+        "translation": "Chista"
+      },
+      {
+        "type": "li",
+        "source": "Митра",
+        "translation": "Mitra"
+      },
+      {
+        "type": "li",
+        "source": "Рашну",
+        "translation": "Rashnu"
+      },
+      {
+        "type": "li",
+        "source": "Сраоша",
+        "translation": "Sraosha"
+      }
+    ]
+  },
   "history": {
     "sourceUrl": "https://psitrends.com/studies/about-us",
     "notice": "Traducción al español del contenido editorial histórico basado en el archivo original de PsiTrends.",
