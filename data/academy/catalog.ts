@@ -712,6 +712,129 @@ type SpanishEditorialEntry = {
   blocks: readonly { type: AcademyBlock["type"]; source: string; translation: string }[];
 };
 const spanishAcademyEditorial: Readonly<Record<string, SpanishEditorialEntry>> = {
+  "elements/elemental-magic": {
+    "sourceUrl": "https://psitrends.com/studies/adv/elemental-en",
+    "notice": "Traducción al español del contenido editorial basado en el archivo original de PsiTrends.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Elemental Magic — course structure",
+        "translation": "Magia elemental — estructura del curso"
+      },
+      {
+        "type": "p",
+        "source": "The PsiTrends archive presents Elemental Magic as a symbolic study of the Minor Arcana of Tarot within the Sephirotic tradition, using the four elements as a framework for attention, reflection and goal modelling.",
+        "translation": "El archivo de PsiTrends presenta la magia elemental como un estudio simbólico de los Arcanos Menores del Tarot dentro de la tradición sefirótica, utilizando los cuatro elementos como marco para la atención, la reflexión y la formulación de objetivos."
+      },
+      {
+        "type": "h2",
+        "source": "Four-element framework",
+        "translation": "El marco de los cuatro elementos"
+      },
+      {
+        "type": "p",
+        "source": "Air is associated with options, ideas and movement; Fire with vitality and action; Earth with material structure and resources; Water with memory, perception and emotional meaning.",
+        "translation": "El Aire se asocia con las opciones, las ideas y el movimiento; el Fuego, con la vitalidad y la acción; la Tierra, con la estructura material y los recursos; y el Agua, con la memoria, la percepción y el significado emocional."
+      },
+      {
+        "type": "h2",
+        "source": "Progression through the Minor Arcana",
+        "translation": "Progresión por los Arcanos Menores"
+      },
+      {
+        "type": "p",
+        "source": "The archived curriculum moves through numbered Minor Arcana and later Pages and Aces. Each card is introduced through its central idea, key symbols or glyphs, and a short focusing text.",
+        "translation": "El programa archivado recorre los Arcanos Menores numerados y, más adelante, las Sotas y los Ases. Cada carta se introduce mediante su idea central, sus símbolos o glifos principales y un breve texto de concentración."
+      },
+      {
+        "type": "h3",
+        "source": "Introductory study",
+        "translation": "Estudio introductorio"
+      },
+      {
+        "type": "p",
+        "source": "Learning the symbolic language of the elements and noticing how different states affect perception, choices and a chosen goal.",
+        "translation": "Aprender el lenguaje simbólico de los elementos y observar cómo influyen distintos estados en la percepción, las decisiones y un objetivo elegido."
+      },
+      {
+        "type": "h3",
+        "source": "Applied practice",
+        "translation": "Práctica aplicada"
+      },
+      {
+        "type": "p",
+        "source": "Exercises with mandalas and symbolic models are used to compare perspectives and organise a project or personal intention.",
+        "translation": "Los ejercicios con mandalas y modelos simbólicos se utilizan para comparar perspectivas y organizar un proyecto o una intención personal."
+      },
+      {
+        "type": "h3",
+        "source": "Advanced historical modules",
+        "translation": "Módulos históricos avanzados"
+      },
+      {
+        "type": "p",
+        "source": "The legacy course also references elemental spirits, ritual initiations and deeper Sephirotic material. Holistic House presents these as historical/esoteric study topics rather than claims of objective supernatural effects.",
+        "translation": "El curso histórico también menciona espíritus elementales, iniciaciones rituales y materiales sefiróticos más profundos. Holistic House los presenta como temas de estudio histórico y esotérico, no como afirmaciones de efectos sobrenaturales objetivos."
+      }
+    ]
+  },
+  "elements/water": {
+    "sourceUrl": "https://psitrends.com/studies/adv/elemental-water",
+    "notice": "Traducción al español del contenido editorial basado en el archivo original de PsiTrends.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Water Magic — symbolic study of the Minor Arcana",
+        "translation": "Magia del Agua — estudio simbólico de los Arcanos Menores"
+      },
+      {
+        "type": "p",
+        "source": "Although this legacy source sits under an English URL, its surviving body is in Russian. It presents Water Magic as a branch of the Academy’s Elemental Magic curriculum using the Minor Arcana of Tarot as symbolic states for reflection, perception and goal work.",
+        "translation": "Aunque esta fuente histórica está alojada en una URL en inglés, el texto conservado está en ruso. Presenta la Magia del Agua como una rama del programa de magia elemental de la Academia que utiliza los Arcanos Menores del Tarot como estados simbólicos para la reflexión, la percepción y el trabajo con objetivos."
+      },
+      {
+        "type": "h2",
+        "source": "How the material is organised",
+        "translation": "Cómo se organiza el material"
+      },
+      {
+        "type": "p",
+        "source": "For each card the source explains an idea, a set of key glyphs and a short verse used as a focusing aid. The sequence runs from the lower numbered cards toward Pages and Aces, with each degree building on previous practice.",
+        "translation": "Para cada carta, la fuente explica una idea, un conjunto de glifos principales y un breve verso utilizado como ayuda para la concentración. La secuencia avanza desde las cartas numeradas inferiores hacia las Sotas y los Ases, y cada grado se apoya en la práctica anterior."
+      },
+      {
+        "type": "h2",
+        "source": "Water themes",
+        "translation": "Temas del Agua"
+      },
+      {
+        "type": "p",
+        "source": "The archive associates the Water element with memory, personal story, branding and how a person or project is perceived.",
+        "translation": "El archivo asocia el elemento Agua con la memoria, la historia personal, la identidad de marca y la manera en que se percibe a una persona o un proyecto."
+      },
+      {
+        "type": "h3",
+        "source": "2 of Water — looking back",
+        "translation": "2 de Agua — mirar hacia atrás"
+      },
+      {
+        "type": "p",
+        "source": "A symbolic exercise for revisiting earlier turning points, separating from an old narrative and identifying alternative possibilities.",
+        "translation": "Un ejercicio simbólico para revisar momentos decisivos anteriores, tomar distancia de un relato antiguo e identificar posibilidades alternativas."
+      },
+      {
+        "type": "h3",
+        "source": "3 of Water — growth and scaling",
+        "translation": "3 de Agua — crecimiento y ampliación de escala"
+      },
+      {
+        "type": "p",
+        "source": "A symbolic exercise for sensing a process, seeing strategy and directing attention toward growth.",
+        "translation": "Un ejercicio simbólico para percibir un proceso, reconocer una estrategia y orientar la atención hacia el crecimiento."
+      }
+    ]
+  },
+
   "mysteries/archetypes-of-gods": {
     sourceUrl: "https://psitrends.com/mysteries/great-mysteries-archetypes-of-the-gods",
     notice: "Traducción al español del texto editorial en inglés, basado en el archivo original de PsiTrends.",

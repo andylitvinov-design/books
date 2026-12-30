@@ -51,7 +51,7 @@ test("original, Russian edition, and media provenance are not replaced", async (
 test("untranslated records and unexpected source identity retain honest fallback", async () => {
   const c = await catalogue();
   const r = c.findAcademyRecord(key, "es");
-  const other = c.findAcademyRecord("elements/elemental-magic", "es");
+  const other = c.findAcademyRecord("history", "es");
   assert.deepEqual(c.academyPublicBlocks(other, "es"), c.academyPublicBlocks(other, "en"));
   assert.equal(c.sourceLanguageNotice(other, "es"), "Material original en inglés.");
   const unknown = {...r, sourceUrl: "https://example.test/different"};
@@ -92,4 +92,27 @@ test("the other three Spanish article bodies retain all archived blocks, source 
     assert.deepEqual(record, source);
     assert.equal(c.academyPublicOmittedCount(record, "es"), c.academyPublicOmittedCount(record, "en"));
   }
+});
+
+
+test("Spanish elemental and water study pages preserve the admitted symbolic curriculum", async () => {
+ const c = await catalogue();
+ const cases = [
+   ["elements/elemental-magic", 12, "Magia elemental — estructura del curso"],
+   ["elements/water", 10, "Magia del Agua — estudio simbólico de los Arcanos Menores"],
+ ];
+ for (const [key, count, title] of cases) {
+   const r = c.findAcademyRecord(key, "es");
+   const before = structuredClone(r), media = structuredClone(c.mediaForRecord(r));
+   const en = c.academyPublicBlocks(r,"en"), es = c.academyPublicBlocks(r,"es");
+   assert.equal(es.length,count);
+   assert.deepEqual(es.map(b=>b.type),en.map(b=>b.type));
+   assert.equal(es[0].text,title);
+   assert.ok(es.every((b,i)=>b.text!==en[i].text));
+   assert.match(c.sourceLanguageNotice(r,"es"),/Traducción al español.*PsiTrends/);
+   assert.equal(c.academyPublicOmittedCount(r,"es"),c.academyPublicOmittedCount(r,"en"));
+   assert.deepEqual(c.academyPublicBlocks({...r,sourceUrl:"https://example.test/drift"},"es"),en);
+   assert.deepEqual(r,before);
+   assert.deepEqual(c.mediaForRecord(r),media);
+ }
 });
