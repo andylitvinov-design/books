@@ -713,6 +713,252 @@ type SpanishEditorialEntry = {
   blocks: readonly { type: AcademyBlock["type"]; source: string; translation: string }[];
 };
 const spanishAcademyEditorial: Readonly<Record<string, SpanishEditorialEntry>> = {
+  "applied/archetypal-therapy/big-figures": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12425",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Большие фигуры",
+        "translation": "Grandes figuras"
+      },
+      {
+        "type": "p",
+        "source": "Большая historical/applied программа архетипической работы.",
+        "translation": "Amplio programa histórico y aplicado de trabajo arquetípico."
+      },
+      {
+        "type": "h2",
+        "source": "1A. Демиурги",
+        "translation": "1A. Demiurgos"
+      },
+      {
+        "type": "p",
+        "source": "Хронос, Эрос, Кетцалькоатль, I Аркан",
+        "translation": "Cronos, Eros, Quetzalcóatl, Arcano I"
+      },
+      {
+        "type": "h2",
+        "source": "1B. Сила стихий",
+        "translation": "1B. El poder de los elementos"
+      },
+      {
+        "type": "p",
+        "source": "Огонь, Воздух, Земля, Вода",
+        "translation": "Fuego, aire, tierra, agua"
+      },
+      {
+        "type": "h2",
+        "source": "1C. Сила Солнца",
+        "translation": "1C. El poder del Sol"
+      },
+      {
+        "type": "p",
+        "source": "Ра, Гелиос, Митра, Кинич Ахау",
+        "translation": "Ra, Helios, Mitra, Kinich Ahau"
+      },
+      {
+        "type": "h2",
+        "source": "2A. Женские инициации",
+        "translation": "2A. Iniciaciones femeninas"
+      },
+      {
+        "type": "p",
+        "source": "Артемида, Афродита, Афина, Гера",
+        "translation": "Artemisa, Afrodita, Atenea, Hera"
+      },
+      {
+        "type": "h2",
+        "source": "2B. Материнство",
+        "translation": "2B. Maternidad"
+      },
+      {
+        "type": "p",
+        "source": "Деметра, Хатхор, Кибела, III Аркан",
+        "translation": "Deméter, Hathor, Cibeles, Arcano III"
+      },
+      {
+        "type": "h2",
+        "source": "3A. Мужские инициации",
+        "translation": "3A. Iniciaciones masculinas"
+      },
+      {
+        "type": "p",
+        "source": "Геракл, Арес/Марс, Аполлон, Гор",
+        "translation": "Heracles, Ares/Marte, Apolo, Horus"
+      },
+      {
+        "type": "h2",
+        "source": "3B. Владыки",
+        "translation": "3B. Soberanos"
+      },
+      {
+        "type": "p",
+        "source": "Один, Зевс/Юпитер, Нептун, IV Аркан",
+        "translation": "Odín, Zeus/Júpiter, Neptuno, Arcano IV"
+      },
+      {
+        "type": "h2",
+        "source": "4. Любовь и полнота жизни",
+        "translation": "4. Amor y plenitud de la vida"
+      },
+      {
+        "type": "p",
+        "source": "Эрос, Психея, Фрейя/Фрейр, Дионис, Пан, Мин/Ярило",
+        "translation": "Eros, Psique, Freyja/Freyr, Dioniso, Pan, Min/Yarilo"
+      },
+      {
+        "type": "h2",
+        "source": "5. Власть и деньги",
+        "translation": "5. Poder y dinero"
+      },
+      {
+        "type": "p",
+        "source": "Исида, Гор, Гермес/Меркурий, Гефест, Ньерд",
+        "translation": "Isis, Horus, Hermes/Mercurio, Hefesto, Njord"
+      },
+      {
+        "type": "h2",
+        "source": "6. Исторический блок «Сила здоровья»",
+        "translation": "6. Bloque histórico «La fuerza de la salud»"
+      },
+      {
+        "type": "p",
+        "source": "Маат, Ахура Мазда, Эйр, Асклепий, Осирис, Тефнут — как символические темы, не медицинские обещания",
+        "translation": "Maat, Ahura Mazda, Eir, Asclepio, Osiris y Tefnut como temas simbólicos, no promesas médicas"
+      },
+      {
+        "type": "h2",
+        "source": "7. Знание и предназначение",
+        "translation": "7. Conocimiento y propósito"
+      },
+      {
+        "type": "p",
+        "source": "Норны, Гна, Тот, Аид/Геката и ряд Арканов",
+        "translation": "Nornas, Gná, Thot, Hades/Hécate y varios arcanos"
+      }
+    ]
+  },
+  "applied/archetypal-therapy/program": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12462",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Курс Архетипической терапии",
+        "translation": "Curso de terapia arquetípica"
+      },
+      {
+        "type": "p",
+        "source": "Исторический курс, опирающийся на юнгианскую идею архетипов и символический материал бессознательного.",
+        "translation": "Curso histórico basado en la idea junguiana de los arquetipos y el material simbólico del inconsciente."
+      },
+      {
+        "type": "h2",
+        "source": "Инструменты",
+        "translation": "Herramientas"
+      },
+      {
+        "type": "li",
+        "source": "Наблюдение и свободные ассоциации",
+        "translation": "Observación y asociaciones libres"
+      },
+      {
+        "type": "li",
+        "source": "Работа с образами воображения",
+        "translation": "Trabajo con imágenes de la imaginación"
+      },
+      {
+        "type": "li",
+        "source": "Символдрама",
+        "translation": "Simbolodrama"
+      },
+      {
+        "type": "li",
+        "source": "Эмоционально-образная терапия",
+        "translation": "Terapia emocional mediante imágenes"
+      },
+      {
+        "type": "li",
+        "source": "Гипнотерапия",
+        "translation": "Hipnoterapia"
+      },
+      {
+        "type": "li",
+        "source": "Системные расстановки",
+        "translation": "Constelaciones sistémicas"
+      },
+      {
+        "type": "h2",
+        "source": "Архетип и тень",
+        "translation": "Arquetipo y sombra"
+      },
+      {
+        "type": "p",
+        "source": "Исследование скрытых или подавленных частей личности и способов их интеграции.",
+        "translation": "Exploración de las partes ocultas o reprimidas de la personalidad y de las formas de integrarlas."
+      }
+    ]
+  },
+  "applied/business/demiurges-of-creation": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12407",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Демиурги Творения. Гипнокоучинг для бизнеса",
+        "translation": "Demiurgos de la creación. Hipnocoaching para empresas"
+      },
+      {
+        "type": "p",
+        "source": "Applied-программа, где мифологические и Таро-образы используются как рамки анализа бизнес-задач.",
+        "translation": "Programa aplicado en el que las imágenes mitológicas y del Tarot se utilizan como marcos para analizar tareas empresariales."
+      },
+      {
+        "type": "h2",
+        "source": "1. Демиурги древних традиций",
+        "translation": "1. Demiurgos de las tradiciones antiguas"
+      },
+      {
+        "type": "p",
+        "source": "Ра; Эрос и Яйцо Смысла; Вишну; Пернатый Змей; Митра; афро-карибская традиция; Алатырь.",
+        "translation": "Ra; Eros y el Huevo del Sentido; Vishnú; la Serpiente Emplumada; Mitra; la tradición afrocaribeña; Alatyr."
+      },
+      {
+        "type": "h2",
+        "source": "2. Порталы стихий",
+        "translation": "2. Portales de los elementos"
+      },
+      {
+        "type": "p",
+        "source": "Огонь, Вода, Воздух, Земля и историческая фигура Тролля.",
+        "translation": "Fuego, agua, aire, tierra y la figura histórica del trol."
+      },
+      {
+        "type": "h2",
+        "source": "3. Античность и новые возможности",
+        "translation": "3. La Antigüedad y nuevas posibilidades"
+      },
+      {
+        "type": "p",
+        "source": "Гермес/Меркурий, Фортуна, Тихе, Нептун, Афина, Ника, Зевс.",
+        "translation": "Hermes/Mercurio, Fortuna, Tique, Neptuno, Atenea, Niké, Zeus."
+      },
+      {
+        "type": "h2",
+        "source": "4. Арканы в бизнесе",
+        "translation": "4. Arcanos en los negocios"
+      },
+      {
+        "type": "p",
+        "source": "1, 10, 19, 7, 15, 6 и 4 Арканы.",
+        "translation": "Arcanos 1, 10, 19, 7, 15, 6 y 4."
+      }
+    ]
+  },
   "mysteries/egypt/high-wisdom": {
     "sourceLocale": "ru",
     "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12455",
