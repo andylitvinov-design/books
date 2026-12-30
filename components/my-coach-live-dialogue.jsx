@@ -1105,9 +1105,9 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     speechRef.current?.startSession?.(introduction,{naturalVoice:true})
   }
   const acquaintanceUnavailable=({
-    en:'Private Gemini Live is unavailable for this introduction. Try again later.',
-    ru:'Приватный Gemini Live сейчас недоступен для знакомства. Попробуйте позже.',
-    es:'Gemini Live privado no está disponible para esta presentación. Inténtalo más tarde.',
+    en:'Private live voice is unavailable for this introduction. Choose private text or return to session selection for an eligible nonpersonal voice practice.',
+    ru:'Приватный голос недоступен для знакомства. Выберите приватный текстовый режим или вернитесь к выбору сессий для доступной неперсональной голосовой практики.',
+    es:'La voz privada no está disponible para esta presentación. Elige el texto privado o vuelve a la selección de sesiones para una práctica de voz no personal disponible.',
   })[lang]
   const acquaintanceConsentRequired=({
     en:'Allow private storage and external AI processing in My Page before starting this introduction.',
