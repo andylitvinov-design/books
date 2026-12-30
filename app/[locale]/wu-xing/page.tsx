@@ -276,8 +276,9 @@ export default async function WuXingPage({ params }: Props) {
   const stages = stagesFor(locale);
 
   return (
-    <main className={styles.page} lang={locale}>
+    <>
       <PublicSiteHeader locale={locale} />
+      <main className={styles.page} lang={locale}>
 
       <header className={styles.hero}>
         <p className="homeopathy-kicker">{text.kicker}</p>
@@ -439,6 +440,7 @@ export default async function WuXingPage({ params }: Props) {
         </div>
         <a className="hh-primary" href="https://t.me/AndyTherapist" rel="noreferrer" target="_blank">{text.contactCta}</a>
       </section>
-    </main>
+      </main>
+    </>
   );
 }
