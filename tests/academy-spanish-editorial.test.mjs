@@ -174,7 +174,7 @@ test("Spanish Academy school, love, runes and artifacts program maps preserve so
 
 test("Spanish catalogue discovers only exact translated Russian sources", async () => {
  const c=await catalogue();
- const expected=["symbolic/tarot/major-arcana-mysteries","symbolic/scandinavian-mysteries","runes/northern-runes","mysteries/maya-aztec/feathered-serpent","mysteries/slavic/fairy-tales-mysteries","mysteries/zoroastrism/eastern-magic","mysteries/egypt/high-wisdom","mysteries/greece-rome/beauty-and-power","mysteries/slavic/shamanism","applied/archetypal-therapy/big-figures","applied/archetypal-therapy/program","applied/business/demiurges-of-creation","applied/body-psychotherapy-bodynamics","applied/imagery-therapy-symboldrama","applied/hypnotherapy-regressions"];
+ const expected=["symbolic/tarot/major-arcana-mysteries","symbolic/scandinavian-mysteries","runes/northern-runes","mysteries/maya-aztec/feathered-serpent","mysteries/slavic/fairy-tales-mysteries","mysteries/zoroastrism/eastern-magic","mysteries/egypt/high-wisdom","mysteries/greece-rome/beauty-and-power","mysteries/slavic/shamanism","applied/archetypal-therapy/big-figures","applied/archetypal-therapy/program","applied/business/demiurges-of-creation","applied/body-psychotherapy-bodynamics","applied/imagery-therapy-symboldrama","applied/hypnotherapy-regressions","mysteries/egyptian-hypno-course","mysteries/guidance-of-gods","mysteries/initiations"];
  const es=c.preferredAcademyRecords("es");
  const en=c.preferredAcademyRecords("en");
  for (const key of expected) {
@@ -328,4 +328,28 @@ test("Spanish historical imagery and therapy curricula preserve source cautions,
  assert.match(block("applied/body-psychotherapy-bodynamics",8),/sin promesas de curación/);
  assert.match(block("applied/imagery-therapy-symboldrama",12),/No se reproducen las antiguas garantías médicas/);
  assert.match(block("applied/hypnotherapy-regressions",3),/no como afirmación de su realidad objetiva/);
+});
+
+test("Spanish historical mysteries and goal studies preserve exact Russian archive blocks",async()=>{
+ const c=await catalogue();
+ const cases=[
+  ["mysteries/egyptian-hypno-course",18,"Curso egipcio: ocho pasos"],
+  ["mysteries/guidance-of-gods",13,"Orientación de los dioses: lectura arquetípica"],
+  ["mysteries/initiations",14,"Misterios e iniciaciones: panorama general"],
+ ];
+ const shown=new Set(c.preferredAcademyRecords("es").map(r=>r.routeKey));
+ for(const [key,count,title] of cases){
+  const r=c.findAcademyRecord(key,"es"),orig=structuredClone(r),media=structuredClone(c.mediaForRecord(r));
+  const ru=c.academyPublicBlocks(r,"ru"),en=c.academyPublicBlocks(r,"en"),es=c.academyPublicBlocks(r,"es");
+  const drift={...r,sourceUrl:"https://example.test/drift"},raw=c.academyPublicBlocks(drift,"es");
+  assert.equal(r.sourceLocale,"ru");assert.equal(es.length,count);assert.equal(es[0].text,title);
+  assert.deepEqual(es.map(b=>b.type),raw.map(b=>b.type));assert.ok(es.every(b=>!/\p{Script=Cyrillic}/u.test(b.text)));
+  assert.ok(shown.has(key));assert.equal(c.academyPublicContentLanguage(r,"es"),"es");
+  assert.match(c.sourceLanguageNotice(r,"es"),/Traducción al español del original ruso de PsiTrends/);
+  assert.equal(c.sourceLanguageNotice(drift,"es"),"Material original en ruso.");
+  assert.equal(c.academyPublicContentLanguage(drift,"es"),"ru");
+  assert.deepEqual(c.academyPublicBlocks(r,"ru"),ru);assert.deepEqual(c.academyPublicBlocks(r,"en"),en);
+  assert.deepEqual(c.mediaForRecord(r),media);assert.deepEqual(r,orig);
+  assert.equal(c.academyPublicOmittedCount(r,"es"),c.academyPublicOmittedCount(drift,"es"));
+ }
 });
