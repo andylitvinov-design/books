@@ -51,7 +51,7 @@ test("original, Russian edition, and media provenance are not replaced", async (
 test("untranslated records and unexpected source identity retain honest fallback", async () => {
   const c = await catalogue();
   const r = c.findAcademyRecord(key, "es");
-  const other = c.findAcademyRecord("archive/events", "es");
+  const other = c.findAcademyRecord("reiki/master-shamanic-healing", "es");
   assert.deepEqual(c.academyPublicBlocks(other, "es"), c.academyPublicBlocks(other, "en"));
   assert.equal(c.sourceLanguageNotice(other, "es"), "Material original en inglés.");
   const unknown = {...r, sourceUrl: "https://example.test/different"};
@@ -174,7 +174,7 @@ test("Spanish Academy school, love, runes and artifacts program maps preserve so
 
 test("Spanish catalogue discovers only exact translated Russian sources", async () => {
  const c=await catalogue();
- const expected=["symbolic/tarot/major-arcana-mysteries","symbolic/scandinavian-mysteries","runes/northern-runes","mysteries/maya-aztec/feathered-serpent","mysteries/slavic/fairy-tales-mysteries","mysteries/zoroastrism/eastern-magic","mysteries/egypt/high-wisdom","mysteries/greece-rome/beauty-and-power","mysteries/slavic/shamanism","applied/archetypal-therapy/big-figures","applied/archetypal-therapy/program","applied/business/demiurges-of-creation","applied/body-psychotherapy-bodynamics","applied/imagery-therapy-symboldrama","applied/hypnotherapy-regressions","mysteries/egyptian-hypno-course","mysteries/guidance-of-gods","mysteries/initiations","applied/energy-massage","traditions/egypt","applied/imagery-therapy/mirrorland","videos/egypt-osiris","videos/greek-mysteries-demeter","videos/greek-mysteries-dionysus","videos/maya-archetypes","videos/energy-pump-ups","videos/planetary-power","videos/strength-protection","traditions/greece","applied/sexual-energy-greek-gods","applied/tantric-healing","mysteries/hypno-love"];
+ const expected=["symbolic/tarot/major-arcana-mysteries","symbolic/scandinavian-mysteries","runes/northern-runes","mysteries/maya-aztec/feathered-serpent","mysteries/slavic/fairy-tales-mysteries","mysteries/zoroastrism/eastern-magic","mysteries/egypt/high-wisdom","mysteries/greece-rome/beauty-and-power","mysteries/slavic/shamanism","applied/archetypal-therapy/big-figures","applied/archetypal-therapy/program","applied/business/demiurges-of-creation","applied/body-psychotherapy-bodynamics","applied/imagery-therapy-symboldrama","applied/hypnotherapy-regressions","mysteries/egyptian-hypno-course","mysteries/guidance-of-gods","mysteries/initiations","applied/energy-massage","traditions/egypt","applied/imagery-therapy/mirrorland","videos/egypt-osiris","videos/greek-mysteries-demeter","videos/greek-mysteries-dionysus","videos/maya-archetypes","videos/energy-pump-ups","videos/planetary-power","videos/strength-protection","traditions/greece","applied/sexual-energy-greek-gods","applied/tantric-healing","mysteries/hypno-love","history/student-experiences"];
  const es=c.preferredAcademyRecords("es");
  const en=c.preferredAcademyRecords("en");
  for (const key of expected) {
@@ -200,11 +200,14 @@ test("Academy language of parts follows exact translated or original content, no
  assert.equal(loc("runes/runes-business","es"),"es");
  assert.equal(loc("runes/northern-runes","es"),"es");
  assert.equal(loc("path/magister-archetypal-therapies","es"),"es");
- assert.equal(loc("archive/events","es"),"en");
+ assert.equal(loc("archive/events","es"),"es");
+ assert.equal(loc("reiki/free-energy-healing","es"),"es");
+ assert.equal(loc("reiki/master-shamanic-healing","es"),"en");
  assert.equal(loc("mysteries/egypt/high-wisdom","es"),"es");
  assert.equal(loc("traditions/egypt","es"),"es");
  assert.equal(loc("traditions/greece","es"),"es");
- assert.equal(loc("history/student-experiences","es"),"ru");
+ assert.equal(loc("history/student-experiences","es"),"es");
+ assert.equal(loc("archive/circle-of-eros","es"),"ru");
  assert.equal(loc("reiki/tantra-reiki","es"),"en");
  const russian=c.findAcademyRecord("symbolic/scandinavian-mysteries","es");
  assert.equal(c.academyPublicContentLanguage(russian,"en"),"en");
@@ -501,4 +504,45 @@ test("Spanish historical relationship curricula preserve limits and original pro
  }
  assert.match(c.academyPublicBlocks(c.findAcademyRecord("applied/sexual-energy-greek-gods","es"),"es")[10].text,/Se han excluido las afirmaciones sobre la salud/);
  assert.match(c.academyPublicBlocks(c.findAcademyRecord("applied/tantric-healing","es"),"es")[1].text,/no se presenta como tratamiento médico/);
+});
+
+test("Spanish historical events and student archive preserve past dates, privacy and non-guarantees",async()=>{
+ const c=await catalogue();
+ for(const [key,count,sourceLocale,title] of [
+ ["archive/events",86,"en","Academia de Terapia Arquetípica — eventos históricos"],
+ ["history/student-experiences",3,"ru","Testimonios históricos de estudiantes"],
+ ]){
+  const r=c.findAcademyRecord(key,"es"),original=structuredClone(r),media=structuredClone(c.mediaForRecord(r));
+  const ru=c.academyPublicBlocks(r,"ru"),en=c.academyPublicBlocks(r,"en"),es=c.academyPublicBlocks(r,"es"),raw=sourceLocale==="en"?en:ru;
+  assert.equal(r.sourceLocale,sourceLocale);assert.equal(es.length,count);assert.equal(es[0].text,title);
+  assert.deepEqual(es.map(b=>b.type),raw.map(b=>b.type));assert.equal(c.academyPublicContentLanguage(r,"es"),"es");
+  assert.match(c.sourceLanguageNotice(r,"es"),/no es una convocatoria actual/);
+  assert.deepEqual(c.academyPublicBlocks({...r,sourceUrl:"https://example.test/drift"},"es"),raw);
+  assert.deepEqual(c.academyPublicBlocks(r,"en"),en);assert.deepEqual(c.academyPublicBlocks(r,"ru"),ru);
+  assert.deepEqual(c.mediaForRecord(r),media);assert.deepEqual(r,original);
+ }
+ const ev=c.academyPublicBlocks(c.findAcademyRecord("archive/events","es"),"es");
+ assert.match(ev[1].text,/agosto de 2023/);assert.match(ev[8].text,/20 £.*50–100 £.*No son precios actuales/);
+ assert.match(ev[35].text,/no se debe utilizar el enlace histórico para transmitir datos personales/);
+ assert.match(ev[46].text,/no resultados verificados ni garantías/);
+ assert.doesNotMatch(ev.map(p=>p.text).join(" "),/07858362877/);
+ assert.match(ev[82].text,/no se publica aquí como contacto actual/);
+ const st=c.academyPublicBlocks(c.findAcademyRecord("history/student-experiences","es"),"es");
+ assert.match(st[1].text,/tres testimonios públicos en vídeo/);assert.match(st[2].text,/no garantizan resultados/);
+});
+
+test("Spanish introductory Reiki archive preserves fragmented source and five recovered modules",async()=>{
+ const c=await catalogue(),r=c.findAcademyRecord("reiki/free-energy-healing","es"),original=structuredClone(r),media=structuredClone(c.mediaForRecord(r));
+ const en=c.academyPublicBlocks(r,"en"),ru=c.academyPublicBlocks(r,"ru"),es=c.academyPublicBlocks(r,"es");
+ assert.equal(r.sourceLocale,"en");assert.equal(r.status,"availability_unknown");assert.equal(es.length,92);assert.equal(es[0].text,"Escuela de Reiki chamánico");
+ assert.deepEqual(es.map(b=>b.type),en.map(b=>b.type));assert.equal(c.academyPublicContentLanguage(r,"es"),"es");
+ assert.match(c.sourceLanguageNotice(r,"es"),/no se certifican credenciales, facultades ni efectos clínicos/);
+ assert.match(es[17].text,/no como credencial verificada/);
+ assert.match(es[56].text,/sin verificar esas afirmaciones ni presentar las capacidades psíquicas como demostradas/);
+ assert.match(es[79].text,/cinco iniciaciones/);assert.equal(es[89].text,"5 — Ritual egipcio");
+ assert.match(es[88].text,/no se presenta como tratamiento médico/);
+ assert.match(es[91].text,/Esas afirmaciones no se trasladan aquí/);
+ assert.deepEqual(c.academyPublicBlocks({...r,sourceUrl:"https://example.test/drift"},"es"),en);
+ assert.deepEqual(c.academyPublicBlocks(r,"en"),en);assert.deepEqual(c.academyPublicBlocks(r,"ru"),ru);
+ assert.deepEqual(c.mediaForRecord(r),media);assert.deepEqual(r,original);
 });
