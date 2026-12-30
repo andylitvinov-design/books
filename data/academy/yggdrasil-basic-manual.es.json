@@ -1,0 +1,1652 @@
+{
+  "source": "data/academy/yggdrasil-basic-manual-original.ru.json",
+  "sourceGitBlob": "bc5888145c53b09d8930ca67f44c62922680f427",
+  "sourceSHA256": "fad24a84112d814be6bf658faf677dc2f3d7bf4103c7c63f94a6506f74986f23",
+  "englishReferenceGitBlob": "5ba87ac06eee3419cea0053dee526e524cd7b64e",
+  "language": "es",
+  "originalPages": 38,
+  "status": "COMPLETE_SOURCE_ALIGNED_EDITORIAL",
+  "pages": [
+    {
+      "page": 1,
+      "paragraphs": [
+        {
+          "sourceSHA256": "e54090e9cac58a3d53f3f97fd26ec217d686b7483a3edf68cadcadc066443ade",
+          "translation": "SISTEMA YGGDRASIL — NIVELES I–V"
+        }
+      ]
+    },
+    {
+      "page": 2,
+      "paragraphs": []
+    },
+    {
+      "page": 3,
+      "paragraphs": [
+        {
+          "sourceSHA256": "84446ddd925de3b264c1dbde1ac4dc7dea546ac1283897102c7a4f71febdca9e",
+          "translation": "Director del curso: Litvinov"
+        },
+        {
+          "sourceSHA256": "34a79ab87f0f954807ee28ee97434f4d46211104ec298657f2a4a2976703edce",
+          "translation": "Introducción"
+        },
+        {
+          "sourceSHA256": "dfb33611810651b1f99bb5e2d68bbe18be7158ec2ad5d6cab5e060fc0d8fb04c",
+          "translation": "¿Qué es el Reiki? En japonés, el ideograma «Rei» tiene muchos significados, pero los más extendidos son el universo, Dios y el Absoluto. Un concepto muy cercano a «Rei», que nos resulta más familiar a través de la cultura y la filosofía orientales, es el «Tao», que designa la luz divina, la ley superior, el orden, el llamado modelo ideal."
+        },
+        {
+          "sourceSHA256": "b1a0bde9a23bf69be34a6706d69cde448bec567d5d08c51a4154e758e532052c",
+          "translation": "El ideograma «Ki» significa energía vital, fuerza vital, el aliento de la Vida misma."
+        },
+        {
+          "sourceSHA256": "5ea0f17d405da3e61ef8422bb259967f131553839acbb28de09fdde1c5aacdba",
+          "translation": "Por lo tanto, la palabra «Reiki» se traduce habitualmente como energía vital universal."
+        },
+        {
+          "sourceSHA256": "44ac02f33ff9a8d502bec1e96034aca90f0eaa2b699ea0a37914fb7436308862",
+          "translation": "La idea es muy sencilla: todo el universo está lleno de energía, la energía Reiki; esta energía podría utilizarse, según el texto, para métodos sencillos y seguros de trabajo con los problemas del cuerpo y el alma. El texto afirma que el método es completamente seguro, que no puede dañar el organismo y que este toma exactamente la energía curativa que necesita en ese momento. Si una persona siente dolor, sostiene la fuente, el organismo dirige la energía al lugar donde más la necesita."
+        },
+        {
+          "sourceSHA256": "5d0f1fe8d856bf2aba1041cba95461bf834af79f90fad521b841cd1596f1a177",
+          "translation": "A diferencia de la curación psíquica, que según el texto exige al sanador desarrollar capacidades extrasensoriales especiales, cualquier persona puede utilizar la energía Reiki, de acuerdo con la enseñanza original. Quien se incorpora al sistema Reiki sería un canal conductor de esa energía vital y no perdería sus propias fuerzas. Al contrario, según la tradición, la persona se fortalece y enriquece al mismo tiempo con energía."
+        },
+        {
+          "sourceSHA256": "8ad352ebba2ba0ad9bd617e04a3e75216ab1a90ac564ce2a962a6d1f06fc407a",
+          "translation": "El Reiki se presenta también como uno de los sistemas más antiguos de sanación mediante la imposición de manos. Según el relato de esta fuente, era conocido desde hacía muchos milenios y existía entre distintos pueblos de la Tierra. Las personas que dominaban este método eran veneradas en ocasiones como encarnaciones sagradas de Dios. Se conocían ancianos santos de este tipo tanto en Japón como en China. En Rusia se los consideraba santos. Posteriormente el sistema quedó prácticamente olvidado y su renacimiento comenzó a finales del siglo XIX y principios del XX."
+        },
+        {
+          "sourceSHA256": "ad8bdd84429ff0569b8c8bafbb20b4a9059b227d3b01e71aec3b295a39b58fa5",
+          "translation": "Según el texto, Mikao Usui redescubrió en 1922 para todas las personas el antiguo sistema de sanación mediante Reiki y le dio el nombre de Usui Reiki Ryoho Gakkai, Sociedad Usui del sistema de sanación Reiki. La fuente indica que esta sociedad existe aún en Japón. Inicialmente la escuela admitía solo a japoneses, pero después la enseñanza se difundió rápidamente por todo el mundo; se consideraba una enseñanza libre, es decir, sin un autor concreto, que Mikao Usui habría recibido durante largas meditaciones en los templos de la montaña sagrada Kurama. Según el texto, miles de personas practican Reiki en todo el mundo y millones creen que fue el Reiki lo que les ayudó a recobrar la salud."
+        },
+        {
+          "sourceSHA256": "1daa7944fda595335c2d054b75e51ff64e6f11e2f491e54c202fc10777bc056f",
+          "translation": "Al llamar a su enseñanza Usui Reiki Ryoho, Mikao Usui nos indicó que practicaba el aspecto de la energía Reiki que se le había revelado precisamente a él. Según la tradición, la enseñanza se transmite del maestro al alumno durante la iniciación o consagración, es decir, cada Maestro de Reiki —al principio era el propio Mikao Usui— transmite a sus alumnos la posibilidad de trabajar con la energía Reiki, abriendo el canal."
+        },
+        {
+          "sourceSHA256": "587255f15b7aca0e5c021304e343a60a0ee40bb36414389ad4f3a49d1912cf69",
+          "translation": "Al alcanzar determinado nivel, el Maestro de Reiki puede modificar el sistema de acuerdo con su propia visión del mundo, desarrollando sus propios métodos y habilidades para trabajar con"
+        }
+      ]
+    },
+    {
+      "page": 4,
+      "paragraphs": [
+        {
+          "sourceSHA256": "c3ee6ca7f8943858ee1ff48515d8b708ffafc9cf92a3cf5c6df295506d0717d6",
+          "translation": "el sistema, de modo que puede surgir una práctica completamente nueva con sus propias cualidades energéticas características."
+        },
+        {
+          "sourceSHA256": "ed87cce9ccebe7acfec0c788e5e3ac7d15fa647df38bc75f97f2f4967203de83",
+          "translation": "Así, después de la muerte de Mikao Usui, uno de sus alumnos, que era médico, introdujo más aspectos médicos y modificó el sistema de Reiki. Este alumno fue Chujiro Hayashi. Según la fuente, fundó una clínica en Estados Unidos, creó la sociedad de seguidores del Reiki llamada Usui Shiho Ryoho y elaboró posiciones de las manos adaptadas al trabajo clínico, donde a menudo varios sanadores trabajaban simultáneamente con un mismo paciente."
+        },
+        {
+          "sourceSHA256": "721daaf01bcbdf23094c5ba10da76d1f22a75ec11c32981021778c182a839b2a",
+          "translation": "Actualmente, además de Usui Reiki Ryoho, existen muchas otras prácticas que recurren a la energía Reiki. Todas fueron creadas por Maestros de Reiki. Entre las más conocidas se encuentran Tantra Reiki, Kundalini Reiki y Reiki Yggdrasil. El sistema Reiki Yggdrasil fue presentado al mundo por Nikolái Zhuravliov, quien, según el texto, lleva más de veinte años practicando métodos de exploración y transformación de sí mismo y del mundo que lo rodea."
+        },
+        {
+          "sourceSHA256": "3cba0248deaababda41f7f6053ffe25bde4717fe43df021b26f9f109715ea2bc",
+          "translation": "¿Por qué Nikolái Zhuravliov, al crear su sistema singular, relacionó el concepto de Reiki con el de Yggdrasil?"
+        },
+        {
+          "sourceSHA256": "6e19598b1cf9a7167afc4019e3abe43619f656a11ff320851727f0872d4be6cc",
+          "translation": "Yggdrasil es el Árbol del Mundo en la mitología germánica y escandinava: un enorme fresno (o tejo) de hoja perenne, impregnado de hidromiel sagrada, que conecta nueve mundos y en cuyas hojas están inscritos los destinos de las personas. Los antiguos escandinavos imaginaban toda la existencia bajo la forma de este árbol."
+        },
+        {
+          "sourceSHA256": "bb24d901e5e46c4a168e698d8e1e7e40fbd92ba48a5fecbac3ffbec42b360ca9",
+          "translation": "Yggdrasil es un clásico axis mundi, eje del mundo que enlaza el cielo con la tierra o el mundo subterráneo, el mundo de las personas con el mundo de los dioses. Ese eje del mundo es un puente cósmico o camino entre todos los mundos."
+        },
+        {
+          "sourceSHA256": "19deeb5641cb16e7703734e79ebb87b180d81731b11aa9f7ad0314090db4e5e1",
+          "translation": "Yggdrasil se traduce literalmente como corcel o caballo de Yggr, uno de los nombres de Odín, que significa «el Terrible». El nombre también alude al relato mítico de Odín, suspendido durante nueve días y nueve noches, atravesado por una lanza en el fresno para obtener conocimiento sagrado (en el Norte, a la horca se la podía llamar «caballo del ahorcado»), así como a la posibilidad de viajar de un mundo a otro mediante el Árbol. Cada día el consejo de los dioses se reunía bajo el Árbol sagrado, cuyas tres raíces penetraban en tres mundos: Midgard, el mundo de los humanos; Jötunheim, el de los gigantes de hielo, y Niflheim, el mundo de los muertos y la niebla. Junto a sus raíces brotaban tres manantiales: el del destino, el de la sabiduría y el origen de todos los ríos terrestres. Odín entregó su ojo derecho a cambio de beber del manantial y obtuvo una sabiduría inagotable. Sobre la corteza de Yggdrasil, Odín reveló al mundo las runas con su propia sangre."
+        },
+        {
+          "sourceSHA256": "7252d8b9a7feb070213b68512d8177742ecf8e2ecd2f4a2031a2c04f38e3d0a6",
+          "translation": "La palabra «runas» se relaciona con la antigua raíz germánica ru o la gótica runa, que se traduce como «secreto» o «susurro misterioso». En el mundo antiguo las runas se empleaban no solo como escritura, sino también en ritos místicos y adivinación. Según la tradición, aún hoy se recurre a la misteriosa magia de las antiguas runas en busca de poder, conocimiento y salud."
+        },
+        {
+          "sourceSHA256": "e30eb04eb0db20c9a8f6494906e2289fadd8de80657233df7028025d170d9d65",
+          "translation": "También podemos imaginar el concepto de «Rei» como un Árbol; todo lo que existe forma sus ramas, y la energía «Ki» sería la savia vital que nutre todo el árbol desde las raíces hasta las hojas. «Rei» simboliza asimismo el espíritu humano, la sabiduría, la capacidad de tomar conciencia y de desarrollarse. Este aspecto de la persona se considera inmortal. «Ki» representa la fuerza, la salud y el potencial vital."
+        }
+      ]
+    },
+    {
+      "page": 5,
+      "paragraphs": [
+        {
+          "sourceSHA256": "d684dc539e86c6e51f8fc9582e8bb7a1553f49dc40eeac91b7c2f203cabad33d",
+          "translation": "Según esta enseñanza, el Reiki ayuda a la persona a armonizar las dimensiones de su interior, su alma y su cuerpo, así como sus relaciones con el mundo y con quienes la rodean. ¿Qué puede ser más armonioso que un árbol, y especialmente el Árbol del Mundo?"
+        },
+        {
+          "sourceSHA256": "2d0bfb4375dbbff779c81cf4af6d7da33b73fd35c1462d65a410fea769beeb69",
+          "translation": "Según la leyenda, la primera pareja humana cobró vida a partir de dos troncos de árbol hallados a orillas del mar. El primer hombre fue creado de una rama de fresno y recibió el nombre de Ask, es decir, «fresno». La primera mujer fue Embla, nombre interpretado aquí como «sauce» (o, según otras fuentes, «aliso» u «olmo»). La idea del origen arbóreo del ser humano estaba muy difundida en la Europa antigua."
+        },
+        {
+          "sourceSHA256": "d31bfd1ab8ab46dad4e6d110c9bf9ff45efddf0427e23564442d30cd3a9f3006",
+          "translation": "El Árbol de la Vida es el universo en el que habita Dios. El ser humano es en sí mismo un Árbol de la Vida en miniatura y, según el relato, al conectar con el Árbol recupera su inmortalidad perdida. Todos los actos, manifestaciones y emociones negativos alejan a la persona de aquel estado perfecto. Se entiende que la corriente de energía Reiki a través de Yggdrasil vuelve a conducir a la persona hacia Dios. Al canalizar la energía de las runas, la persona, según el texto, hace más consciente su vida, gobierna lo que le sucede y se desarrolla con mayor rapidez."
+        },
+        {
+          "sourceSHA256": "c6d3065bbb11fb471cd9808056ee0d54a022ea0a504e8de3d539b45d76548fd2",
+          "translation": "Al combinar y reelaborar dos enseñanzas antiguas —la energía vivificante del Reiki y la fuerza del Árbol escandinavo Yggdrasil—, Nikolái Zhuravliov creó su propio sistema singular de conocimiento del mundo, al que llamó Reiki Yggdrasil."
+        },
+        {
+          "sourceSHA256": "0c1e29f95027606eee64fad7db2f3fa8dac538edc288194417f9e299dbc22bb5",
+          "translation": "Al sintonizarse con la corriente general de las runas, el practicante sentiría gradualmente cómo la energía llena su cuerpo y su conciencia, creando un estado favorable para su realización en la sociedad moderna y la posibilidad de transformar para bien el mundo que lo rodea, según el texto histórico. El sistema Reiki Yggdrasil aborda muchos aspectos de la vida humana: salud, relaciones, trabajo, dinero, experiencias y conocimientos atribuidos a vidas pasadas, y muchos otros."
+        },
+        {
+          "sourceSHA256": "60f67b1c6130698e93da826ed2489e0dda78b8ed00c7caa4c7b6ba09e713142d",
+          "translation": "A pesar de su profundidad, el sistema Reiki Yggdrasil se presenta como accesible para cualquier persona. No solo el dios Odín sino también una persona común podría beber la sabiduría del manantial de Mimir, según la metáfora de la fuente. El sistema se describe como fácil de comprender y de aprender con un esfuerzo moderado."
+        },
+        {
+          "sourceSHA256": "56b87ceb047ff626a5cbe9ee12314d3e918de4cffab4840312e7cb4ee2ab8f5b",
+          "translation": "Al ir tomando conciencia de la fuerza de la energía Reiki (en adelante, simplemente «la Corriente») y comprender que la estructura del Árbol Yggdrasil corresponde a la estructura de la conciencia cósmica del Universo (de modo que la Corriente forma parte de esa estructura y el Árbol es a su vez parte de la Corriente), el practicante puede ascender, como por una escalera, por los niveles de Reiki Yggdrasil."
+        },
+        {
+          "sourceSHA256": "5ff915ebad7e9a987af97c2b78c2d81cc07a5a79a4bb36b0191b86d3b2abee25",
+          "translation": "Los niveles de Reiki Yggdrasil. El sistema comprende cinco niveles básicos de iniciación. Tras completar los cinco, el alumno recibe el grado de Maestro de Reiki Yggdrasil, según la fuente. Cada nivel consta de diversas sintonizaciones. Una sintonización es una cualidad determinada de la Corriente, su frecuencia particular. La tarea consiste en aprender a distinguir esas sintonizaciones en la Corriente general y activarlas cuando sea necesario. El texto describe el curso como la construcción de un armazón poderoso, una proyección del Árbol Yggdrasil en el cuerpo y la conciencia, que haría al practicante más estable y exitoso."
+        },
+        {
+          "sourceSHA256": "c2dcb2f5e51a07975ea07485120fce51a1e69bb0131effd9697b25700c6f85f2",
+          "translation": "El primer nivel comprende las siguientes sintonizaciones:"
+        }
+      ]
+    },
+    {
+      "page": 6,
+      "paragraphs": [
+        {
+          "sourceSHA256": "8bc1556139d11a5d732383ddda189d54bd2cf00dc702b0f79f38696f2d2bbcdb",
+          "translation": "• Sanación"
+        },
+        {
+          "sourceSHA256": "b6e269a1e9a1f12647c72e485b7e07584bae72e97abec2f41b298d99293753ec",
+          "translation": "• Intuición"
+        },
+        {
+          "sourceSHA256": "b932ee04885327aaf628cbfdfd6bb91875d4852efd0393997a436174501e0281",
+          "translation": "• Protección"
+        },
+        {
+          "sourceSHA256": "6c037a643fc66ca53f05129279683e049ca5d3c851fbbf6c4a15e09370945635",
+          "translation": "• Trabajo con una situación"
+        },
+        {
+          "sourceSHA256": "70cc08a49992e0e136d0724022736eddfe3c4ee37fd92a4493031ed75e77da74",
+          "translation": "En el primer nivel se aprenden habilidades destinadas, según el curso, a afrontar problemas cotidianos y con ello mejorar la calidad de la propia vida y la de otras personas. Entre ellas figuran las prácticas descritas como sanación y autosanación, el cultivo de la intuición y la capacidad de protegerse a sí mismo y a otras personas de influencias externas hostiles."
+        },
+        {
+          "sourceSHA256": "c86b7c694bcb0ac945dd25b8d5837be70290ddeb120d105a1f231570426b3173",
+          "translation": "El segundo nivel comprende las siguientes sintonizaciones:"
+        },
+        {
+          "sourceSHA256": "fd75b9c844e868d0def8963f4205cc051ae9213ebeb0fdbd20b3bceaa6f7df00",
+          "translation": "• Carga de objetos"
+        },
+        {
+          "sourceSHA256": "3c97ec3b0393a50171622a6a2930b422e4526501bb56d6159f013bbca8810c24",
+          "translation": "• Activación del flujo del dinero"
+        },
+        {
+          "sourceSHA256": "b824ffc298cf64f79eb7c2358dac5170b9ef85ab9e8611f35220a527c01b7f9b",
+          "translation": "• Limpieza de personas; limpieza de un espacio"
+        },
+        {
+          "sourceSHA256": "a338a6814b816237a3f2f7daaed981700d8b3ed8fc3f04c9bff95851ef7d063c",
+          "translation": "• Ruptura de un vínculo"
+        },
+        {
+          "sourceSHA256": "ee68d1d1dc87aef96d99104abea926d6fc5b7022da2ff23f73580b74c8f5cd18",
+          "translation": "En el segundo nivel se aprende la práctica de cargar objetos y de limpiar simbólicamente a uno mismo, a otras personas, los objetos y el espacio circundante de estructuras negativas. Este nivel también aborda la relación con el dinero mediante la sintonización del «flujo del dinero»."
+        },
+        {
+          "sourceSHA256": "be0a83b59d1b6edc11d65a363a6eba42420e06ee44e673004da2d2897220dfe1",
+          "translation": "El tercer nivel comprende ocho sintonizaciones:"
+        },
+        {
+          "sourceSHA256": "8c8355f9fd2b93e450b7d190d3290f907ccc44f5b7ff590fbcbf26328b02e8d3",
+          "translation": "• Propósito vital"
+        },
+        {
+          "sourceSHA256": "891af90f8ac6e2bb1183a700d96eff16e118bdc396eab6539b41635efe64bd2d",
+          "translation": "• Emoción"
+        },
+        {
+          "sourceSHA256": "78aed21f8d52c307240196c8dec8df45e52c8983b91affc1d089cec1338ed8c1",
+          "translation": "• Activación"
+        },
+        {
+          "sourceSHA256": "2e6140f1aa0b9652a022b6c67c39a42bbd9ff9090bc7efbe4b03b7e7fab9a876",
+          "translation": "• Poder"
+        },
+        {
+          "sourceSHA256": "6d88dad6a99b062ad12bcb52f1dbd8c1baa5c2a8b60260cfcf2fc66dc094dbb2",
+          "translation": "• Sexualidad"
+        },
+        {
+          "sourceSHA256": "5c80a79fe64e69010150c8bf90ebb55aa1b8d07dba68409c8e7cf2414daa537b",
+          "translation": "• Vuelo"
+        },
+        {
+          "sourceSHA256": "7ad6925c0bbc154c6fdf6ba2938344b7aa0a6b1d6d1cbd92cf4d7241d7e8c3b5",
+          "translation": "• Intelecto"
+        },
+        {
+          "sourceSHA256": "01665538975c09a487d9193c93773160525a1988d9d59f786b7e556b8df28362",
+          "translation": "• Karma"
+        },
+        {
+          "sourceSHA256": "c1e4483e995ba9966723f602b0ab9e088c0646698879e9e69734c0a9a74ef401",
+          "translation": "Según el curso, el tercer nivel ayuda a reconocer el verdadero camino y propósito de la vida. Habla de eliminar información negativa atribuida a encarnaciones pasadas y bloqueos kármicos, y de armonizar la vida emocional. También habla de resultar más atractivo para el sexo opuesto."
+        },
+        {
+          "sourceSHA256": "381b98ff3983af9691e7a6fdfc810a9cd30649a3c8559471f80dcd67100e2ee7",
+          "translation": "Se activan las cualidades de liderazgo, según la tradición; la sintonización «Vuelo» permitiría desplazar la conciencia por el espacio y el tiempo."
+        },
+        {
+          "sourceSHA256": "8ad0ac132975bd9d9cbc873fdfe5563200dc13f8bf4268ca3f8318b80d5f36ce",
+          "translation": "El cuarto nivel comprende las siguientes sintonizaciones:"
+        }
+      ]
+    },
+    {
+      "page": 7,
+      "paragraphs": [
+        {
+          "sourceSHA256": "dba571a538cbc187a87a7b65406253e16b8b0c88d393c05e9381c473d75a43cc",
+          "translation": "• Visión"
+        },
+        {
+          "sourceSHA256": "c132ae2ac7477d32e3c7de08c4192f133c58c395434531045c3b39a1b783e831",
+          "translation": "• Vidas pasadas"
+        },
+        {
+          "sourceSHA256": "db11df2c9b6cc24152cc2014207c331439b7985b5dbae4a4879c94e3c5eb9bc1",
+          "translation": "• Crear una situación"
+        },
+        {
+          "sourceSHA256": "658163147b9a3838ef63f66293e200dde9622028d90f445879149fa72156ea17",
+          "translation": "• Conocimiento"
+        },
+        {
+          "sourceSHA256": "2e514653473a377d87d7c5e2663f21f3f1f3ec59c95c3b46228cab3c1c0b54eb",
+          "translation": "El cuarto nivel se describe como la activación del tercer ojo (Ajna), el desarrollo de la percepción clarividente y la capacidad de crear situaciones deseadas."
+        },
+        {
+          "sourceSHA256": "8afba6f42ceb8b4fa2aa5841aa383283fac59cf49e26fda7a881f1229ba0c338",
+          "translation": "Las sintonizaciones del quinto nivel son:"
+        },
+        {
+          "sourceSHA256": "7fca46c14bf9ab30a951dfce44bfae0f4ec2db1bb6fc33a03ea4ad8b5b3b5fd5",
+          "translation": "• Conexión con el Mundo"
+        },
+        {
+          "sourceSHA256": "a6caffe9454e0e6eb9879650ddbe3f68b5f5b76e3fc337ecf2c92cb334f401f3",
+          "translation": "• Conexión con los Dioses"
+        },
+        {
+          "sourceSHA256": "c93593337f730709e83d5ede9d2fb9a111c6d5850be673f28ec5393c5c6ebe06",
+          "translation": "El quinto nivel se presenta como una ampliación de la conciencia, la unión de la conciencia y la subconsciencia, el trabajo con situaciones a escala global y el contacto con las cualidades simbólicas de las deidades escandinavas."
+        }
+      ]
+    },
+    {
+      "page": 8,
+      "paragraphs": [
+        {
+          "sourceSHA256": "6c86b02e4b06f597e9882620b5eff95a8eebf820f73bb9d84370896f3fdb7756",
+          "translation": "Primer nivel del sistema Reiki Yggdrasil. La recepción de las sintonizaciones de cada nivel sucesivo tiene lugar al mismo tiempo que la iniciación en Reiki Yggdrasil, que debe ser impartida por un Maestro, según la tradición. El texto indica: siéntate con la espalda recta, coloca las manos con las palmas hacia arriba, relájate lo más posible y di: «Recibo las sintonizaciones de este nivel de Reiki Yggdrasil de…», seguido del nombre del Maestro de Reiki Yggdrasil. La iniciación transmite un conocimiento que no puede comunicarse con palabras ni leerse en un libro. Las sintonizaciones de Reiki Yggdrasil se transmiten únicamente del Maestro al alumno, de persona a persona."
+        },
+        {
+          "sourceSHA256": "41d55858c5025a08d8d56740d174b2c304b214e692ef5222a77ff39c6d1c3122",
+          "translation": "Recuerda que la sintonización no depende solo del ritual, sino del estado del Profesor o Maestro, de su nivel de conciencia y su potencial energético. Por ello, según el texto, la fuerza de la Corriente recibida inicialmente puede variar en función del Maestro."
+        },
+        {
+          "sourceSHA256": "e4c8ee2defc91e3b40b6d04ef210aafa6d35547b98025b82cb8cc829f18c6c93",
+          "translation": "Para invocar la Corriente, el manual indica que basta con pronunciar mentalmente la palabra «Yggdrasil»."
+        },
+        {
+          "sourceSHA256": "5aabd67cf59b352026daa42176af031d5b63ed75a39aa9aa24e3c3f59f2d8054",
+          "translation": "Las personas poseen distinta sensibilidad y percepción. Algunas conectan de inmediato con cualquier Corriente y la sienten; otras perciben su energía en forma de imágenes. Para otras basta con saber lo que les ocurre. No tiene sentido guiarse únicamente por las sensaciones. Según el texto, en ese momento se abordan estructuras profundas de la persona."
+        },
+        {
+          "sourceSHA256": "45cf0ec1ce2a706d7f466880dcf39c31d5903c3471022c599082d3e64f262b77",
+          "translation": "Cuando decimos «Yggdrasil», se entiende que nuestra conciencia se conecta con la Corriente de Reiki Yggdrasil. Después nos sintonizamos con un aspecto concreto de esa Corriente energética. Poco a poco, con la experiencia, resulta más fácil comprender si se ha producido la conexión con la Corriente."
+        }
+      ]
+    },
+    {
+      "page": 9,
+      "paragraphs": [
+        {
+          "sourceSHA256": "403424257377289ebf451b1b768d5d73a14d92627ac119af60520f49a501f873",
+          "translation": "Sintonización: «Sanación»"
+        },
+        {
+          "sourceSHA256": "9383313abe2739ed1ab399d51f2a20a45bdb050f60c18f4b8af7770891193a45",
+          "translation": "Para recibir la primera sintonización, el texto indica que se invoque mentalmente la Corriente con la palabra «Yggdrasil», seguida del nombre de la sintonización: «Sanación»."
+        },
+        {
+          "sourceSHA256": "74d9def4ea44eb884576b340f51bfb6f261126eff0d1e0a6555d04c2feb6c405",
+          "translation": "Esta sintonización se describe en la fuente como una sanación integral en los niveles físico, psicoemocional y energético de la persona. Nos sintonizamos con Reiki Yggdrasil; la conciencia se conecta directamente con el sistema para concentrar la Corriente en una persona concreta. El texto describe colocar las manos en los hombros o la cabeza de esa persona. Si no es posible, por ejemplo en la práctica a distancia descrita, se la imagina sobre la palma o se escribe su nombre allí con el dedo."
+        },
+        {
+          "sourceSHA256": "23e1c24bb4b41f529c06b407b517701161dc6e18bd85c495c7d6b96864824ed5",
+          "translation": "No hacemos pasar la Corriente a través de nosotros mismos; según la explicación del manual, situamos directamente en la Corriente a la persona con la que trabajamos, sintonizándola con Reiki Yggdrasil."
+        },
+        {
+          "sourceSHA256": "c8cd2d6754758c04c72049e917465ce66c2482dad3db860db7add8a2d572a93e",
+          "translation": "El sistema Reiki Yggdrasil se basa en la energía de las runas. Según el manual, el trabajo con esta energía abarca todo el organismo y sus órganos, y la sanación seguiría el proceso que necesita cada individuo. En lugar de tratar órganos concretos, se trabaja con la persona como un todo. El texto sostiene que comienza a formarse en ella una estructura interior."
+        },
+        {
+          "sourceSHA256": "3232d214ad60a4a25b2a39c74e397833ea6ac8f93b89e86de8f468d231c55e20",
+          "translation": "Al trabajar con nosotros mismos, el manual indica que pronunciemos el nombre de la sintonización «Sanación», nos sintonicemos directamente con nuestro propio cuerpo y observemos hacia dónde se dirige la energía sin interferir en ella."
+        },
+        {
+          "sourceSHA256": "c4080eaf9dd6068273ae669a7ca5caf9537939b028c4c91612ac2ad064c0f0c0",
+          "translation": "Cuando se trabaja con otra persona, aunque no se haga pasar la energía de la Corriente a través de uno mismo, se entra, según la enseñanza, en el estado de esa Corriente y de esa sintonización. El autor afirma que, si uno tiene una enfermedad, también podría comenzar un proceso de sanación propio. La fuente sostiene además que a veces la recuperación se acompaña de una agravación temporal de los síntomas, que describe como no peligrosa, y que no se podría transmitir una enfermedad del paciente durante la sintonización. Se trata de afirmaciones históricas de la fuente, no de criterios médicos de seguridad."
+        },
+        {
+          "sourceSHA256": "cd2cde53dee41b1474607c0221c67f910d411f33ab192d56968fa8368df38ebd",
+          "translation": "El manual recomienda activar la «Sanación» para uno mismo como máximo una vez al día, y afirma que la práctica con otras personas puede realizarse con mayor frecuencia. Según el texto, con la experiencia se aprendería a reconocer qué frecuencia de sesiones se ajusta a un determinado paciente: una vez al día, una vez por semana o incluso una vez al mes. Se sugiere que en algunas situaciones basta una vez a la semana. Estas son pautas de la tradición original, no indicaciones de tratamiento médico."
+        },
+        {
+          "sourceSHA256": "16c757df25568e5eb3a7191a378b8004efc13eb852c1488a4897fb20c6d32ef1",
+          "translation": "El objetivo que señala la fuente no es sentir algo extraordinario durante la sintonización, sino practicar la habilidad. Al trabajar en situaciones reales se comprenderían mejor la experiencia y sus efectos. El manual subraya lo que considera el resultado final: la salud del paciente."
+        }
+      ]
+    },
+    {
+      "page": 10,
+      "paragraphs": [
+        {
+          "sourceSHA256": "08219766f62a15e53736ba0e1c7d6be3cf023ff28df2aba829c2581211aa4292",
+          "translation": "Sintonización: «Intuición»"
+        },
+        {
+          "sourceSHA256": "600b8da159c98ae0ea8335a525d4b0f7e95789fc399c4baad1c6cda97bb7ca28",
+          "translation": "La intuición es la capacidad de valorar una situación sin una reflexión prolongada o un análisis lógico, de tomar inmediatamente la decisión correcta y encontrar respuesta a cualquier pregunta. Es la aprehensión directa de la verdad sin razonamientos ni demostraciones lógicas previas. Al activar esta sintonización, según el manual, se empieza a explorar el pasado y el futuro y a desarrollar la habilidad de responder a señales externas."
+        },
+        {
+          "sourceSHA256": "ba75ad41967af7f299db53a78a9cbea890436d88f259e2211605e23658f79539",
+          "translation": "En psicología, la intuición se considera a menudo una de las funciones principales de la personalidad, que determina la relación de la persona consigo misma y con el mundo que la rodea, así como su modo de tomar decisiones vitales importantes."
+        },
+        {
+          "sourceSHA256": "1f685bbd33413e121d523fe4a1ae599a61fe1852476472686e2ef3a72ae6af51",
+          "translation": "La intuición es una de las habilidades más necesarias. Ahorra tiempo y facilita la vida, ayudando a elegir correctamente tanto en asuntos pequeños como en situaciones importantes. Según el texto, saber de antemano qué decisión tendrá más éxito permitiría elegir el curso de acontecimientos más adecuado."
+        },
+        {
+          "sourceSHA256": "212d342de569b88cdd02dd1a8a1887aaac02fd6e582e5d7ec6c07be996e5acbc",
+          "translation": "La sintonización «Intuición» se orienta, según la enseñanza, a obtener resultados con rapidez y con el mínimo gasto de recursos. Se aprendería a comprender qué es lo mejor para uno mismo y para otras personas, por ejemplo, al decidir cómo ayudar o protegerse a uno mismo y a los seres queridos."
+        },
+        {
+          "sourceSHA256": "657c0d97ca8cea8c661b3b950c41480041b0c85d4b5d2d3be7a89c666507192e",
+          "translation": "El manual propone practicar esta sintonización con la mayor frecuencia posible para familiarizarse con una sensación de conocimiento interior: qué hacer y cuándo. Lo principal sería entrenar a diario y llevar a la práctica estas percepciones. El texto invita a convertir el uso de este «sexto sentido» en un reflejo, de manera que la sintonización no se utilice únicamente en el aula de la escuela bajo la guía del Maestro, sino en todas partes, todos los días."
+        },
+        {
+          "sourceSHA256": "8c01daba7e6f882fdeb07c1616133b58de6ab567696bba42788f5b87b2f69f14",
+          "translation": "Para activar la sintonización, el texto indica pronunciar «Yggdrasil» y el nombre «Intuición»."
+        },
+        {
+          "sourceSHA256": "876a4b0d6332182db78c36b0f23e7fe8a01285645879cdc451e458bfd509eb98",
+          "translation": "Aunque al principio no se sienta nada especial, gradualmente se aprendería a reconocer distintas situaciones. Surgiría intuitivamente una sensación del modo de actuar más adecuado. El manual afirma que, a medida que avanza la práctica, esta sintonización comienza a activarse automáticamente en los alumnos que han completado la formación cuando necesitan tomar con urgencia una decisión importante."
+        }
+      ]
+    },
+    {
+      "page": 11,
+      "paragraphs": [
+        {
+          "sourceSHA256": "8791393970ea8cf2e7ec28373ad7a08ba42f5bca00d3343b59afa4e7b57be1f6",
+          "translation": "Sintonización: «Protección»"
+        },
+        {
+          "sourceSHA256": "ce9a82a3749634161d90af20f58df78fdc7b4a8e63bcc2e6add4cce437aae3c9",
+          "translation": "El texto considera que en el mundo moderno no es necesario explicar para qué sirve esta sintonización. Se refiere no solo a protegerse de influencias negativas, sino también a aumentar la densidad del cuerpo energético."
+        },
+        {
+          "sourceSHA256": "646b36d7d3c0ab36d7fae7cb9f7b4fd791a1ee8caa2e4357bbf5138359b817de",
+          "translation": "Cuando salimos cada día y nos encontramos con muchas personas, la enseñanza propone densificar tanto como sea posible el cuerpo energético, o Capullo. Se afirma que esta sintonización forma una proyección de Yggdrasil sobre el cuerpo humano y produce así un efecto sanador. La fuente asocia casi la mitad de las enfermedades con hendiduras del cuerpo energético y sostiene que «Protección» restablece la estructura de la persona y alisa el Capullo energético. Son afirmaciones del marco histórico, no explicaciones médicas comprobadas."
+        },
+        {
+          "sourceSHA256": "78920c28bd038b3ddf3ec1fc6a82f9e457efde1d0235bca10c622737d4ebe5ea",
+          "translation": "Cuando te encuentres entre una multitud, el texto recuerda activar esta sintonización."
+        },
+        {
+          "sourceSHA256": "df7f202b82f646bd5768c64b742f92ef0ec391862c5519dd2afc937d176d8d30",
+          "translation": "Cuando tengas que comunicarte con alguien con quien preferirías no hablar, el manual propone practicar «Protección»."
+        },
+        {
+          "sourceSHA256": "862fa17e98f21661599fd2bd9a488e3234cb0e88e69f07d987d9576f48692c4c",
+          "translation": "Al encontrarte con una persona que pueda afectarte negativamente, el autor considera imprescindible recordar esta sintonización."
+        },
+        {
+          "sourceSHA256": "6fea7bcb13012fa536a7f102405b5f22246634233d18cc3626c4baa8ddbced2a",
+          "translation": "El texto sostiene que activar la sintonización no puede dañar a nadie porque no contiene aspectos ofensivos ni combativos. Solo reflejaría suavemente las influencias negativas dirigidas hacia ti. Según el autor, las personas se perjudican mucho más cuando se implican emocionalmente en una situación desagradable. Para activarla, el texto indica pronunciar «Yggdrasil» y después «Protección»."
+        },
+        {
+          "sourceSHA256": "1c60145ec73c4e46b9248aea3126adc1e2b700212838856271852b9b598e25f7",
+          "translation": "Después de cierto tiempo, según el manual, se puede convertir la activación de «Protección» en situaciones difíciles en una habilidad automática. El autor afirma que también se puede activar para proteger a familiares. Aunque al principio su efecto podría durar poco, con la experiencia se mantendría durante períodos más prolongados. Sobre todo, el texto invita a practicar esta sintonización con la mayor frecuencia posible."
+        }
+      ]
+    },
+    {
+      "page": 12,
+      "paragraphs": [
+        {
+          "sourceSHA256": "2818e42689e9ba8ec6524d1f8fc4d082bc22f9078a79b3cfc618596e3ff78288",
+          "translation": "Sintonización: «Trabajo con una situación»"
+        },
+        {
+          "sourceSHA256": "3a1d901861760ed75f5809ab74ceb74e91c7ff11b6e1d533dd442dcd92d3b2fb",
+          "translation": "¿Te gustaría que cada situación de tu vida, cada plan, se desarrollara de la mejor manera posible para ti? Por supuesto. Pero eso no siempre ocurre por sí solo. Esta es la razón de la sintonización «Trabajo con una situación». Según el curso, su activación propiciaría el desarrollo más favorable posible de los acontecimientos. El texto afirma que basta centrarse en una tarea concreta para que incluso una situación difícil se resuelva de la mejor manera para la persona."
+        },
+        {
+          "sourceSHA256": "9869f96bac93ea1222e36bef7608fcefdb6f85d8230514c7de173a7aefbb6ba4",
+          "translation": "Prepárate interiormente para la posibilidad de que aquello que deseas llegue de una manera completamente distinta de la que imaginabas, o de que no llegue en absoluto. La Corriente, según esta enseñanza, selecciona lo que es realmente bueno y útil para ti, permitiendo un resultado ideal al que no habrías podido llegar mediante tus propias acciones. Se dice que la propia energía cósmica te orienta por el camino correcto."
+        },
+        {
+          "sourceSHA256": "54903a8f94db77a9a4a779bf05043d46623a1a4b57dd6e5026910cbf740ba65c",
+          "translation": "Para activar la sintonización, el manual indica pronunciar «Yggdrasil» y «Trabajo con una situación» e intentar concentrarse después en la situación o tarea que importa."
+        },
+        {
+          "sourceSHA256": "c63c23022a82c3b795862d347cc8e3b59796c01aca62e6f297485df043f17fab",
+          "translation": "No es necesario concentrarse en una sola situación concreta. El texto propone sintonizarse consigo mismo y con todo el día. Sugiere que así el día será más armonioso y tranquilo emocionalmente."
+        },
+        {
+          "sourceSHA256": "2b3d748db9b1def27d0de3f0cf7c3647098851c605c37822d9517c0290645bd0",
+          "translation": "El manual recuerda que todas las sintonizaciones de Reiki Yggdrasil pueden combinarse. Por ejemplo, «Trabajo con una situación» puede combinarse con «Sanación». Según la fuente, esto permitiría centrarse no en todo el organismo, sino en un órgano concreto o una enfermedad. Sus ejemplos son «Trabajo con una situación — Sanación del hígado» o «Trabajo con una situación — Sanación de un resfriado». Son ejemplos del texto histórico, no indicaciones médicas."
+        },
+        {
+          "sourceSHA256": "3426d5c3413b1933966f964a60090059f2d619289bc3f3ed3018d825d1918825",
+          "translation": "Según esta enseñanza, trabajar con la sanación a través de «Trabajo con una situación» aborda también las «situaciones» asociadas a la enfermedad, que se describen como sus causas subyacentes. El autor afirma que así se obtienen efectos de la Corriente más pronunciados que al usar «Sanación» por sí sola."
+        },
+        {
+          "sourceSHA256": "28e410423d7cdf32fa0d16ae8900dae0c21ed09a3497a6d7a094aee840b9774f",
+          "translation": "En Reiki Yggdrasil, se dice, no se trabaja con la propia energía sino simplemente canalizando la Corriente. Sin embargo, el manual señala que mantener la Corriente consume parte de la energía propia. Afirma asimismo que emplear «Trabajo con una situación» para sanar requiere más energía que hacerlo sin esta sintonización."
+        },
+        {
+          "sourceSHA256": "d870424f96ca4fb2c6d1c3018b0ea0dab0af4421f2ea5fa02ab9c902f9784152",
+          "translation": "El autor invita a practicar «Trabajo con una situación» con la mayor frecuencia posible. Predice que se adquirirá rápidamente la habilidad, que las dificultades que antes parecían irresolubles quedarán en el pasado y que la vida se volverá más armoniosa y significativa."
+        }
+      ]
+    },
+    {
+      "page": 13,
+      "paragraphs": [
+        {
+          "sourceSHA256": "f285e12d879c6dd6b199bba0635d019672241db71fbd4559e36f4971deaefdc0",
+          "translation": "PRÁCTICA DE LAS SINTONIZACIONES"
+        },
+        {
+          "sourceSHA256": "355be6d5da8407d1d3058527e5c4e3de712975361049dbca57de00ba71ba458a",
+          "translation": "Para practicar, el manual recomienda los siguientes ejercicios:"
+        },
+        {
+          "sourceSHA256": "f1046d777e51e39a53618f38c1d94abadd09557e74bd4754a922825559e37829",
+          "translation": "1. Sintonización: «Sanación»"
+        },
+        {
+          "sourceSHA256": "e3c3d4e16d0efb926dc42a4886d4c19ab489c43ea473797380e4dd020dbbce3b",
+          "translation": "El texto propone buscar un compañero con quien practicar regularmente la sintonización «Sanación», preferiblemente varias veces por semana. Sugiere anotar qué zonas del cuerpo responden con mayor intensidad a la sintonización."
+        },
+        {
+          "sourceSHA256": "0f90d65f191b56f7e1eb754101b33cada916b5e6c5753b54fee0ce136938a8c3",
+          "translation": "2. Sintonización: «Intuición»"
+        },
+        {
+          "sourceSHA256": "d320ece2272227a7214714ba613c33a2dedb23551686d0d3f20027ada6531500",
+          "translation": "Practica, según el manual, en el transporte público, por ejemplo, intentando determinar por qué puerta conviene entrar. Con un compañero, intenta adivinar en qué mano tiene una moneda, qué imagen ha pensado la otra persona, etc. Tómalo como un juego, practica con regularidad y no te aferres a los resultados. ☺"
+        },
+        {
+          "sourceSHA256": "b2886ca9bcf30677b5e4b40df09502289ad0bbf74d5d35ceb53219efebbd3c37",
+          "translation": "3. Sintonización: «Protección»"
+        },
+        {
+          "sourceSHA256": "0ecce957dcb1d7ab7fb9fc8fa0c34aa34f1317a590e4134dd457535648a7bbeb",
+          "translation": "El texto invita a practicar la activación de esta sintonización durante la comunicación profesional, al caminar por la calle y al interactuar con otras personas. Se propone llegar a activar automáticamente el estado deseado. Observa cuándo desaparece tu estado de recursos, en qué momento y en relación con qué, y activa entonces la sintonización según la tradición. Anota también en qué situaciones sería más relevante para ti emplearla."
+        },
+        {
+          "sourceSHA256": "4e4fbacc507d5afe8c86f34e59d956f5d791d301f2ed8feec8e84d1dc4e998f4",
+          "translation": "4. Sintonización: «Trabajo con una situación»"
+        },
+        {
+          "sourceSHA256": "94025385b041ecb46c16e6852da2b3a2f781fc51ce39ec4f984441d2f146c91b",
+          "translation": "Anota una o varias situaciones con las que quieras trabajar. Según el manual, es preferible escribir o dibujar la situación en una hoja de papel y colgarla en la pared frente a ti. Cuando tu mirada recaiga sobre la imagen, se propone emplear la sintonización «Trabajo con una situación»."
+        },
+        {
+          "sourceSHA256": "e3344b56eb9b3c5bc167c16e44ece715cc1d5482588829f6c657e8554341097e",
+          "translation": "Las sintonizaciones se practican preferiblemente en pareja o en grupo. El autor recomienda encarecidamente encontrar a un compañero y trabajar juntos con las sintonizaciones."
+        },
+        {
+          "sourceSHA256": "3db5fcd546ea26f60917233b3e4a2ac8395994bfc0a0039cdfee052adeed4f89",
+          "translation": "Anota tus descubrimientos, logros, comprensiones y preguntas en el tema de debate «Comentarios»."
+        },
+        {
+          "sourceSHA256": "1d6843abcd9664895efb38c86a84cafbaa8cf99ad1647b0b2ad0dda526f7aa2f",
+          "translation": "¡Buena suerte! ☺"
+        }
+      ]
+    },
+    {
+      "page": 14,
+      "paragraphs": [
+        {
+          "sourceSHA256": "beb978b6b75c45a61bf16a593557c142de0dc8b03639774743693e1c1e9549a7",
+          "translation": "Segundo nivel del sistema Reiki Yggdrasil"
+        },
+        {
+          "sourceSHA256": "8973e9283ff29fff75ac692a9c51ebfdecddd47839166be047b17d6d3a0baa5e",
+          "translation": "Sintonización: «Carga de un objeto»"
+        },
+        {
+          "sourceSHA256": "822baed8ea5ba0c25c594dc13176cc2d40f82540f108006c9925549e46511a10",
+          "translation": "La sintonización «Carga de un objeto» se utiliza, según el texto, cuando se desea crear un objeto dotado de las cualidades de la Corriente de Reiki Yggdrasil. Se puede cargar con la Corriente general o con la energía de una sintonización concreta. El objeto estaría destinado a activar automáticamente la sintonización elegida sin necesidad de concentrarse constantemente en la Corriente."
+        },
+        {
+          "sourceSHA256": "efa2dd6520d41319cd573896c27da5784fed483a2cb1566e2204d12cfe60521b",
+          "translation": "Para cargar un objeto, el manual indica sostenerlo entre las manos. Si es muy grande, basta colocar las palmas sobre él. Según la tradición, se puede cargar cualquier objeto."
+        },
+        {
+          "sourceSHA256": "e5e4b5877b4580aec423968a841ce347207358590ed5d8d31a8f05f4f0c26d49",
+          "translation": "Para activar la sintonización, el texto indica pronunciar «Yggdrasil» y «Carga de un objeto». También se puede añadir el nombre de otra sintonización con la que se desee cargar el objeto. Después, se centra la atención en el objeto."
+        },
+        {
+          "sourceSHA256": "98060c8ce9b1401f7ea5657010fb5b1e88e7af7030295a3bfe1569416b0e7d55",
+          "translation": "El manual recuerda que, según la enseñanza de Reiki Yggdrasil y a diferencia de algunas otras prácticas, la Corriente se activa en el propio objeto, en su estructura energética interior. Por ello propone dirigir la atención hacia el interior del objeto, no hacia su superficie."
+        },
+        {
+          "sourceSHA256": "75feaf9b90fb5cc723a628d7d107e45af3aff6b25f7b0dc7d5ad10f16bed6d03",
+          "translation": "Según el texto, incluso se pueden cargar los alimentos. El autor afirma que la comida cargada produce una sensación de saciedad más rápidamente que la habitual y proporciona beneficios adicionales al organismo. Se trata de una afirmación de la fuente histórica."
+        }
+      ]
+    },
+    {
+      "page": 15,
+      "paragraphs": [
+        {
+          "sourceSHA256": "83cb478110a355d1382f754b0851dde7663a031f189846d928039a5dc0e8121b",
+          "translation": "Sintonización: «Activación del flujo del dinero»"
+        },
+        {
+          "sourceSHA256": "024b23ae33faedd56473486bb416ebd62e05ae0727c39dd0c5873d34bd52bbd5",
+          "translation": "El dinero es aquello en torno a lo cual gira nuestra vida, lo reconozcamos o no. Su importancia y su poder son indiscutibles, según el autor."
+        },
+        {
+          "sourceSHA256": "163c0e4501dd330de0f9a60610dd055d5371c845036a63c652141ba3dc323b39",
+          "translation": "Desafortunadamente, nuestra prosperidad no depende únicamente de lo mucho o intensamente que trabajemos. Probablemente hayas observado que algunas personas parecen tener mala suerte con el dinero: por mucho que trabajen, el dinero no se queda con ellas. En la enseñanza, su mala fortuna económica no se atribuye a un trabajo malo o insuficiente, sino a programas informativos negativos en sus sistemas energéticos que les impedirían recibir y conservar un flujo de dinero."
+        },
+        {
+          "sourceSHA256": "7514d28bdaf9d62c295e5785d729727a27e0cc0dd7971a2a23e2e03307c8127b",
+          "translation": "La sintonización «Activación del flujo del dinero» se describe como un modo de limpiar esos programas, eliminar las limitaciones interiores y atraer recursos económicos de diversas fuentes. Según la tradición, se orienta a ayudar a establecer una relación saludable con el dinero e influir en las circunstancias económicas."
+        },
+        {
+          "sourceSHA256": "cbd6b84a83c80a0d604d8df68ef427f1a1062b4a83131b5dc4c49c1f92049490",
+          "translation": "Para activarla, el manual indica pronunciar «Yggdrasil» y «Activación del flujo del dinero»."
+        },
+        {
+          "sourceSHA256": "23c1a9efb9cffe079910bd0637f245b3b736b097a95d93f7c5632453dd11d9c7",
+          "translation": "Según el manual, la sintonización también aumenta la energía y estructura el cuerpo energético, de modo que la persona podría no solo recibir dinero, sino también conservarlo."
+        },
+        {
+          "sourceSHA256": "fe8310cec49ec82fdce4b285ba3f36f3f8eee3fea4406239aa3c3808f6915c15",
+          "translation": "El texto propone combinar «Activación del flujo del dinero» con «Carga de un objeto» y cargar, por ejemplo, la cartera o cualquier otro objeto con esta sintonización."
+        },
+        {
+          "sourceSHA256": "860571babbfc14bd4b9b6fbf977ba314d9d8e91fe2f8de13c393b99d8c77d183",
+          "translation": "El autor invita a practicar «Activación del flujo del dinero» con la mayor frecuencia posible y afirma que así se notará una mejora importante de la prosperidad. Es una afirmación de la tradición original, no una garantía económica."
+        }
+      ]
+    },
+    {
+      "page": 16,
+      "paragraphs": [
+        {
+          "sourceSHA256": "f195edb5093a099aa0d1f33d7f67b24306fa5e787b3eb5b890effbf6d20f08d3",
+          "translation": "Sintonizaciones: «Limpieza de personas» y «Limpieza de un espacio». A lo largo de la vida recibimos influencias de otras personas, a menudo negativas. Esas influencias pueden ser inconscientes: por ejemplo, alguien puede envidiarnos o insultarnos con ira, en silencio o en voz alta. Según el modelo energético aquí descrito, tales pensamientos y palabras generan gran parte de las acumulaciones negativas en el cuerpo energético de la persona, formando deformaciones semejantes a hendiduras y huecos."
+        },
+        {
+          "sourceSHA256": "1e2c2a1964c998530f59bd15178d55936b444384b0ca7e578e8e4b3484429c98",
+          "translation": "El manual asocia esas influencias con la debilidad, el cansancio rápido, el letargo, el insomnio frecuente y las enfermedades recurrentes."
+        },
+        {
+          "sourceSHA256": "5d729b1f72d3afeb904416777dd13b090ba4773b02eeddf10447b7b5ee485f86",
+          "translation": "El texto advierte que, si no se toman a tiempo medidas para limpiar el aura de una persona de estructuras negativas, podrían producirse daños irreversibles. Se trata de una afirmación del modelo histórico, no de una explicación médica comprobada."
+        },
+        {
+          "sourceSHA256": "9ef74c3044b9e49937cb2d4c0b820cda58ade1d58f99eb4fe5c891c149af92b2",
+          "translation": "Para activar la sintonización, el texto indica escribir con el dedo sobre la palma el nombre de la persona a la que se desea limpiar, o imaginarla allí. Si la práctica se realiza sobre uno mismo, propone concentrarse en el propio cuerpo."
+        },
+        {
+          "sourceSHA256": "3fe4cf1fd18488c9352d68e67c6765109d92ae44d66b10096c06ef95c18cbf30",
+          "translation": "El manual indica pronunciar «Yggdrasil» y «Limpieza de una persona»."
+        },
+        {
+          "sourceSHA256": "be58529aa96e1878e4f1d07973f187f946df83948c80afbd9480c84bba8ffec6",
+          "translation": "Los objetos y los espacios, aunque no poseen conciencia propia, también se consideran susceptibles a influencias externas negativas. El autor alude a sentimientos de ansiedad, miedo e incluso agresividad inexplicable en determinadas estancias, así como a objetos que parecen «atraer» desgracias. Según el relato de la fuente, permanecer en esos espacios o entrar en contacto con tales objetos perjudicaría el bienestar físico, psicológico y energético, por lo que también se consideraría urgente limpiarlos."
+        },
+        {
+          "sourceSHA256": "0173e1208147647bed94c4863491161b5b0c6afc1fd500e59acd2a5ad1c3a4f1",
+          "translation": "El texto indica sostener entre las manos el objeto que se desea limpiar. Si es grande o se trata de una habitación entera, propone imaginar el objeto o el espacio sobre la palma."
+        },
+        {
+          "sourceSHA256": "58f9834f360eacfe0595b6087e24dacd836f4cd728f11d2cd1acb6b436e7fb7e",
+          "translation": "El manual indica pronunciar «Yggdrasil» y después «Limpieza de un objeto» o «Limpieza de un espacio». Se puede nombrar el objeto o el lugar, por ejemplo «Limpieza del coche» o «Limpieza del apartamento»."
+        },
+        {
+          "sourceSHA256": "5744ddbea06ff156a524e2369bbd81b00e995579b117e65dfd9f49e74ff1c031",
+          "translation": "Según la enseñanza, las sintonizaciones «Limpieza de una persona», «Limpieza de un espacio» y «Limpieza de un objeto» funcionan como un escáner de estructuras energéticas e informativas. Si ese examen detecta información negativa, se afirma que la Corriente la destruye. Se eliminaría todo aquello que no corresponde a la energía armoniosa de Reiki Yggdrasil."
+        }
+      ]
+    },
+    {
+      "page": 17,
+      "paragraphs": [
+        {
+          "sourceSHA256": "16e56c04979a5c16d7bacbef17c63968d19fbb05d79e49cb63a488335d8d8116",
+          "translation": "Sintonización: «Ruptura de un vínculo»"
+        },
+        {
+          "sourceSHA256": "2f08f24e1b8f9ecb81cd0f3efb3a79af513386b37c5ae6f6214805f2d2f65a40",
+          "translation": "A lo largo de la vida nos encontramos repetidamente con personas con las que las relaciones no funcionan y cuya compañía resulta una carga. Según el texto, estas relaciones que carecen de armonía pueden perjudicar mucho a una persona."
+        },
+        {
+          "sourceSHA256": "64d7343f0f604158ae7b871cb7245591842b6319bfca7276b3cb532b7818bf25",
+          "translation": "Precisamente para estas situaciones existe «Ruptura de un vínculo», según la tradición. Esta sintonización está orientada ante todo a sanar y limpiar los canales de conexión entre las personas."
+        },
+        {
+          "sourceSHA256": "2309d319a23bd41a895cc84b670448918f33b7ceb7047e6db2baef79186a8eb3",
+          "translation": "Para activarla, el texto indica pronunciar mentalmente «Yggdrasil» y después «Ruptura de un vínculo», concentrándose en la imagen de la persona."
+        },
+        {
+          "sourceSHA256": "1a65673ab01755ccb511e1b734a568e5a06e23f1865cabd58675766517272545",
+          "translation": "A veces surgen problemas con desconocidos que no significan nada para nosotros o con personas cuyas relaciones nos pesan. En ocasiones, una relación provoca más daño que beneficio. La fuente sostiene que un vínculo así no puede limpiarse y solo puede interrumpirse. Con la sintonización, el practicante procuraría liberarse de la conexión negativa con esas personas."
+        },
+        {
+          "sourceSHA256": "28231ceac9e7ab80ad4ffeaaabe5c24f1fe60c3acbd224a1192c032e0402c330",
+          "translation": "Pero ¿qué hacer si el conflicto es con una persona querida o con alguien de quien dependemos de una manera u otra? En esos casos, según el texto, la sintonización se convierte en una prueba de si realmente necesitamos a esa persona en nuestra vida."
+        },
+        {
+          "sourceSHA256": "2b259692e76967da871da9694c16801c5c601785f45ad592573b9cf06ef08178",
+          "translation": "Al mismo tiempo, el manual afirma que se puede emplear la sintonización con seres queridos. Los familiares cercanos no desaparecerían de nuestra vida a través de ella, porque esos vínculos no se pueden romper. Por el contrario, se dice que la sintonización elimina los aspectos negativos de la relación y ayuda a encontrar puntos en común y llegar a un acuerdo."
+        },
+        {
+          "sourceSHA256": "19aca92e7536a2b43494d12b761f613867c3dd995558ca85c95438701aa0f6c5",
+          "translation": "Según el texto, también puede utilizarse para liberarse de recuerdos insistentes e inquietantes."
+        },
+        {
+          "sourceSHA256": "dd8ce6490215283d513460d451a692cbe3ff58fba262dd8baaca9a001b04a724",
+          "translation": "La sintonización «Ruptura de un vínculo» se orienta a ayudar a cortar lazos emocionales innecesarios con el pasado, aumentando, según la enseñanza, el potencial energético y ampliando las posibilidades en la vida."
+        }
+      ]
+    },
+    {
+      "page": 18,
+      "paragraphs": [
+        {
+          "sourceSHA256": "f285e12d879c6dd6b199bba0635d019672241db71fbd4559e36f4971deaefdc0",
+          "translation": "PRÁCTICA DE LAS SINTONIZACIONES"
+        },
+        {
+          "sourceSHA256": "3f8f3eb30e0b0936d605ca6ae5c930125278c2cf82bba76379b78dcd5462d024",
+          "translation": "1. Sintonización: «Carga de un objeto»"
+        },
+        {
+          "sourceSHA256": "83e841665da860028017d0a27f605b31d0bb925ea73dbceb0cf8ed93c9dded41",
+          "translation": "Para practicar esta sintonización, el autor recomienda:"
+        },
+        {
+          "sourceSHA256": "83cfa990660ea971b52f241d46f74ec896037b298d1b1383dfd601156a958b87",
+          "translation": "• Cargar un líquido y el recipiente utilizado para contenerlo con «Sanación», «Limpieza» y «Protección». La diferencia de sabor suele ser sutil y no siempre fácil de detectar, aunque el texto sostiene que existe. Para facilitar la comparación, el autor recomienda utilizar una bebida con sabor, como una infusión de hierbas o una compota de frutas."
+        },
+        {
+          "sourceSHA256": "edde02f9fbf37d034302ac1ddfdde40f93632eb47b334d488333a0ff02eca5f8",
+          "translation": "• Cargar los muebles y las prendas de vestir con «Limpieza» y «Protección»."
+        },
+        {
+          "sourceSHA256": "51cdf70e98462138769eabd39c96041e2594c0bb3b983a56d4f2ef4a1363ec53",
+          "translation": "2. Sintonización: «Activación del flujo del dinero»"
+        },
+        {
+          "sourceSHA256": "83e841665da860028017d0a27f605b31d0bb925ea73dbceb0cf8ed93c9dded41",
+          "translation": "Para practicar esta sintonización, el autor recomienda:"
+        },
+        {
+          "sourceSHA256": "70badeb72468556f9be734446ab7601ab13da0d958501e59b2ec84ba571ca90f",
+          "translation": "• Anotar todas las posibles fuentes de ingresos personales."
+        },
+        {
+          "sourceSHA256": "90a0c01e1897dc661e2e6bcf083de5482ddc08c4baebba2912ade1df0155c2e9",
+          "translation": "• Escribir cuánto se espera recibir de esas fuentes cada mes o trimestre."
+        },
+        {
+          "sourceSHA256": "ffc9a2b309124623b14074f8201acfccbb221413185bdcefb3a00587eefbb37e",
+          "translation": "• Después de trabajar con «Activación del flujo del dinero», precisar cuánto se siente dispuesto y capaz de recibir."
+        },
+        {
+          "sourceSHA256": "25bb89accf91ecf5c02e5970bbd10c725cc2f9af49c2f2846390eec39b529c54",
+          "translation": "3. Sintonizaciones: «Limpieza de personas» y «Limpieza de un espacio». Para practicar estas sintonizaciones, el autor recomienda:"
+        },
+        {
+          "sourceSHA256": "a5888f448c1f66cad0a580511cbf2f90cdf2253f061698766341f46790163fc2",
+          "translation": "• Limpiar simbólicamente la habitación o el apartamento todos los días y observar los cambios en la sensación que produce el espacio."
+        },
+        {
+          "sourceSHA256": "059ba80700a96166da3a9cf8acf2d9fde0a20fa9d50fc5b8ce0bd1367e16928b",
+          "translation": "• Aplicar «Limpieza» a uno mismo y a otras personas, y utilizar también la sintonización «Sanación», según la práctica histórica."
+        },
+        {
+          "sourceSHA256": "25ab65751f5f48ad994514cf66f8c8e19f64051e68343fe731f85d8593096d9e",
+          "translation": "4. Sintonización: «Ruptura de un vínculo»"
+        },
+        {
+          "sourceSHA256": "83e841665da860028017d0a27f605b31d0bb925ea73dbceb0cf8ed93c9dded41",
+          "translation": "Para practicar esta sintonización, el autor recomienda:"
+        },
+        {
+          "sourceSHA256": "2f4360e1d45b63a647a47167a8d45bcf6bc41e26850734108f6cd922233a1b5c",
+          "translation": "• Realizar la sintonización «Ruptura de un vínculo» cada noche."
+        },
+        {
+          "sourceSHA256": "50693848c3f587a7538a07c8be88c8be92690c3af8139652bd01283e84d559c2",
+          "translation": "• Enumerar los fenómenos más estresantes de la propia vida y las situaciones negativas del pasado que todavía se recuerdan."
+        },
+        {
+          "sourceSHA256": "3a05428e0514aa1e4c0fea0451f6ef5ec01b3e3f7a356b949f2cfaaa64fa7942",
+          "translation": "• Realizar «Ruptura de un vínculo» para todas las circunstancias negativas que se desee eliminar de la vida."
+        },
+        {
+          "sourceSHA256": "72b65888687b19c1382d7d223d44312f159fd9597ab9fae4ef5fc4726b3e1c24",
+          "translation": "Anota tus descubrimientos, logros, comprensiones y preguntas en el grupo. ¡Buena suerte! ☺"
+        }
+      ]
+    },
+    {
+      "page": 19,
+      "paragraphs": [
+        {
+          "sourceSHA256": "a886c2110164d233344af4163f252faa0c46f3597a47d6124bb2493eae1b2237",
+          "translation": "Tercer nivel del sistema Reiki Yggdrasil"
+        },
+        {
+          "sourceSHA256": "84525f35fcbe8050fa4f0b85a7b3d27e776ef91a05f94b68c5431c1ed310cf0e",
+          "translation": "Sintonización: «Propósito vital»"
+        },
+        {
+          "sourceSHA256": "992d4009783d50575e150a76e5cde4ea7e3de9edba0ae3546044edfe066e8c0f",
+          "translation": "Cada persona atraviesa períodos difíciles que aparecen en su camino vital con independencia de sus deseos. En esos momentos necesita concentrarse y emplear todas las fuerzas de las que dispone para resolver los desafíos que le presenta la vida."
+        },
+        {
+          "sourceSHA256": "af3a0fcedb17377f54cbad4b3c6f4fc91ff207a1de5e7bf49f40eb3ad5f7ddb2",
+          "translation": "Es entonces cuando cobra especial importancia comprender cuál es el propio propósito, qué se necesita realmente y cómo conviene vivir. No en vano se llama crisis a estos períodos, del griego krisis, que significa decisión o punto de inflexión. Después de cada punto de inflexión, la persona cambia y entra en un estado cualitativamente nuevo, como si renaciera."
+        },
+        {
+          "sourceSHA256": "6a50e01637c3494921cb4f89ad1d04a600c5327f34ead4b1b164f4b19bc1a5a8",
+          "translation": "Al activar la sintonización «Propósito vital», afirma el autor, se percibiría de inmediato en qué dirección avanzar, qué corresponde al propio camino y qué no. La vida se volvería más armoniosa; la persona se comprendería mejor y reconocería el sentido de los acontecimientos de su vida."
+        },
+        {
+          "sourceSHA256": "73fca422985baf90ca35c7f171d3283d620a6443ed08463771ab81449a2ccd63",
+          "translation": "Para activar la sintonización, el manual indica pronunciar «Yggdrasil» y después «Propósito vital»."
+        },
+        {
+          "sourceSHA256": "bdc7809544db69236e2c4aea0ef6acbae8ff9dcb879276e7db0862aaf784f20c",
+          "translation": "El conocimiento que se obtendría de esta sintonización se compara con una luz largamente esperada al final de un túnel oscuro: se abre un gran espacio y todo se vuelve claro. Según el texto, ofrece una dirección vital a la persona y la ayuda a avanzar hacia el objetivo elegido."
+        },
+        {
+          "sourceSHA256": "6d61a0daf83ec8ee074000f462c3e40918a763040ff5faef5631a4aa6d6c0c00",
+          "translation": "Por eso el autor afirma que la sintonización «Propósito vital» es especialmente útil en el tratamiento de diversos estados depresivos y del alcoholismo. Se trata de una afirmación histórica de la fuente, no de un tratamiento médico demostrado ni de una recomendación de sustituir atención profesional."
+        },
+        {
+          "sourceSHA256": "234567db07836f02037672c78106907be77957c5e79bc0c5335c54b479b06be6",
+          "translation": "La fuente interpreta el alcoholismo, los estados depresivos y diversas enfermedades psicosomáticas principalmente como consecuencias de un conflicto interno entre aquello que estaríamos destinados a hacer y las circunstancias de nuestra vida real. Si una persona no está satisfecha con su vida, sigue dejándose llevar por la corriente y realiza actividades que la obstaculizan, esos conflictos acabarían manifestándose en el cuerpo, según el texto."
+        },
+        {
+          "sourceSHA256": "d7a98ec120f2fd5abab2729adf6428d08ab1bd36c7f4c21459012fcfb5e940ff",
+          "translation": "Al observar a esas personas, puede parecer que se han perdido en el laberinto de la vida y han tomado un camino equivocado. La sintonización «Propósito vital» se presenta como una forma de ayudarlas a encontrar el camino hacia la armonía, la felicidad y el éxito."
+        }
+      ]
+    },
+    {
+      "page": 20,
+      "paragraphs": [
+        {
+          "sourceSHA256": "4381fa611a52a7e6043cafc1fcec0f0b83eb1df33df3475493ce8fbffafc63a5",
+          "translation": "Sintonización: «Emoción»"
+        },
+        {
+          "sourceSHA256": "c2a396f7dc56e6f59feddd5e315de375bff7382fc9c5f4c25b850f0e250f4264",
+          "translation": "Las emociones muy intensas, tanto agradables como desagradables, pueden actuar como factores de estrés: cansan al organismo y lo someten a tensión. El manual afirma que la ciencia hace tiempo habría demostrado que la mayoría de las enfermedades son causadas por emociones o experiencias negativas intensas que perjudican la salud y pueden provocar afecciones graves. Esta generalización se reproduce como afirmación de la fuente, no como conclusión médica comprobada."
+        },
+        {
+          "sourceSHA256": "60b3fa3ca3908c93162696123aaefeeec77a0a7b2df203cb298bbe557209e7da",
+          "translation": "Las emociones negativas fuertes y las experiencias dolorosas pueden sobrecargar el sistema nervioso. También puede verse afectado el sistema inmunitario. La fuente cita investigaciones modernas que relacionan el estrés emocional y psicológico intenso con las enfermedades cardiovasculares, la diabetes y muchas otras afecciones."
+        },
+        {
+          "sourceSHA256": "37ebaadcbccdd57439738bcbf3cb1cfbe3bd88d0fa52d4e2fa8b0fea5832d647",
+          "translation": "La sintonización «Emoción» se describe como una ayuda para que la persona se libere de emociones negativas y estabilice su estado emocional y psicológico."
+        },
+        {
+          "sourceSHA256": "1e423132c96b818108ab88a1120df1b6956a175ef9e5d26f9d28a21f94338a6c",
+          "translation": "Para activarla, el texto indica pronunciar «Yggdrasil» y «Emoción»."
+        },
+        {
+          "sourceSHA256": "4e1aafec6c1a2547dacb8f80e4bdbb2579a647acb114849952c45379de55ab91",
+          "translation": "La activación de «Emoción» estaría orientada a conseguir la sintonía: una respuesta armoniosa a los estados de otras personas. La fuente sostiene que hace a las personas más equilibradas y sociables y reduce la tendencia a experimentar contradicciones internas y conflictos externos."
+        },
+        {
+          "sourceSHA256": "eef15faf7a19d68727f7cfa8a4689b1656ae8879796f40532b2ac08ddb982ab8",
+          "translation": "El autor afirma también que, al aliviar el exceso de experiencias negativas, la sintonización «Emoción» podría contribuir a recuperar y fortalecer considerablemente la salud perdida. Es una afirmación de la enseñanza histórica."
+        }
+      ]
+    },
+    {
+      "page": 21,
+      "paragraphs": [
+        {
+          "sourceSHA256": "6d7369ebb72f0a03b91e51dd9d993d9976887e3c9e15b045a538b973db145590",
+          "translation": "Sintonización: «Activación»"
+        },
+        {
+          "sourceSHA256": "127837f00e654c70493e29861898cf60dc0d3c5f55ccadbc04582437dadf5006",
+          "translation": "La mayoría de nosotros hemos experimentado pereza o una simple pérdida de fuerzas: necesitamos hacer algo, pero no tenemos la energía ni las ganas de actuar."
+        },
+        {
+          "sourceSHA256": "c4b85dbd7cdae4c24706f18445826b89609dadc54c861014863d6e49791a8db6",
+          "translation": "A menudo caemos en este estado improductivo en los momentos menos oportunos de la vida. Cualquier tarea que requiere esfuerzo se convierte entonces en una prueba. Para tales situaciones, el manual propone la sintonización «Activación»."
+        },
+        {
+          "sourceSHA256": "a82f84b24525e1245e7cc3f4572b74749a28a69b821fee1df91ef1b21c42e494",
+          "translation": "El texto invita a practicar «Activación» en lugar de repetirnos «debo hacerlo» o beber litros de café o té."
+        },
+        {
+          "sourceSHA256": "7519e9105904e64d307e9177bcbee1c855495024f20d40ea1891d935289f150e",
+          "translation": "Basta, según el manual, con pronunciar mentalmente «Yggdrasil» y «Activación»."
+        },
+        {
+          "sourceSHA256": "fe1f722a733a9e85a4e92a287bb05d677be6d152b070fbaf1cb57a38bd25c0b6",
+          "translation": "La fuente afirma que se sentiría de inmediato una afluencia de energía vigorizante, se descubrirían nuevas fuerzas y se obtendría un «segundo aliento». Levantarse cada mañana ya no parecería una hazaña heroica, según ese relato."
+        },
+        {
+          "sourceSHA256": "bf507f28f061396a364471ca759018ab87590a05cad19327887286ee9e056b36",
+          "translation": "Recuerda que la pereza y la pérdida de energía también pueden ser signos de sobreesfuerzo o depresión: señales del organismo de que necesita descansar. En ese caso, el manual propone repetir la sintonización varias veces para que el cuerpo pueda descansar antes de que la energía de Reiki Yggdrasil abra un «segundo aliento». Esta es una propuesta de la fuente histórica, no una recomendación clínica para la depresión."
+        },
+        {
+          "sourceSHA256": "d5a9790b3659d0fe31abae1a32374345c9591a277b4861147ea4aaf3275865a6",
+          "translation": "Según el texto, la sintonización «Activación» combina bien con «Propósito vital»."
+        }
+      ]
+    },
+    {
+      "page": 22,
+      "paragraphs": [
+        {
+          "sourceSHA256": "c865853ccafdf3e8a4f9a16f0233adcf43368119c32fbbdd2aaa688a50acac45",
+          "translation": "Sintonización: «Poder»"
+        },
+        {
+          "sourceSHA256": "aaa4cc0b4a56681c1b1feb53e0222bb99228b7d0c4634dba9b3cfcde9b0b722d",
+          "translation": "El poder es la capacidad y posibilidad de realizar la propia voluntad e influir en la actividad y conducta de otras personas para alcanzar los resultados deseados. ¿De qué depende la capacidad de una persona para dirigir a otras? ¿Por qué unas son respetadas y escuchadas por todos mientras otras pasan inadvertidas? La respuesta que ofrece la fuente es la cantidad de fuerza interior."
+        },
+        {
+          "sourceSHA256": "7e23575993fedb9d61fb7f3902c49a0ccbaa4e5a747ae6988050dbb9e304aa82",
+          "translation": "Una persona fuerte siempre tiene confianza en sí misma. Cuando alguien está seguro de sí mismo, irradia una calma atractiva y la transmite a su entorno. Según la enseñanza, la naturaleza hace que las personas con gran fuerza interior resulten interesantes y dignas de confianza para los demás."
+        },
+        {
+          "sourceSHA256": "be9f7e284f626d57afa5571731a06274da257aa8a7844e37d39d55294605bbd3",
+          "translation": "La sintonización «Poder» se presenta como una ayuda para ocupar una posición de fuerza en cualquier situación. Activaría la capacidad de dirigir a otras personas y aportaría calma y confianza, según el texto."
+        },
+        {
+          "sourceSHA256": "b0e86084dc9e721e0e1ae2619ff74825d117c57ef4b418cb4f3b53f416195380",
+          "translation": "Para activarla, el manual indica pronunciar «Yggdrasil» y «Poder»."
+        },
+        {
+          "sourceSHA256": "85c5754694a5de2503d3878029c388d66ba4e4a1c18fe64ecde5f962ef3b729f",
+          "translation": "La fuerza interior siempre inspira respeto, sostiene el autor. Compara la atracción que ejercería una persona fuerte sobre otra más débil con la atracción de un objeto pesado sobre uno más ligero."
+        },
+        {
+          "sourceSHA256": "ce543ebb91015e1137754e4fa8d55df875b3058ffc369f8fe76c1b79a7bc52de",
+          "translation": "La fuente promete que se podrá defender fácilmente la propia posición en las negociaciones. Los demás ayudarían con gusto y harían todo lo posible por la persona. Ya no habría que esperar horas en una organización a que los empleados terminen sus asuntos y presten atención. Las otras personas tratarían a la persona con respeto y escucharían su opinión, según ese planteamiento histórico."
+        },
+        {
+          "sourceSHA256": "112d0cb47511943a851431af1499b2f389a5c01c26c8cb2d42612705a7771964",
+          "translation": "Con la sintonización «Poder», afirma la enseñanza, se podría lograr más en la vida con menos esfuerzo siempre que fuera necesario."
+        }
+      ]
+    },
+    {
+      "page": 23,
+      "paragraphs": [
+        {
+          "sourceSHA256": "d3133dd85519a8a04d647479a80d8abbb5ea500597e588d0c8efb099ed645100",
+          "translation": "Sintonización: «Sexualidad»"
+        },
+        {
+          "sourceSHA256": "ebc728c704c4b27d1319bbfd3ebbbdf236ae8beb0b783e1b13684ea6f3eb4d17",
+          "translation": "La naturaleza ha dotado de sexualidad a cada uno de nosotros. Algunas personas la tienen en abundancia; otras, en menor medida, y no se manifiesta con tanta intensidad."
+        },
+        {
+          "sourceSHA256": "7ec9f2118a6a17368515376dfa0039427c76ac3d4e23bbf95ed6f67044069ea4",
+          "translation": "La sexualidad no es simplemente una apariencia determinada ni un conjunto de pautas de comportamiento; se presenta como energía. Es una energía de atracción que impulsaría a las personas a acercarse y unirse, especialmente a las del sexo opuesto. Según la enseñanza, el mayor magnetismo lo irradian quienes parecen felices y seguros de sí mismos. Se afirma que la cantidad de esa energía aumenta al activar la sintonización «Sexualidad»."
+        },
+        {
+          "sourceSHA256": "98dea40ce50d7e879ff4d87b651a2c5021ef019104233862565487fc83ce4edf",
+          "translation": "El manual indica pronunciar «Yggdrasil» y «Sexualidad»."
+        },
+        {
+          "sourceSHA256": "e83127a36ae135b82210f43bc713c94b844827c90c192f076c8c6bc845ef207b",
+          "translation": "La sintonización «Sexualidad» se presenta como una manera de armonizar la esfera sexual. Según el autor, pronto desaparecerían los complejos y temores innecesarios que alejan a quienes podrían sentirse atraídos. La persona se comprendería y amaría mejor y, de ese modo, sería más atractiva para el sexo opuesto."
+        },
+        {
+          "sourceSHA256": "2a9c7dcb5f4afa60832ea1d101586db3eaa682a14b142735d892799554a4b7ce",
+          "translation": "Se afirma que activar diariamente la sintonización «Sexualidad» acumularía tanta energía de atracción que el magnetismo sexual comenzaría a manifestarse de manera automática."
+        }
+      ]
+    },
+    {
+      "page": 24,
+      "paragraphs": [
+        {
+          "sourceSHA256": "dd5f0df2896b03358c996aa11edc9eb6e37bc0abf970db4f886154f96b343ae9",
+          "translation": "Sintonización: «Vuelo»"
+        },
+        {
+          "sourceSHA256": "57465ca6e4737ce431925123544724b459eefc73e10c1b47e2a45ab7fd8e80ec",
+          "translation": "Casi todo el mundo ha soñado alguna vez con visitar el pasado o el futuro, echar un vistazo y regresar. ¡Qué maravilloso sería poder llegar a voluntad a cualquier punto de la Tierra! La enseñanza afirma que esto no sería difícil: semejante viaje es imposible para el cuerpo físico, pero no constituiría un obstáculo para la conciencia."
+        },
+        {
+          "sourceSHA256": "9959090266937fe1274648f5020a5f8838b209ab0af827e1a77a56b634fd7ae7",
+          "translation": "El «Vuelo» se describe como la salida de la conciencia del cuerpo. Al activar esta sintonización, según el texto histórico, el practicante se desplazaría en conciencia por el tiempo y el espacio y vería un acontecimiento de interés."
+        },
+        {
+          "sourceSHA256": "a3b708a2b2ed9151df74f3b90c542ca9421011b5c43693ba0757a789ae4d1f3d",
+          "translation": "Se propone el desplazamiento en el tiempo, por ejemplo, para comprender un problema cuando no se logra identificar su causa inicial, o para observar a qué podrían conducir determinadas acciones en el futuro y qué evitaría un desenlace no deseado."
+        },
+        {
+          "sourceSHA256": "4062e3349bc6209b8efe913e402c5429ec613932250833ea1a06b93841935f7e",
+          "translation": "Al desplazarse por el espacio, sostiene la fuente, sería posible visitar otros países, observar las acciones de las personas, viajar incluso a otros planetas y entrar en otros mundos. Esta descripción pertenece al marco esotérico de la tradición."
+        },
+        {
+          "sourceSHA256": "69953a9ecb61d8ea8a826abb8d93b724907fdb6a55d65210e65af29d1aa0a332",
+          "translation": "Antes de un «viaje», el manual propone fijar un objetivo claro precisando el lugar y el momento. Afirma que así resultaría más fácil adquirir experiencia y obtener resultados más precisos. Para activar la sintonización, indica pronunciar «Yggdrasil» y después «Vuelo»."
+        },
+        {
+          "sourceSHA256": "72bb3f1018c3e93c3d388de3218b0618eb4f1fca61c66d400e19d9ceff4c01c2",
+          "translation": "Para adquirir la habilidad más rápidamente, el texto sugiere practicar «Vuelo» cada día, comenzando con tres a cinco minutos y aumentando gradualmente la duración del «vuelo»."
+        }
+      ]
+    },
+    {
+      "page": 25,
+      "paragraphs": [
+        {
+          "sourceSHA256": "b096d37d69334796a80c29e5fb67692e52405dfce617e523fa297343be33c42e",
+          "translation": "Sintonización: «Intelecto»"
+        },
+        {
+          "sourceSHA256": "48f6c40e40e4eba9637166b004cf06871dd004138b31dffe3f648850deeb669c",
+          "translation": "El intelecto es la capacidad de percibir, analizar, sistematizar y utilizar eficazmente la información para alcanzar un objetivo. Comprende las facultades cognitivas y analíticas de la persona."
+        },
+        {
+          "sourceSHA256": "0b53369e1f5bb1882b16daac6b23935908eef509d585ce48779c2adbe92ed605",
+          "translation": "La sintonización «Intelecto» se presenta como una forma de desarrollar esas facultades, ayudando a analizar y asimilar la información con mayor rapidez. Se afirma que incrementa la velocidad de percepción, facilita la memorización profunda de información nueva y restablece una de las cualidades más importantes del intelecto humano: la capacidad de aprender con rapidez."
+        },
+        {
+          "sourceSHA256": "15225e6a6a372e86f7e4bae3bd4a8b727839713aa797571b52756d19fac1ccad",
+          "translation": "Para activar esta sintonización, el manual indica pronunciar «Yggdrasil» e «Intelecto»."
+        },
+        {
+          "sourceSHA256": "3d6aa081a20e473df1ea1a418ece67adb94370f516874d084bb08b3b252ce4b2",
+          "translation": "Según el manual, la activación regular de «Intelecto» sincronizaría gradualmente los hemisferios cerebrales y restablecería el funcionamiento natural y armonioso del cerebro. El autor relaciona esto con una mejor salud general y la apertura de capacidades que considera inherentes a la persona desde su nacimiento. Son afirmaciones de la fuente histórica, no resultados médicos comprobados."
+        },
+        {
+          "sourceSHA256": "2fba0264e1ae2772c741d82ea2e3279fc4340ee65d25254402c516545283aa5a",
+          "translation": "Sintonización: «Karma»"
+        },
+        {
+          "sourceSHA256": "77e1ae126240604dc4a5f09735354762d1fc8709fe6aae935b8c58787249cf58",
+          "translation": "La enseñanza sostiene que las experiencias negativas de encarnaciones anteriores pasan a las posteriores y quedan impresas en el cuerpo mental. Nadie desea cargar con semejante peso del pasado."
+        },
+        {
+          "sourceSHA256": "d2120a559c4eab33779be6fd66ba16788a8b8ec5464673d23c9c9b6969779695",
+          "translation": "La sintonización «Karma» estaría destinada a ayudar a trabajar, en niveles sutiles, los programas kármicos útiles mediante la toma de conciencia de ellos y a borrar aquellos que no son necesarios."
+        },
+        {
+          "sourceSHA256": "992f65ffb647d027204939ceaf9aa5d0c3bca0c2b3bf7ead590a3fe5d07d1901",
+          "translation": "Para activarla, el texto indica pronunciar «Yggdrasil» y «Karma»."
+        },
+        {
+          "sourceSHA256": "d168be0f51e6d86206b6861eb94c24f3e0ef1357f9b8e97791fbd0bd31972503",
+          "translation": "Se afirma que la sintonización corrige y limpia el karma, eliminando las consecuencias de experiencias negativas y patrones de comportamiento. Según la fuente, el karma de una persona no puede borrarse por completo, porque el karma individual está estrechamente entrelazado con el de toda la humanidad y tejido en la estructura del mundo."
+        },
+        {
+          "sourceSHA256": "325853c6e030b59f51479bc915ad2804fd0cb438659d4cd4a37f6040050504f2",
+          "translation": "El manual recomienda realizar esta sintonización como máximo una vez al día."
+        }
+      ]
+    },
+    {
+      "page": 26,
+      "paragraphs": [
+        {
+          "sourceSHA256": "f285e12d879c6dd6b199bba0635d019672241db71fbd4559e36f4971deaefdc0",
+          "translation": "PRÁCTICA DE LAS SINTONIZACIONES"
+        },
+        {
+          "sourceSHA256": "4ab2cea1b2c879525dd88c8dab53c72387f65b82d19f15bf341a35b73efb01a0",
+          "translation": "Para practicar las sintonizaciones, el manual recomienda ante todo comenzar un Libro Personal donde se registren todas las preguntas, objetivos y descubrimientos relacionados con el trabajo sobre uno mismo, en particular mediante el sistema Reiki Yggdrasil."
+        },
+        {
+          "sourceSHA256": "8f88af58e4d70f71783a89e74a5461115429d642eca1621433a919d8d1e0e25b",
+          "translation": "5. Sintonización: «Propósito vital»"
+        },
+        {
+          "sourceSHA256": "181b5ce74a45780421c46bbebf83dec3fe734e27791d4a5458b833ec55e7fe96",
+          "translation": "• Después de activar «Propósito vital», el texto propone dibujar en papel el futuro ideal, como si fuera una diapositiva que mostrara lo que haces, dónde estás, quién te rodea, etc."
+        },
+        {
+          "sourceSHA256": "b9ee1e6951acdb8d86dfd77ac106ca7b8a099880e6f3219d8e87d958cd9edaf2",
+          "translation": "• Al activar «Propósito vital», describe el máximo que te gustaría realizar en la vida: qué necesitarías hacer para poder decir que no has vivido en vano."
+        },
+        {
+          "sourceSHA256": "2b83a4d06e7511903dc234fb552f1253acda849dbc9e8e8fb29d70e2428408d6",
+          "translation": "• Anota entre diez y doce actividades posibles que tienes intención de realizar próximamente, por ejemplo ámbitos profesionales, negocios u ocio. Con la sintonización «Propósito vital» activada, el texto propone elegir, guiándose por las propias sensaciones, las tres que parezcan ajustarse más al posible propósito vital."
+        },
+        {
+          "sourceSHA256": "540c31c596b8c6c8c577b55fa316c414a740092bd025a4ee24c84fcd9f048f8d",
+          "translation": "6. Sintonización: «Emoción»"
+        },
+        {
+          "sourceSHA256": "5cc2ad086d65776e2325b98ad61cf11bde92d9cbb210f6341ed49eb27300e9a3",
+          "translation": "• Anota entre ocho y diez factores o situaciones que más te irritan en la vida."
+        },
+        {
+          "sourceSHA256": "1d80fa68678d1bbae7f7b2111e35747fd64d5ff072449fd912d3ffba7882c4c8",
+          "translation": "• Evoca mentalmente estas situaciones una por una hasta sentir tensión. Al recordar cada situación, el texto propone activar «Emoción» y observar los cambios en el propio estado."
+        },
+        {
+          "sourceSHA256": "1e422392f8ae7a9d0096cf6cd0b3331f404b73be03ec094d92d85010bc760632",
+          "translation": "• Elige las situaciones irritantes sobre las que más te gustaría trabajar durante la semana siguiente y anótalas en el Libro Personal."
+        },
+        {
+          "sourceSHA256": "3e86c0dd44df6ad95e700c83fe89f5cc0be1621b93bebe98d83a946e106bf958",
+          "translation": "• Durante el día, presta atención a las situaciones que provocan irritación y, según el manual, utiliza «Emoción». Puedes ampliar la lista escrita de situaciones irritantes para tomar mayor conciencia de ellas."
+        },
+        {
+          "sourceSHA256": "d6090e34bec107233f496750402c76f895a7e8678211f612c781623969b4d6a0",
+          "translation": "• En las situaciones más intensas, reflexiona sobre qué conflicto interno o qué aspecto de ti mismo que no aceptas podría estar causando esa reacción."
+        },
+        {
+          "sourceSHA256": "5c52ca40ee0ff20399adce69bd2a2c36a0c3e5c053f2e6ef139780e492a8d4bb",
+          "translation": "• El texto propone practicar también con otras personas: activar la sintonización al encontrarse con personas agresivas, por ejemplo en el transporte público."
+        },
+        {
+          "sourceSHA256": "ba2cf06846e75cac104f9881e92727450190a08ac0b0bfcb43c5f399ee14b404",
+          "translation": "7. Sintonización: «Activación»"
+        },
+        {
+          "sourceSHA256": "02f8e44e6a55f76fbc6c2e47a0c311b105cdfe1441404b49a26d32283cb23abc",
+          "translation": "• Prepara un plan para la semana o el día, y según la propuesta de la fuente activa «Activación» cuando sientas que los acontecimientos avanzan con demasiada lentitud y quieras acelerar el proceso."
+        },
+        {
+          "sourceSHA256": "e2b24bf58e82dce4280f94f49f9755a3fee9f96d1bc2d2fa8ec8d4a895056bb6",
+          "translation": "• El manual también propone activar «Activación» para otras personas de cuyas acciones se está a la espera."
+        }
+      ]
+    },
+    {
+      "page": 27,
+      "paragraphs": [
+        {
+          "sourceSHA256": "4102f82b0572c3b5920c9521fe2d9fb728efb205bb6011a1a98040dc063f9687",
+          "translation": "8. Sintonización: «Poder»"
+        },
+        {
+          "sourceSHA256": "3fc1ba3d56c4c855e22153f4eb8ff30a7097a080e176ed030e9f48b3db4ee72c",
+          "translation": "• Concibe una idea e identifica a las personas que necesitas para llevarla a la práctica. El texto propone presentar tu idea, cualquiera que sea, a esa persona o grupo de modo que crean que es realista, importante y necesaria."
+        },
+        {
+          "sourceSHA256": "710e4499d1133bfb61f5990aa91df07b1b04fa81a800cbc586d72abddaaa0c7f",
+          "translation": "• En situaciones sociales o debates abiertos, el manual propone activar la sintonización al buscar mayor autoridad en la conversación."
+        },
+        {
+          "sourceSHA256": "40f0a9de022628d6622bbec73a5af4398678ac2c05a69d77d4e1fa7e31fdf882",
+          "translation": "9. Sintonización: «Sexualidad»"
+        },
+        {
+          "sourceSHA256": "be870e4f0d2e15fd33dc8d5fc0432c9214d27b4eca1dd46030ac2e9b35fa5407",
+          "translation": "• Registra cómo cambian tu percepción de ti mismo y de otras personas al activar esta sintonización. ¿Qué aparece o desaparece en ti durante «Sexualidad»? ¿Cómo cambian tu relación con el mundo y tu conducta?"
+        },
+        {
+          "sourceSHA256": "bc2217fdd26de8797f6f75969e1b677bf06c14190f93dece5d2da8af2c53f39f",
+          "translation": "• El texto propone activar la sintonización durante la comunicación con otras personas y observar sus reacciones."
+        },
+        {
+          "sourceSHA256": "629698c6acb2b254596f3686117817e1bb47f3f48e3d1ae1e6be04117eab1294",
+          "translation": "10. Sintonización: «Vuelo»"
+        },
+        {
+          "sourceSHA256": "0884691aee474d6b9ad4883b146185f029b90e184c9af7e468f0afe0f4e936aa",
+          "translation": "• Dentro de la práctica imaginativa descrita en el manual, explora la sensación de estar fuera del cuerpo. Recuerda cómo se siente cuando se activa la sintonización."
+        },
+        {
+          "sourceSHA256": "fb9222a85488e6a0008695e86629a62af4bb4d7aea9715dab79bb383292d7ddd",
+          "translation": "• El texto propone practicar mentalmente el desplazamiento de un doble o duplicado por la habitación en la que te encuentras. Recuerda o registra las sensaciones mientras el doble se mueve y cómo te experimentas en esos lugares."
+        },
+        {
+          "sourceSHA256": "c76141c7065b1f8ee6288710fb053739ce1c7b73d9a359cccb2a767a7b3ca499",
+          "translation": "• En el ejercicio imaginativo de la fuente, practica el desplazamiento de tu doble por habitaciones vecinas y observa."
+        },
+        {
+          "sourceSHA256": "a36998f3885a06ea2e5cfb655d8f1948bc5917467c801ec869b3f77975cf2b0f",
+          "translation": "• Según el ejercicio descrito, intenta desplazarte mentalmente a cualquier región del espacio utilizando una fotografía como referencia."
+        },
+        {
+          "sourceSHA256": "dd362f22d3f826180ce425c9c96b660c31741f52d5c13f3fa7c5b298c0fd3c12",
+          "translation": "• Desplázate imaginativamente hacia el pasado, histórico o personal."
+        },
+        {
+          "sourceSHA256": "7dbad1706b58f4b71f0ef889f722aacf1a6288fbb7ad2275eb394c1ceb9f317e",
+          "translation": "• Desplázate imaginativamente hacia el futuro, a un lugar donde hayas alcanzado tus objetivos, y observa qué camino podría conducirte mejor hasta allí."
+        },
+        {
+          "sourceSHA256": "9cedbf022f1f973323f3aca4db660eab75d6c9821eb4555e35eac97a55e0ad77",
+          "translation": "11. Sintonización: «Intelecto»"
+        },
+        {
+          "sourceSHA256": "9123f569997025f09c38ff168cb301a95ad270ac9048cb7d675e872f8326a195",
+          "translation": "• El manual propone activarla al resolver problemas difíciles y observar las sensaciones dentro de la conciencia."
+        },
+        {
+          "sourceSHA256": "48a3bbdd5808dfff247ab7c41fbef9089aea12ced8a77849944bd9c0edb4164f",
+          "translation": "12. Sintonización: «Karma»"
+        },
+        {
+          "sourceSHA256": "9dd7dffbedd3b7a1aa1bbaddf56cd06164ac14799562ab4364ff79fe55783fc8",
+          "translation": "• Reflexiona sobre qué estereotipos y reacciones internos te resultan poco útiles o estresantes y anótalos en papel."
+        },
+        {
+          "sourceSHA256": "e656c3c7c8392d63c204927795e4ed6c2bdeb6e1346c011c8403b15b5d137114",
+          "translation": "• Al activar «Karma», el texto invita a observar qué procesos, emociones y reacciones surgen a tu alrededor."
+        },
+        {
+          "sourceSHA256": "ee96a76e5c6547aacc754124aa6a094ff6492ff996d6a40842d5a2cbb658035f",
+          "translation": "Anota tus descubrimientos, logros, comprensiones y preguntas en el grupo. ¡Buena suerte! ☺"
+        }
+      ]
+    },
+    {
+      "page": 28,
+      "paragraphs": [
+        {
+          "sourceSHA256": "b20af3277a43a413915f743f52518a013f64d2d476ea025ec5d486a00d0eff31",
+          "translation": "Cuarto nivel del sistema Reiki Yggdrasil"
+        },
+        {
+          "sourceSHA256": "bef581c4466c4546ece5192dc2b2ae2005c39f291b85656879c8e2558effff8e",
+          "translation": "Sintonización: «Visión»"
+        },
+        {
+          "sourceSHA256": "c3f5cc6bde478e6323fc8e567a9247aaea4f6618d62eb57a7165e884a90a6bb6",
+          "translation": "La clarividencia, literalmente «ver con claridad», se describe como la capacidad de ver aquello que la visión física ordinaria no puede percibir. En la tradición, la capacidad de percepción extrasensorial de la persona estaría directamente"
+        },
+        {
+          "sourceSHA256": "de9344dd947d06e2621fddc7c395857846bfa6fb7681b8e512f91bb5233b5882",
+          "translation": "relacionada con el despertar del chakra Ajna. Ajna recibe también el nombre de «tercer ojo»."
+        },
+        {
+          "sourceSHA256": "0a2eef700502dfef9af3454fac28f40c4fa9beda923842154acefc351f28f455",
+          "translation": "Se afirma que la sintonización «Visión» activa el tercer ojo, abriendo una visión etérica o astral capaz de ver «a través de las paredes»: los objetos y cuerpos se harían transparentes. El manual sostiene que esto permitiría al practicante ver el aura, los órganos internos de una persona y su funcionamiento, así como acontecimientos pasados y futuros."
+        },
+        {
+          "sourceSHA256": "78bcb5e7b72e918e6fe4f38f017af8f282dded9fc4c0169308b16558baf59625",
+          "translation": "La fuente afirma que utilizar esta sintonización durante la sanación permitiría comprender qué condujo a una enfermedad, facilitaría un diagnóstico correcto y aumentaría la eficacia de la terapia posterior. Estas son afirmaciones del texto histórico, no un método médico comprobado de diagnóstico o tratamiento."
+        },
+        {
+          "sourceSHA256": "67f5365a7a061d80ef9c986312f5d4b8e706c93234fe4ffe4cd59880a27746d1",
+          "translation": "Para activarla, el manual indica pronunciar «Yggdrasil» seguido de «Visión»."
+        },
+        {
+          "sourceSHA256": "4e2b03fadf5df00b57ec10af6db66d2a1fded90fe1431f89b439cc455f6e5dab",
+          "translation": "Se dice que se abriría ante ti un mundo nuevo. Según el autor, la visión clara podría ser de gran valor tanto para el practicante como para otras personas. Pero el manual advierte también que esa capacidad puede en ocasiones causar más inconvenientes que ayuda. Se debería aprender no solo a abrir la «Visión», sino también a cerrarla. Al fin y al cabo, ¿qué sentido tendría ver los órganos internos de otras personas al viajar en transporte público?"
+        },
+        {
+          "sourceSHA256": "1a5017496c99f91ecbf7e83ac2e7c5869057ed6bc426cf3f391c3344b4eba450",
+          "translation": "Además, el manual afirma que activar esta sintonización permitiría ver entidades del mundo sutil que siempre están cerca, pero que normalmente son invisibles, principalmente distintos espíritus y fantasmas. Según el texto, muchas personas no están preparadas ni siquiera para encontrarse con ellos, y mucho menos para vivir con una conciencia constante de ellos."
+        },
+        {
+          "sourceSHA256": "c75ee446333b1cb351c3104f589f627963dea8c3f5b09bd67a8ec5f63bfdd096",
+          "translation": "Para evitar que esas capacidades resulten incómodas, el texto indica desactivar «Visión», pronunciando sencillamente «Cerrar Visión»."
+        },
+        {
+          "sourceSHA256": "559786d4145a65196c3d30ebee10f637abcd4b0c4edf499eaea399f265b82261",
+          "translation": "La fuente sostiene que esas capacidades se desarrollarían gradualmente al acumularse más energía en el chakra Ajna."
+        },
+        {
+          "sourceSHA256": "e49b0c48aa4193faf5ae9f094384353a4ffc391654bd9cb914ebe721d612da57",
+          "translation": "El autor recomienda el entrenamiento diario para desarrollar las habilidades necesarias."
+        }
+      ]
+    },
+    {
+      "page": 29,
+      "paragraphs": [
+        {
+          "sourceSHA256": "bb24d7052713bd4ab4791e1761e6af002ef547e3647542976ce2cb285487e0df",
+          "translation": "Sintonización: «Vidas pasadas»"
+        },
+        {
+          "sourceSHA256": "cf8b5ea1e10d0c64058e44a4689b7e216805b608380c1cfab3d3625658244366",
+          "translation": "Conviene aclarar desde el principio que la sintonización «Vidas pasadas» se orienta sobre todo a activar la conexión con los egregores con los que una persona habría estado vinculada en encarnaciones anteriores."
+        },
+        {
+          "sourceSHA256": "6fa66225febf9c0d5b7ab3dec0482fc3462cae57b38f3e3d3f9cc881a0178ea8",
+          "translation": "Un egregor (del latín ex, «fuera de», y grex, «multitud», «grupo» o «comunidad») se describe como una entidad energética e informativa compleja, creada y mantenida por personas con pensamientos semejantes, así como por fenómenos, sistemas y comunidades comunes."
+        },
+        {
+          "sourceSHA256": "b0178ef8ad46275e60e669d00aea4282a2f9fb81d907d6f572faf42089d906eb",
+          "translation": "La enseñanza describe egregores de religiones, pueblos, Estados, profesiones y otros grupos. Se afirma que es posible acudir a un egregor en busca de ayuda, protección o información. Todos los egregores se unirían en el único y poderoso Egregor de la Tierra, el Genio de la Tierra."
+        },
+        {
+          "sourceSHA256": "6d90cf02a22790684623581797826a9d31b26d01058b063c5e1e590bf3431e46",
+          "translation": "Al activar «Vidas pasadas», según el manual, la persona se conectaría con el Genio de la Tierra y obtendría información sobre todas las vidas que habría vivido. Utilizando esos conocimientos, entraría en resonancia con otros países, ciudades, pueblos y profesiones. Por ejemplo, si deseas aprender una lengua extranjera, la resonancia con el país donde se habla facilitaría, según la tradición, su aprendizaje. Para dominar una profesión nueva se entraría en resonancia con ella. La resonancia con otros pueblos se presenta como una forma de comprenderlos subconscientemente, de modo que los demás te consideren «uno de los suyos». La sintonización promete una sensación de estar «en casa» en cualquier país o ciudad."
+        },
+        {
+          "sourceSHA256": "69ec6188033cfb4d4dcb1bf79c00c4bd542807ff0c8d4b309256504b6475455e",
+          "translation": "Para activarla, el texto indica pronunciar mentalmente «Yggdrasil» y «Vidas pasadas»."
+        },
+        {
+          "sourceSHA256": "1d51eae3432282b92a322be8c45af0a49e99ad6b9f24e0ebff845ea74408172d",
+          "translation": "Nuestro subconsciente se describe como un puente entre la conciencia y la capa informativa del Genio de la Tierra. Se cree que activar esta sintonización abriría el subconsciente y permitiría acceder a todos los conocimientos y habilidades posibles de encarnaciones pasadas. Al igual que con «Visión», la fuente aconseja no permanecer demasiado tiempo en ese estado y recomienda salir de él a tiempo. Propone practicar «Vidas pasadas» diariamente, durante no más de diez a veinte minutos. Después indica pronunciar «Desactivar Vidas pasadas»."
+        }
+      ]
+    },
+    {
+      "page": 30,
+      "paragraphs": [
+        {
+          "sourceSHA256": "ebf240a63a3dc57b5d9e8501b58cda3d34ed451e76e9bac2e19fca1e0213bed6",
+          "translation": "Sintonización: «Crear una situación»"
+        },
+        {
+          "sourceSHA256": "899d40ca2774b8ae1fe525c557228c87abf56fb4d716a658cea77f6a9b369970",
+          "translation": "La diferencia principal entre «Trabajo con una situación» y «Crear una situación» es que, en el primer caso, según la enseñanza, se recibiría el mejor resultado posible para la persona, mientras que en el segundo se crearía lo que se necesita específicamente."
+        },
+        {
+          "sourceSHA256": "e69b41d3a7d147dc83ebe8278bb4e217c8d4e2a30623a0dd8a6fe25d63329097",
+          "translation": "Esta sintonización se considera conveniente cuando sabes exactamente qué resultado quieres y cómo quieres obtenerlo. Para activar «Crear una situación», el texto propone por ello fijar un objetivo final claro y pronunciar «Yggdrasil» y «Crear una situación»."
+        },
+        {
+          "sourceSHA256": "984c039135b16a937fd39c50cba6967ba403378d42ec1aea4a052d5ff6f30d82",
+          "translation": "Al trabajar con esta sintonización, el manual invita a evitar las dudas sobre la corrección de las propias acciones, pues se dice que la duda consume una gran cantidad de energía que después podría faltar para alcanzar el resultado deseado."
+        },
+        {
+          "sourceSHA256": "1cce0ad7d4b7691ef958d3b64767e3c08467643ceba4f7132140857ea1e9008b",
+          "translation": "Sintonización: «Conocimiento»"
+        },
+        {
+          "sourceSHA256": "6ab126c17d73e7cb55ab37ffec6ca84ba8ba6f19ad2d68a52d9e576361393cad",
+          "translation": "El conocimiento es la posesión de respuestas a preguntas que permiten resolver una tarea."
+        },
+        {
+          "sourceSHA256": "36fc6bf3d5cdf4f319568bb0aa03a332376bc6d7a0a21cc3882de524d21ef307",
+          "translation": "Al activar esta sintonización, se cree que el practicante se conectaría directamente con una Corriente informativa, lo que suele denominarse los Registros Akáshicos o la Biblioteca Akáshica."
+        },
+        {
+          "sourceSHA256": "5b4c105fa27d59d65ba2162c394fdbfb3406dcdf9c88af71c5bf335c006b4d89",
+          "translation": "Los Registros Akáshicos se describen como un depósito de información sobre todo lo que existe. Contendrían toda la experiencia humana y"
+        },
+        {
+          "sourceSHA256": "76fc826969ac49ef42188d74205b305d100af18508f5898f9db544d37a6e1361",
+          "translation": "la historia de los orígenes del universo, junto con información sobre el pasado, el presente y el futuro de cada ser."
+        },
+        {
+          "sourceSHA256": "4ac36de3609456b16b7ea338abc610e7bd8899fafee75a29d91b2ad047436a25",
+          "translation": "La sintonización está orientada, según la enseñanza, a obtener rápidamente la información necesaria y comprenderla de forma lógica."
+        },
+        {
+          "sourceSHA256": "9ec16e7cfc8ff48a67c8db429f97b5ab2f7b7afb66ba65f107539a22cb04f4da",
+          "translation": "Para obtener información de los Registros Akáshicos, la fuente indica que se debe poseer ya algún conocimiento del tema o ámbito que interesa. Cuanto más se sabe, más información se cree que se puede extraer del depósito universal. Por ejemplo, para recibir mediante «Conocimiento» el algoritmo de un nuevo programa informático, se debería entender qué significan las instrucciones. De lo contrario, podría recibirse un conocimiento que no se sabe utilizar y que, por tanto, resultaría inútil."
+        },
+        {
+          "sourceSHA256": "1639c50880d4ba2b4f1ef508b90b2d084006842210920d3ba859ce74b8d1f10e",
+          "translation": "Para activar esta sintonización, el texto indica pronunciar «Yggdrasil» y «Conocimiento»."
+        },
+        {
+          "sourceSHA256": "8d66b417df043d753eb7af5cd05901b3e310b45605f3c4c39e591ddd1266f805",
+          "translation": "Al activarla cuando sea necesario, el manual sugiere que resultaría mucho más fácil dominar nuevos conocimientos. Se presenta asimismo como ayuda para adquirir nuevas capacidades y habilidades."
+        }
+      ]
+    },
+    {
+      "page": 31,
+      "paragraphs": [
+        {
+          "sourceSHA256": "f285e12d879c6dd6b199bba0635d019672241db71fbd4559e36f4971deaefdc0",
+          "translation": "PRÁCTICA DE LAS SINTONIZACIONES"
+        },
+        {
+          "sourceSHA256": "4ab2cea1b2c879525dd88c8dab53c72387f65b82d19f15bf341a35b73efb01a0",
+          "translation": "Para practicar estas sintonizaciones, el manual recomienda en primer lugar comenzar un Libro Personal donde anotar cada pregunta, objetivo y descubrimiento relacionado con el trabajo sobre uno mismo, en particular con el sistema Reiki Yggdrasil."
+        },
+        {
+          "sourceSHA256": "d1a34e8f97c16c58778884a8639cd85613b6192f8c372eb062a568ac2ea93bba",
+          "translation": "13. Sintonización: «Visión»"
+        },
+        {
+          "sourceSHA256": "47e39be8bacb86ce77e8fb951ccc4dfe3aa8136b76e92573670d633dca6dd1c2",
+          "translation": "• El texto propone realizar una autoevaluación del cuerpo y del campo energético antes y después de activar la sintonización."
+        },
+        {
+          "sourceSHA256": "9374546f0b00e720b4ae41e747a049269bade2bd525b8908a3569bc9dc092dea",
+          "translation": "• Busca reacciones de referencia que te ayuden a describir lo que percibes: cálido–frío, denso–blando, ligero–pesado, claro–oscuro, brillante–apagado, sonoro–sordo, dulce–ácido, nítido–nebuloso, etc. Pueden ser indicadores individuales. Anota tus propios indicadores de evaluación."
+        },
+        {
+          "sourceSHA256": "ec90972520c2f35420a6f9f6a3d50e950b2b4206eb35f44fad1dc25cef6f94ac",
+          "translation": "• El manual propone activar y desactivar «Visión» varias veces al día (diez veces o más), durante tres a cinco minutos cada vez. Observa qué cambia en la percepción que tienes de ti mismo mientras la sintonización está activa."
+        },
+        {
+          "sourceSHA256": "1681474e6a90691f6b853af8e45417e9f164ad06fd2db4fa6d675148ece77721",
+          "translation": "• Realiza evaluaciones semejantes de otras personas y objetos, según el ejercicio histórico. Comparte notas sobre tu sistema de referencias y las características de tu percepción."
+        },
+        {
+          "sourceSHA256": "7bbb5fa2aa08095dd041496caa4154d841fbd9a3b272053da11ca0e54c1a5240",
+          "translation": "14. Sintonización: «Vidas pasadas»"
+        },
+        {
+          "sourceSHA256": "15389a95e9462745233ba04f96bbb2af92c75e3e8696d09e87647e1b99d59020",
+          "translation": "• Enumera los egregores —grupos de conocimientos, habilidades y otros ámbitos— que te gustaría conocer mejor y cuya información o habilidades te gustaría dominar."
+        },
+        {
+          "sourceSHA256": "2dfe5f9047cae9855ce8e49ba58eaf8f452f1f979148f458e3ce53328c1bdda8",
+          "translation": "• Reflexiona sobre hasta qué punto ya perteneces a esos egregores."
+        },
+        {
+          "sourceSHA256": "a4501c5ba21f375a308d9c8e12ce1ea30e736cf6190a809e82e7474a7ac854e6",
+          "translation": "• El texto propone comprobar si sientes una conexión más fuerte con esos egregores después de activar la sintonización y observar cómo te sientes posteriormente."
+        },
+        {
+          "sourceSHA256": "7a55e399ed2dc22ae7911509764d4c0d03ebcd1b4fc63303d000e88f5c44cecf",
+          "translation": "15. Sintonización: «Crear una situación»"
+        },
+        {
+          "sourceSHA256": "05b226c8c989585462c73bfdd34c633438e8d1be3f69d997d144274a4edd73bb",
+          "translation": "• Elige una situación que desees crear y que pueda surgir de forma realista en un plazo de dos semanas."
+        },
+        {
+          "sourceSHA256": "e338d23a50bdc80255bd753d6525b804f193c30847c7d1910b2bbc65b81c1608",
+          "translation": "• Escribe en papel una descripción detallada de esa situación o resultado."
+        },
+        {
+          "sourceSHA256": "f6f6b2b8d4a623f70500e087a1a15b79d2c2e1ccbc8701869b3143a62569a28c",
+          "translation": "• El manual indica activar la sintonización."
+        },
+        {
+          "sourceSHA256": "47d169476deabf192d3de3de32a4961b9a37c79268c5e6f6bcb6db0aaf0e604c",
+          "translation": "16. Sintonización: «Conocimiento»"
+        },
+        {
+          "sourceSHA256": "f392c46513127931901bcb1aefea93068583eb673fdcae7937aa778782b958a5",
+          "translation": "• Identifica una pregunta que te interese y a la que quieras dar respuesta."
+        },
+        {
+          "sourceSHA256": "fa668ec4d54e5cb0298ee3fc61f935749449431b06ce63f93b44d84dc6db2a3a",
+          "translation": "• Considera las posibles vías para obtener la información y dónde podrías encontrarla."
+        },
+        {
+          "sourceSHA256": "147bc66118a54bf5ebaeccd83b3a0001ac5076bac7e396ef1ce2e65394ae0a20",
+          "translation": "• Comienza a reflexionar sobre el tema, identifica qué sabes ya y, según la práctica descrita, activa la sintonización."
+        },
+        {
+          "sourceSHA256": "e046983a6d47203be86f955c19919eec0eed3c918011f0708d706c7ff31645f2",
+          "translation": "Anota tus descubrimientos, logros, comprensiones y preguntas en el grupo."
+        }
+      ]
+    },
+    {
+      "page": 32,
+      "paragraphs": [
+        {
+          "sourceSHA256": "0055584e36b02a41f571e74bafd8910ad188dbbee6d18d28a7919b2b263ac5dd",
+          "translation": "Quinto nivel del sistema Reiki Yggdrasil"
+        },
+        {
+          "sourceSHA256": "db00a41813c1a4a2baaa48b780808f710535c9eb4afde20f0279438b0e60a94c",
+          "translation": "Sintonización: «Conexión con el Mundo»"
+        },
+        {
+          "sourceSHA256": "ae6051950c936e4299bf6dab571b2666a06a0c62fda5493f01380152edebf933",
+          "translation": "Esta sintonización se presenta como una ampliación de la conciencia de la persona. Las fronteras de la percepción se ensancharían y aumentaría el nivel general de conciencia."
+        },
+        {
+          "sourceSHA256": "c2b7a816427e1495c493e35ff64e937c28c1935b045db28df99c898148a6fcc8",
+          "translation": "Se afirma que la sintonización establece una relación con el Egregor de la Tierra, el Genio de la Tierra. Así, la enseñanza propone que, al resolver tareas, se podría recurrir no solo a la propia energía, sino también a la fuerza ilimitada del Genio de la Tierra."
+        },
+        {
+          "sourceSHA256": "845209a39d2841a2f2b4677800f1e38d6b1dbeb10733fbdb381dbc91ecae8824",
+          "translation": "Al trabajar con la sintonización, según la fuente, se empezaría a comprender que cada acción desencadena cadenas de resonancia y produce cambios a escala global."
+        },
+        {
+          "sourceSHA256": "ccb5f76c8b6d95b47ab321d5ce18f6ad9c0642646949e9dd0a72f229a0ae49e9",
+          "translation": "«Conexión con el Mundo» se considera compatible con todas las demás sintonizaciones de Reiki Yggdrasil y se afirma que las amplifica muchas veces. Por ejemplo, se usaría para crear situaciones con mayor eficacia. Para activarla, el manual indica pronunciar «Yggdrasil» y «Conexión con el Mundo». Se cree que mantener el estado de conciencia ampliada requiere mucha energía personal, por lo que el texto recuerda salir de ese estado a tiempo."
+        },
+        {
+          "sourceSHA256": "4d6d2057c0945f2c23da0fc53aec9c98ac7c337ea1d9779367901c70f2d072f0",
+          "translation": "El manual indica decir: «Desactivar Conexión con el Mundo»."
+        },
+        {
+          "sourceSHA256": "5d72fa88785a102ce14fb1f8bb737ba90372ec904f0e457a65a818d2ef72014c",
+          "translation": "Sintonización: «Conexión con los Dioses»"
+        },
+        {
+          "sourceSHA256": "4308f05cced31bf1c60794b68ebdaf47e659b5116cde718a52839f86a09791be",
+          "translation": "Esta sintonización se orienta a establecer contacto con las deidades escandinavas, adquirir las cualidades asociadas a cada una y recibir su fuerza, según la tradición. Para ello, el manual indica pronunciar «Yggdrasil» y después «Conexión con el Dios (o la Diosa)…», seguido del nombre de la deidad."
+        }
+      ]
+    },
+    {
+      "page": 33,
+      "paragraphs": [
+        {
+          "sourceSHA256": "a7df8d22ec0570467c9a6199ec1b49a3eea70c704063dcc1ce271fc77a124e33",
+          "translation": "Principales deidades del panteón escandinavo: sus cualidades y ámbitos de influencia"
+        },
+        {
+          "sourceSHA256": "fb295d3cac9d0705f9c12f7c4f3b82194fd8e59238b3e5f330dc113a4b2eded5",
+          "translation": "Las deidades superiores del panteón escandinavo se dividen en dos grupos. El más numeroso es el de los Æsir, los dioses superiores; el segundo es el de los Vanir, que incluye a Njord y a sus hijos Freyja y Freyr. Los Vanir eran dioses de la fertilidad y la prosperidad, poseían el don de la previsión y la profecía y practicaban la magia."
+        },
+        {
+          "sourceSHA256": "ac89a4a96c573e4dd19cde43ea7891c02ccafb142c43f9557fb18961834314aa",
+          "translation": "El dios supremo de los Æsir y soberano del cielo y la tierra era Odín (Wodan o Wotan entre los antiguos pueblos germánicos). Tiene muchos aspectos. Odín es dios del conocimiento, la magia y la supraconciencia; de la guerra, la vida y la muerte violenta; creador de la humanidad y dios de los chamanes y los viajeros. Encarna la furia del guerrero en la batalla, el frenesí del vidente en éxtasis y la inspiración del poeta. Es el dios de la sabiduría y de la autoridad suprema. Su sabiduría trasciende las artes secretas: al sacrificarse a sí mismo y obtener las runas sagradas, adquiere el conocimiento de los destinos del mundo. La tradición enseña que, al conectarse con Odín, se podría recibir conocimiento secreto del pasado y el futuro, adquirir fuerza y aprender a influir en las circunstancias de la vida. Se dice que favorece el éxito en los estudios mediante el desarrollo del intelecto, así como en la magia, concede inspiración creativa y muestra un camino de crecimiento personal."
+        },
+        {
+          "sourceSHA256": "f7a66b2929afd306084776e42858696ab8bb72854ffc5634f2ea70af1d2d047f",
+          "translation": "Entre los dioses, los antiguos escandinavos veneraban especialmente a Odín, Thor y Freyr. Además, quienes practicaban la magia se dirigían con mayor frecuencia a Tyr, Frigg, Freyja, Njord e Idunn. Los nombres de otros dioses y diosas del Norte también podían utilizarse en la práctica mágica."
+        },
+        {
+          "sourceSHA256": "574843e49e0a07d35526417dc19ab9f563355ced91ba23453be619bde069d4ad",
+          "translation": "Balder — hijo de Frigg y Odín; dios hermoso, joven, bondadoso y amado por todos. Dios luminoso de la paz, la belleza y la primavera. Se cree que ayuda a ganar popularidad y confianza, establecer y conservar la paz, recuperarse de enfermedades y superar traumas psicológicos, según la tradición."
+        },
+        {
+          "sourceSHA256": "50a84ec268f5b0d93290be09f83683063db7acf9f260a43e5b1bbabcd3802849",
+          "translation": "Bragi — dios famoso por su sabiduría y elocuencia, esposo de la diosa Idunn. Se dice que concede talento a personas elegidas."
+        },
+        {
+          "sourceSHA256": "14fb13df3afe4424931c333cc3c40f77faf439b97a85af82c2580820d7411946",
+          "translation": "Vali — dios de la venganza y arquero hábil, hijo de Odín, que alcanzó una estatura heroica en el transcurso de un día. Según el mito, vengó la muerte de Balder cuando solo tenía un día de vida."
+        },
+        {
+          "sourceSHA256": "a9513069edc6711583c3b41d8d8ac2a907733f886b6e44200c29d5e9bb551ee4",
+          "translation": "Var — diosa de la verdad y la honradez. Escucha y registra los juramentos de las personas, especialmente los acuerdos entre hombres y mujeres, y castiga severamente a quienes los incumplen. Var ayuda, según el relato, a mantener las promesas."
+        },
+        {
+          "sourceSHA256": "f784266e38905be9e72a972c346a14800dabf90f73debce471c099f11aaffdca",
+          "translation": "Vor — diosa de la sabiduría omnisciente. Nada escapa a su mirada penetrante. Se la asocia con la conciencia, el estudio y la comprensión, y con el don de la intuición y el conocimiento."
+        },
+        {
+          "sourceSHA256": "ab251ef3df8ab4d6b4289101f01a1526ddf7f2e9f8725e597b4e16923b9e410f",
+          "translation": "Vidar — hijo de Odín, dios del silencio, la guerra, la venganza y la fuerza. Se le atribuye ayudar a resistir y superar una crisis."
+        },
+        {
+          "sourceSHA256": "538f8d0e16394805544c7ed117444f7ec099912e33715ddfb4c0f1cceaa98e92",
+          "translation": "Gefjon — diosa de la virtud y la castidad. En la poesía del inglés antiguo se utiliza su nombre como epíteto del mar. También se la conoce como la Dadora o la Otorgadora. Se cree que a través de ella se puede recibir un don maravilloso, como talento o riqueza. Se le atribuye un profundo conocimiento semejante al de Frigg, esposa de Odín."
+        }
+      ]
+    },
+    {
+      "page": 34,
+      "paragraphs": [
+        {
+          "sourceSHA256": "7c2407f758d8fb978135088ec75d9f0341454e034018d3ba6db632dca014fb40",
+          "translation": "Gna — diosa mensajera y compañera de Frigg. Montada en su caballo prodigioso, podía desplazarse por el agua y el aire y llegar a cualquier mundo. Según la tradición, la conexión con Gna transformaría la conciencia y la elevaría a planos superiores."
+        },
+        {
+          "sourceSHA256": "4849037b8beee8ed6ad47b8acb0e4cc2051c311ecc883fa21e0c134cce1758c7",
+          "translation": "Idunn — diosa de la primavera, la juventud y la renovación. Custodia las manzanas doradas que permiten a los dioses permanecer eternamente jóvenes. Se la asocia con la recuperación de la juventud y el fomento de la fertilidad."
+        },
+        {
+          "sourceSHA256": "93afc425eea5a7b94f8bf2798e977407e16352541a160ecd7c8474a074c99869",
+          "translation": "Loki — dios de la astucia, el engaño y el ingenio. Es padre de monstruos ctónicos y también dio a luz a Sleipnir, el famoso caballo de ocho patas de Odín. Loki es un bromista y embaucador de carácter clásico de trickster. Se dice que ofrece respuestas insólitas e inesperadas a cualquier pregunta y trae buena fortuna repentina. El texto lo asocia con situaciones en las que se desea ocultar algo o inducir a otra persona a error. Enseñaría la astucia y la facilidad para adaptarse a cualquier entorno. Su humor puede ser excelente, pero a menudo es cruel. Es un catalizador de cambios en la vida. Loki es ambiguo, evasivo y se rige por sus propias nociones del bien y el mal, por lo que el manual recomienda especial cautela al conectar con él."
+        },
+        {
+          "sourceSHA256": "4cfc9f8ff682c8e7c6e8d93de0a5494b3febb9c8a67d226c4e7e4a0b6972e67b",
+          "translation": "Lofn — diosa del permiso y la indulgencia; su nombre se relaciona con la palabra lof, que significa permiso o autorización. Se cree que ayuda a superar inhibiciones y opiniones sociales opresivas y a obtener libertad. Según la tradición, con su consentimiento serían posibles las relaciones amorosas secretas."
+        },
+        {
+          "sourceSHA256": "6f6a21ce2cc57b53ec71a870ec659e4277bcfe8bad8c099206464b819c38609b",
+          "translation": "Njord (la antigua Nerthus germánica) — dios de la fertilidad, del mar y del viento, el más importante de los Vanir. Ayuda a los barcos en peligro, envía vientos favorables y provoca lluvias de verano. Es protector de la pesca y la caza de animales marinos, y se lo asocia con la prosperidad material, la seguridad en los viajes físicos y astrales, el nacimiento de hijos varones y la resolución de dificultades económicas."
+        },
+        {
+          "sourceSHA256": "3cf76226c5a75873d03285951d78a37c40723c6dbf84d1162b64b530ab7007c4",
+          "translation": "Saga — diosa profética. Su nombre se relaciona con segja, «decir». Se cree que ayuda a comprender el pasado y ver el futuro. Su nombre pudo ser uno de los epítetos de Frigg."
+        },
+        {
+          "sourceSHA256": "daa7261953dca7a2a36268702466a3edf6cf9dcdbffa9c7703f4cabc087b9a1b",
+          "translation": "Syn — diosa que custodia las puertas cerradas. Syn significa rechazo o negación. Se le atribuye ayudar a reconocer la verdad y encontrar la fuerza para decir «no». Defensora de los acusados ante el tribunal, puede ser invocada, según la tradición, para proteger el hogar, resistir ataques físicos o psicológicos y custodiar las viviendas contra ladrones."
+        },
+        {
+          "sourceSHA256": "c18e71074952943081c7c43203b3e108dc8f79094c9759321ff4525be03e7470",
+          "translation": "Snotra — diosa de la inteligencia, la sabiduría y la cortesía. No solo conoce cómo comportarse correctamente, sino también las razones que subyacen a las normas. Comprende profundamente el carácter humano y se la asocia con las relaciones sociales y el equilibrio psicológico."
+        },
+        {
+          "sourceSHA256": "9df94a18e6a19d6323389c09306e27f7a1fe95861859c0590e3c283dbaac8389",
+          "translation": "Sjofn — diosa del amor y la amistad. Su nombre se relaciona con sjafni, que significa afecto. Según la tradición, se la invoca cuando se desea atraer la atención o el favor de una persona amada."
+        },
+        {
+          "sourceSHA256": "0bf86f1d9fbe50cbb93b40e4e7acbcba6e0368b15349590c4325e258d8a61a0d",
+          "translation": "Thor (Thunar o Donar en la tradición germánica antigua) — hijo de Odín y Jord, la Tierra. Dios del trueno que protege a los dioses y a las personas de las fuerzas malignas. Se le asocia con la fabricación de amuletos. El manual afirma que invocar a Thor aportaría protección y sus cualidades: valentía, intrepidez, resistencia, confianza, capacidad para fijarse objetivos y determinación para perseverar hasta el final."
+        }
+      ]
+    },
+    {
+      "page": 35,
+      "paragraphs": [
+        {
+          "sourceSHA256": "55255bc6ea929a96a2896ba1220118280d7a33367d37d3ac05727b6d072af1e9",
+          "translation": "Tyr o Tiw (Tiu en la tradición germánica antigua) — dios del cielo, la justicia, la ley y la guerra justa. Los guerreros acudían a él en busca de la victoria. Protege los duelos y las asambleas militares y preside la justicia y el pensamiento racional. La enseñanza sugiere que conectar con Tyr ayudaría a defender los propios derechos, negociar con otras personas, alcanzar los objetivos y superar el miedo."
+        },
+        {
+          "sourceSHA256": "6740005b02553aac11bb4a2228971258c62a8740c390b95e8b4d520cd02b4c87",
+          "translation": "Ullr o Ull — dios del invierno y protector de los cazadores, arqueros y esquiadores. El nombre Ullr significa «brillante». Según la tradición, se atribuye a quienes lo invocan coordinación precisa y victoria en el combate."
+        },
+        {
+          "sourceSHA256": "2fd877f4373b5e0015fbacf636f663379fe8308e03b6a595ddacfccfd2ce3d1e",
+          "translation": "Forseti — dios de la justicia, el arbitraje y la reconciliación. Ayuda, según el relato, a resolver disputas y restablecer la armonía entre las partes enfrentadas. Conectarse con él también se asocia con la sabiduría y la elocuencia."
+        },
+        {
+          "sourceSHA256": "5d6ed970bf198201d7143611d41b349f46150a3a13c60515761cba5f4071f50a",
+          "translation": "Freyja — diosa de la fertilidad, el eros, el amor y la belleza, hija de Njord y hermana gemela de Freyr. Gobierna el mundo de los sentimientos y emociones y, como Odín, es una deidad de la magia. Tiene poder sobre los ciclos naturales. Se dice que Freyja ayuda a traer buenas cosechas, riqueza material y a revelar el propio destino. Se la asocia con partos más fáciles y mayor atractivo sexual femenino. Protege a los viajeros por los mundos de Yggdrasil, según la tradición."
+        },
+        {
+          "sourceSHA256": "35a5eb8d43a37a7d7d03ba312c0544536000e3c0d3bcc33383435cb2b0c82319",
+          "translation": "Freyr — dios del verano, la luz solar, la paz, la fertilidad y los placeres sensuales, hijo de Njord, dios del mar y del viento, y hermano gemelo de Freyja. Es un dios hermoso y benévolo, protector de las cosechas abundantes, el bienestar material y físico y el matrimonio. Según la enseñanza, los hombres pueden acudir a él para aumentar el atractivo sexual y la potencia."
+        },
+        {
+          "sourceSHA256": "7a5d6695da671570ab4e90ba33166107ba75fa3b44c55acfbc1d4327e94c7869",
+          "translation": "Frigg — diosa del matrimonio, el amor y el hogar familiar. Esposa de Odín, se dice que conoce los secretos del pasado, el presente y el futuro. Frigg ayuda, según la tradición, a formar, preservar y proteger familias, y se la asocia con el nacimiento de hijos. Supervisa todos los asuntos vinculados a la vida familiar."
+        },
+        {
+          "sourceSHA256": "ca9d502ac3a841c29050b337700aa2d935bece7bf64ba200f605d13b7a7600c8",
+          "translation": "Fulla — diosa de la abundancia y fiel compañera de Frigg. Se cree que custodia la riqueza, repone pérdidas, amplía conocimientos y ayuda en los trabajos difíciles."
+        },
+        {
+          "sourceSHA256": "757a9d472269a6fbb7f5d5173ef82f1fbab77e2093f0cade6bad0163fd068807",
+          "translation": "Hodr — miembro ciego de los Æsir dotado de una enorme fuerza física que mató involuntariamente a Balder, hijo de Odín y Frigg. Encarna la fuerza bruta y el conflicto, y se le atribuye ayudar a reconocer los errores."
+        },
+        {
+          "sourceSHA256": "ac85992bc1e731fecd1c5cbfe84eec36603fb2361753c1e8394f46d350061b30",
+          "translation": "Heimdallr — hijo de Odín, el «más luminoso de los Æsir» y dios guardián del puente del arco iris que une el cielo y la tierra. Poseía el don de la previsión. La conexión con él se asocia con el desarrollo de la clarividencia, el cambio del propio destino y el comienzo de una vida nueva. Como dios de la vigilancia, Heimdallr ayudaría a prever el peligro y protegerse a tiempo."
+        },
+        {
+          "sourceSHA256": "a7bf7d0702f80fe3de8ed4eee964758429fc0f64d00820afa4023f0aae41ff11",
+          "translation": "Hermod — hijo de Odín, cuyo nombre significa «valiente». Actuó como heraldo y mensajero de los dioses y viajó a Hel, reino de los muertos, para rescatar a su hermano Balder. El contacto con él se asocia con el valor y la intrepidez. Protege a los viajeros y se dice que ayuda a obtener mensajes e información de los muertos."
+        },
+        {
+          "sourceSHA256": "4e3936019cd56d67f27c1b54ab296f484e032fc22fe351d29388d38f5dda9445",
+          "translation": "Hlin — diosa de la protección personal. Oculta y salva a quienes son perseguidos por el peligro y lucha hasta el final por la persona que está bajo su cuidado, según el relato mítico."
+        }
+      ]
+    },
+    {
+      "page": 36,
+      "paragraphs": [
+        {
+          "sourceSHA256": "dd2509ac1cf19745ce229956731c6d088c684fb60c892f8b171592e804fc2abe",
+          "translation": "Eir — diosa de la sanación y protectora de sanadores y médicos. La tradición le atribuye el poder de sanar todas las enfermedades y heridas."
+        }
+      ]
+    },
+    {
+      "page": 37,
+      "paragraphs": [
+        {
+          "sourceSHA256": "433c6286eabe220f93eccb4d55ca1234a02200e6044c21f62af7123d23dc014e",
+          "translation": "DESCRIPCIÓN DE LOS DIOSES (versión 2). Dioses escandinavos"
+        },
+        {
+          "sourceSHA256": "7d9969d5736dc7f2cc3c7fc711e2278994d78b1930bd4124adf482b7a8b1b615",
+          "translation": "Las deidades superiores se dividen en los Æsir y los Vanir. Los Æsir son dioses y diosas del orden social y de la conciencia, mientras que los Vanir son deidades de la naturaleza y de la prosperidad. LOS ÆSIR"
+        },
+        {
+          "sourceSHA256": "587d91320e635a1b9f980997c82cd91f00c92f237f514b66ce723e103a3bb972",
+          "translation": "Odín-Wotan. Odín es el dios supremo de los vitki, protector de los maestros de las runas. Odín es el dios que se sacrifica, que se da «a sí mismo», en un acto de iniciación mágica para obtener las runas: el conocimiento de sí mismo, del cosmos y de las fuerzas que gobiernan estos ámbitos. Odín es el dios de la poesía, la magia, el éxtasis y la síntesis divina de la conciencia. Según la tradición, al explorar la figura de este dios, el maestro de las runas adquiriría conocimiento oculto del pasado y del futuro y cambiaría el patrón tejido de la estructura del mundo. Los animales asociados con Odín son el águila, los cuervos, los lobos, el caballo y la serpiente."
+        },
+        {
+          "sourceSHA256": "8c8df3ab7a878fd294269e46b0d3c7e7ada6868f293d34af590dccff2b259e9c",
+          "translation": "Tiw-Tyr. Tiw es el dios de la Ley y protector de la justicia y el pensamiento racional. Conoce la medida de todas las cosas y el lugar adecuado de cada una en un orden justo y legítimo. Tiw es el dios de la verdadera fidelidad (troth) y siempre se puede confiar en él. En algunas regiones escandinavas, Tiw se conoce con el nombre de Ullr o Ullinn."
+        },
+        {
+          "sourceSHA256": "d825863185a121c3235c5a3768783889032ff28359135bda2f1571f7b4a1ca11",
+          "translation": "Thor-Thunar. El nombre Thunar significa «tronador». Thunar, dios de la lealtad inquebrantable y de la fidelidad, es defensor fiable de los dioses y de la humanidad. Es el guerrero entre los dioses y su arma principal es el martillo. El animal de Thor es la cabra."
+        },
+        {
+          "sourceSHA256": "3e520dbb106162dd8bd6a194fe0a296a7a81dfc51ca309c78984ed8089756426",
+          "translation": "Frigg. Frigg es la protectora del orden dentro de la familia. Es la esposa de Odín y, según la tradición, posee grandes capacidades proféticas. A pesar de su conocimiento del futuro, rara vez habla de él. LOS VANIR"
+        },
+        {
+          "sourceSHA256": "9f2fa7e93e4533468324a4110db121129cfe5e0846ab04685214a834713e49ee",
+          "translation": "Freyja. Freyja es la diosa de la magia, el eros y el bienestar físico. Freyr es el hermano gemelo de Freyja. Sus nombres significan literalmente «Señor» y «Señora». La magia de Freyja es el seidr, caracterizado por estados de trance y viajes por los mundos de Yggdrasil. Freyja controla también las fuerzas de los ciclos naturales, simbolizadas por su collar Brisingamen. Los animales asociados con ella son el cerdo y el gato. Freyr. Freyr es protector de la prosperidad, el bienestar material y físico, la paz y el eros. Se lo llama Veraldargod, Dios del Universo, y gobierna los procesos naturales de la tierra y el aire. Sus animales son el caballo, el jabalí y el ciervo. Njord. Otro dios importante de los Vanir es Njord, padre de Freyja y Freyr. Preside el bienestar material y la abundancia y gobierna los elementos del mar y del aire que lo cubre."
+        }
+      ]
+    },
+    {
+      "page": 38,
+      "paragraphs": [
+        {
+          "sourceSHA256": "c2d60b761825b20a1c6d5972299bb6629cec083cc116ddf115a4f2b0046f5592",
+          "translation": "Existen otros dioses y diosas del Norte, pero los mencionados aquí son deidades fundamentales que abren el camino hacia los reinos divinos. Son los principales dioses a los que se acostumbran a hacer ofrendas. Los nombres de otros dioses y diosas pueden también utilizarse en la práctica mágica para fines específicos."
+        },
+        {
+          "sourceSHA256": "965919def2d92816d6d67465e954bb108f6874c7e767ea8f3caec1f91285bae0",
+          "translation": "Bragi — dios de la elocuencia, también guardián de la sabiduría y de la poesía; esposo de Idunn. Eir — diosa de la sanación, sanadora de dioses y diosas. Forseti — dios de la justicia, siempre capaz de ver los dos lados de una disputa. Fulla — fiel acompañante de Frigg, que siempre ayuda a los grandes dioses a realizar trabajos difíciles. Gefjon — diosa de la virtud, conocida como «bondadosa» o «dadivosa»; puede conceder un talento corporal o espiritual y podría ser un aspecto de Freyja. Gna — diosa de la transformación, que eleva la conciencia a alturas vertiginosas, compañera de Frigg. Heimdallr — dios guardián, protector de la clarividencia y la vigilancia. Hlin — diosa que protege a las personas del peligro físico, compañera de Frigg. Hodr — dios de la fuerza ciega, que encarna la fuerza bruta y el conflicto. Idunn — diosa de la renovación eterna, guardiana de las manzanas doradas de los Æsir, que procura contener la furia de las fuerzas divinas en el universo. Lofn — diosa de la indulgencia; con su consentimiento sería posible una relación amorosa secreta u otros actos prohibidos; está próxima tanto a Odín como a Frigg. Loki — no es un dios propiamente dicho según este relato, porque pertenece a los Jötnar, pero es hermano de sangre de Odín y por ello es aceptado entre los Æsir. Protector de la belleza y del engaño, de la astucia y la traición; embaucador y bromista sin igual en la risa y el humor. Saga — su nombre significa «vidente» o «profetisa»; parece ser un aspecto activo de Frigg y posee un considerable conocimiento del futuro. Sjofn — diosa del amor, invocada para atraer la atención de una persona amada. Snotra — diosa de la razón. Syn — diosa de la negación y poderosa defensora de los acusados ante los tribunales. Ullr — puede desempeñar la función de Tyr y expresa el aspecto de Tyr relacionado con la precisión física y la coordinación del movimiento, como en la caza o el tiro con arco; era invocado habitualmente en las batallas para obtener destreza marcial. Vali — dios de la venganza, hijo de Odín; según el mito, vengó la muerte de Balder cuando tenía un solo día de vida. Var — diosa de la honradez, que castiga a quienes incumplen juramentos y promesas. Vidar — dios de la venganza que venga a su «padre» Odín, de quien es una proyección; dios del silencio y ayudante para resistir una crisis. Vor — diosa del conocimiento que todo lo abarca, tan sabia que nada escapa a su perspicacia e intuición."
+        },
+        {
+          "sourceSHA256": "feb27692c17212958faed053799f357ed9711e0c14f86f75683c807c135a7d1a",
+          "translation": "Según la tradición, estos dioses y diosas pueden ser invocados para muchas cuestiones prácticas. Sus nombres se utilizan en invocaciones y conjuros."
+        }
+      ]
+    }
+  ],
+  "translatedParagraphs": 362,
+  "totalParagraphs": 362,
+  "title": "Sistema Yggdrasil — Reiki Yggdrasil. Curso Básico, niveles I–V",
+  "translationStatus": "Complete first-pass Spanish editorial translation aligned one-to-one with all 38 original pages; historical, esoteric, medical and financial claims attributed to the source, not endorsed. Complete original Russian and existing English editions unchanged."
+}

@@ -127,7 +127,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     : routeKey(slug) === "temple-studies"
     ? locale === "ru" ? "Temple Studies: выберите традицию и канал божества. Медитация-инициация, личная или групповая мистерия-расстановка; семь дополнительных учебных глав." : locale === "es" ? "Temple Studies: elige una tradición, una deidad y meditación-iniciación, misterio personal o grupal; siete capítulos opcionales." : "Temple Studies: choose a Greek, Roman, Egyptian or other tradition, a deity channel, and a meditation-initiation, personal or group Mystery Constellation."
     : routeKey(slug) === "reiki/yggdrasil/basic-course/description"
-    ? locale === "ru" ? "Полная книга-методичка по базовому курсу Рейки Иггдрасиль I–V: все 38 страниц, настройки и упражнения." : locale === "es" ? "Libro completo del Curso Básico de Reiki Yggdrasil, niveles I–V, en ruso original, con índice; resumen en español." : "Complete original Russian Reiki Yggdrasil Basic Course book, Levels I–V, with all attunements and exercises; English overview."
+    ? locale === "ru" ? "Полная книга-методичка по базовому курсу Рейки Иггдрасиль I–V: все 38 страниц, настройки и упражнения." : locale === "es" ? "Libro del Curso Básico de Reiki Yggdrasil, niveles I–V: índice, sintonizaciones, ejercicios y materiales en español, con acceso al original ruso." : "Complete original Russian Reiki Yggdrasil Basic Course book, Levels I–V, with all attunements and exercises; English overview."
     : courseModule
     ? courseModule.lead[locale]
     : routeKey(slug) === "reiki/yggdrasil"
