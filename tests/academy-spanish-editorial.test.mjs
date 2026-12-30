@@ -51,7 +51,7 @@ test("original, Russian edition, and media provenance are not replaced", async (
 test("untranslated records and unexpected source identity retain honest fallback", async () => {
   const c = await catalogue();
   const r = c.findAcademyRecord(key, "es");
-  const other = c.findAcademyRecord("path/magister-archetypal-therapies", "es");
+  const other = c.findAcademyRecord("archive/events", "es");
   assert.deepEqual(c.academyPublicBlocks(other, "es"), c.academyPublicBlocks(other, "en"));
   assert.equal(c.sourceLanguageNotice(other, "es"), "Material original en inglés.");
   const unknown = {...r, sourceUrl: "https://example.test/different"};
@@ -174,7 +174,7 @@ test("Spanish Academy school, love, runes and artifacts program maps preserve so
 
 test("Spanish catalogue discovers only exact translated Russian sources", async () => {
  const c=await catalogue();
- const expected=["symbolic/tarot/major-arcana-mysteries","symbolic/scandinavian-mysteries","runes/northern-runes","mysteries/maya-aztec/feathered-serpent","mysteries/slavic/fairy-tales-mysteries","mysteries/zoroastrism/eastern-magic","mysteries/egypt/high-wisdom","mysteries/greece-rome/beauty-and-power","mysteries/slavic/shamanism","applied/archetypal-therapy/big-figures","applied/archetypal-therapy/program","applied/business/demiurges-of-creation","applied/body-psychotherapy-bodynamics","applied/imagery-therapy-symboldrama","applied/hypnotherapy-regressions","mysteries/egyptian-hypno-course","mysteries/guidance-of-gods","mysteries/initiations","applied/energy-massage","traditions/egypt"];
+ const expected=["symbolic/tarot/major-arcana-mysteries","symbolic/scandinavian-mysteries","runes/northern-runes","mysteries/maya-aztec/feathered-serpent","mysteries/slavic/fairy-tales-mysteries","mysteries/zoroastrism/eastern-magic","mysteries/egypt/high-wisdom","mysteries/greece-rome/beauty-and-power","mysteries/slavic/shamanism","applied/archetypal-therapy/big-figures","applied/archetypal-therapy/program","applied/business/demiurges-of-creation","applied/body-psychotherapy-bodynamics","applied/imagery-therapy-symboldrama","applied/hypnotherapy-regressions","mysteries/egyptian-hypno-course","mysteries/guidance-of-gods","mysteries/initiations","applied/energy-massage","traditions/egypt","applied/imagery-therapy/mirrorland"];
  const es=c.preferredAcademyRecords("es");
  const en=c.preferredAcademyRecords("en");
  for (const key of expected) {
@@ -199,7 +199,8 @@ test("Academy language of parts follows exact translated or original content, no
  assert.equal(loc("mysteries/archetypes-of-gods","es"),"es");
  assert.equal(loc("runes/runes-business","es"),"es");
  assert.equal(loc("runes/northern-runes","es"),"es");
- assert.equal(loc("path/magister-archetypal-therapies","es"),"en");
+ assert.equal(loc("path/magister-archetypal-therapies","es"),"es");
+ assert.equal(loc("archive/events","es"),"en");
  assert.equal(loc("mysteries/egypt/high-wisdom","es"),"es");
  assert.equal(loc("traditions/egypt","es"),"es");
  assert.equal(loc("traditions/greece","es"),"ru");
@@ -380,4 +381,27 @@ test("Spanish energy studies and Egyptian archive preserve historical attributio
  assert.match(b("applied/energy-massage",6),/No se presenta como masaje médico ni tratamiento/);
  assert.match(b("traditions/egypt",2),/no hechos históricos ni efectos demostrados/);
  assert.match(b("traditions/egypt",14),/no es una promesa de salud/);
+});
+
+test("Spanish Mirrorland and Magister programme maps keep exact historical scope",async()=>{
+ const c=await catalogue();
+ const shown=new Set(c.preferredAcademyRecords("es").map(r=>r.routeKey));
+ for(const [key,count,sourceLocale,title] of [
+  ["applied/imagery-therapy/mirrorland",23,"ru","Terapia mediante imágenes — Al otro lado del espejo"],
+  ["path/magister-archetypal-therapies",36,"en","Magíster de terapias chamánicas — mapa del programa"],
+ ]){
+  const r=c.findAcademyRecord(key,"es"),original=structuredClone(r),media=structuredClone(c.mediaForRecord(r));
+  const en=c.academyPublicBlocks(r,"en"),ru=c.academyPublicBlocks(r,"ru"),es=c.academyPublicBlocks(r,"es");
+  const drift={...r,sourceUrl:"https://example.test/drift"},raw=c.academyPublicBlocks(drift,"es");
+  assert.equal(r.sourceLocale,sourceLocale);assert.equal(es.length,count);assert.equal(es[0].text,title);
+  assert.deepEqual(es.map(b=>b.type),raw.map(b=>b.type));assert.ok(es.every(b=>!/\p{Script=Cyrillic}/u.test(b.text)));
+  assert.ok(shown.has(key));assert.equal(c.academyPublicContentLanguage(r,"es"),"es");
+  assert.match(c.sourceLanguageNotice(r,"es"),/Traducción al español del original/);
+  assert.equal(c.academyPublicContentLanguage(drift,"es"),sourceLocale);
+  assert.deepEqual(c.academyPublicBlocks(r,"en"),en);assert.deepEqual(c.academyPublicBlocks(r,"ru"),ru);
+  assert.deepEqual(c.mediaForRecord(r),media);assert.deepEqual(r,original);
+  assert.equal(c.academyPublicOmittedCount(r,"es"),c.academyPublicOmittedCount(drift,"es"));
+ }
+ assert.match(c.academyPublicBlocks(c.findAcademyRecord("applied/imagery-therapy/mirrorland","es"),"es")[1].text,/sin las antiguas garantías terapéuticas/);
+ assert.match(c.academyPublicBlocks(c.findAcademyRecord("path/magister-archetypal-therapies","es"),"es")[11].text,/no facultades o efectos demostrados/);
 });
