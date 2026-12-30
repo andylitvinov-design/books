@@ -707,11 +707,243 @@ const spanishMysteryEditorial = [
 ] as const;
 
 type SpanishEditorialEntry = {
+  sourceLocale?: "en" | "ru";
   sourceUrl: string;
   notice: string;
   blocks: readonly { type: AcademyBlock["type"]; source: string; translation: string }[];
 };
 const spanishAcademyEditorial: Readonly<Record<string, SpanishEditorialEntry>> = {
+  "symbolic/tarot/major-arcana-mysteries": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12343",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Западная магия и Мистерии Арканов Таро",
+        "translation": "Magia occidental y misterios de los Arcanos del Tarot"
+      },
+      {
+        "type": "p",
+        "source": "Отдельный курс PsiMaster по Старшим Арканам и Древу Сефирот; не дублирует курс Младших Арканов/Стихий.",
+        "translation": "Curso diferenciado de PsiMaster sobre los Arcanos Mayores y el Árbol de las Sefirot; no duplica el curso de los Arcanos Menores y los elementos."
+      },
+      {
+        "type": "h2",
+        "source": "Старшие Арканы как символические модели",
+        "translation": "Los Arcanos Mayores como modelos simbólicos"
+      },
+      {
+        "type": "p",
+        "source": "Арканы используются как архетипические перспективы для самонаблюдения, выбора, отношений и целей.",
+        "translation": "Los arcanos se utilizan como perspectivas arquetípicas para la autoobservación, las decisiones, las relaciones y los objetivos."
+      },
+      {
+        "type": "h3",
+        "source": "Пример: VI Аркан",
+        "translation": "Ejemplo: Arcano VI"
+      },
+      {
+        "type": "p",
+        "source": "В исходном курсе связан с Хокмой и Хесед, будущим, гармонией и направлением движения.",
+        "translation": "En el curso original se relaciona con Jojmá y Jésed, el futuro, la armonía y la dirección del movimiento."
+      }
+    ]
+  },
+  "symbolic/scandinavian-mysteries": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12329",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Северные Скандинавские мистерии рун",
+        "translation": "Misterios nórdicos escandinavos de las runas"
+      },
+      {
+        "type": "p",
+        "source": "Отдельная программа PsiMaster по рунической символике и архетипам Севера.",
+        "translation": "Programa diferenciado de PsiMaster sobre el simbolismo rúnico y los arquetipos del Norte."
+      },
+      {
+        "type": "h2",
+        "source": "10 рун курса",
+        "translation": "Las 10 runas del curso"
+      },
+      {
+        "type": "li",
+        "source": "Кена",
+        "translation": "Kenaz"
+      },
+      {
+        "type": "li",
+        "source": "Иса",
+        "translation": "Isa"
+      },
+      {
+        "type": "li",
+        "source": "Феху",
+        "translation": "Fehu"
+      },
+      {
+        "type": "li",
+        "source": "Уруз",
+        "translation": "Uruz"
+      },
+      {
+        "type": "li",
+        "source": "Перт",
+        "translation": "Perthro"
+      },
+      {
+        "type": "li",
+        "source": "Тейваз",
+        "translation": "Tiwaz"
+      },
+      {
+        "type": "li",
+        "source": "Соул",
+        "translation": "Sowilo"
+      },
+      {
+        "type": "li",
+        "source": "Гебо",
+        "translation": "Gebo"
+      },
+      {
+        "type": "li",
+        "source": "Йера",
+        "translation": "Jera"
+      },
+      {
+        "type": "li",
+        "source": "Ингуз",
+        "translation": "Inguz"
+      },
+      {
+        "type": "h2",
+        "source": "Архетипическая линия",
+        "translation": "La línea arquetípica"
+      },
+      {
+        "type": "p",
+        "source": "Бальдр → Фрейр → Тор → Один как историческая символическая модель взросления и мужской идентичности.",
+        "translation": "Balder → Freyr → Thor → Odín como modelo simbólico histórico de maduración e identidad masculina."
+      }
+    ]
+  },
+  "runes/northern-runes": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/cat-train-ru/skoly/severnaya-magiya-run",
+    "notice": "Traducción al español del original ruso de PsiTrends. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Северная магия рун",
+        "translation": "Magia nórdica de las runas"
+      },
+      {
+        "type": "p",
+        "source": "Описание",
+        "translation": "Descripción"
+      },
+      {
+        "type": "p",
+        "source": "● Этим энергиям созвучна фраза: трудное - это то, что можно решить сразу. А невозможное - это то, на что потребуется чуть больше времени. ● В скандинавских энергиях ты ясно видишь цель и стрелой летишь к ней на встречу. В этом Потоке нет препятствий, ибо ничто не сдержит человека, наполненными энергиями Скандинавских Богов. ● Экзорцизм в Скандинавской Традиции сразу работает и с будущим, и с прошлым. Убирает не только препятствия в будущем, но и вычищает ранние страхи, установки, которые мешают сделать верный шаг. ● Меняя прошлое, мы меняем будущее. Здесь четкая, практичная энергия для Больших целей и бизнес-задач.",
+        "translation": "● A estas energías les corresponde la frase: lo difícil es aquello que puede resolverse de inmediato. Y lo imposible es aquello que requerirá un poco más de tiempo. ● En las energías escandinavas ves con claridad el objetivo y vuelas hacia él como una flecha. En esta Corriente, según el texto histórico, no hay obstáculos, pues nada detiene a una persona llena de las energías de los dioses escandinavos. ● El exorcismo en la tradición escandinava trabaja simultáneamente con el futuro y el pasado, según este marco histórico. Elimina tanto los obstáculos del futuro como los antiguos miedos y creencias que impiden dar el paso correcto. ● Al cambiar el pasado, cambiamos el futuro. Aquí se describe una energía clara y práctica para grandes objetivos y tareas empresariales."
+      },
+      {
+        "type": "p",
+        "source": "А невозможное - это то, на что потребуется чуть больше времени.",
+        "translation": "Y lo imposible es aquello que requerirá un poco más de tiempo."
+      },
+      {
+        "type": "p",
+        "source": "● В скандинавских энергиях ты ясно видишь цель и стрелой летишь к ней на встречу.",
+        "translation": "● En las energías escandinavas ves con claridad el objetivo y vuelas hacia él como una flecha."
+      },
+      {
+        "type": "p",
+        "source": "В этом Потоке нет препятствий, ибо ничто не сдержит человека, наполненными энергиями Скандинавских Богов.",
+        "translation": "En esta Corriente, según el texto histórico, no hay obstáculos, pues nada detiene a una persona llena de las energías de los dioses escandinavos."
+      },
+      {
+        "type": "p",
+        "source": "● Экзорцизм в Скандинавской Традиции сразу работает и с будущим, и с прошлым.",
+        "translation": "● El exorcismo en la tradición escandinava trabaja simultáneamente con el futuro y el pasado, según este marco histórico."
+      },
+      {
+        "type": "p",
+        "source": "Убирает не только препятствия в будущем, но и вычищает ранние страхи, установки, которые мешают сделать верный шаг.",
+        "translation": "Elimina tanto los obstáculos del futuro como los antiguos miedos y creencias que impiden dar el paso correcto."
+      },
+      {
+        "type": "p",
+        "source": "● Меняя прошлое, мы меняем будущее.",
+        "translation": "● Al cambiar el pasado, cambiamos el futuro."
+      },
+      {
+        "type": "p",
+        "source": "Здесь четкая, практичная энергия для Больших целей и бизнес-задач.",
+        "translation": "Aquí se describe una energía clara y práctica para grandes objetivos y tareas empresariales."
+      },
+      {
+        "type": "h2",
+        "source": "Включение в Северную Магию Рун",
+        "translation": "Incorporación a la magia nórdica de las runas"
+      },
+      {
+        "type": "p",
+        "source": "Инициации и посвящения: 1. Шепот рун. Северное гадание. - Включение в поток рунного гадания. - Мелодия Рун. - Прорицание Вельвы. Подсказки Богов. 2. Посвящение в Канал Скандинавских Валькирий. - Работа в Канале Валькирий помогает сделать правильный выбор в сложной ситуации и развернуть события в максимально выгодном ключе. - Работа с энергиями Валькирий - это ключ к энергиям и Силам в Скандинавской Традиции. 3. Курс подготовки Прорицателей в традиции рунной магии. 4. Курс подготовки Эрилей (рунические технологии воздействия на ситуацию).",
+        "translation": "Iniciaciones y consagraciones: 1. El susurro de las runas. Adivinación nórdica. - Incorporación a la corriente de la adivinación rúnica. - Melodía de las runas. - Profecía de la volva. Indicaciones de los dioses. 2. Consagración al canal de las valquirias escandinavas. - El trabajo con el canal de las valquirias, según el texto histórico, ayuda a tomar la decisión correcta en una situación difícil y orientar los acontecimientos de la manera más favorable. - El trabajo con las energías de las valquirias es la clave de las energías y fuerzas de la tradición escandinava. 3. Curso de preparación de adivinos en la tradición de la magia rúnica. 4. Curso de preparación de eriles (técnicas rúnicas para influir en una situación)."
+      },
+      {
+        "type": "p",
+        "source": "1. Шепот рун. Северное гадание.",
+        "translation": "1. El susurro de las runas. Adivinación nórdica."
+      },
+      {
+        "type": "p",
+        "source": "- Включение в поток рунного гадания.",
+        "translation": "- Incorporación a la corriente de la adivinación rúnica."
+      },
+      {
+        "type": "p",
+        "source": "- Мелодия Рун.",
+        "translation": "- Melodía de las runas."
+      },
+      {
+        "type": "p",
+        "source": "- Прорицание Вельвы. Подсказки Богов.",
+        "translation": "- Profecía de la volva. Indicaciones de los dioses."
+      },
+      {
+        "type": "p",
+        "source": "2. Посвящение в Канал Скандинавских Валькирий.",
+        "translation": "2. Consagración al canal de las valquirias escandinavas."
+      },
+      {
+        "type": "p",
+        "source": "- Работа в Канале Валькирий помогает сделать правильный выбор в сложной ситуации и развернуть события в максимально выгодном ключе.",
+        "translation": "- El trabajo con el canal de las valquirias, según el texto histórico, ayuda a tomar la decisión correcta en una situación difícil y orientar los acontecimientos de la manera más favorable."
+      },
+      {
+        "type": "p",
+        "source": "- Работа с энергиями Валькирий - это ключ к энергиям и Силам в Скандинавской Традиции.",
+        "translation": "- El trabajo con las energías de las valquirias es la clave de las energías y fuerzas de la tradición escandinava."
+      },
+      {
+        "type": "p",
+        "source": "3. Курс подготовки Прорицателей в традиции рунной магии.",
+        "translation": "3. Curso de preparación de adivinos en la tradición de la magia rúnica."
+      },
+      {
+        "type": "p",
+        "source": "4. Курс подготовки Эрилей (рунические технологии воздействия на ситуацию).",
+        "translation": "4. Curso de preparación de eriles (técnicas rúnicas para influir en una situación)."
+      }
+    ]
+  },
   "elements/elemental-magic": {
     "sourceUrl": "https://psitrends.com/studies/adv/elemental-en",
     "notice": "Traducción al español del contenido editorial basado en el archivo original de PsiTrends.",
@@ -1217,7 +1449,7 @@ const spanishAcademyEditorial: Readonly<Record<string, SpanishEditorialEntry>> =
 
 function matchedSpanishEditorial(record: AcademySourceRecord, publicBlocks: AcademyBlock[]): SpanishEditorialEntry | undefined {
   const entry = Object.hasOwn(spanishAcademyEditorial, record.logicalId) ? spanishAcademyEditorial[record.logicalId] : undefined;
-  if (!entry || record.sourceLocale !== "en" || record.sourceUrl !== entry.sourceUrl ||
+  if (!entry || record.sourceLocale !== (entry.sourceLocale ?? "en") || record.sourceUrl !== entry.sourceUrl ||
       publicBlocks.length !== entry.blocks.length ||
       !publicBlocks.every((block, index) => block.type === entry.blocks[index].type &&
         block.text === entry.blocks[index].source)) return undefined;
@@ -1274,7 +1506,9 @@ export function academyHasSourceBackedVideo(record: AcademySourceRecord) {
 }
 export function sourceLanguageNotice(record: AcademySourceRecord, locale: PublicLocale) {
   if (locale === "es") {
-    const entry = matchedSpanishEditorial(record, academyPublicBlocks(record, "en"));
+    const source = academySourceBlocks(record, "es");
+    const admitted = source.filter(block => !academyPublicOmitPattern.test(block.text));
+    const entry = academyVerbatimArchiveIds.has(record.logicalId) ? undefined : matchedSpanishEditorial(record, admitted);
     if (entry) return entry.notice;
   }
   if ((locale === "en" || locale === "ru") && academyLocalizedTranslation(record, locale)?.length) {

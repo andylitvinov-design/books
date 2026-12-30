@@ -116,3 +116,36 @@ test("Spanish elemental and water study pages preserve the admitted symbolic cur
    assert.deepEqual(c.mediaForRecord(r),media);
  }
 });
+
+test("Spanish source-bound Russian Academy pages preserve original locale and English editorial", async () => {
+ const c = await catalogue();
+ const cases = [
+    ["symbolic/tarot/major-arcana-mysteries", 6, "Magia occidental y misterios de los Arcanos del Tarot", "PsiMaster"],
+    ["symbolic/scandinavian-mysteries", 15, "Misterios nórdicos escandinavos de las runas", "PsiMaster"],
+    ["runes/northern-runes", 21, "Magia nórdica de las runas", "PsiTrends"],
+ ];
+ for(const [key,count,title,provider] of cases) {
+   const r=c.findAcademyRecord(key,"es");assert.equal(r.sourceLocale,"ru");
+   const original=structuredClone(r), media=structuredClone(c.mediaForRecord(r));
+   const ru=c.academyPublicBlocks(r,"ru"),en=c.academyPublicBlocks(r,"en"),es=c.academyPublicBlocks(r,"es");
+   assert.equal(es.length,count);assert.equal(es[0].text,title);
+   const raw=c.academyPublicBlocks({...r,sourceUrl:"https://example.test/drift"},"es");
+   assert.equal(raw.length,count);assert.deepEqual(es.map(b=>b.type),raw.map(b=>b.type));
+   assert.ok(es.every((b,i)=>b.text!==raw[i].text));
+   assert.match(c.sourceLanguageNotice(r,"es"),new RegExp("Traducción al español del original ruso de "+provider));
+   assert.equal(c.sourceLanguageNotice({...r,sourceUrl:"https://example.test/drift"},"es"),"Material original en ruso.");
+   assert.notEqual(c.sourceLanguageNotice({...r,sourceLocale:"en"},"es"),c.sourceLanguageNotice(r,"es"));
+   assert.deepEqual(c.academyPublicBlocks(r,"ru"),ru);assert.deepEqual(c.academyPublicBlocks(r,"en"),en);
+   assert.deepEqual(r,original);assert.deepEqual(c.mediaForRecord(r),media);
+ }
+});
+
+test("A changed Russian archive block invalidates translated source notice and output", async () => {
+ const c=await catalogue();
+ const r=c.findAcademyRecord("symbolic/scandinavian-mysteries","es");
+ assert.match(c.sourceLanguageNotice(r,"es"),/Traducción al español/);
+ const altered={...r,content:r.content.map(b=>b.text==="Отдельная программа PsiMaster по рунической символике и архетипам Севера."?{...b,text:"Изменённая программа PsiMaster по рунической символике и архетипам Севера."}:b)};
+ assert.notDeepEqual(altered.content,r.content);
+ assert.equal(c.sourceLanguageNotice(altered,"es"),"Material original en ruso.");
+ assert.match(c.academyPublicBlocks(altered,"es")[1].text,/Изменённая программа/);
+});
