@@ -713,6 +713,544 @@ type SpanishEditorialEntry = {
   blocks: readonly { type: AcademyBlock["type"]; source: string; translation: string }[];
 };
 const spanishAcademyEditorial: Readonly<Record<string, SpanishEditorialEntry>> = {
+  "traditions/greece": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/cat-train-ru/skoly/misterii-gretsii",
+    "notice": "Traducción al español del original ruso de PsiTrends. El contenido histórico y simbólico no implica efectos comprobados ni confirma una convocatoria actual.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Мистерии Греции",
+        "translation": "Misterios de Grecia"
+      },
+      {
+        "type": "p",
+        "source": "Работа в Греческой Традиции",
+        "translation": "Trabajo en la tradición griega"
+      },
+      {
+        "type": "p",
+        "source": "● Эти энергии наполняет ваш мир жизнью, а жизнь любовью.",
+        "translation": "● En el lenguaje esotérico del archivo, se dice que estas energías llenan el mundo de vida y la vida de amor."
+      },
+      {
+        "type": "p",
+        "source": "● Экзорцизм в Греческой Традиции прекрасно работает со связями: распутывает сложные узлы, блоки.",
+        "translation": "● El autor atribuye al exorcismo de la tradición griega la capacidad simbólica de trabajar con los vínculos y desenredar nudos o bloqueos complejos; no se presenta como un efecto comprobado."
+      },
+      {
+        "type": "p",
+        "source": "● Египетская культура держит Канал Связи с предыдущей цивилизацией, цивилизацией Атлантов. И имеет выход на праотцов, архонтов.",
+        "translation": "● Según la interpretación esotérica del texto, la cultura egipcia mantendría un canal de comunicación con una supuesta civilización anterior de la Atlántida y con los antepasados y arcontes; no se trata de un hecho histórico demostrado."
+      },
+      {
+        "type": "p",
+        "source": "● Ты - это те связи, которые ты создаешь, и творчество, которое ты рождаешь.",
+        "translation": "● La persona se describe aquí a través de los vínculos que crea y la creatividad que da a luz."
+      },
+      {
+        "type": "p",
+        "source": "● Вернуть гармонию и красоту в ваши отношения, бизнес, жизнь - помогает Чистка/ экзорцизм в Греческой Традиции.",
+        "translation": "● El archivo atribuye a la limpieza o al exorcismo de la tradición griega la posibilidad de recuperar armonía y belleza en las relaciones, los negocios y la vida. Es una afirmación histórica del autor, no una garantía de resultados."
+      },
+      {
+        "type": "h2",
+        "source": "Включение в Греческую Традицию",
+        "translation": "Incorporación a la tradición griega"
+      },
+      {
+        "type": "p",
+        "source": "1. Надо отличать жреческую работу от магической. Магическая модель: - Я сила и центр Земли. От меня идет влияние. Жреческая модель: - Я пустой проводник. Мудрость Богов течет через меня. Они знают что нужно. Мы работаем именно в жреческом подходе, потому что считаем, что для нас так более корректно и гармонично. 2. Для Посвящений мы берем мистериальную модель работы. Т.е. включение и сонастройка с глифами/ модальностями Канала в шаманском поле. Поле показывает реальное состояние дел и лучше подстраивает адепта, гармонизируя его блоки и травмы. 3. Есть несколько уровней посвящений. * Посвящение 1й ступени: личная сессия. * Посвящение 2й ступени: Курс из 8 сессий. * Посвящение 3й ступени: Курс работы с Хранителями Храмов, опыт личных, исследований, ведения сессий и Мистерий. После 1й ступени: статус Адепта (Практика). После 2й ступени: статус Миста (Мастера). После 3й ступени: статус Мистагога (Учителя). 4. В основе деятельности нашей Академии лежат разработки центра Ассгард Н.Журавлева, плюс личные исследования храмовых культур порядка 20 лет. 5. Направления, по которым мы проводим обучение и инициации сейчас: - Египетская Традиция - Греческая Традиция - Скандинавская культура 6. Ключевые Каналы Античной Греческой Традиции: 1. Канал Диониса (Энергия удовольствия). 2. Канал Деметры и Персефоны (Энергия плодородия и возрождения). 3. Канал Аполлона (Гармония света и порядка) 4. Канал Афродиты (Изысканность чувств) 5. Канал Гермеса (Скорость мышления и предприимчивость). 6. Канал Геркулеса (Личная сила и победа) 7. Канал Афины (Мудрость влияния) 8. Канал Зевса (Влияние и власть). А так же: - Канал Эроса - Канал Психеи - Канал Пана - Каналы Муз - Канал Тихе - Канал Артемиды - Канал Асклепия - Канал Сатурна - Канал Посейдона",
+        "translation": "1. El archivo distingue el trabajo sacerdotal del mágico. Modelo mágico: «Yo soy la fuerza y el centro de la Tierra. De mí procede la influencia». Modelo sacerdotal: «Soy un conducto vacío. La sabiduría de los dioses fluye a través de mí. Ellos saben lo que se necesita». Los autores preferían el enfoque sacerdotal por considerarlo más adecuado y armónico. 2. Para las iniciaciones utilizaban un modelo de misterios: incorporación y sintonización con los glifos o modalidades del canal en un campo chamánico. Atribuían a ese campo la capacidad de mostrar la situación y armonizar los bloqueos y traumas del adepto; esto es lenguaje esotérico de la fuente, no tratamiento ni efecto clínico demostrado. 3. Se describen varios niveles de iniciación: primer grado, sesión individual; segundo grado, curso de ocho sesiones; tercer grado, curso de trabajo con los guardianes de los templos y experiencia personal, de investigación y de conducción de sesiones y misterios. Tras el primer grado, estatus de adepto o practicante; tras el segundo, de mista o maestro; tras el tercero, de mistagogo o docente. 4. La actividad de la Academia se basaba, según el texto, en los trabajos del Centro Asgard de N. Zhuravlev y en unos veinte años de investigación propia sobre culturas de los templos. 5. Las áreas de formación e iniciación enumeradas entonces eran la tradición egipcia, la tradición griega y la cultura escandinava. 6. Principales canales simbólicos de la tradición griega antigua: Dioniso (placer), Deméter y Perséfone (fertilidad y renacimiento), Apolo (armonía de la luz y el orden), Afrodita (refinamiento de los sentimientos), Hermes (rapidez de pensamiento e iniciativa), Hércules (fuerza personal y victoria), Atenea (sabiduría de la influencia) y Zeus (influencia y poder). Además: Eros, Psique, Pan, las musas, Tique, Artemisa, Asclepio, Saturno y Poseidón. Se conserva la descripción histórica y simbólica, sin afirmar efectos ni disponibilidad actuales."
+      },
+      {
+        "type": "p",
+        "source": "Магическая модель:",
+        "translation": "Modelo mágico:"
+      },
+      {
+        "type": "p",
+        "source": "- Я сила и центр Земли.",
+        "translation": "— «Yo soy la fuerza y el centro de la Tierra»."
+      },
+      {
+        "type": "p",
+        "source": "От меня идет влияние.",
+        "translation": "«De mí procede la influencia»."
+      },
+      {
+        "type": "p",
+        "source": "Жреческая модель:",
+        "translation": "Modelo sacerdotal:"
+      },
+      {
+        "type": "p",
+        "source": "- Я пустой проводник. Мудрость Богов течет через меня. Они знают что нужно.",
+        "translation": "— «Soy un conducto vacío. La sabiduría de los dioses fluye a través de mí. Ellos saben lo que se necesita»."
+      },
+      {
+        "type": "p",
+        "source": "Мы работаем именно в жреческом подходе, потому что считаем, что для нас так более корректно и гармонично.",
+        "translation": "Los autores preferían el enfoque sacerdotal por considerarlo más adecuado y armónico."
+      },
+      {
+        "type": "p",
+        "source": "2. Для Посвящений мы берем мистериальную модель работы.",
+        "translation": "2. Para las iniciaciones utilizaban un modelo de trabajo con misterios."
+      },
+      {
+        "type": "p",
+        "source": "Т.е. включение и сонастройка с глифами/ модальностями Канала в шаманском поле.",
+        "translation": "Es decir, incorporación y sintonización con los glifos o modalidades del canal en un campo chamánico."
+      },
+      {
+        "type": "p",
+        "source": "Поле показывает реальное состояние дел и лучше подстраивает адепта, гармонизируя его блоки и травмы.",
+        "translation": "El autor atribuye a ese campo la capacidad de mostrar la situación y de sintonizar al adepto, armonizando sus bloqueos y traumas. Se conserva esta idea como concepto esotérico histórico, no como diagnóstico ni tratamiento comprobado."
+      },
+      {
+        "type": "p",
+        "source": "3. Есть несколько уровней посвящений.",
+        "translation": "3. Se describen varios niveles de iniciación."
+      },
+      {
+        "type": "p",
+        "source": "* Посвящение 1й ступени: личная сессия.",
+        "translation": "* Iniciación de primer grado: sesión individual."
+      },
+      {
+        "type": "p",
+        "source": "* Посвящение 2й ступени: Курс из 8 сессий.",
+        "translation": "* Iniciación de segundo grado: curso de ocho sesiones."
+      },
+      {
+        "type": "p",
+        "source": "* Посвящение 3й ступени: Курс работы с Хранителями Храмов, опыт личных, исследований, ведения сессий и Мистерий.",
+        "translation": "* Iniciación de tercer grado: curso de trabajo con los guardianes de los templos, experiencia personal y de investigación y conducción de sesiones y misterios."
+      },
+      {
+        "type": "p",
+        "source": "После 1й ступени: статус Адепта (Практика).",
+        "translation": "Tras el primer grado: estatus de adepto (practicante)."
+      },
+      {
+        "type": "p",
+        "source": "После 2й ступени: статус Миста (Мастера).",
+        "translation": "Tras el segundo grado: estatus de mista (maestro)."
+      },
+      {
+        "type": "p",
+        "source": "После 3й ступени: статус",
+        "translation": "Tras el tercer grado: estatus de"
+      },
+      {
+        "type": "p",
+        "source": "Мистагога (Учителя).",
+        "translation": "mistagogo (docente)."
+      },
+      {
+        "type": "p",
+        "source": "4. В основе деятельности нашей Академии лежат разработки центра Ассгард Н.Журавлева, плюс личные исследования храмовых культур порядка 20 лет.",
+        "translation": "4. Según la fuente, la actividad de la Academia se basaba en los trabajos del Centro Asgard de N. Zhuravlev y en unos veinte años de investigación propia sobre culturas de los templos."
+      },
+      {
+        "type": "p",
+        "source": "5. Направления, по которым мы проводим обучение и инициации сейчас:",
+        "translation": "5. Las áreas de formación e iniciación que el archivo enumeraba entonces eran:"
+      },
+      {
+        "type": "p",
+        "source": "- Египетская Традиция",
+        "translation": "— Tradición egipcia"
+      },
+      {
+        "type": "p",
+        "source": "- Греческая Традиция",
+        "translation": "— Tradición griega"
+      },
+      {
+        "type": "p",
+        "source": "- Скандинавская культура",
+        "translation": "— Cultura escandinava"
+      },
+      {
+        "type": "p",
+        "source": "6. Ключевые Каналы Античной Греческой Традиции:",
+        "translation": "6. Principales canales simbólicos de la tradición griega antigua:"
+      },
+      {
+        "type": "p",
+        "source": "1. Канал Диониса",
+        "translation": "1. Canal de Dioniso"
+      },
+      {
+        "type": "p",
+        "source": "(Энергия удовольствия).",
+        "translation": "(Energía del placer)."
+      },
+      {
+        "type": "p",
+        "source": "2. Канал Деметры и Персефоны",
+        "translation": "2. Canal de Deméter y Perséfone"
+      },
+      {
+        "type": "p",
+        "source": "(Энергия плодородия и возрождения).",
+        "translation": "(Energía de la fertilidad y el renacimiento)."
+      },
+      {
+        "type": "p",
+        "source": "3. Канал Аполлона",
+        "translation": "3. Canal de Apolo"
+      },
+      {
+        "type": "p",
+        "source": "(Гармония света и порядка)",
+        "translation": "(Armonía de la luz y el orden)."
+      },
+      {
+        "type": "p",
+        "source": "4. Канал Афродиты",
+        "translation": "4. Canal de Afrodita"
+      },
+      {
+        "type": "p",
+        "source": "(Изысканность чувств)",
+        "translation": "(Refinamiento de los sentimientos)."
+      },
+      {
+        "type": "p",
+        "source": "5. Канал Гермеса",
+        "translation": "5. Canal de Hermes"
+      },
+      {
+        "type": "p",
+        "source": "(Скорость мышления и предприимчивость).",
+        "translation": "(Rapidez de pensamiento e iniciativa)."
+      },
+      {
+        "type": "p",
+        "source": "6. Канал Геркулеса",
+        "translation": "6. Canal de Hércules"
+      },
+      {
+        "type": "p",
+        "source": "(Личная сила и победа)",
+        "translation": "(Fuerza personal y victoria)."
+      },
+      {
+        "type": "p",
+        "source": "7. Канал Афины",
+        "translation": "7. Canal de Atenea"
+      },
+      {
+        "type": "p",
+        "source": "(Мудрость влияния)",
+        "translation": "(Sabiduría de la influencia)."
+      },
+      {
+        "type": "p",
+        "source": "8. Канал Зевса",
+        "translation": "8. Canal de Zeus"
+      },
+      {
+        "type": "p",
+        "source": "(Влияние и власть).",
+        "translation": "(Influencia y poder)."
+      },
+      {
+        "type": "p",
+        "source": "А так же:",
+        "translation": "Además:"
+      },
+      {
+        "type": "p",
+        "source": "- Канал Эроса",
+        "translation": "— Canal de Eros"
+      },
+      {
+        "type": "p",
+        "source": "- Канал Психеи",
+        "translation": "— Canal de Psique"
+      },
+      {
+        "type": "p",
+        "source": "- Канал Пана",
+        "translation": "— Canal de Pan"
+      },
+      {
+        "type": "p",
+        "source": "- Каналы Муз",
+        "translation": "— Canales de las musas"
+      },
+      {
+        "type": "p",
+        "source": "- Канал Тихе",
+        "translation": "— Canal de Tique"
+      },
+      {
+        "type": "p",
+        "source": "- Канал Артемиды",
+        "translation": "— Canal de Artemisa"
+      },
+      {
+        "type": "p",
+        "source": "- Канал Асклепия",
+        "translation": "— Canal de Asclepio"
+      },
+      {
+        "type": "p",
+        "source": "- Канал Сатурна",
+        "translation": "— Canal de Saturno"
+      },
+      {
+        "type": "p",
+        "source": "- Канал Посейдона",
+        "translation": "— Canal de Poseidón"
+      }
+    ]
+  },
+  "applied/sexual-energy-greek-gods": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12449",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados ni confirma una convocatoria actual.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Сексуальная энергетика и Греческие Боги Любви",
+        "translation": "Energía sexual y dioses griegos del amor"
+      },
+      {
+        "type": "p",
+        "source": "Семимодульный исторический курс с греческими архетипами как символическим языком жизненности, отношений и творчества.",
+        "translation": "Curso histórico de siete módulos que utiliza los arquetipos griegos como lenguaje simbólico de la vitalidad, las relaciones y la creatividad."
+      },
+      {
+        "type": "h2",
+        "source": "7 модулей",
+        "translation": "Siete módulos"
+      },
+      {
+        "type": "li",
+        "source": "Асклепий и Гигея",
+        "translation": "Asclepio e Higía"
+      },
+      {
+        "type": "li",
+        "source": "Дионис",
+        "translation": "Dioniso"
+      },
+      {
+        "type": "li",
+        "source": "Пан и Эрос",
+        "translation": "Pan y Eros"
+      },
+      {
+        "type": "li",
+        "source": "Аполлон и Афродита",
+        "translation": "Apolo y Afrodita"
+      },
+      {
+        "type": "li",
+        "source": "Деметра и Лето",
+        "translation": "Deméter y Leto"
+      },
+      {
+        "type": "li",
+        "source": "Музы и вакханки",
+        "translation": "Las musas y las bacantes"
+      },
+      {
+        "type": "li",
+        "source": "Приап — историческая амулетная и сексуальная символика",
+        "translation": "Príapo — simbolismo histórico de los amuletos y la sexualidad"
+      },
+      {
+        "type": "p",
+        "source": "Заявления о здоровье, потенции, омоложении и гарантированном воздействии исключены.",
+        "translation": "Se han excluido las afirmaciones sobre la salud, la potencia sexual, el rejuvenecimiento y la garantía de efectos."
+      }
+    ]
+  },
+  "applied/tantric-healing": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12060",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados ni confirma una convocatoria actual.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Тантрическое целительство",
+        "translation": "Sanación tántrica"
+      },
+      {
+        "type": "p",
+        "source": "Историческая исследовательская программа телесно-ориентированных и символических практик; название источника сохраняется, но курс не представлен как медицинское лечение.",
+        "translation": "Programa histórico de investigación sobre prácticas orientadas al cuerpo y prácticas simbólicas. Se conserva el título de la fuente, pero el curso no se presenta como tratamiento médico."
+      },
+      {
+        "type": "h2",
+        "source": "7 этапов",
+        "translation": "Siete etapas"
+      },
+      {
+        "type": "li",
+        "source": "Контакт с собой, чувствами и желаниями",
+        "translation": "Contacto consigo mismo, con los sentimientos y con los deseos"
+      },
+      {
+        "type": "li",
+        "source": "Контакт с миром и потребностями внутреннего ребёнка",
+        "translation": "Contacto con el mundo y con las necesidades del niño interior"
+      },
+      {
+        "type": "li",
+        "source": "Мужской и женский круг",
+        "translation": "Círculo masculino y femenino"
+      },
+      {
+        "type": "li",
+        "source": "Практики в паре и границы",
+        "translation": "Prácticas en pareja y límites"
+      },
+      {
+        "type": "li",
+        "source": "Творческая / сексуальная энергия",
+        "translation": "Energía creativa y sexual"
+      },
+      {
+        "type": "li",
+        "source": "Архетипы Египта и Греции",
+        "translation": "Arquetipos de Egipto y Grecia"
+      },
+      {
+        "type": "li",
+        "source": "Манифестация жизненности",
+        "translation": "Manifestación de la vitalidad"
+      },
+      {
+        "type": "h2",
+        "source": "4 модуля",
+        "translation": "Cuatro módulos"
+      },
+      {
+        "type": "li",
+        "source": "Египетская традиция",
+        "translation": "Tradición egipcia"
+      },
+      {
+        "type": "li",
+        "source": "Дионисийские мистерии",
+        "translation": "Misterios dionisíacos"
+      },
+      {
+        "type": "li",
+        "source": "Северные мистерии",
+        "translation": "Misterios del Norte"
+      },
+      {
+        "type": "li",
+        "source": "Ведическая тантра",
+        "translation": "Tantra védico"
+      }
+    ]
+  },
+  "mysteries/hypno-love": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/cat-train-ru/advanced-ru/hypno-love-ru",
+    "notice": "Traducción al español del original ruso de PsiTrends. El contenido histórico y simbólico no implica efectos comprobados ni confirma una convocatoria actual.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Гипно-коучинг любви — структура курса",
+        "translation": "Hipnocoaching del amor — estructura del curso"
+      },
+      {
+        "type": "p",
+        "source": "Архив PsiTrends описывает курс как цикл из восьми и более встреч, где жизненные стадии исследуются через архетипы греческой традиции, расстановочную работу и образные практики.",
+        "translation": "El archivo de PsiTrends describe un ciclo de ocho encuentros o más en el que se exploran las etapas de la vida mediante arquetipos de la tradición griega, constelaciones y prácticas con imágenes."
+      },
+      {
+        "type": "h3",
+        "source": "1. Зарождение — Эрос",
+        "translation": "1. Origen — Eros"
+      },
+      {
+        "type": "p",
+        "source": "Тема начала жизненного импульса, желания жить и контакта с Эросом как символом зарождения.",
+        "translation": "Tema del comienzo del impulso vital, del deseo de vivir y del contacto con Eros como símbolo del origen."
+      },
+      {
+        "type": "h3",
+        "source": "2. Рождение — Кибела и Зевс",
+        "translation": "2. Nacimiento — Cibeles y Zeus"
+      },
+      {
+        "type": "p",
+        "source": "Фундамент личности, право существовать и образы Великой Матери и Великого Отца как внутренних опор.",
+        "translation": "Fundamentos de la personalidad, derecho a existir e imágenes de la Gran Madre y el Gran Padre como apoyos interiores."
+      },
+      {
+        "type": "h3",
+        "source": "3. Желание — Деметра, Персефона, Психея",
+        "translation": "3. Deseo — Deméter, Perséfone y Psique"
+      },
+      {
+        "type": "p",
+        "source": "Право желать, понимать собственные потребности, принимать заботу и исследовать образ внутреннего ребёнка и души.",
+        "translation": "Derecho a desear, comprender las propias necesidades, aceptar los cuidados y explorar la imagen del niño interior y del alma."
+      },
+      {
+        "type": "h3",
+        "source": "4. Автономия — Артемида",
+        "translation": "4. Autonomía — Artemisa"
+      },
+      {
+        "type": "p",
+        "source": "Контакт со своими интересами, границами и способностью выбирать собственное направление.",
+        "translation": "Contacto con los intereses propios, los límites personales y la capacidad de elegir la propia dirección."
+      },
+      {
+        "type": "h3",
+        "source": "5. Воля — Афина",
+        "translation": "5. Voluntad — Atenea"
+      },
+      {
+        "type": "p",
+        "source": "Способность действовать, добиваться выбранного и доводить начатое до результата.",
+        "translation": "Capacidad de actuar, alcanzar lo elegido y llevar a término lo iniciado."
+      },
+      {
+        "type": "h3",
+        "source": "6. Любовь и сексуальность — Афродита и Дионис",
+        "translation": "6. Amor y sexualidad — Afrodita y Dioniso"
+      },
+      {
+        "type": "p",
+        "source": "Темы любви к себе, отношений, привлекательности, мужского и женского образа и права проявляться.",
+        "translation": "Temas de amor propio, relaciones, atractivo, imágenes de lo masculino y lo femenino y derecho a expresarse."
+      },
+      {
+        "type": "h3",
+        "source": "7. Ценность — Геката",
+        "translation": "7. Valor — Hécate"
+      },
+      {
+        "type": "p",
+        "source": "Исследование собственного голоса, взглядов, талантов и способности быть услышанным.",
+        "translation": "Exploración de la propia voz, las opiniones, los talentos y la capacidad de ser escuchado."
+      },
+      {
+        "type": "h3",
+        "source": "8. Признание — Гера и Гестия",
+        "translation": "8. Reconocimiento — Hera y Hestia"
+      },
+      {
+        "type": "p",
+        "source": "Принадлежность, уважение, место в группе и способность быть в связи с другими, не теряя себя.",
+        "translation": "Pertenencia, respeto, lugar dentro del grupo y capacidad de vincularse con otras personas sin perder la propia identidad."
+      }
+    ]
+  },
   "videos/energy-pump-ups": {
     "sourceLocale": "ru",
     "sourceUrl": "https://psitrends.com/ru/%D1%81ourse-swap",

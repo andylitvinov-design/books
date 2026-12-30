@@ -174,7 +174,7 @@ test("Spanish Academy school, love, runes and artifacts program maps preserve so
 
 test("Spanish catalogue discovers only exact translated Russian sources", async () => {
  const c=await catalogue();
- const expected=["symbolic/tarot/major-arcana-mysteries","symbolic/scandinavian-mysteries","runes/northern-runes","mysteries/maya-aztec/feathered-serpent","mysteries/slavic/fairy-tales-mysteries","mysteries/zoroastrism/eastern-magic","mysteries/egypt/high-wisdom","mysteries/greece-rome/beauty-and-power","mysteries/slavic/shamanism","applied/archetypal-therapy/big-figures","applied/archetypal-therapy/program","applied/business/demiurges-of-creation","applied/body-psychotherapy-bodynamics","applied/imagery-therapy-symboldrama","applied/hypnotherapy-regressions","mysteries/egyptian-hypno-course","mysteries/guidance-of-gods","mysteries/initiations","applied/energy-massage","traditions/egypt","applied/imagery-therapy/mirrorland","videos/egypt-osiris","videos/greek-mysteries-demeter","videos/greek-mysteries-dionysus","videos/maya-archetypes","videos/energy-pump-ups","videos/planetary-power","videos/strength-protection"];
+ const expected=["symbolic/tarot/major-arcana-mysteries","symbolic/scandinavian-mysteries","runes/northern-runes","mysteries/maya-aztec/feathered-serpent","mysteries/slavic/fairy-tales-mysteries","mysteries/zoroastrism/eastern-magic","mysteries/egypt/high-wisdom","mysteries/greece-rome/beauty-and-power","mysteries/slavic/shamanism","applied/archetypal-therapy/big-figures","applied/archetypal-therapy/program","applied/business/demiurges-of-creation","applied/body-psychotherapy-bodynamics","applied/imagery-therapy-symboldrama","applied/hypnotherapy-regressions","mysteries/egyptian-hypno-course","mysteries/guidance-of-gods","mysteries/initiations","applied/energy-massage","traditions/egypt","applied/imagery-therapy/mirrorland","videos/egypt-osiris","videos/greek-mysteries-demeter","videos/greek-mysteries-dionysus","videos/maya-archetypes","videos/energy-pump-ups","videos/planetary-power","videos/strength-protection","traditions/greece","applied/sexual-energy-greek-gods","applied/tantric-healing","mysteries/hypno-love"];
  const es=c.preferredAcademyRecords("es");
  const en=c.preferredAcademyRecords("en");
  for (const key of expected) {
@@ -203,7 +203,8 @@ test("Academy language of parts follows exact translated or original content, no
  assert.equal(loc("archive/events","es"),"en");
  assert.equal(loc("mysteries/egypt/high-wisdom","es"),"es");
  assert.equal(loc("traditions/egypt","es"),"es");
- assert.equal(loc("traditions/greece","es"),"ru");
+ assert.equal(loc("traditions/greece","es"),"es");
+ assert.equal(loc("history/student-experiences","es"),"ru");
  assert.equal(loc("reiki/tantra-reiki","es"),"en");
  const russian=c.findAcademyRecord("symbolic/scandinavian-mysteries","es");
  assert.equal(c.academyPublicContentLanguage(russian,"en"),"en");
@@ -466,4 +467,38 @@ test("Spanish remaining video indexes keep unavailable recordings and source war
  const index=c.academyPublicBlocks(c.findAcademyRecord("videos/energy-pump-ups","es"),"es");
  assert.match(index[1].text,/no inventa las descripciones/);
  assert.match(index[9].text,/disponibilidad de los vídeos originales requiere una recuperación independiente/);
+});
+
+test("Spanish Greek tradition preserves historical attribution, structure and no clinical claim",async()=>{
+ const c=await catalogue(),key="traditions/greece",r=c.findAcademyRecord(key,"es");
+ const original=structuredClone(r),media=structuredClone(c.mediaForRecord(r)),ru=c.academyPublicBlocks(r,"ru"),en=c.academyPublicBlocks(r,"en"),es=c.academyPublicBlocks(r,"es");
+ assert.equal(r.sourceLocale,"ru");assert.equal(r.status,"availability_unknown");assert.equal(es.length,58);assert.equal(es[0].text,"Misterios de Grecia");
+ assert.deepEqual(es.map(b=>b.type),ru.map(b=>b.type));assert.equal(c.academyPublicContentLanguage(r,"es"),"es");
+ assert.match(c.sourceLanguageNotice(r,"es"),/no implica efectos comprobados ni confirma una convocatoria actual/);
+ assert.match(es[4].text,/no se trata de un hecho histórico demostrado/);
+ assert.match(es[8].text,/no tratamiento ni efecto clínico demostrado/);
+ assert.match(es[17].text,/no como diagnóstico ni tratamiento comprobado/);
+ assert.match(es[20].text,/ocho sesiones/);assert.equal(es[57].text,"— Canal de Poseidón");
+ assert.deepEqual(c.academyPublicBlocks({...r,sourceUrl:"https://example.test/drift"},"es"),ru);
+ assert.deepEqual(c.academyPublicBlocks(r,"en"),en);assert.deepEqual(c.academyPublicBlocks(r,"ru"),ru);assert.deepEqual(c.mediaForRecord(r),media);assert.deepEqual(r,original);
+});
+
+test("Spanish historical relationship curricula preserve limits and original programme structure",async()=>{
+ const c=await catalogue();
+ for(const [key,count,title] of [
+ ["applied/sexual-energy-greek-gods",11,"Energía sexual y dioses griegos del amor"],
+ ["applied/tantric-healing",15,"Sanación tántrica"],
+ ["mysteries/hypno-love",18,"Hipnocoaching del amor — estructura del curso"],
+ ]){
+  const r=c.findAcademyRecord(key,"es"),original=structuredClone(r),media=structuredClone(c.mediaForRecord(r));
+  const ru=c.academyPublicBlocks(r,"ru"),en=c.academyPublicBlocks(r,"en"),es=c.academyPublicBlocks(r,"es");
+  assert.equal(r.sourceLocale,"ru");assert.equal(es.length,count);assert.equal(es[0].text,title);
+  assert.deepEqual(es.map(b=>b.type),ru.map(b=>b.type));assert.equal(c.academyPublicContentLanguage(r,"es"),"es");
+  assert.match(c.sourceLanguageNotice(r,"es"),/no implica efectos comprobados ni confirma una convocatoria actual/);
+  assert.deepEqual(c.academyPublicBlocks({...r,sourceUrl:"https://example.test/drift"},"es"),ru);
+  assert.deepEqual(c.academyPublicBlocks(r,"en"),en);assert.deepEqual(c.academyPublicBlocks(r,"ru"),ru);
+  assert.deepEqual(c.mediaForRecord(r),media);assert.deepEqual(r,original);
+ }
+ assert.match(c.academyPublicBlocks(c.findAcademyRecord("applied/sexual-energy-greek-gods","es"),"es")[10].text,/Se han excluido las afirmaciones sobre la salud/);
+ assert.match(c.academyPublicBlocks(c.findAcademyRecord("applied/tantric-healing","es"),"es")[1].text,/no se presenta como tratamiento médico/);
 });
