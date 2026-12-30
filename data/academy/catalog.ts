@@ -713,6 +713,219 @@ type SpanishEditorialEntry = {
   blocks: readonly { type: AcademyBlock["type"]; source: string; translation: string }[];
 };
 const spanishAcademyEditorial: Readonly<Record<string, SpanishEditorialEntry>> = {
+  "videos/egypt-osiris": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/video-kursy/kurs-zhrechestvo-egipta-osiris",
+    "notice": "Traducción al español del original ruso de PsiTrends. Solo se traduce el texto del catálogo; las grabaciones conservan su idioma y disponibilidad originales.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Курс Жречество Египта. Осирис",
+        "translation": "Curso del sacerdocio de Egipto. Osiris"
+      },
+      {
+        "type": "p",
+        "source": "Академия архетипического консалтинга",
+        "translation": "Academia de consultoría arquetípica"
+      },
+      {
+        "type": "p",
+        "source": "Откройте для себя наш обширный спектр программ",
+        "translation": "La página original invitaba a descubrir su amplia variedad de programas."
+      },
+      {
+        "type": "h2",
+        "source": "Жречество Древнего Египта. Модуль 1. Осирис. День 1",
+        "translation": "Sacerdocio del antiguo Egipto. Módulo 1. Osiris. Día 1"
+      },
+      {
+        "type": "h2",
+        "source": "Жречество Древнего Египта. Модуль 1. Осирис. День 2",
+        "translation": "Sacerdocio del antiguo Egipto. Módulo 1. Osiris. Día 2"
+      },
+      {
+        "type": "h2",
+        "source": "Жречество Древнего Египта. Модуль 1. Осирис. День 3",
+        "translation": "Sacerdocio del antiguo Egipto. Módulo 1. Osiris. Día 3"
+      },
+      {
+        "type": "h2",
+        "source": "Жречество Древнего Египта. Модуль 1. Осирис. День 4",
+        "translation": "Sacerdocio del antiguo Egipto. Módulo 1. Osiris. Día 4"
+      },
+      {
+        "type": "h2",
+        "source": "Жречество Древнего Египта. Модуль 1. Осирис. День 5",
+        "translation": "Sacerdocio del antiguo Egipto. Módulo 1. Osiris. Día 5"
+      },
+      {
+        "type": "h2",
+        "source": "Жречество Древнего Египта. Модуль 1. Осирис. День 6",
+        "translation": "Sacerdocio del antiguo Egipto. Módulo 1. Osiris. Día 6"
+      },
+      {
+        "type": "h2",
+        "source": "Жречество Древнего Египта. Модуль 1. Осирис. День 7",
+        "translation": "Sacerdocio del antiguo Egipto. Módulo 1. Osiris. Día 7"
+      }
+    ]
+  },
+  "videos/greek-mysteries-demeter": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/video-kursy/kurs-grecheskie-misterii-kanal-demetry",
+    "notice": "Traducción al español del original ruso de PsiTrends. Solo se traduce el texto del catálogo; las grabaciones conservan su idioma y disponibilidad originales.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Курс Греческие Мистерии. Канал Деметры.",
+        "translation": "Curso de misterios griegos. El canal de Deméter."
+      },
+      {
+        "type": "p",
+        "source": "Академия архетипического консалтинга",
+        "translation": "Academia de consultoría arquetípica"
+      },
+      {
+        "type": "p",
+        "source": "Откройте для себя наш обширный спектр программ",
+        "translation": "La página original invitaba a descubrir su amplia variedad de programas."
+      },
+      {
+        "type": "h2",
+        "source": "1. Три этапа ритуала: Анодос, Нестея, Калигения.",
+        "translation": "1. Tres etapas del ritual: ánodos, nesteía y caligeneia."
+      },
+      {
+        "type": "h2",
+        "source": "2. Канал Деметры. Посейдон, Пан, Мойры, Деспина и Арион.",
+        "translation": "2. Canal de Deméter. Poseidón, Pan, las Moiras, Despoina y Arión."
+      },
+      {
+        "type": "h2",
+        "source": "3. Канал Деметры. Келей, Печь, Амрита, Колесница, Триптолем.",
+        "translation": "3. Canal de Deméter. Céleo, el horno, amrita, el carro y Triptólemo."
+      },
+      {
+        "type": "h2",
+        "source": "4. Канал Деметры. Гелиус, Геката и Факел, Элизиум, Аид, Персефона.",
+        "translation": "4. Canal de Deméter. Helios, Hécate y la antorcha, el Elíseo, Hades y Perséfone."
+      },
+      {
+        "type": "h2",
+        "source": "5. Канал Деметры: Колос, Кролик, Голубь, Гранат, Мак, Нарцисс.",
+        "translation": "5. Canal de Deméter: la espiga, el conejo, la paloma, la granada, la amapola y el narciso."
+      }
+    ]
+  },
+  "videos/greek-mysteries-dionysus": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/video-kursy/kurs-misterii-dionisa",
+    "notice": "Traducción al español del original ruso de PsiTrends. Solo se traduce el texto del catálogo; las grabaciones conservan su idioma y disponibilidad originales.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Курс Мистерии Диониса",
+        "translation": "Curso de los misterios de Dioniso"
+      },
+      {
+        "type": "p",
+        "source": "Академия архетипического консалтинга",
+        "translation": "Academia de consultoría arquetípica"
+      },
+      {
+        "type": "p",
+        "source": "Откройте для себя наш обширный спектр программ",
+        "translation": "La página original invitaba a descubrir su amplia variedad de programas."
+      },
+      {
+        "type": "h2",
+        "source": "Мистерии Греции. Дионис. Модуль 1. Введение.",
+        "translation": "Misterios de Grecia. Dioniso. Módulo 1. Introducción."
+      },
+      {
+        "type": "h2",
+        "source": "Мистерии Греции. Дионис. Модуль 1. День 2.",
+        "translation": "Misterios de Grecia. Dioniso. Módulo 1. Día 2."
+      },
+      {
+        "type": "h2",
+        "source": "Мистерии Греции. Дионис. Модуль 1. День 3.",
+        "translation": "Misterios de Grecia. Dioniso. Módulo 1. Día 3."
+      },
+      {
+        "type": "h2",
+        "source": "Мистерии Греции. Дионис. Модуль 1. День 4.",
+        "translation": "Misterios de Grecia. Dioniso. Módulo 1. Día 4."
+      },
+      {
+        "type": "h2",
+        "source": "Мистерии Греции. Дионис. Модуль 1. День 5. Сатиры и менады.",
+        "translation": "Misterios de Grecia. Dioniso. Módulo 1. Día 5. Sátiros y ménades."
+      },
+      {
+        "type": "h2",
+        "source": "Мистерии Греции. Дионис. Модуль 1. День 6. Музыка Диониса.",
+        "translation": "Misterios de Grecia. Dioniso. Módulo 1. Día 6. Música de Dioniso."
+      },
+      {
+        "type": "h2",
+        "source": "Мистерии Греции. Дионис. Модуль 1. День 7. Любовь и друзья.",
+        "translation": "Misterios de Grecia. Dioniso. Módulo 1. Día 7. Amor y amigos."
+      }
+    ]
+  },
+  "videos/maya-archetypes": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/video-kursy/arkhetipy-majya",
+    "notice": "Traducción al español del original ruso de PsiTrends. Solo se traduce el texto del catálogo; las grabaciones conservan su idioma y disponibilidad originales.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Архетипы Майя",
+        "translation": "Arquetipos mayas"
+      },
+      {
+        "type": "p",
+        "source": "Академия архетипического консалтинга",
+        "translation": "Academia de consultoría arquetípica"
+      },
+      {
+        "type": "p",
+        "source": "Откройте для себя наш обширный спектр программ",
+        "translation": "La página original invitaba a descubrir su amplia variedad de programas."
+      },
+      {
+        "type": "h2",
+        "source": "1 неделя - Рождение Кетцалькоатля.",
+        "translation": "Semana 1 — Nacimiento de Quetzalcóatl."
+      },
+      {
+        "type": "h2",
+        "source": "1 неделя - Принципы работы",
+        "translation": "Semana 1 — Principios de trabajo."
+      },
+      {
+        "type": "h2",
+        "source": "1 неделя - Настройка на Кетцалькоатля.",
+        "translation": "Semana 1 — Sintonización con Quetzalcóatl."
+      },
+      {
+        "type": "h2",
+        "source": "2 неделя - Канал Шолотля.",
+        "translation": "Semana 2 — Canal de Xólotl."
+      },
+      {
+        "type": "h2",
+        "source": "3 неделя- Бог Солнца Майя и Ацтеков",
+        "translation": "Semana 3 — Dios del Sol de los mayas y los aztecas."
+      },
+      {
+        "type": "h2",
+        "source": "4 неделя - Бог Жизни Юм Кааш",
+        "translation": "Semana 4 — Dios de la vida Yum Kaax."
+      }
+    ]
+  },
   "archive/constellations-of-love": {
     "sourceLocale": "en",
     "sourceUrl": "https://psitrends.com/fest-program-2",
