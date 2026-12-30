@@ -89,6 +89,7 @@ export function HolisticHouseHome({ locale = "en" }: HolisticHouseHomeProps) {
         <Link className="house-wordmark" href={locale === "ru" ? "/ru" : "/"} prefetch={false}>Holistic House</Link>
         <p>{text.footer}</p>
         <Link href={`/${locale}/services`} prefetch={false}>{entry.hero.servicesLabel}<span aria-hidden="true">→</span></Link>
+        <Link href={`/${locale}/tests`} prefetch={false} data-home-test-guide>{locale === "ru" ? "Как работают бесплатные тесты" : "How free self-checks work"}<span aria-hidden="true">→</span></Link>
         <p className="service-home-footer__legal">
           <Link href="/privacy" prefetch={false}>Privacy</Link>
           <span aria-hidden="true"> · </span>
