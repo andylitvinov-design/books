@@ -51,7 +51,7 @@ test("original, Russian edition, and media provenance are not replaced", async (
 test("untranslated records and unexpected source identity retain honest fallback", async () => {
   const c = await catalogue();
   const r = c.findAcademyRecord(key, "es");
-  const other = c.findAcademyRecord("history", "es");
+  const other = c.findAcademyRecord("path/magister-archetypal-therapies", "es");
   assert.deepEqual(c.academyPublicBlocks(other, "es"), c.academyPublicBlocks(other, "en"));
   assert.equal(c.sourceLanguageNotice(other, "es"), "Material original en inglés.");
   const unknown = {...r, sourceUrl: "https://example.test/different"};
@@ -148,4 +148,47 @@ test("A changed Russian archive block invalidates translated source notice and o
  assert.notDeepEqual(altered.content,r.content);
  assert.equal(c.sourceLanguageNotice(altered,"es"),"Material original en ruso.");
  assert.match(c.academyPublicBlocks(altered,"es")[1].text,/Изменённая программа/);
+});
+
+
+test("Spanish Academy school, love, runes and artifacts program maps preserve source order", async () => {
+ const c=await catalogue();
+ for(const [key,count,title] of [
+  ["history",8,"Academia de Artes del Templo — estructura histórica"],
+  ["mysteries/archetypes-of-love",19,"Misterios del Amor — mapa del curso"],
+  ["runes/runes-business",12,"Runas y negocios — estructura del programa"],
+  ["symbolic/artifacts-talismans",20,"Artefactos y talismanes — programa de estudios"]
+ ]) {
+  const r=c.findAcademyRecord(key,"es"),original=structuredClone(r), media=structuredClone(c.mediaForRecord(r));
+  const en=c.academyPublicBlocks(r,"en"),es=c.academyPublicBlocks(r,"es");
+  assert.equal(es.length,count);assert.equal(es[0].text,title);
+  assert.deepEqual(es.map(b=>b.type),en.map(b=>b.type));
+  assert.ok(es.every((b,i)=>b.text!==en[i].text));
+  assert.match(c.sourceLanguageNotice(r,"es"),/Traducción al español.*PsiTrends/);
+  assert.deepEqual(c.academyPublicBlocks({...r,sourceUrl:"https://example.test/drift"},"es"),en);
+  assert.equal(c.academyPublicOmittedCount(r,"es"),c.academyPublicOmittedCount(r,"en"));
+  assert.deepEqual(r,original);assert.deepEqual(c.mediaForRecord(r),media);
+ }
+});
+
+
+test("Spanish catalogue discovers only exact translated Russian sources", async () => {
+ const c=await catalogue();
+ const expected=["symbolic/tarot/major-arcana-mysteries","symbolic/scandinavian-mysteries","runes/northern-runes"];
+ const es=c.preferredAcademyRecords("es");
+ const en=c.preferredAcademyRecords("en");
+ for (const key of expected) {
+  const card=es.find(r=>r.routeKey===key);
+  assert.ok(card,key+" absent from Spanish browse");
+  assert.equal(card.sourceLocale,"ru");
+  assert.deepEqual(card,c.findAcademyRecord(key,"es"));
+  assert.match(c.sourceLanguageNotice(card,"es"),/Traducción al español del original ruso/);
+  assert.ok(c.recordsForDirection(card.direction,"es").some(r=>r.routeKey===key));
+  assert.ok(!en.some(r=>r.routeKey===key),"do not expose Russian-only card in English");
+ }
+ const originalRuOnly=c.getAcademyRecords().filter(r=>r.sourceLocale==="ru"&&!c.getAcademyRecords().some(e=>e.logicalId===r.logicalId&&e.sourceLocale==="en"));
+ for(const r of originalRuOnly.filter(r=>!expected.includes(r.routeKey))) assert.ok(!es.some(x=>x.logicalId===r.logicalId),"untranslated Russian-only record "+r.logicalId);
+ const drifted=await catalogue(source=>source.replace("Отдельная программа PsiMaster по рунической символике и архетипам Севера.","Неподтверждённый оригинал."));
+ assert.ok(!drifted.preferredAcademyRecords("es").some(r=>r.routeKey==="symbolic/scandinavian-mysteries"),"do not advertise a stale translation");
+ assert.equal(drifted.sourceLanguageNotice(drifted.findAcademyRecord("symbolic/scandinavian-mysteries","es"),"es"),"Material original en ruso.");
 });
