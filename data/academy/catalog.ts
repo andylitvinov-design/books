@@ -713,6 +713,197 @@ type SpanishEditorialEntry = {
   blocks: readonly { type: AcademyBlock["type"]; source: string; translation: string }[];
 };
 const spanishAcademyEditorial: Readonly<Record<string, SpanishEditorialEntry>> = {
+  "videos/energy-pump-ups": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/%D1%81ourse-swap",
+    "notice": "Traducción al español del original ruso de PsiTrends. Solo se traduce el texto del catálogo; las grabaciones conservan su idioma y disponibilidad originales.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Видео-курс «Подкачки» — сохранившаяся структура",
+        "translation": "Videocurso «Recargas energéticas» — estructura conservada"
+      },
+      {
+        "type": "p",
+        "source": "На исходной странице PsiTrends сами встроенные материалы сейчас технически не загружаются, но сохранилось оглавление курса. Holistic House сохраняет его как исторический индекс и не придумывает отсутствующие описания уроков.",
+        "translation": "Los materiales integrados en la página original de PsiTrends actualmente no se cargan por motivos técnicos, pero se conserva el índice del curso. Holistic House lo preserva como índice histórico y no inventa las descripciones de las lecciones que faltan."
+      },
+      {
+        "type": "h3",
+        "source": "Солнечные медитации",
+        "translation": "Meditaciones solares"
+      },
+      {
+        "type": "h3",
+        "source": "Жизненная сила",
+        "translation": "Fuerza vital"
+      },
+      {
+        "type": "h3",
+        "source": "Защита и деньги",
+        "translation": "Protección y dinero"
+      },
+      {
+        "type": "h3",
+        "source": "Сила огня",
+        "translation": "Fuerza del fuego"
+      },
+      {
+        "type": "h3",
+        "source": "Круг огня",
+        "translation": "Círculo de fuego"
+      },
+      {
+        "type": "h3",
+        "source": "Планетарные подкачки",
+        "translation": "Recargas planetarias"
+      },
+      {
+        "type": "h3",
+        "source": "Связь с учителем",
+        "translation": "Conexión con el maestro"
+      },
+      {
+        "type": "p",
+        "source": "Это архивное оглавление. Доступность оригинальных видео требует отдельного восстановления источников; сломанные технические блоки PsiTrends не переносятся.",
+        "translation": "Este es un índice de archivo. La disponibilidad de los vídeos originales requiere una recuperación independiente de las fuentes; no se trasladan los componentes técnicos de PsiTrends que han dejado de funcionar."
+      }
+    ]
+  },
+  "videos/planetary-power": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/video-kursy/kurs-sila-planet",
+    "notice": "Traducción al español del original ruso de PsiTrends. Solo se traduce el texto del catálogo; las grabaciones conservan su idioma y disponibilidad originales.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Курс Сила Планет",
+        "translation": "Curso El poder de los planetas"
+      },
+      {
+        "type": "p",
+        "source": "Академия архетипического консалтинга",
+        "translation": "Academia de consultoría arquetípica"
+      },
+      {
+        "type": "p",
+        "source": "Откройте для себя наш обширный спектр программ",
+        "translation": "La página original invitaba a descubrir su amplia variedad de programas."
+      },
+      {
+        "type": "h2",
+        "source": "Понедельник. Луна. Связь с учителем.",
+        "translation": "Lunes. Luna. Conexión con el maestro."
+      },
+      {
+        "type": "h2",
+        "source": "Вторник. Марс. Сила Огня.",
+        "translation": "Martes. Marte. Fuerza del fuego."
+      },
+      {
+        "type": "h2",
+        "source": "Марс. Круг Огня.",
+        "translation": "Marte. Círculo de fuego."
+      },
+      {
+        "type": "h2",
+        "source": "Марс. Защита и Активизация.",
+        "translation": "Marte. Protección y activación."
+      },
+      {
+        "type": "h2",
+        "source": "Среда. Меркурий. Деньги.",
+        "translation": "Miércoles. Mercurio. Dinero."
+      },
+      {
+        "type": "h2",
+        "source": "Меркурий. Круг Денег.",
+        "translation": "Mercurio. Círculo del dinero."
+      },
+      {
+        "type": "h2",
+        "source": "Четверг. Юпитер. Власть.",
+        "translation": "Jueves. Júpiter. Poder."
+      },
+      {
+        "type": "h2",
+        "source": "Пятница. Венера. Любовь.",
+        "translation": "Viernes. Venus. Amor."
+      },
+      {
+        "type": "h2",
+        "source": "Суббота. Сатурн. Сила Жизни.",
+        "translation": "Sábado. Saturno. Fuerza de la vida."
+      },
+      {
+        "type": "h2",
+        "source": "Сатурн. Жизненая Сила.",
+        "translation": "Saturno. Fuerza vital."
+      },
+      {
+        "type": "h2",
+        "source": "Воскресенье. Солнце. Полет к Солнцу.",
+        "translation": "Domingo. Sol. Vuelo hacia el Sol."
+      }
+    ]
+  },
+  "videos/strength-protection": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/video-kursy/meditatsii-sily-i-zashchity",
+    "notice": "Traducción al español del original ruso de PsiTrends. Solo se traduce el texto del catálogo; las grabaciones conservan su idioma y disponibilidad originales.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Медитации Силы и Защиты",
+        "translation": "Meditaciones de fuerza y protección"
+      },
+      {
+        "type": "p",
+        "source": "Академия архетипического консалтинга",
+        "translation": "Academia de consultoría arquetípica"
+      },
+      {
+        "type": "p",
+        "source": "Откройте для себя наш обширный спектр программ",
+        "translation": "La página original invitaba a descubrir su amplia variedad de programas."
+      },
+      {
+        "type": "h2",
+        "source": "Марс. Круг Огня.",
+        "translation": "Marte. Círculo de fuego."
+      },
+      {
+        "type": "h2",
+        "source": "Марс. Защита и Активизация.",
+        "translation": "Marte. Protección y activación."
+      },
+      {
+        "type": "h2",
+        "source": "Сатурн. Жизненая Сила.",
+        "translation": "Saturno. Fuerza vital."
+      },
+      {
+        "type": "h2",
+        "source": "Меркурий. Круг Денег.",
+        "translation": "Mercurio. Círculo del dinero."
+      },
+      {
+        "type": "h2",
+        "source": "Медитации на Солнце 1.",
+        "translation": "Meditaciones sobre el Sol 1."
+      },
+      {
+        "type": "h2",
+        "source": "Медитации на Солнце 2.",
+        "translation": "Meditaciones sobre el Sol 2."
+      },
+      {
+        "type": "h2",
+        "source": "Медитации на Солнце 3.",
+        "translation": "Meditaciones sobre el Sol 3."
+      }
+    ]
+  },
   "videos/egypt-osiris": {
     "sourceLocale": "ru",
     "sourceUrl": "https://psitrends.com/ru/video-kursy/kurs-zhrechestvo-egipta-osiris",
