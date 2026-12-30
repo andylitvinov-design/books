@@ -8,6 +8,7 @@ import ts from 'typescript'
 import React from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {egyptianGoalReportPdf} from '../lib/goal-program-pdf.mjs'
+import {getHealthCoaching} from '../lib/egyptian-health-coaching.mjs'
 const require=createRequire(import.meta.url),read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
 const source=read('components/app/profile-program-request.jsx')
 const compile=(text,mocks={})=>{
@@ -20,6 +21,7 @@ const mockIcon=()=>React.createElement('svg',{'aria-hidden':true})
 const Request=compile(source,{
  '@/lib/coaching/course-catalog.mjs':{coachCourseTitle:()=>''},
  '@/lib/goal-program-pdf.mjs':{egyptianGoalReportPdf},
+ '@/lib/egyptian-health-coaching.mjs':{getHealthCoaching},
  'lucide-react':{ChevronDown:mockIcon,FileText:mockIcon},
  '@/components/mandatory-messenger-actions':{MandatoryMessengerActions:()=>React.createElement('button',null,'Messenger')},
  '@/lib/whatsapp-enquiry':{whatsappEnquiryUrl:()=>''},
@@ -82,4 +84,18 @@ test('previous approved PDF edition stays byte-for-byte immutable',()=>{
   const bytes=readFileSync(new URL('../public/reports/egyptian-goal-program/'+locale+'-a4-20261225.pdf',import.meta.url))
   assert.equal(createHash('sha256').update(bytes).digest('hex'),hash)
  }
+})
+
+test('health coaching uses its own localized PDF and contact action, never the old goal brochure',()=>{
+ for(const locale of ['ru','en','es']){
+  const offer=getHealthCoaching(locale)
+  const html=renderToStaticMarkup(React.createElement(Request,{locale,program:'health',downloadHealthCoaching:true,request:offer.request,option:offer.title,open:true}))
+  assert.ok(html.includes('href="'+offer.pdfHref+'"'))
+  assert.ok(html.includes(offer.pdfLabel))
+  assert.match(html,/data-health-coaching-report-pdf/)
+  assert.doesNotMatch(html,/data-personal-goal-report-pdf/)
+  assert.ok(html.indexOf('data-program-request-trigger')<html.indexOf('data-health-coaching-report-pdf'))
+  assert.match(html,/Messenger/)
+ }
+ assert.doesNotMatch(renderToStaticMarkup(React.createElement(Request,{locale:'en',program:'goal',downloadHealthCoaching:true})),/data-health-coaching-report-pdf/)
 })
