@@ -302,7 +302,11 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle,navigat
   ].filter(Boolean).join(" › ")||t.mytubeAny;
   const index=VIDEO_GOALS.indexOf(goal);
   // Show third-party recommendations only after the complete owned MyTube feed.
+  // The external API has only coarse shelf/category/collection/goal/language
+  // scope. Do not silently relax an active independent or detailed filter.
   const youtubeContinuation=!scopedAcademy&&variant==="mytube"&&myVideoCategory==="all"&&formatMode!=="all"&&!savedOnly&&source==="all"&&!search.trim()
+    &&area==="all"&&contentType==="all"&&direction==="all"&&tradition==="all"&&period==="all"&&durationRange==="all"
+    &&mytubeSubcategoryId==="all"&&mytubeTopicId==="all"&&mytubeScenarioId==="all"&&mytubeMotifId==="all"&&mytubeStyleId==="all"
     ?<MyTubeYoutubeContinuation
       key={[formatMode,mytubeCategoryId,mytubeSubcategoryId,mytubeTopicId,activePracticeCollection,goal,language].join(":")}
       locale={locale} shelf={formatMode} category={mytubeCategoryId}
