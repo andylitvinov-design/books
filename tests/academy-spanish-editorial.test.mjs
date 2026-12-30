@@ -192,3 +192,29 @@ test("Spanish catalogue discovers only exact translated Russian sources", async 
  assert.ok(!drifted.preferredAcademyRecords("es").some(r=>r.routeKey==="symbolic/scandinavian-mysteries"),"do not advertise a stale translation");
  assert.equal(drifted.sourceLanguageNotice(drifted.findAcademyRecord("symbolic/scandinavian-mysteries","es"),"es"),"Material original en ruso.");
 });
+
+test("Academy language of parts follows exact translated or original content, not shell locale",async()=>{
+ const c=await catalogue();
+ const loc=(key,locale)=>c.academyPublicContentLanguage(c.findAcademyRecord(key,locale),locale);
+ assert.equal(loc("mysteries/archetypes-of-gods","es"),"es");
+ assert.equal(loc("runes/runes-business","es"),"es");
+ assert.equal(loc("runes/northern-runes","es"),"es");
+ assert.equal(loc("path/magister-archetypal-therapies","es"),"en");
+ assert.equal(loc("mysteries/egypt/high-wisdom","es"),"ru");
+ assert.equal(loc("reiki/tantra-reiki","es"),"en");
+ const russian=c.findAcademyRecord("symbolic/scandinavian-mysteries","es");
+ assert.equal(c.academyPublicContentLanguage(russian,"en"),"en");
+ assert.equal(c.academyPublicContentLanguage(russian,"ru"),"ru");
+ assert.equal(c.academyPublicContentLanguage({...russian,sourceUrl:"https://example.test/unknown"},"es"),"ru");
+ const english=c.findAcademyRecord("mysteries/archetypes-of-gods","es");
+ assert.equal(c.academyPublicContentLanguage({...english,sourceUrl:"https://example.test/unknown"},"es"),"en");
+ const drifted=await catalogue(source=>source.replace("The first step is to clarify the situation and define a concrete question or intention.","The first step is to clarify the exact situation and define a concrete question or intention."));
+ assert.equal(drifted.academyPublicContentLanguage(drifted.findAcademyRecord("mysteries/archetypes-of-gods","es"),"es"),"en");
+ // Preserve all UI page-shell languages while marking only actual reading and outline content.
+ const component=await readFile(new URL("../components/academy-record-page.tsx",import.meta.url),"utf8");
+ assert.match(component,/<main[^\n]+lang=\{locale\}>/);
+ assert.match(component,/const publicContentLanguage = academyPublicContentLanguage\(record, locale\)/);
+ assert.match(component,/<div className="academy-source-content" lang=\{publicContentLanguage\}>\{renderBlocks\(publicBlocks\)\}/);
+ assert.match(component,/<a href=\{"#academy-section-" \+ index\} lang=\{publicContentLanguage\}>\{block.text\}<\/a>/);
+ assert.match(component,/<p className="academy-empty-source">\{text.noContent\}<\/p>/);
+});

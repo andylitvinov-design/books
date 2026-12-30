@@ -1792,6 +1792,14 @@ export function academyPublicBlocks(record: AcademySourceRecord, locale?: Public
   return locale === "es" ? academySpanishEditorialBlocks(record, admitted) ?? admitted : admitted;
 }
 
+/** Language of the ordinary rendered Academy source body, not its localized page shell.
+ * An unverified original stays in its recorded source language. */
+export function academyPublicContentLanguage(record: AcademySourceRecord, locale: PublicLocale): PublicLocale {
+  if (locale === "es" && availableSpanishEditorial(record)) return "es";
+  if ((locale === "en" || locale === "ru") && academyLocalizedTranslation(record, locale)?.length) return locale;
+  return record.sourceLocale;
+}
+
 export function academyPublicOmittedCount(record: AcademySourceRecord, locale?: PublicLocale) {
   const blocks = academySourceBlocks(record, locale);
   return blocks.length - academyPublicBlocks(record, locale).length;
