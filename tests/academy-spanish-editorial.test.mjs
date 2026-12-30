@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { stripTypeScriptTypes } from "node:module";
+import test from "node:test";
+
+const key = "mysteries/archetypes-of-gods";
+const base = new URL("../data/academy/", import.meta.url);
+
+// Test the actual catalogue functions without starting a server, and keep
+// the source JSON manifests intact. Only the Node test loader inlines imports.
+async function catalogue(change = (source) => source) {
+  let source = change(await readFile(new URL("catalog.ts", base), "utf8"));
+  for (const match of source.matchAll(/import (\w+) from "(\.\/[^"]+\.json)";/g)) {
+    const content = await readFile(new URL(match[2], base), "utf8");
+    source = source.replace(match[0], "const " + match[1] + " = JSON.parse(" + JSON.stringify(content) + ");");
+  }
+  source = source.replace(/import type \{ PublicLocale \} from "[^"]+";/, "");
+  return import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(source)).toString("base64"));
+}
+
+test("Spanish mystery editorial translates every admitted heading and paragraph", async () => {
+  const c = await catalogue();
+  const r = c.findAcademyRecord(key, "es");
+  const en = c.academyPublicBlocks(r, "en");
+  const es = c.academyPublicBlocks(r, "es");
+  assert.equal(r.sourceLocale, "en");
+  assert.equal(en.length, 13);
+  assert.equal(es.length, en.length);
+  assert.deepEqual(es.map(b => b.type), en.map(b => b.type));
+  assert.equal(es[0].text, "Grandes misterios — Arquetipos de los dioses");
+  assert.match(es.at(-1).text, /Isis.*Hathor.*Maat.*Thoth.*Horus.*Ra.*Osiris/);
+  for (let i = 0; i < es.length; i++) assert.notEqual(es[i].text, en[i].text);
+  assert.equal(c.academyPublicOmittedCount(r, "es"), c.academyPublicOmittedCount(r, "en"));
+  assert.equal(c.academyPublicOmittedCount(r, "es"), 1);
+  assert.match(c.sourceLanguageNotice(r, "es"), /Traducción al español.*archivo original de PsiTrends/);
+});
+
+test("original, Russian edition, and media provenance are not replaced", async () => {
+  const c = await catalogue();
+  const r = c.findAcademyRecord(key, "es");
+  const before = structuredClone(r);
+  const media = structuredClone(c.mediaForRecord(r));
+  c.academyPublicBlocks(r, "es");
+  assert.deepEqual(r, before);
+  assert.deepEqual(c.mediaForRecord(r), media);
+  assert.equal(r.sourceUrl, "https://psitrends.com/mysteries/great-mysteries-archetypes-of-the-gods");
+  assert.equal(c.academyPublicBlocks(r, "en")[0].text, "Great Mysteries — Archetypes of the Gods");
+  assert.equal(c.academyPublicBlocks(c.findAcademyRecord(key, "ru"), "ru")[0].text, "Большие мистерии — Архетипы Богов");
+});
+
+test("untranslated records and unexpected source identity retain honest fallback", async () => {
+  const c = await catalogue();
+  const r = c.findAcademyRecord(key, "es");
+  const other = c.findAcademyRecord("reiki/yggdrasil/faq", "es");
+  assert.deepEqual(c.academyPublicBlocks(other, "es"), c.academyPublicBlocks(other, "en"));
+  assert.equal(c.sourceLanguageNotice(other, "es"), "Material original en inglés.");
+  const unknown = {...r, sourceUrl: "https://example.test/different"};
+  assert.deepEqual(c.academyPublicBlocks(unknown, "es"), c.academyPublicBlocks(r, "en"));
+  assert.equal(c.sourceLanguageNotice(unknown, "es"), "Material original en inglés.");
+});
+
+test("a changed editorial source invalidates the pinned translation, not source text", async () => {
+  const c = await catalogue(source => source.replace("The first step is to clarify the situation and define a concrete question or intention.", "The first step is to clarify the exact situation and define a concrete question or intention."));
+  const r = c.findAcademyRecord(key, "es");
+  assert.deepEqual(c.academyPublicBlocks(r, "es"), c.academyPublicBlocks(r, "en"));
+  assert.equal(c.sourceLanguageNotice(r, "es"), "Material original en inglés.");
+});
