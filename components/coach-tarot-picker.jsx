@@ -13,6 +13,11 @@ const topicCopy={
  en:{label:'Your question',placeholder:'What would you like to clarify?',long:'Shorten the question to send the whole spread.',missing:'Add a question for your coach to relate the cards to.',hint:'Tap the images in order. Check the question, then send the spread to your coach.',zoom:'Enlarge',back:'Back to spread'},
  es:{label:'Tu pregunta',placeholder:'¿Qué quieres aclarar?',long:'Acorta la pregunta para enviar la tirada completa.',missing:'Añade una pregunta para que tu coach relacione las cartas con ella.',hint:'Toca las imágenes en orden. Revisa la pregunta y envía la tirada a tu coach.',zoom:'Ampliar',back:'Volver a la tirada'}
 }
+const meditationCopy={
+ ru:{reveal:'Открыть карту',faces:'Показать все карты',backs:'Рубашками вверх',hint:'В спокойном темпе выберите карту и откройте её. Можно видеть все образы заранее.',reflection:'Выбрать общую тему',general:'Символическое размышление',wait:'Пока можно рассматривать карты. Отправьте выбор, когда беседа будет готова принять ответ.'},
+ en:{reveal:'Reveal card',faces:'Show all faces',backs:'Face down',hint:'Take your time. Tap a card to reveal it, or show the faces to choose a familiar image.',reflection:'Use a general theme',general:'Symbolic reflection',wait:'You can explore the cards now. Send your selection when the conversation is ready for your reply.'},
+ es:{reveal:'Descubrir carta',faces:'Mostrar todas las caras',backs:'Boca abajo',hint:'Tómate tu tiempo. Toca una carta para descubrirla, o muestra las caras para elegir una imagen conocida.',reflection:'Usar un tema general',general:'Reflexión simbólica',wait:'Puedes mirar las cartas ahora. Envía tu elección cuando la conversación esté lista para tu respuesta.'}
+}
 const groups=['all','major','wands','cups','swords','pentacles']
 const majors=['◈','✦','☽','❀','♜','✧','♡','◉','∞','☼','☸','⚖','◇','✿','◐','♢','▥','✶','☾','☀','♪','◎']
 const suits={wands:'✧',cups:'♧',swords:'†',pentacles:'✪'}
@@ -34,9 +39,22 @@ function CardFace({card,deck}){
   <path d="M35 134h30" stroke={colors.ink}/>
  </svg>
 }
-function Picker({accountId,locale,disabled,onDraft,onClose,placement,purpose,visible,question,reading}){
+function CardBack(){
+ return <svg className={styles.art} viewBox="0 0 100 150" aria-hidden="true" focusable="false">
+  <rect x="1" y="1" width="98" height="148" rx="7" fill="#143d3a" stroke="#e7d39e"/>
+  <rect x="7" y="7" width="86" height="136" rx="4" fill="none" stroke="#e7d39e"/>
+  <path d="M50 25L87 75 50 125 13 75Z" fill="#285956" stroke="#e7d39e"/>
+  <circle cx="50" cy="75" r="24" fill="none" stroke="#e7d39e"/>
+  <path d="M50 56L56 69 70 75 56 81 50 94 44 81 30 75 44 69Z" fill="#e7d39e"/>
+ </svg>
+}
+function Picker({accountId,locale,disabled,onDraft,onClose,placement,purpose,visible,question,reading,revealOnPick=false,submitDisabled=false}){
  const u=topicCopy[locale]||topicCopy.en
  const [edit,setEdit]=useState(null),[zoom,setZoom]=useState(null)
+ const [showFaces,setShowFaces]=useState(!revealOnPick)
+ const firstRevealMode=useRef(revealOnPick)
+ useEffect(()=>{if(revealOnPick&&!firstRevealMode.current){firstRevealMode.current=true;setShowFaces(false)}},[revealOnPick])
+ const m=meditationCopy[locale]||meditationCopy.en
  const submitLatch=useRef(false)
  useEffect(()=>{if(!visible)submitLatch.current=false},[visible])
  const topic=edit?.source===question?edit.value:question
@@ -68,7 +86,9 @@ function Picker({accountId,locale,disabled,onDraft,onClose,placement,purpose,vis
   {error?<div role="status">{t.error} <button type="button" onClick={()=>{setError(false);setCatalog(null);setSelected([]);setAttempt(v=>v+1)}}>{t.retry}</button></div>:!catalog?<p role="status">{t.loading}</p>:!deck?<p>{t.empty}</p>:<>
    <div className={styles.controls}><label>{t.deck}<select value={key} disabled={disabled} onChange={e=>{setKey(e.target.value);setSelected([]);setZoom(null)}}>{catalog.decks.map(d=><option key={tarotDeckKey(d)} value={tarotDeckKey(d)}>{d.title[locale]}</option>)}</select></label><label>{t.count}<select value={count} disabled={disabled} onChange={e=>{setCount(Number(e.target.value));setSelected([]);setZoom(null)}}>{[1,3,5].map(n=><option key={n} value={n}>{n}</option>)}</select></label></div>
    {needsTopic&&<label className={styles.topic}>{u.label}<input type="text" value={topic} maxLength={1200} disabled={disabled} placeholder={u.placeholder} onChange={e=>setEdit({source:question,value:e.target.value})}/></label>}
-   <p className={styles.hint}>{needsTopic?u.hint:t.hint}</p>
+   {needsTopic&&revealOnPick&&!topicPresent&&<button type="button" disabled={disabled} onClick={()=>setEdit({source:question,value:m.general})}>{m.reflection}</button>}
+   <p className={styles.hint}>{revealOnPick?m.hint:needsTopic?u.hint:t.hint}</p>
+   {revealOnPick&&<button type="button" aria-pressed={showFaces} onClick={()=>setShowFaces(value=>!value)}>{showFaces?m.backs:m.faces}</button>}
    <div className={styles.filters}>{groups.map(g=><button key={g} type="button" aria-pressed={g===group} onClick={()=>setGroup(g)}>{t[g]}</button>)}</div>
    <input type="search" onKeyDown={e=>{if(e.key==='Enter')e.preventDefault()}} aria-label={t.search} placeholder={t.search} value={query} onChange={e=>setQuery(e.target.value)}/>
    <div className={styles.selected} aria-live="polite"><span>{t.selected} {selected.length}/{count}</span>{selected.length>0&&<button type="button" disabled={disabled} onClick={()=>{setSelected([]);setZoom(null)}}>{t.clear}</button>}</div>
@@ -80,16 +100,19 @@ function Picker({accountId,locale,disabled,onDraft,onClose,placement,purpose,vis
      </div>
    })}</div>}
    {zoom&&<button type="button" className={styles.zoom} onClick={()=>setZoom(null)}>{zoom.title[locale]}<CardFace card={zoom} deck={deck}/>{u.back}</button>}
-   <div className={styles.grid}>{cards.map(c=>{const index=selected.indexOf(c.id);return <button type="button" key={c.id} disabled={disabled||index<0&&selected.length===count} aria-pressed={index>=0} aria-label={c.title[locale]} onClick={()=>{setSelected(old=>tarotSelection(old,c.id,count)||old);setZoom(null)}}><CardFace card={c} deck={deck}/><span>{c.title[locale]}</span>{index>=0&&<b>{index+1}</b>}</button>})}{!cards.length&&<p>{t.noResults}</p>}</div>
+   <div className={styles.grid}>{cards.map((c,i)=>{const index=selected.indexOf(c.id),revealed=showFaces||index>=0;return <button type="button" key={c.id} disabled={disabled||index<0&&selected.length===count} aria-pressed={index>=0} aria-label={revealed?c.title[locale]:m.reveal+' '+(i+1)} data-tarot-revealed={revealed?'true':'false'} onClick={()=>{setSelected(old=>tarotSelection(old,c.id,count)||old);setZoom(null)}}>{revealed?<CardFace card={c} deck={deck}/>:<CardBack/>}<span>{revealed?c.title[locale]:m.reveal+' '+(i+1)}</span>{index>=0&&<b>{index+1}</b>}</button>})}{!cards.length&&<p>{t.noResults}</p>}</div>
    {selected.length===count&&<details className={styles.meanings}><summary>{meaningLabel}</summary>{selected.map((id,i)=>{const c=TAROT_CARDS.find(x=>x.id===id);return <p key={id}><strong>{tarotPositions(locale,count)[i]} · {c.title[locale]}</strong> — {c.meaning[locale]}</p>})}</details>}
    {needsTopic&&selected.length===count&&!message&&<p role="status">{topicPresent?u.long:u.missing}</p>}
-   <button className={styles.submit} type="button" disabled={disabled||!message} onClick={event=>{if(submitTarotPickerDraft(submitLatch,{trusted:event.nativeEvent.isTrusted,visible,disabled,message,onDraft}))onClose()}}>{insertLabel}</button>
+   {revealOnPick&&submitDisabled&&!disabled&&<p role="status">{m.wait}</p>}
+   <button className={styles.submit} type="button" disabled={disabled||submitDisabled||!message} onClick={event=>{if(submitTarotPickerDraft(submitLatch,{trusted:event.nativeEvent.isTrusted,visible,disabled,message,onDraft}))onClose()}}>{insertLabel}</button>
   </>}
  </section>
 }
-export default function CoachTarotLauncher({accountId,locale='en',disabled=false,onDraft,placement='inline',purpose='dialogue',question='',reading=false}){
- const [open,setOpen]=useState(false),[opened,setOpened]=useState(false),t=copy[locale]||copy.en
- return <><button type="button" className={styles.launcher} data-coach-tarot-entry data-placement={placement} data-reading={reading} disabled={disabled} aria-expanded={open} onClick={()=>{setOpened(true);setOpen(v=>!v)}}>{t.title}</button>{opened&&<Picker accountId={accountId} locale={locale} disabled={disabled} onDraft={onDraft} onClose={()=>setOpen(false)} question={question} reading={reading} placement={reading?'dock':placement} purpose={purpose} visible={open}/>}</>
+export default function CoachTarotLauncher({accountId,locale='en',disabled=false,onDraft,placement='inline',purpose='dialogue',question='',reading=false,initialOpen=false,revealOnPick=false,submitDisabled=false}){
+ const [open,setOpen]=useState(initialOpen),[opened,setOpened]=useState(initialOpen),t=copy[locale]||copy.en
+ const firstAdmission=useRef(initialOpen)
+ useEffect(()=>{if(initialOpen&&!firstAdmission.current){firstAdmission.current=true;setOpened(true);setOpen(true)}},[initialOpen])
+ return <><button type="button" className={styles.launcher} data-coach-tarot-entry data-placement={placement} data-reading={reading} disabled={disabled} aria-expanded={open} onClick={()=>{setOpened(true);setOpen(v=>!v)}}>{t.title}</button>{opened&&<Picker accountId={accountId} locale={locale} disabled={disabled} onDraft={onDraft} onClose={()=>setOpen(false)} question={question} reading={reading} revealOnPick={revealOnPick} submitDisabled={submitDisabled} placement={reading&&placement!=='meditation'?'dock':placement} purpose={purpose} visible={open}/>}</>
 }
 // Only render exact reviewed client choices. Retain the recorded deck identity;
 // never substitute a newer edition or claim an unverified artwork is historical.
