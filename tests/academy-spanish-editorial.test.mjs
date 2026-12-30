@@ -174,7 +174,7 @@ test("Spanish Academy school, love, runes and artifacts program maps preserve so
 
 test("Spanish catalogue discovers only exact translated Russian sources", async () => {
  const c=await catalogue();
- const expected=["symbolic/tarot/major-arcana-mysteries","symbolic/scandinavian-mysteries","runes/northern-runes","mysteries/maya-aztec/feathered-serpent","mysteries/slavic/fairy-tales-mysteries","mysteries/zoroastrism/eastern-magic","mysteries/egypt/high-wisdom","mysteries/greece-rome/beauty-and-power","mysteries/slavic/shamanism","applied/archetypal-therapy/big-figures","applied/archetypal-therapy/program","applied/business/demiurges-of-creation","applied/body-psychotherapy-bodynamics","applied/imagery-therapy-symboldrama","applied/hypnotherapy-regressions","mysteries/egyptian-hypno-course","mysteries/guidance-of-gods","mysteries/initiations","applied/energy-massage","traditions/egypt","applied/imagery-therapy/mirrorland","videos/egypt-osiris","videos/greek-mysteries-demeter","videos/greek-mysteries-dionysus","videos/maya-archetypes"];
+ const expected=["symbolic/tarot/major-arcana-mysteries","symbolic/scandinavian-mysteries","runes/northern-runes","mysteries/maya-aztec/feathered-serpent","mysteries/slavic/fairy-tales-mysteries","mysteries/zoroastrism/eastern-magic","mysteries/egypt/high-wisdom","mysteries/greece-rome/beauty-and-power","mysteries/slavic/shamanism","applied/archetypal-therapy/big-figures","applied/archetypal-therapy/program","applied/business/demiurges-of-creation","applied/body-psychotherapy-bodynamics","applied/imagery-therapy-symboldrama","applied/hypnotherapy-regressions","mysteries/egyptian-hypno-course","mysteries/guidance-of-gods","mysteries/initiations","applied/energy-massage","traditions/egypt","applied/imagery-therapy/mirrorland","videos/egypt-osiris","videos/greek-mysteries-demeter","videos/greek-mysteries-dionysus","videos/maya-archetypes","videos/energy-pump-ups","videos/planetary-power","videos/strength-protection"];
  const es=c.preferredAcademyRecords("es");
  const en=c.preferredAcademyRecords("en");
  for (const key of expected) {
@@ -445,4 +445,25 @@ test("Spanish video archive translates text only, not audio or availability",asy
   assert.deepEqual(c.academyPublicBlocks(r,"en"),en);assert.deepEqual(c.academyPublicBlocks(r,"ru"),ru);
   assert.deepEqual(c.mediaForRecord(r),media);assert.deepEqual(r,original);
  }
+});
+
+test("Spanish remaining video indexes keep unavailable recordings and source warnings",async()=>{
+ const c=await catalogue();
+ for(const [key,count,title,mediaCount] of [
+ ["videos/energy-pump-ups",10,"Videocurso «Recargas energéticas» — estructura conservada",3],
+ ["videos/planetary-power",14,"Curso El poder de los planetas",12],
+ ["videos/strength-protection",10,"Meditaciones de fuerza y protección",8],
+ ]){
+  const r=c.findAcademyRecord(key,"es"),original=structuredClone(r),media=structuredClone(c.mediaForRecord(r));
+  const ru=c.academyPublicBlocks(r,"ru"),en=c.academyPublicBlocks(r,"en"),es=c.academyPublicBlocks(r,"es");
+  assert.equal(r.sourceLocale,"ru");assert.equal(r.status,"availability_unknown");assert.equal(es.length,count);assert.equal(es[0].text,title);
+  assert.equal(media.length,mediaCount);assert.deepEqual(es.map(b=>b.type),ru.map(b=>b.type));assert.equal(c.academyPublicContentLanguage(r,"es"),"es");
+  assert.match(c.sourceLanguageNotice(r,"es"),/grabaciones conservan su idioma y disponibilidad originales/);
+  assert.deepEqual(c.academyPublicBlocks({...r,sourceUrl:"https://example.test/drift"},"es"),ru);
+  assert.deepEqual(c.academyPublicBlocks(r,"en"),en);assert.deepEqual(c.academyPublicBlocks(r,"ru"),ru);
+  assert.deepEqual(c.mediaForRecord(r),media);assert.deepEqual(r,original);
+ }
+ const index=c.academyPublicBlocks(c.findAcademyRecord("videos/energy-pump-ups","es"),"es");
+ assert.match(index[1].text,/no inventa las descripciones/);
+ assert.match(index[9].text,/disponibilidad de los vídeos originales requiere una recuperación independiente/);
 });
