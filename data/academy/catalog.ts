@@ -713,6 +713,145 @@ type SpanishEditorialEntry = {
   blocks: readonly { type: AcademyBlock["type"]; source: string; translation: string }[];
 };
 const spanishAcademyEditorial: Readonly<Record<string, SpanishEditorialEntry>> = {
+  "applied/energy-massage": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12362",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Курс энергетических массажей",
+        "translation": "Curso de masajes energéticos"
+      },
+      {
+        "type": "p",
+        "source": "Исторический практический курс, сочетающий разогрев тела, телесное внимание и язык Reiki/energy-work.",
+        "translation": "Curso práctico histórico que combina el calentamiento del cuerpo, la atención corporal y el lenguaje del Reiki y el trabajo energético."
+      },
+      {
+        "type": "h2",
+        "source": "Базовая структура",
+        "translation": "Estructura básica"
+      },
+      {
+        "type": "li",
+        "source": "Разогрев тела и настройка внимания",
+        "translation": "Calentamiento corporal y enfoque de la atención"
+      },
+      {
+        "type": "li",
+        "source": "Практики телесного ресурса",
+        "translation": "Prácticas de recursos corporales"
+      },
+      {
+        "type": "li",
+        "source": "Парная практика и наблюдение за ощущениями",
+        "translation": "Práctica en pareja y observación de las sensaciones"
+      },
+      {
+        "type": "p",
+        "source": "Не представлен как медицинский массаж или лечение.",
+        "translation": "No se presenta como masaje médico ni tratamiento."
+      }
+    ]
+  },
+  "traditions/egypt": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/cat-train-ru/skoly/misterii-egipta",
+    "notice": "Traducción al español del original ruso de PsiTrends. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Мистерии Египта",
+        "translation": "Misterios de Egipto"
+      },
+      {
+        "type": "p",
+        "source": "Работа в Египетской Традиции",
+        "translation": "Trabajo en la tradición egipcia"
+      },
+      {
+        "type": "p",
+        "source": "● Египетская Культура существовала более 4000 лет. Это в два раза дольше, чем наша современная цивилизация. ● Египетская магия была известна далеко за пределами Египта. Это именно у Египетских жрецов обучался Моисей. ● Египетская культура держит фундамент знаний для западной магии, христианству, античным орденам и др. Египетские знание пытались постичь ведушие полководцы мира. ● Египетская культура держит Канал Связи с предыдущей цивилизацией, цивилизацией Атлантов. И имеет выход на праотцов, архонтов. ● Египетская Традиция - это именно та система, которая помогает вам вернуться ближе к себе, к Первоистоку.",
+        "translation": "● El texto histórico sostiene que la cultura egipcia existió durante más de 4000 años y la compara con la civilización moderna, afirmando que duró el doble. ● El autor afirma que la magia egipcia era conocida mucho más allá de Egipto y atribuye a los sacerdotes egipcios la formación de Moisés. ● Según la exposición histórica, la cultura egipcia sostiene una base de conocimientos para la magia occidental, el cristianismo, las órdenes antiguas y otras tradiciones; los grandes jefes militares habrían tratado de conocerla. ● En su interpretación esotérica, la cultura egipcia mantendría un canal de conexión con la supuesta civilización anterior de la Atlántida, los antepasados y los arcontes. ● El autor presenta la tradición egipcia como un sistema para acercarse a uno mismo y a la fuente primigenia. Estas son afirmaciones del archivo, no hechos históricos ni efectos demostrados."
+      },
+      {
+        "type": "p",
+        "source": "Это в два раза дольше, чем наша современная цивилизация.",
+        "translation": "Según la comparación del texto histórico, habría durado el doble que nuestra civilización moderna."
+      },
+      {
+        "type": "p",
+        "source": "● Египетская магия была известна далеко за пределами Египта. Это именно у Египетских жрецов обучался Моисей.",
+        "translation": "● El texto histórico afirma que la magia egipcia era conocida mucho más allá de Egipto y atribuye a los sacerdotes egipcios la formación de Moisés."
+      },
+      {
+        "type": "p",
+        "source": "● Египетская культура держит фундамент знаний для западной магии, христианству, античным орденам и др. Египетские знание пытались постичь ведушие полководцы мира.",
+        "translation": "● El autor presenta la cultura egipcia como fundamento de conocimientos de la magia occidental, el cristianismo, las órdenes antiguas y otras tradiciones, y afirma que grandes jefes militares intentaron comprender ese saber."
+      },
+      {
+        "type": "p",
+        "source": "● Египетская культура держит Канал Связи с предыдущей цивилизацией, цивилизацией Атлантов. И имеет выход на праотцов, архонтов.",
+        "translation": "● En el marco esotérico del archivo, se postula un canal de conexión con la supuesta civilización de la Atlántida, los antepasados y los arcontes; no es una afirmación histórica comprobada."
+      },
+      {
+        "type": "p",
+        "source": "● Египетская Традиция - это именно та система, которая помогает вам вернуться ближе к себе, к Первоистоку.",
+        "translation": "● La tradición egipcia se presenta en el archivo como un sistema para volver a acercarse a uno mismo y a la fuente primigenia."
+      },
+      {
+        "type": "h2",
+        "source": "Включение в Египетскую Традицию",
+        "translation": "Incorporación a la tradición egipcia"
+      },
+      {
+        "type": "p",
+        "source": "Включение в Египетскую Традицию дает размах в тех вопросах, которыми вы занимаетесь. 1. Расширение, проявленность, масштаб - при работе с Каналом Ра. 2. Победы - при работе с Каналом Гора - быстрое и масштабное достижение целей. 3. Изысканность в управление и изящное решение проблем - при работе с Каналом Исиды. 4. Глубокую интуицию, видение, мудрость - при работе с Каналом Тота. 5. Безупречность. В здоровье, отношениях и делах - при работе с Каналом Маат. 6. Полнота и благополучие. Женская и мужская Сила - при работе с Каналами Хатхор и Мин. 7. Освобождение, очищение, слияние с Первоистоком - при работе с Каналом Осириса. Это ключевые энергии, которые в первую очередь раскачивают ваше сознание, расширяют и укрепляют ваше Духовное тело, тело Души, что кардинально влияет на вашу проявлянность в мире.",
+        "translation": "El archivo atribuye a la incorporación a la tradición egipcia una mayor amplitud en las actividades personales, y describe siete asociaciones simbólicas: 1. Expansión, manifestación y escala — canal de Ra. 2. Victoria y logro rápido y amplio de objetivos — canal de Horus. 3. Refinamiento en la gestión y resolución elegante de problemas — canal de Isis. 4. Intuición profunda, visión y sabiduría — canal de Thot. 5. Impecabilidad en salud, relaciones y asuntos personales — canal de Maat. 6. Plenitud y bienestar, fuerza femenina y masculina — canales de Hathor y Min. 7. Liberación, purificación y unión con la fuente primigenia — canal de Osiris. El autor atribuye a estas energías un efecto sobre la conciencia, el cuerpo espiritual y el alma; se conservan como conceptos simbólicos del texto, no como efectos o resultados comprobados."
+      },
+      {
+        "type": "p",
+        "source": "1. Расширение, проявленность, масштаб - при работе с Каналом Ра.",
+        "translation": "1. Expansión, manifestación y escala: asociación simbólica con el canal de Ra."
+      },
+      {
+        "type": "p",
+        "source": "2. Победы - при работе с Каналом Гора - быстрое и масштабное достижение целей.",
+        "translation": "2. Victoria y logro rápido y amplio de objetivos: asociación simbólica con el canal de Horus, según el archivo."
+      },
+      {
+        "type": "p",
+        "source": "3. Изысканность в управление и изящное решение проблем - при работе с Каналом Исиды.",
+        "translation": "3. Refinamiento en la gestión y resolución elegante de problemas: asociación simbólica con el canal de Isis."
+      },
+      {
+        "type": "p",
+        "source": "4. Глубокую интуицию, видение, мудрость - при работе с Каналом Тота.",
+        "translation": "4. Intuición profunda, visión y sabiduría: asociación simbólica con el canal de Thot."
+      },
+      {
+        "type": "p",
+        "source": "5. Безупречность. В здоровье, отношениях и делах - при работе с Каналом Маат.",
+        "translation": "5. Impecabilidad en salud, relaciones y asuntos personales: asociación simbólica con el canal de Maat; no es una promesa de salud."
+      },
+      {
+        "type": "p",
+        "source": "6. Полнота и благополучие. Женская и мужская Сила - при работе с Каналами Хатхор и Мин.",
+        "translation": "6. Plenitud y bienestar, fuerza femenina y masculina: asociación simbólica con los canales de Hathor y Min."
+      },
+      {
+        "type": "p",
+        "source": "7. Освобождение, очищение, слияние с Первоистоком - при работе с Каналом Осириса.",
+        "translation": "7. Liberación, purificación y unión con la fuente primigenia: asociación simbólica con el canal de Osiris."
+      },
+      {
+        "type": "p",
+        "source": "Это ключевые энергии, которые в первую очередь раскачивают ваше сознание, расширяют и укрепляют ваше Духовное тело, тело Души, что кардинально влияет на вашу проявлянность в мире.",
+        "translation": "El autor describe estas energías clave como capaces de impulsar la conciencia, ampliar y fortalecer el cuerpo espiritual y el alma e influir en la manifestación personal en el mundo. Se conserva esta descripción como lenguaje esotérico histórico, sin presentar esos efectos como comprobados."
+      }
+    ]
+  },
   "mysteries/egyptian-hypno-course": {
     "sourceLocale": "ru",
     "sourceUrl": "https://psitrends.com/ru/cat-train-ru/advanced-ru/gypno-egypt",
