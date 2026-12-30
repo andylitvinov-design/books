@@ -713,6 +713,252 @@ type SpanishEditorialEntry = {
   blocks: readonly { type: AcademyBlock["type"]; source: string; translation: string }[];
 };
 const spanishAcademyEditorial: Readonly<Record<string, SpanishEditorialEntry>> = {
+  "mysteries/egyptian-hypno-course": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/cat-train-ru/advanced-ru/gypno-egypt",
+    "notice": "Traducción al español del original ruso de PsiTrends. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Египетский курс — восемь шагов",
+        "translation": "Curso egipcio: ocho pasos"
+      },
+      {
+        "type": "p",
+        "source": "В архиве PsiTrends Египетский курс соединяет символику египетских архетипов с восьмишаговой моделью работы с личной или проектной целью.",
+        "translation": "En el archivo de PsiTrends, el curso egipcio combina el simbolismo de los arquetipos egipcios con un modelo de ocho pasos para trabajar con un objetivo personal o de un proyecto."
+      },
+      {
+        "type": "h3",
+        "source": "1. Первичный анализ — Хатхор",
+        "translation": "1. Análisis inicial — Hathor"
+      },
+      {
+        "type": "p",
+        "source": "Прояснение ситуации, желаний и исходного запроса. В исходном курсе этот этап символически связывался с КА — «витальной силой».",
+        "translation": "Aclarar la situación, los deseos y la petición inicial. En el curso original, esta etapa se asociaba simbólicamente con el KA, la «fuerza vital»."
+      },
+      {
+        "type": "h3",
+        "source": "2. Ясность — Тот",
+        "translation": "2. Claridad — Thot"
+      },
+      {
+        "type": "p",
+        "source": "Выбор фокуса, отделение существенного от лишнего и формулировка цели. В терминологии архива здесь использовался образ БА — «тела сознания».",
+        "translation": "Elegir el foco, distinguir lo esencial de lo superfluo y formular el objetivo. En la terminología del archivo se utilizaba la imagen del BA, el «cuerpo de la conciencia»."
+      },
+      {
+        "type": "h3",
+        "source": "3. Решение — Исида",
+        "translation": "3. Decisión — Isis"
+      },
+      {
+        "type": "p",
+        "source": "Поиск вариантов и превращение идеи в более ясный план. Исторический текст связывал этот шаг с ИБ — символическим «телом интуиции».",
+        "translation": "Buscar opciones y convertir una idea en un plan más claro. El texto histórico asociaba este paso con el IB, el «cuerpo de la intuición» simbólico."
+      },
+      {
+        "type": "h3",
+        "source": "4. Действия — Гор",
+        "translation": "4. Acciones — Horus"
+      },
+      {
+        "type": "p",
+        "source": "Переход от плана к действиям, контактам и необходимым ресурсам. В архиве этому соответствовал образ Хайбид — «тела действий».",
+        "translation": "Pasar del plan a las acciones, los contactos y los recursos necesarios. En el archivo correspondía a la imagen de Jaibit, el «cuerpo de las acciones»."
+      },
+      {
+        "type": "h3",
+        "source": "5. Освобождение от ограничений — Осирис",
+        "translation": "5. Liberación de las limitaciones — Osiris"
+      },
+      {
+        "type": "p",
+        "source": "Исследование внутренних страхов, установок и привычных ограничений, которые мешают движению. Источник использовал здесь образ САХ — «тела света / масштаба».",
+        "translation": "Explorar los miedos internos, creencias y limitaciones habituales que dificultan avanzar. La fuente utilizaba la imagen del SAH, el «cuerpo de luz / amplitud»."
+      },
+      {
+        "type": "h3",
+        "source": "6. Ресурсы — Мин",
+        "translation": "6. Recursos — Min"
+      },
+      {
+        "type": "p",
+        "source": "Поиск новых идей, людей, возможностей и дополнительных ресурсов для проекта. В историческом словаре курса этот шаг связывался с СЕКХЕМ — «телом силы».",
+        "translation": "Buscar ideas, personas, oportunidades y recursos adicionales para el proyecto. En el vocabulario histórico del curso, este paso se asociaba con el SEKHEM, el «cuerpo de fuerza»."
+      },
+      {
+        "type": "h3",
+        "source": "7. Масштаб — Ра",
+        "translation": "7. Amplitud — Ra"
+      },
+      {
+        "type": "p",
+        "source": "Расширение горизонта задачи и исследование следующего уровня проявленности. В исходном материале использовался образ РЕН — «тела сути / имени».",
+        "translation": "Ampliar el horizonte de la tarea y explorar el siguiente nivel de manifestación. El material original utilizaba la imagen del REN, el «cuerpo de la esencia / nombre»."
+      },
+      {
+        "type": "h3",
+        "source": "8. Новое видение — Маат",
+        "translation": "8. Nueva visión — Maat"
+      },
+      {
+        "type": "p",
+        "source": "Переоценка направления, образа себя, миссии и возможных новых путей развития. Исторический текст связывал финальный шаг с ХУ — образом «тела духа».",
+        "translation": "Reevaluar la dirección, la imagen de uno mismo, la misión y posibles nuevas vías de desarrollo. El texto histórico asociaba el último paso con el HU, imagen del «cuerpo del espíritu»."
+      }
+    ]
+  },
+  "mysteries/guidance-of-gods": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/misterii/podskazki-bogov",
+    "notice": "Traducción al español del original ruso de PsiTrends. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Подсказки Богов — архетипическое чтение",
+        "translation": "Orientación de los dioses: lectura arquetípica"
+      },
+      {
+        "type": "p",
+        "source": "Материал PsiTrends описывает этот подход как работу с древними архетипическими системами для дополнительного взгляда на ситуацию. Человек выбирает традицию и формулирует вопрос, а символический материал используется для размышления о возможных решениях.",
+        "translation": "El material de PsiTrends describe este enfoque como un trabajo con antiguos sistemas arquetípicos para obtener una perspectiva adicional de una situación. La persona elige una tradición y formula una pregunta; el material simbólico se utiliza para reflexionar sobre posibles soluciones."
+      },
+      {
+        "type": "h2",
+        "source": "Традиции и символические системы",
+        "translation": "Tradiciones y sistemas simbólicos"
+      },
+      {
+        "type": "p",
+        "source": "В архиве перечислены греческий, египетский, скандинавский, даосский пантеоны, образы Майя и Ацтеков, а также фигуры Сефиротической традиции.",
+        "translation": "El archivo enumera los panteones griego, egipcio, escandinavo y taoísta, las imágenes de mayas y aztecas y las figuras de la tradición de las Sefirot."
+      },
+      {
+        "type": "h2",
+        "source": "Процесс",
+        "translation": "Proceso"
+      },
+      {
+        "type": "h3",
+        "source": "1. Постановка цели",
+        "translation": "1. Formulación del objetivo"
+      },
+      {
+        "type": "p",
+        "source": "Сначала уточняется проблема и формулируется вопрос или цель.",
+        "translation": "Primero se aclara el problema y se formula una pregunta u objetivo."
+      },
+      {
+        "type": "h3",
+        "source": "2. Архетипический совет",
+        "translation": "2. Orientación arquetípica"
+      },
+      {
+        "type": "p",
+        "source": "Затем выбранная традиция используется как символическая рамка для поиска ассоциаций, подсказок и вариантов действия.",
+        "translation": "Después se emplea la tradición elegida como marco simbólico para buscar asociaciones, pistas y opciones de acción."
+      },
+      {
+        "type": "h3",
+        "source": "3. Интеграция",
+        "translation": "3. Integración"
+      },
+      {
+        "type": "p",
+        "source": "Полученный материал переводится в конкретные наблюдения и действия, которые человек может проверить в реальной ситуации.",
+        "translation": "El material obtenido se traduce en observaciones y acciones concretas que la persona puede comprobar en la situación real."
+      },
+      {
+        "type": "h2",
+        "source": "Руническая линия",
+        "translation": "Línea rúnica"
+      },
+      {
+        "type": "p",
+        "source": "Отдельный шестисессионный блок использует пары рун — Феху; Уруз и Турисаз; Альгиз и Райдо; Вуньо и Манназ; Кеназ и Гебо — как последовательность тем от вариантов и движения к опоре, самооценке и выражению идей.",
+        "translation": "Un bloque independiente de seis sesiones utiliza parejas de runas —Fehu; Uruz y Thurisaz; Algiz y Raidho; Wunjo y Mannaz; Kenaz y Gebo— como secuencia temática que va de las opciones y el movimiento al apoyo, la autoestima y la expresión de ideas."
+      }
+    ]
+  },
+  "mysteries/initiations": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/cat-train-ru/advanced-ru/myst-ru",
+    "notice": "Traducción al español del original ruso de PsiTrends. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Мистерии и инициации — обзор",
+        "translation": "Misterios e iniciaciones: panorama general"
+      },
+      {
+        "type": "p",
+        "source": "Архивная программа PsiTrends объединяет архетипические расстановки, символические инициации и практики разных традиций как способы исследования личного запроса, отношений, целей и внутренних конфликтов.",
+        "translation": "El programa de archivo de PsiTrends combina constelaciones arquetípicas, iniciaciones simbólicas y prácticas de distintas tradiciones como formas de explorar una petición personal, las relaciones, los objetivos y los conflictos internos."
+      },
+      {
+        "type": "h2",
+        "source": "Основные направления",
+        "translation": "Áreas principales"
+      },
+      {
+        "type": "h3",
+        "source": "Архетипические мистерии любви",
+        "translation": "Misterios arquetípicos del amor"
+      },
+      {
+        "type": "p",
+        "source": "Исследование внутренних частей и образов души через расстановочную форму: скрытые напряжения, желания, страхи и отношения с собственными архетипическими фигурами.",
+        "translation": "Exploración de las partes internas y las imágenes del alma mediante el formato de constelaciones: tensiones ocultas, deseos, miedos y relaciones con las propias figuras arquetípicas."
+      },
+      {
+        "type": "h3",
+        "source": "Инициация в Канал",
+        "translation": "Iniciación en el Canal"
+      },
+      {
+        "type": "p",
+        "source": "Исторический формат включал символическую сонастройку с выбранной традицией, создание мандалы и работу с личным артефактом как с фокусом внимания и смысла.",
+        "translation": "El formato histórico incluía la sintonización simbólica con la tradición elegida, la creación de un mandala y el trabajo con un artefacto personal como foco de atención y significado."
+      },
+      {
+        "type": "li",
+        "source": "Анализ качеств выбранного архетипического Канала в расстановочном поле.",
+        "translation": "Análisis de las cualidades del Canal arquetípico elegido en el campo de las constelaciones."
+      },
+      {
+        "type": "li",
+        "source": "Исследование внутренних ограничений и конфликтов относительно этих качеств.",
+        "translation": "Exploración de las limitaciones internas y los conflictos relacionados con esas cualidades."
+      },
+      {
+        "type": "li",
+        "source": "Закрепление переживания через образную / гипнотическую практику и исторический ритуал инициации.",
+        "translation": "Afianzamiento de la experiencia mediante una práctica imaginativa o hipnótica y el antiguo ritual de iniciación."
+      },
+      {
+        "type": "h3",
+        "source": "Руны и бизнес",
+        "translation": "Runas y negocios"
+      },
+      {
+        "type": "p",
+        "source": "Отдельное направление использовало скандинавские рунические архетипы как символическую модель для анализа целей, вариантов решения и личной стратегии.",
+        "translation": "Un área independiente utilizaba los arquetipos rúnicos escandinavos como modelo simbólico para analizar objetivos, opciones de solución y estrategia personal."
+      },
+      {
+        "type": "h3",
+        "source": "Архетипическая диагностика и поддержка",
+        "translation": "Diagnóstico y apoyo arquetípicos"
+      },
+      {
+        "type": "p",
+        "source": "В архиве также описаны системные расстановки, работа с рунами, Таро и образами богов как способы структурировать ситуацию и сформулировать возможные действия.",
+        "translation": "El archivo también describe las constelaciones sistémicas y el trabajo con runas, Tarot e imágenes de dioses como formas de estructurar una situación y formular posibles acciones."
+      }
+    ]
+  },
   "applied/body-psychotherapy-bodynamics": {
     "sourceLocale": "ru",
     "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12403",
