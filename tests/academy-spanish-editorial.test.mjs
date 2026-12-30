@@ -51,7 +51,7 @@ test("original, Russian edition, and media provenance are not replaced", async (
 test("untranslated records and unexpected source identity retain honest fallback", async () => {
   const c = await catalogue();
   const r = c.findAcademyRecord(key, "es");
-  const other = c.findAcademyRecord("reiki/yggdrasil/faq", "es");
+  const other = c.findAcademyRecord("elements/elemental-magic", "es");
   assert.deepEqual(c.academyPublicBlocks(other, "es"), c.academyPublicBlocks(other, "en"));
   assert.equal(c.sourceLanguageNotice(other, "es"), "Material original en inglés.");
   const unknown = {...r, sourceUrl: "https://example.test/different"};
@@ -64,4 +64,32 @@ test("a changed editorial source invalidates the pinned translation, not source 
   const r = c.findAcademyRecord(key, "es");
   assert.deepEqual(c.academyPublicBlocks(r, "es"), c.academyPublicBlocks(r, "en"));
   assert.equal(c.sourceLanguageNotice(r, "es"), "Material original en inglés.");
+});
+
+test("the other three Spanish article bodies retain all archived blocks, source notices and media", async () => {
+  const c = await catalogue();
+  const component = await readFile(new URL("../components/academy-record-page.tsx", import.meta.url), "utf8");
+  const start = component.indexOf("export function makeFacultiesRecord(");
+  assert.ok(start >= 0);
+  const makeFacultiesRecord = new Function(stripTypeScriptTypes(component.slice(start).replace("export function", "function")) + "; return makeFacultiesRecord;")();
+  const faculties = makeFacultiesRecord(c.findAcademyRecord("history", "es"), "es");
+  const cases = [
+    [faculties, 17, /tradición destacada/i],
+    [c.findAcademyRecord("applied/archetypal-attunements", "es"), 20, /Misterios e iniciaciones/],
+    [c.findAcademyRecord("reiki/yggdrasil/faq", "es"), 34, /PREGUNTAS FRECUENTES SOBRE REIKI RÚNICO/],
+  ];
+  for (const [record, count, heading] of cases) {
+    const before = c.academyPublicBlocks(record, "en");
+    const source = structuredClone(record), media = structuredClone(c.mediaForRecord(record));
+    const es = c.academyPublicBlocks(record, "es");
+    assert.equal(es.length, count);
+    assert.deepEqual(es.map(b => b.type), before.map(b => b.type));
+    assert.match(es[0].text, heading);
+    assert.ok(es.filter((b, i) => b.text !== before[i].text).length >= count - 1);
+    assert.match(c.sourceLanguageNotice(record, "es"), /Traducción al español/);
+    assert.deepEqual(c.academyPublicBlocks({...record, sourceUrl: "https://example.test/replaced"}, "es"), before);
+    assert.deepEqual(c.mediaForRecord(record), media);
+    assert.deepEqual(record, source);
+    assert.equal(c.academyPublicOmittedCount(record, "es"), c.academyPublicOmittedCount(record, "en"));
+  }
 });
