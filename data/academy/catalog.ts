@@ -713,6 +713,177 @@ type SpanishEditorialEntry = {
   blocks: readonly { type: AcademyBlock["type"]; source: string; translation: string }[];
 };
 const spanishAcademyEditorial: Readonly<Record<string, SpanishEditorialEntry>> = {
+  "applied/body-psychotherapy-bodynamics": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12403",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Телесная психотерапия (Бодинамика)",
+        "translation": "Psicoterapia corporal (Bodinámica)"
+      },
+      {
+        "type": "p",
+        "source": "Архивная программа о телесных ощущениях, ранних переживаниях, границах и поддержке внутреннего ребёнка.",
+        "translation": "Programa de archivo sobre sensaciones corporales, experiencias tempranas, límites y apoyo al niño interior."
+      },
+      {
+        "type": "h2",
+        "source": "Темы",
+        "translation": "Temas"
+      },
+      {
+        "type": "li",
+        "source": "Контакт с телом и ощущениями",
+        "translation": "Contacto con el cuerpo y las sensaciones"
+      },
+      {
+        "type": "li",
+        "source": "Ранние этапы развития",
+        "translation": "Etapas tempranas del desarrollo"
+      },
+      {
+        "type": "li",
+        "source": "Границы и автономия",
+        "translation": "Límites y autonomía"
+      },
+      {
+        "type": "li",
+        "source": "Получение поддержки",
+        "translation": "Recibir apoyo"
+      },
+      {
+        "type": "li",
+        "source": "Телесные реакции на стресс",
+        "translation": "Reacciones corporales al estrés"
+      },
+      {
+        "type": "p",
+        "source": "Перенесено без обещаний излечения травм через прикосновение.",
+        "translation": "Se reproduce sin promesas de curación de traumas mediante el contacto físico."
+      }
+    ]
+  },
+  "applied/hypnotherapy-regressions": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12408",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Гипнотерапия и регрессии прошлых жизней",
+        "translation": "Hipnoterapia y regresiones a vidas pasadas"
+      },
+      {
+        "type": "p",
+        "source": "Архивная страница PsiMaster объединяет гипнотерапевтическую, образную и регрессионную работу.",
+        "translation": "Página de archivo de PsiMaster que reúne el trabajo hipnoterapéutico, imaginativo y regresivo."
+      },
+      {
+        "type": "h2",
+        "source": "Ключевая рамка",
+        "translation": "Marco fundamental"
+      },
+      {
+        "type": "p",
+        "source": "Образы «прошлых жизней» сохраняются как субъективный образный материал бессознательного, а не утверждение об их объективной реальности.",
+        "translation": "Las imágenes de «vidas pasadas» se conservan como material subjetivo e imaginativo del inconsciente, no como afirmación de su realidad objetiva."
+      },
+      {
+        "type": "h2",
+        "source": "Связанные методы",
+        "translation": "Métodos relacionados"
+      },
+      {
+        "type": "li",
+        "source": "Гипнотерапевтическое исследование стрессовых реакций",
+        "translation": "Exploración hipnoterapéutica de las reacciones al estrés"
+      },
+      {
+        "type": "li",
+        "source": "Образная терапия",
+        "translation": "Terapia mediante imágenes"
+      },
+      {
+        "type": "li",
+        "source": "Системные/бизнес-расстановки в историческом контексте",
+        "translation": "Constelaciones sistémicas y empresariales en su contexto histórico."
+      }
+    ]
+  },
+  "applied/imagery-therapy-symboldrama": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12405",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Образная терапия. Символдрама",
+        "translation": "Terapia mediante imágenes. Simbolodrama"
+      },
+      {
+        "type": "p",
+        "source": "Пяти-модульная программа работы с образами и воображением.",
+        "translation": "Programa de cinco módulos de trabajo con imágenes y la imaginación."
+      },
+      {
+        "type": "h2",
+        "source": "1. Фундамент личности",
+        "translation": "1. Fundamentos de la personalidad"
+      },
+      {
+        "type": "p",
+        "source": "Луг, цветок, безопасное место",
+        "translation": "Prado, flor, lugar seguro"
+      },
+      {
+        "type": "h2",
+        "source": "2. Жизненная сила",
+        "translation": "2. Fuerza vital"
+      },
+      {
+        "type": "p",
+        "source": "Ручей, место силы, источник, оазис, купель",
+        "translation": "Arroyo, lugar de fuerza, fuente, oasis, pila de inmersión"
+      },
+      {
+        "type": "h2",
+        "source": "3. Импульс развития",
+        "translation": "3. Impulso de desarrollo"
+      },
+      {
+        "type": "p",
+        "source": "Гора, дом, опушка леса",
+        "translation": "Montaña, casa, claro del bosque"
+      },
+      {
+        "type": "h2",
+        "source": "4. Мужская / женская идентичность",
+        "translation": "4. Identidad masculina y femenina"
+      },
+      {
+        "type": "p",
+        "source": "Сосуд, меч, мастерская, родовые образы",
+        "translation": "Vasija, espada, taller, imágenes del linaje"
+      },
+      {
+        "type": "h2",
+        "source": "5. Любовь и отношения",
+        "translation": "5. Amor y relaciones"
+      },
+      {
+        "type": "p",
+        "source": "Озеро, два берега, парные мотивы",
+        "translation": "Lago, dos orillas, motivos de pareja"
+      },
+      {
+        "type": "p",
+        "source": "Старые медицинские гарантии, цены и рекламные формулировки не переносятся.",
+        "translation": "No se reproducen las antiguas garantías médicas, precios ni formulaciones publicitarias."
+      }
+    ]
+  },
   "applied/archetypal-therapy/big-figures": {
     "sourceLocale": "ru",
     "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12425",
