@@ -405,3 +405,24 @@ test("Spanish Mirrorland and Magister programme maps keep exact historical scope
  assert.match(c.academyPublicBlocks(c.findAcademyRecord("applied/imagery-therapy/mirrorland","es"),"es")[1].text,/sin las antiguas garantías terapéuticas/);
  assert.match(c.academyPublicBlocks(c.findAcademyRecord("path/magister-archetypal-therapies","es"),"es")[11].text,/no facultades o efectos demostrados/);
 });
+
+test("Spanish historical London festival and Constellations preserve dates and archive status",async()=>{
+ const c=await catalogue();
+ for(const [key,count,title] of [
+  ["archive/constellations-of-love",17,"Constelaciones del amor — programa histórico"],
+  ["archive/festival",17,"Festival de Londres de Artes Holísticas de los Templos — archivo histórico"],
+  ["archive/festival-details",15,"Detalles del festival — notas del programa histórico"],
+ ]){
+  const r=c.findAcademyRecord(key,"es"),original=structuredClone(r),media=structuredClone(c.mediaForRecord(r));
+  const en=c.academyPublicBlocks(r,"en"),ru=c.academyPublicBlocks(r,"ru"),es=c.academyPublicBlocks(r,"es");
+  assert.equal(r.sourceLocale,"en");assert.equal(r.status,"historical");assert.equal(es.length,count);assert.equal(es[0].text,title);
+  assert.deepEqual(es.map(b=>b.type),en.map(b=>b.type));assert.equal(c.academyPublicContentLanguage(r,"es"),"es");
+  assert.match(c.sourceLanguageNotice(r,"es"),/programa histórico.*no confirma una convocatoria actual/i);
+  assert.deepEqual(c.academyPublicBlocks({...r,sourceUrl:"https://example.test/drift"},"es"),en);
+  assert.deepEqual(c.academyPublicBlocks(r,"en"),en);assert.deepEqual(c.academyPublicBlocks(r,"ru"),ru);
+  assert.deepEqual(c.mediaForRecord(r),media);assert.deepEqual(r,original);
+ }
+ const body=c.academyPublicBlocks(c.findAcademyRecord("archive/festival","es"),"es");
+ assert.match(body[1].text,/9 al 15 de julio/);assert.doesNotMatch(body[1].text,/20\d{2}/);
+ assert.match(c.academyPublicBlocks(c.findAcademyRecord("archive/constellations-of-love","es"),"es")[16].text,/no como diagnóstico ni como garantía terapéutica/);
+});
