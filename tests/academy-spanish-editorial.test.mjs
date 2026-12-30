@@ -174,7 +174,7 @@ test("Spanish Academy school, love, runes and artifacts program maps preserve so
 
 test("Spanish catalogue discovers only exact translated Russian sources", async () => {
  const c=await catalogue();
- const expected=["symbolic/tarot/major-arcana-mysteries","symbolic/scandinavian-mysteries","runes/northern-runes","mysteries/maya-aztec/feathered-serpent","mysteries/slavic/fairy-tales-mysteries","mysteries/zoroastrism/eastern-magic","mysteries/egypt/high-wisdom","mysteries/greece-rome/beauty-and-power","mysteries/slavic/shamanism","applied/archetypal-therapy/big-figures","applied/archetypal-therapy/program","applied/business/demiurges-of-creation"];
+ const expected=["symbolic/tarot/major-arcana-mysteries","symbolic/scandinavian-mysteries","runes/northern-runes","mysteries/maya-aztec/feathered-serpent","mysteries/slavic/fairy-tales-mysteries","mysteries/zoroastrism/eastern-magic","mysteries/egypt/high-wisdom","mysteries/greece-rome/beauty-and-power","mysteries/slavic/shamanism","applied/archetypal-therapy/big-figures","applied/archetypal-therapy/program","applied/business/demiurges-of-creation","applied/body-psychotherapy-bodynamics","applied/imagery-therapy-symboldrama","applied/hypnotherapy-regressions"];
  const es=c.preferredAcademyRecords("es");
  const en=c.preferredAcademyRecords("en");
  for (const key of expected) {
@@ -300,4 +300,32 @@ test("Spanish applied studies preserve historical archetypal and business source
  }
  const r=c.findAcademyRecord("applied/archetypal-therapy/big-figures","es");
  assert.match(c.academyPublicBlocks(r,"es")[21].text,/temas simbólicos, no promesas médicas/);
+});
+
+test("Spanish historical imagery and therapy curricula preserve source cautions, order and access",async()=>{
+ const c=await catalogue();
+ const cases=[
+  ["applied/body-psychotherapy-bodynamics",9,"Psicoterapia corporal (Bodinámica)"],
+  ["applied/imagery-therapy-symboldrama",13,"Terapia mediante imágenes. Simbolodrama"],
+  ["applied/hypnotherapy-regressions",8,"Hipnoterapia y regresiones a vidas pasadas"],
+ ];
+ const shown=new Set(c.preferredAcademyRecords("es").map(r=>r.routeKey));
+ for(const [key,count,title] of cases){
+  const r=c.findAcademyRecord(key,"es"),orig=structuredClone(r),media=structuredClone(c.mediaForRecord(r));
+  const ru=c.academyPublicBlocks(r,"ru"),en=c.academyPublicBlocks(r,"en"),es=c.academyPublicBlocks(r,"es");
+  const drift={...r,sourceUrl:"https://example.test/drift"},raw=c.academyPublicBlocks(drift,"es");
+  assert.equal(r.sourceLocale,"ru");assert.equal(es.length,count);assert.equal(es[0].text,title);
+  assert.deepEqual(es.map(b=>b.type),raw.map(b=>b.type));assert.ok(es.every(b=>!/\p{Script=Cyrillic}/u.test(b.text)));
+  assert.ok(shown.has(key));assert.equal(c.academyPublicContentLanguage(r,"es"),"es");
+  assert.match(c.sourceLanguageNotice(r,"es"),/Traducción al español del original ruso de PsiMaster/);
+  assert.equal(c.sourceLanguageNotice(drift,"es"),"Material original en ruso.");
+  assert.equal(c.academyPublicContentLanguage(drift,"es"),"ru");
+  assert.deepEqual(c.academyPublicBlocks(r,"ru"),ru);assert.deepEqual(c.academyPublicBlocks(r,"en"),en);
+  assert.deepEqual(c.mediaForRecord(r),media);assert.deepEqual(r,orig);
+  assert.equal(c.academyPublicOmittedCount(r,"es"),c.academyPublicOmittedCount(drift,"es"));
+ }
+ const block=(key,i)=>c.academyPublicBlocks(c.findAcademyRecord(key,"es"),"es")[i].text;
+ assert.match(block("applied/body-psychotherapy-bodynamics",8),/sin promesas de curación/);
+ assert.match(block("applied/imagery-therapy-symboldrama",12),/No se reproducen las antiguas garantías médicas/);
+ assert.match(block("applied/hypnotherapy-regressions",3),/no como afirmación de su realidad objetiva/);
 });
