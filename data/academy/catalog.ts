@@ -713,6 +713,315 @@ type SpanishEditorialEntry = {
   blocks: readonly { type: AcademyBlock["type"]; source: string; translation: string }[];
 };
 const spanishAcademyEditorial: Readonly<Record<string, SpanishEditorialEntry>> = {
+  "applied/imagery-therapy/mirrorland": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12308",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Образная терапия — Зазеркалье",
+        "translation": "Terapia mediante imágenes — Al otro lado del espejo"
+      },
+      {
+        "type": "p",
+        "source": "Четырёхступенчатая историческая программа PsiMaster по эмоционально-образной работе. Сохраняется как образовательный curriculum без старых терапевтических гарантий, отзывов-обещаний и цен.",
+        "translation": "Programa histórico de PsiMaster en cuatro etapas sobre el trabajo con emociones e imágenes. Se conserva como currículo educativo, sin las antiguas garantías terapéuticas, testimonios que prometían resultados ni precios."
+      },
+      {
+        "type": "h2",
+        "source": "Ступень 1. Дорога к Себе",
+        "translation": "Etapa 1. El camino hacia uno mismo"
+      },
+      {
+        "type": "li",
+        "source": "Мужчина и Женщина",
+        "translation": "El hombre y la mujer"
+      },
+      {
+        "type": "li",
+        "source": "Круг Счастья",
+        "translation": "El círculo de la felicidad"
+      },
+      {
+        "type": "li",
+        "source": "Сила Духа",
+        "translation": "La fuerza del espíritu"
+      },
+      {
+        "type": "li",
+        "source": "Законы Богатства",
+        "translation": "Las leyes de la riqueza"
+      },
+      {
+        "type": "h2",
+        "source": "Ступень 2. Зазеркалье — Возврат силы",
+        "translation": "Etapa 2. Al otro lado del espejo — Recuperación de la fuerza"
+      },
+      {
+        "type": "li",
+        "source": "Страшный лес — образ Тени и страхов",
+        "translation": "El bosque temible: imagen de la sombra y los miedos"
+      },
+      {
+        "type": "li",
+        "source": "Животное в цепях — привязанности",
+        "translation": "El animal encadenado: los apegos"
+      },
+      {
+        "type": "li",
+        "source": "Источник силы / вектор развития",
+        "translation": "La fuente de fuerza / dirección del desarrollo"
+      },
+      {
+        "type": "li",
+        "source": "Мужской и женский поток",
+        "translation": "El flujo masculino y femenino"
+      },
+      {
+        "type": "h2",
+        "source": "Ступень 3. Сборка личности",
+        "translation": "Etapa 3. Integración de la personalidad"
+      },
+      {
+        "type": "li",
+        "source": "Хорошее Я — Плохое Я",
+        "translation": "El yo bueno y el yo malo"
+      },
+      {
+        "type": "li",
+        "source": "Больное и здоровое животное",
+        "translation": "El animal enfermo y el animal sano"
+      },
+      {
+        "type": "li",
+        "source": "Уставшее Я и творческое Я",
+        "translation": "El yo cansado y el yo creativo"
+      },
+      {
+        "type": "li",
+        "source": "Несчастное Я и Счастливое Я",
+        "translation": "El yo desdichado y el yo feliz"
+      },
+      {
+        "type": "h2",
+        "source": "Ступень 4. Большие фигуры",
+        "translation": "Etapa 4. Grandes figuras"
+      },
+      {
+        "type": "li",
+        "source": "Жизнь — Смерть",
+        "translation": "La vida y la muerte"
+      },
+      {
+        "type": "li",
+        "source": "Секс, страсть и ненависть",
+        "translation": "Sexo, pasión y odio"
+      },
+      {
+        "type": "li",
+        "source": "Доверие и Контроль / Любовь и Власть",
+        "translation": "Confianza y control / amor y poder"
+      },
+      {
+        "type": "li",
+        "source": "Я и Они / предназначение",
+        "translation": "El yo y los demás / propósito vital"
+      },
+      {
+        "type": "li",
+        "source": "Счастье и Свобода",
+        "translation": "Felicidad y libertad"
+      }
+    ]
+  },
+  "path/magister-archetypal-therapies": {
+    "sourceLocale": "en",
+    "sourceUrl": "https://psitrends.com/studies/magister-sham-trpi",
+    "notice": "Traducción al español del original inglés de PsiTrends. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Magister of Shamanic Therapies — program map",
+        "translation": "Magíster de terapias chamánicas — mapa del programa"
+      },
+      {
+        "type": "h2",
+        "source": "Eight study areas",
+        "translation": "Ocho áreas de estudio"
+      },
+      {
+        "type": "li",
+        "source": "Greek heritage and temple mysteries",
+        "translation": "Patrimonio griego y misterios de los templos"
+      },
+      {
+        "type": "li",
+        "source": "Ancient Egyptian heritage",
+        "translation": "Patrimonio del antiguo Egipto"
+      },
+      {
+        "type": "li",
+        "source": "Indian and Vedic heritage",
+        "translation": "Herencia india y védica"
+      },
+      {
+        "type": "li",
+        "source": "Scandinavian runes and the Yggdrasil tradition",
+        "translation": "Runas escandinavas y tradición de Yggdrasil"
+      },
+      {
+        "type": "li",
+        "source": "Western European tradition, Kabbalah and Tarot",
+        "translation": "Tradición de Europa occidental, cábala y tarot"
+      },
+      {
+        "type": "li",
+        "source": "Taoism and Chinese medicine",
+        "translation": "Taoísmo y medicina china"
+      },
+      {
+        "type": "li",
+        "source": "Slavic magic and shamanic imagery",
+        "translation": "Magia eslava e imágenes chamánicas"
+      },
+      {
+        "type": "li",
+        "source": "American shamanism and Toltec material",
+        "translation": "Chamanismo americano y material tolteca"
+      },
+      {
+        "type": "h2",
+        "source": "Module 1 — Master of Runic Reiki Yggdrasil",
+        "translation": "Módulo 1 — Maestro de Reiki rúnico Yggdrasil"
+      },
+      {
+        "type": "p",
+        "source": "The archived levels move from health, intuition and protection into clearing, symbolic money themes, personal power, sexuality and intellect, then to extrasensory vision/regression imagery and a final master-level connection-with-gods theme.",
+        "translation": "Los niveles archivados pasan de temas de salud, intuición y protección a la purificación simbólica, el dinero, el poder personal, la sexualidad y el intelecto; después abordan la visión extrasensorial y las imágenes de regresión, hasta llegar a un tema final de conexión con las deidades. Son conceptos del archivo, no facultades o efectos demostrados."
+      },
+      {
+        "type": "h2",
+        "source": "Module 2 — Advanced Energy Healing",
+        "translation": "Módulo 2 — Sanación energética avanzada"
+      },
+      {
+        "type": "p",
+        "source": "Historical sub-levels include advanced healing, life-force and planetary imagery, masculine/feminine and relationship themes, money-stream symbolism, energy management / Fireball, and sexual-energy practice.",
+        "translation": "Los subniveles históricos incluyen sanación avanzada, imágenes de fuerza vital y planetarias, temas masculinos y femeninos y de relaciones, el simbolismo del flujo del dinero, la gestión energética o Fireball y la práctica de la energía sexual."
+      },
+      {
+        "type": "h2",
+        "source": "Module 3 — Temple Studies",
+        "translation": "Módulo 3 — Estudios de los templos"
+      },
+      {
+        "type": "p",
+        "source": "The source lists egregor/religious-symbol study, Ancient Egyptian temple therapy, zodiac and planetary symbolism, Kundalini material and Tantra Reiki.",
+        "translation": "La fuente enumera el estudio de los egregores y símbolos religiosos, la terapia de los templos del antiguo Egipto, el simbolismo zodiacal y planetario, material de Kundalini y Tantra Reiki."
+      },
+      {
+        "type": "h3",
+        "source": "3.1 — Egregors and symbolic communities",
+        "translation": "3.1 — Egregores y comunidades simbólicas"
+      },
+      {
+        "type": "p",
+        "source": "Historical material explored religious, professional, business, shamanic and healing communities as symbolic collective systems.",
+        "translation": "El material histórico exploraba comunidades religiosas, profesionales, empresariales, chamánicas y de sanación como sistemas colectivos simbólicos."
+      },
+      {
+        "type": "h3",
+        "source": "3.2 — Ancient Egypt Temple Therapy",
+        "translation": "3.2 — Terapia de los templos del antiguo Egipto"
+      },
+      {
+        "type": "p",
+        "source": "Egyptian tradition, ritual symbolism and the mythic language of Egyptian deities were studied as part of the temple-therapy curriculum.",
+        "translation": "La tradición egipcia, el simbolismo ritual y el lenguaje mítico de las deidades egipcias se estudiaban como parte del currículo de terapia de los templos."
+      },
+      {
+        "type": "h3",
+        "source": "3.3 — Zodiac and planetary symbolism",
+        "translation": "3.3 — Simbolismo zodiacal y planetario"
+      },
+      {
+        "type": "p",
+        "source": "The archived course connected Greek/Roman heritage, Hermetic ideas, zodiac imagery and planetary symbolism.",
+        "translation": "El curso archivado vinculaba el patrimonio grecorromano, las ideas herméticas, las imágenes zodiacales y el simbolismo planetario."
+      },
+      {
+        "type": "h3",
+        "source": "3.4 — Indian heritage / Kundalini",
+        "translation": "3.4 — Herencia india / Kundalini"
+      },
+      {
+        "type": "p",
+        "source": "A historical module used Kundalini and Vedic imagery to explore vitality, transformation and masculine/feminine archetypal themes.",
+        "translation": "Un módulo histórico utilizaba imágenes de Kundalini y de la tradición védica para explorar la vitalidad, la transformación y temas arquetípicos masculinos y femeninos."
+      },
+      {
+        "type": "h3",
+        "source": "3.5 — Tantra Reiki / Beauty of Love",
+        "translation": "3.5 — Tantra Reiki / La belleza del amor"
+      },
+      {
+        "type": "p",
+        "source": "The backup version explicitly linked Tantra Reiki with Greek love archetypes, Dionysian imagery, sensuality and emotional expression.",
+        "translation": "La versión de respaldo relacionaba expresamente el Tantra Reiki con los arquetipos griegos del amor, las imágenes dionisíacas, la sensualidad y la expresión emocional."
+      },
+      {
+        "type": "h2",
+        "source": "Module 4 — Scandinavian Runes",
+        "translation": "Módulo 4 — Runas escandinavas"
+      },
+      {
+        "type": "p",
+        "source": "Runic healing, runic prediction and the worlds of the Yggdrasil tree form the core of the Northern-tradition module.",
+        "translation": "La sanación rúnica, la predicción mediante runas y los mundos del árbol Yggdrasil constituyen los temas centrales del módulo de tradición nórdica."
+      },
+      {
+        "type": "h2",
+        "source": "Module 5 — Western European Tradition: Tarot",
+        "translation": "Módulo 5 — Tradición de Europa occidental: tarot"
+      },
+      {
+        "type": "p",
+        "source": "Great Arcana, elemental symbolism, the Sephiroth tree, higher Tarot material and prediction practice are grouped here as one symbolic-study sequence.",
+        "translation": "Los arcanos mayores, el simbolismo de los elementos, el árbol de las sefirot, el material de tarot avanzado y la práctica de la predicción se agrupan en una secuencia de estudio simbólico."
+      },
+      {
+        "type": "h2",
+        "source": "Module 6 — Taoism and Chinese Heritage",
+        "translation": "Módulo 6 — Taoísmo y herencia china"
+      },
+      {
+        "type": "p",
+        "source": "This part of the archive connects holistic Chinese-medicine principles, body–mind harmony, Chinese forecasting and I Ching study.",
+        "translation": "Esta parte del archivo reúne los principios holísticos de la medicina china, la armonía entre cuerpo y mente, la predicción china y el estudio del I Ching."
+      },
+      {
+        "type": "h2",
+        "source": "Module 7 — Slavic Magic & Shamanism",
+        "translation": "Módulo 7 — Magia y chamanismo eslavos"
+      },
+      {
+        "type": "p",
+        "source": "Myths, legends, fairy-tale imagery, dream material and transformational mystery work form the Slavic-study module.",
+        "translation": "Los mitos, las leyendas, las imágenes de los cuentos de hadas, el material de los sueños y los misterios de transformación forman el módulo de estudios eslavos."
+      },
+      {
+        "type": "h2",
+        "source": "Module 8 — American Shamanism / Toltec Material",
+        "translation": "Módulo 8 — Chamanismo americano / material tolteca"
+      },
+      {
+        "type": "p",
+        "source": "The advanced archive lists a symbolic 'Machinery Room' or place-of-power practice, ritual helpers, Toltec material, historical money-magic modules and Sufi material.",
+        "translation": "El archivo avanzado enumera una práctica simbólica llamada «Sala de máquinas» o lugar de poder, ayudantes rituales, material tolteca, módulos históricos de magia del dinero y material sufí."
+      }
+    ]
+  },
   "applied/energy-massage": {
     "sourceLocale": "ru",
     "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12362",
