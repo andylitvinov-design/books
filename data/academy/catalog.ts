@@ -713,6 +713,272 @@ type SpanishEditorialEntry = {
   blocks: readonly { type: AcademyBlock["type"]; source: string; translation: string }[];
 };
 const spanishAcademyEditorial: Readonly<Record<string, SpanishEditorialEntry>> = {
+  "archive/constellations-of-love": {
+    "sourceLocale": "en",
+    "sourceUrl": "https://psitrends.com/fest-program-2",
+    "notice": "Traducción al español del original inglés de PsiTrends. Programa histórico; no confirma una convocatoria actual ni implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Constellations of Love — historical program",
+        "translation": "Constelaciones del amor — programa histórico"
+      },
+      {
+        "type": "p",
+        "source": "The surviving PsiTrends page describes an experiential constellation program using relationship themes and archetypal imagery to explore desire, closeness, autonomy and personal history.",
+        "translation": "La página conservada de PsiTrends describe un programa experiencial de constelaciones que utiliza temas de las relaciones e imágenes arquetípicas para explorar el deseo, la cercanía, la autonomía y la historia personal."
+      },
+      {
+        "type": "h2",
+        "source": "Program themes",
+        "translation": "Temas del programa"
+      },
+      {
+        "type": "h3",
+        "source": "Session 1 — Eros and hidden desire",
+        "translation": "Sesión 1 — Eros y el deseo oculto"
+      },
+      {
+        "type": "p",
+        "source": "Exploration of attraction, neglected wishes and the parts of oneself that may be difficult to acknowledge.",
+        "translation": "Exploración de la atracción, los deseos desatendidos y las partes de uno mismo que pueden ser difíciles de reconocer."
+      },
+      {
+        "type": "h3",
+        "source": "Session 2 — Love and sex",
+        "translation": "Sesión 2 — Amor y sexo"
+      },
+      {
+        "type": "p",
+        "source": "Fears, limitations, pleasure, vitality and permission to experience intimacy.",
+        "translation": "Miedos, limitaciones, placer, vitalidad y permiso para experimentar la intimidad."
+      },
+      {
+        "type": "h3",
+        "source": "Session 3 — Yin & Yang / feminine and masculine",
+        "translation": "Sesión 3 — Yin y Yang / lo femenino y lo masculino"
+      },
+      {
+        "type": "p",
+        "source": "Receiving and acting, openness to love, creativity, sensitivity and inner masculine/feminine qualities.",
+        "translation": "Recibir y actuar, apertura al amor, creatividad, sensibilidad y cualidades internas masculinas y femeninas."
+      },
+      {
+        "type": "h3",
+        "source": "Session 4 — Love and rejection",
+        "translation": "Sesión 4 — Amor y rechazo"
+      },
+      {
+        "type": "p",
+        "source": "Expectations of acceptance or rejection and how those expectations can shape relationships.",
+        "translation": "Expectativas de aceptación o rechazo y cómo pueden influir en las relaciones."
+      },
+      {
+        "type": "h3",
+        "source": "Session 5 — Freedom and connection",
+        "translation": "Sesión 5 — Libertad y conexión"
+      },
+      {
+        "type": "p",
+        "source": "The tension between wanting closeness and protecting autonomy.",
+        "translation": "La tensión entre buscar cercanía y proteger la autonomía."
+      },
+      {
+        "type": "h3",
+        "source": "Session 6 — Life and death",
+        "translation": "Sesión 6 — Vida y muerte"
+      },
+      {
+        "type": "p",
+        "source": "Change, endings, transition and making room for a new phase of life.",
+        "translation": "Cambios, finales, transiciones y apertura de espacio para una nueva etapa de la vida."
+      },
+      {
+        "type": "h2",
+        "source": "Inner-child framing in the original archive",
+        "translation": "Marco del niño interior en el archivo original"
+      },
+      {
+        "type": "p",
+        "source": "The page also links eye contact and constellation work with reflection on early experiences of acceptance, trust, autonomy and desire. Holistic House preserves this as the historical conceptual framing of the program, not as a diagnostic or guaranteed therapeutic claim.",
+        "translation": "La página también vincula el contacto visual y el trabajo de constelaciones con la reflexión sobre las experiencias tempranas de aceptación, confianza, autonomía y deseo. Holistic House conserva este marco conceptual histórico del programa, no como diagnóstico ni como garantía terapéutica."
+      }
+    ]
+  },
+  "archive/festival": {
+    "sourceLocale": "en",
+    "sourceUrl": "https://psitrends.com/fest",
+    "notice": "Traducción al español del original inglés de PsiTrends. Programa histórico; no confirma una convocatoria actual ni implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "London Festival of Holistic Temple Arts — historical archive",
+        "translation": "Festival de Londres de Artes Holísticas de los Templos — archivo histórico"
+      },
+      {
+        "type": "p",
+        "source": "This archived PsiTrends page documented a week-long London gathering held 9–15 July, bringing together Reiki, constellations, imagery work, symbolic traditions and body-oriented practices.",
+        "translation": "Esta página archivada de PsiTrends documentaba un encuentro de una semana celebrado en Londres del 9 al 15 de julio, que reunía Reiki, constelaciones, trabajo con imágenes, tradiciones simbólicas y prácticas orientadas al cuerpo."
+      },
+      {
+        "type": "h2",
+        "source": "Historical program",
+        "translation": "Programa histórico"
+      },
+      {
+        "type": "h3",
+        "source": "Sunday",
+        "translation": "Domingo"
+      },
+      {
+        "type": "p",
+        "source": "Reiki Therapy Club followed by Shamanic Constellations: Temple of Love & Money.",
+        "translation": "Club de terapia Reiki, seguido de Constelaciones chamánicas: Templo del amor y el dinero."
+      },
+      {
+        "type": "h3",
+        "source": "Monday",
+        "translation": "Lunes"
+      },
+      {
+        "type": "p",
+        "source": "Dreams Temple / Imagerial Hypnotherapy.",
+        "translation": "Templo de los sueños / hipnoterapia mediante imágenes."
+      },
+      {
+        "type": "h3",
+        "source": "Wednesday",
+        "translation": "Miércoles"
+      },
+      {
+        "type": "p",
+        "source": "Shamanic Constellations: Animal of Your Power.",
+        "translation": "Constelaciones chamánicas: animal de tu poder."
+      },
+      {
+        "type": "h3",
+        "source": "Thursday",
+        "translation": "Jueves"
+      },
+      {
+        "type": "p",
+        "source": "Money Magic Club with Runic Reiki as part of the historical program.",
+        "translation": "Club de magia del dinero con Reiki rúnico como parte del programa histórico."
+      },
+      {
+        "type": "h3",
+        "source": "Friday",
+        "translation": "Viernes"
+      },
+      {
+        "type": "p",
+        "source": "Tarot Mysteries School, including a class around the Star / 17th Arcana.",
+        "translation": "Escuela de misterios del tarot, con una clase sobre La Estrella / arcano XVII."
+      },
+      {
+        "type": "h3",
+        "source": "Saturday",
+        "translation": "Sábado"
+      },
+      {
+        "type": "p",
+        "source": "Family Constellations, Love Magic Club / Tantra Reiki, a Temple Mysteries session around Eros or Aphrodite, and Shamanic Bodywork.",
+        "translation": "Constelaciones familiares, Club de magia del amor / Tantra Reiki, una sesión de misterios de los templos sobre Eros o Afrodita y trabajo corporal chamánico."
+      },
+      {
+        "type": "h2",
+        "source": "What the festival was intended to connect",
+        "translation": "Qué pretendía conectar el festival"
+      },
+      {
+        "type": "p",
+        "source": "The source describes a meeting point for enthusiasts of ancient temple traditions, family and business constellations, imagery psychotherapy/hypnotherapy, Reiki systems, bodywork and experiential group formats.",
+        "translation": "La fuente describe un punto de encuentro para personas interesadas en las antiguas tradiciones de los templos, las constelaciones familiares y empresariales, la psicoterapia e hipnoterapia mediante imágenes, los sistemas de Reiki, el trabajo corporal y las experiencias grupales."
+      }
+    ]
+  },
+  "archive/festival-details": {
+    "sourceLocale": "en",
+    "sourceUrl": "https://psitrends.com/fest-details",
+    "notice": "Traducción al español del original inglés de PsiTrends. Programa histórico; no confirma una convocatoria actual ni implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Festival details — historical program notes",
+        "translation": "Detalles del festival — notas del programa histórico"
+      },
+      {
+        "type": "h3",
+        "source": "Kundalini Reiki introduction",
+        "translation": "Introducción a Kundalini Reiki"
+      },
+      {
+        "type": "p",
+        "source": "The Sunday program introduced Kundalini Reiki as a combination of Reiki practice and Kundalini-oriented energy imagery, intended as an entry point before more advanced Academy material.",
+        "translation": "El programa del domingo presentaba Kundalini Reiki como una combinación de la práctica de Reiki y las imágenes energéticas de Kundalini, a modo de introducción al material más avanzado de la Academia."
+      },
+      {
+        "type": "h3",
+        "source": "Love & Money constellations",
+        "translation": "Constelaciones del amor y el dinero"
+      },
+      {
+        "type": "p",
+        "source": "Systemic constellations were presented in a theatre-like group format for exploring questions around money, relationships and the underlying structure of a situation.",
+        "translation": "Las constelaciones sistémicas se presentaban en un formato grupal semejante al teatro para explorar cuestiones relacionadas con el dinero, las relaciones y la estructura subyacente de una situación."
+      },
+      {
+        "type": "h3",
+        "source": "Dreams Temple",
+        "translation": "Templo de los sueños"
+      },
+      {
+        "type": "p",
+        "source": "Imagery / hypnotherapy themes focused on inner images, dreams and symbolic sources of personal strength.",
+        "translation": "Los temas de trabajo con imágenes e hipnoterapia se centraban en imágenes interiores, sueños y fuentes simbólicas de fuerza personal."
+      },
+      {
+        "type": "h3",
+        "source": "Animal of Power",
+        "translation": "Animal de poder"
+      },
+      {
+        "type": "p",
+        "source": "A shamanic-constellation session used the 'animal of power' image as a symbolic resource and reflection tool.",
+        "translation": "Una sesión de constelaciones chamánicas utilizaba la imagen del «animal de poder» como recurso simbólico y herramienta de reflexión."
+      },
+      {
+        "type": "h3",
+        "source": "Money Magic / Runic Reiki",
+        "translation": "Magia del dinero / Reiki rúnico"
+      },
+      {
+        "type": "p",
+        "source": "A historical session combined money-related reflection with the symbolic language of Runic Reiki.",
+        "translation": "Una sesión histórica combinaba la reflexión sobre el dinero con el lenguaje simbólico del Reiki rúnico."
+      },
+      {
+        "type": "h3",
+        "source": "Tarot Mysteries — The Star",
+        "translation": "Misterios del tarot — La Estrella"
+      },
+      {
+        "type": "p",
+        "source": "A Tarot-focused class explored the Star / 17th Arcana and symbolic forces of nature.",
+        "translation": "Una clase de tarot exploraba La Estrella / arcano XVII y las fuerzas simbólicas de la naturaleza."
+      },
+      {
+        "type": "h3",
+        "source": "Love Magic / Tantra Reiki and Eros or Aphrodite",
+        "translation": "Magia del amor / Tantra Reiki y Eros o Afrodita"
+      },
+      {
+        "type": "p",
+        "source": "The Saturday material combined Tantra Reiki themes with a Temple Mysteries session centred on Eros or Aphrodite.",
+        "translation": "El material del sábado combinaba temas de Tantra Reiki con una sesión de misterios de los templos centrada en Eros o Afrodita."
+      }
+    ]
+  },
   "applied/imagery-therapy/mirrorland": {
     "sourceLocale": "ru",
     "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12308",
