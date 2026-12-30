@@ -706,13 +706,403 @@ const spanishMysteryEditorial = [
   }
 ] as const;
 
+type SpanishEditorialEntry = {
+  sourceUrl: string;
+  notice: string;
+  blocks: readonly { type: AcademyBlock["type"]; source: string; translation: string }[];
+};
+const spanishAcademyEditorial: Readonly<Record<string, SpanishEditorialEntry>> = {
+  "mysteries/archetypes-of-gods": {
+    sourceUrl: "https://psitrends.com/mysteries/great-mysteries-archetypes-of-the-gods",
+    notice: "Traducción al español del texto editorial en inglés, basado en el archivo original de PsiTrends.",
+    blocks: spanishMysteryEditorial,
+  },
+  "history/faculties": {
+    "sourceUrl": "https://psitrends.com/studies/about-us",
+    "notice": "Traducción al español del material histórico en inglés de PsiTrends. Se conservan incluso los fragmentos y repeticiones de la fuente; sus afirmaciones simbólicas no son resultados garantizados.",
+    "blocks": [
+      {
+        "type": "p",
+        "source": "This is the outstanding Tradition that holds the keys to the Supremy states of consciosnes. It holds the powers of supreme purity and devotion. Egyption tradition helps you to deeply cleanse and enhance your mind and soul to get closer to the Gods, to Creators. Egyptian Tradition provides the transformation model that at the same time empowers you deeply and cleans your soul facing the Eturnal Gods.",
+        "translation": "Esta es la tradición destacada que, según el texto, contiene las claves de los estados supremos de conciencia. Custodia los poderes de la pureza y la entrega supremas. La tradición egipcia te invita a purificar y cultivar profundamente la mente y el alma para acercarte a los dioses, a los creadores. La tradición egipcia propone un modelo de transformación que, al mismo tiempo, te fortalece profundamente y purifica tu alma ante los dioses eternos."
+      },
+      {
+        "type": "p",
+        "source": "same time empowers you deeply and cleans your soul facing the Eturnal Gods.",
+        "translation": "Al mismo tiempo, te fortalece profundamente y purifica tu alma ante los dioses eternos."
+      },
+      {
+        "type": "p",
+        "source": "You are falling into realization of your own potential you was granted by the Gods.",
+        "translation": "Vas tomando conciencia del propio potencial que, según esta tradición, te concedieron los dioses."
+      },
+      {
+        "type": "p",
+        "source": "Greek Traditions shares the energies of unique deep and sensual pleasure of",
+        "translation": "La tradición griega comparte las energías de un placer singular, profundo y sensual de"
+      },
+      {
+        "type": "p",
+        "source": "connection and shows you the high ideals of your personal growth and love being.",
+        "translation": "conexión y te muestra los altos ideales del crecimiento personal y el amor."
+      },
+      {
+        "type": "p",
+        "source": "The Glory and the Powers comes with the Roman Heirtage. You are connecting with wisdom and strength of the Roman Gods.",
+        "translation": "La gloria y los poderes llegan con la herencia romana. Te conectas con la sabiduría y la fuerza de los dioses romanos."
+      },
+      {
+        "type": "p",
+        "source": "you needed. You are just making the reality following your own will and following the will of the Gods.",
+        "translation": "que necesitabas. Vas creando la realidad siguiendo tu propia voluntad y la voluntad de los dioses."
+      },
+      {
+        "type": "p",
+        "source": "New Faculty that is discovering principles of working with Arabic Saints, Ifritas, Gins, Arabic Saints and God.",
+        "translation": "Nueva facultad que explora los principios del trabajo con los santos árabes, ifrits, genios, los santos árabes y Dios."
+      },
+      {
+        "type": "p",
+        "source": "with Arabic Saints, Ifritas, Gins, Arabic Saints and God.",
+        "translation": "con los santos árabes, ifrits, genios, los santos árabes y Dios."
+      },
+      {
+        "type": "p",
+        "source": "relationships, money and life improves.",
+        "translation": "las relaciones, el dinero y la vida mejoran."
+      },
+      {
+        "type": "p",
+        "source": "Slavic Shamanic Model allows you to see the world alive, full of spirits, angels and daemons. It’s like a fairytale approach. You are connecting to the spirits and through the talk and journey among the spirits you are shifting the reality.",
+        "translation": "El modelo chamánico eslavo permite imaginar un mundo vivo, lleno de espíritus, ángeles y demonios. Es como una aproximación de cuento de hadas. Te conectas con los espíritus y, mediante el diálogo y el viaje entre ellos, transformas la realidad en el lenguaje de esta tradición."
+      },
+      {
+        "type": "p",
+        "source": "You are connecting to the spirits and through the talk and journey among the spirits you are shifting the reality.",
+        "translation": "Te conectas con los espíritus y, mediante el diálogo y el viaje entre ellos, transformas la realidad."
+      },
+      {
+        "type": "p",
+        "source": "To listen to the Dragon, to follow it makes your life",
+        "translation": "Escuchar al Dragón y seguirlo hace que tu vida"
+      },
+      {
+        "type": "p",
+        "source": "happy, balanced and senseful.",
+        "translation": "sea feliz, equilibrada y tenga sentido."
+      },
+      {
+        "type": "p",
+        "source": "The world is the Game of the Gods. Every opportunity might appear if you are good with the Gods.",
+        "translation": "El mundo es el Juego de los Dioses. Según el texto, cualquier oportunidad puede aparecer si mantienes una buena relación con los dioses."
+      },
+      {
+        "type": "p",
+        "source": "Every opportunity might appear if you are good with the",
+        "translation": "Cualquier oportunidad puede aparecer si mantienes una buena relación con los"
+      },
+      {
+        "type": "p",
+        "source": "Gods.",
+        "translation": "dioses."
+      }
+    ]
+  },
+  "applied/archetypal-attunements": {
+    "sourceUrl": "https://psitrends.com/studies/adv/myst",
+    "notice": "Traducción al español del material histórico en inglés de PsiTrends. La biografía y las descripciones pertenecen al archivo; no son una verificación de credenciales vigentes ni garantías de resultados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "mysteries and initiations",
+        "translation": "Misterios e iniciaciones"
+      },
+      {
+        "type": "p",
+        "source": "Personal initiation into the Channel, consolidation in energies + creation of a mandala, + charging a personal artifact in the energies of the Channel.",
+        "translation": "Iniciación personal en el Canal, consolidación de las energías, creación de un mandala y carga de un artefacto personal en las energías del Canal."
+      },
+      {
+        "type": "p",
+        "source": "+ creation of a mandala,",
+        "translation": "+ Creación de un mandala,"
+      },
+      {
+        "type": "p",
+        "source": "+ charging a personal artifact in the energies of the Channel.",
+        "translation": "+ Carga de un artefacto personal en las energías del Canal."
+      },
+      {
+        "type": "p",
+        "source": "- analysis of the qualities of the Channel in the arrangement field, - harmonization of internal blockages to the qualities of the channel - consolidation of the effect through hypnotic immersion and initiation during the Channel’s operation.",
+        "translation": "- Análisis de las cualidades del Canal en el campo de la constelación; - armonización de los bloqueos internos relacionados con las cualidades del canal; - consolidación del efecto mediante la inmersión hipnótica y la iniciación durante el trabajo con el Canal."
+      },
+      {
+        "type": "p",
+        "source": "- harmonization of internal blockages to the qualities of the channel",
+        "translation": "- Armonización de los bloqueos internos relacionados con las cualidades del canal."
+      },
+      {
+        "type": "p",
+        "source": "- consolidation of the effect through hypnotic immersion and initiation during the Channel’s operation.",
+        "translation": "- Consolidación del efecto mediante la inmersión hipnótica y la iniciación durante el trabajo con el Canal."
+      },
+      {
+        "type": "h3",
+        "source": "Testimonials",
+        "translation": "Testimonios"
+      },
+      {
+        "type": "h2",
+        "source": "About me",
+        "translation": "Sobre mí"
+      },
+      {
+        "type": "h3",
+        "source": "Andrey Litvinov",
+        "translation": "Andrey Litvinov"
+      },
+      {
+        "type": "p",
+        "source": "- Psychologist",
+        "translation": "- Psicólogo"
+      },
+      {
+        "type": "p",
+        "source": "- Hypnotherapist",
+        "translation": "- Hipnoterapeuta"
+      },
+      {
+        "type": "p",
+        "source": "- Specialist in figurative psychotherapy",
+        "translation": "- Especialista en psicoterapia figurativa"
+      },
+      {
+        "type": "p",
+        "source": "(Jungian method of symbol drama)",
+        "translation": "(Método junguiano de drama simbólico)"
+      },
+      {
+        "type": "p",
+        "source": "- Specialist in Linde's Emotional Image Therapy",
+        "translation": "- Especialista en terapia de imágenes emocionales de Linde"
+      },
+      {
+        "type": "p",
+        "source": "- Family constellation specialist",
+        "translation": "- Especialista en constelaciones familiares"
+      },
+      {
+        "type": "p",
+        "source": "- Master in Business Modeling.",
+        "translation": "- Máster en modelización de negocios."
+      },
+      {
+        "type": "p",
+        "source": "I conduct a lot of patients online, working as a psychotherapist.",
+        "translation": "Atiendo a muchos pacientes en línea, trabajando como psicoterapeuta."
+      },
+      {
+        "type": "p",
+        "source": "He also leads a number of business projects and businessmen.",
+        "translation": "También dirige varios proyectos empresariales y acompaña a empresarios."
+      },
+      {
+        "type": "p",
+        "source": "But since I just arrived in Toronto, I am open to acquaintances.",
+        "translation": "Pero como acabo de llegar a Toronto, estoy abierto a conocer gente."
+      }
+    ]
+  },
+  "reiki/yggdrasil/faq": {
+    "sourceUrl": "https://psitrends.com/studies/master-taory/reiki-faq",
+    "notice": "Traducción al español del FAQ histórico en inglés de PsiTrends. Las creencias y afirmaciones del texto son un registro de la tradición, no resultados médicos, económicos ni científicos demostrados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "RUNIC REIKI FAQ",
+        "translation": "PREGUNTAS FRECUENTES SOBRE REIKI RÚNICO"
+      },
+      {
+        "type": "h2",
+        "source": "What really is Reiki Yggdrasil",
+        "translation": "Qué es realmente Reiki Yggdrasil"
+      },
+      {
+        "type": "h2",
+        "source": "Why I prefer Reiki Yggdrasil to other modalities",
+        "translation": "Por qué prefiero Reiki Yggdrasil a otras modalidades"
+      },
+      {
+        "type": "h2",
+        "source": "Why is it called Reiki",
+        "translation": "Por qué se llama Reiki"
+      },
+      {
+        "type": "h2",
+        "source": "ABOUT TUNINGS",
+        "translation": "SOBRE LAS SINTONIZACIONES"
+      },
+      {
+        "type": "h2",
+        "source": "Tunings to increase energy flow business",
+        "translation": "Sintonizaciones para aumentar el flujo de energía en los negocios"
+      },
+      {
+        "type": "h2",
+        "source": "Healing using RY tunings",
+        "translation": "Sanación mediante las sintonizaciones de RY"
+      },
+      {
+        "type": "h2",
+        "source": "About some of my favorite tunings",
+        "translation": "Sobre algunas de mis sintonizaciones favoritas"
+      },
+      {
+        "type": "h2",
+        "source": "About attunement ‘healing’",
+        "translation": "Sobre la sintonización «sanación»"
+      },
+      {
+        "type": "h2",
+        "source": "How does tuning ‘healing’ work",
+        "translation": "Cómo funciona la sintonización «sanación»"
+      },
+      {
+        "type": "h2",
+        "source": "About tuning ‘sexuality’",
+        "translation": "Sobre la sintonización «sexualidad»"
+      },
+      {
+        "type": "h2",
+        "source": "Tunings for removing blocks",
+        "translation": "Sintonizaciones para eliminar bloqueos"
+      },
+      {
+        "type": "h2",
+        "source": "Tunings for relationship healing",
+        "translation": "Sintonizaciones para la sanación de las relaciones"
+      },
+      {
+        "type": "h2",
+        "source": "About tuning ‘work on situation’",
+        "translation": "Sobre la sintonización «trabajo con una situación»"
+      },
+      {
+        "type": "h2",
+        "source": "About tuning ‘intellect’",
+        "translation": "Sobre la sintonización «intelecto»"
+      },
+      {
+        "type": "h2",
+        "source": "About some level 5 tunings",
+        "translation": "Sobre algunas sintonizaciones del nivel 5"
+      },
+      {
+        "type": "h2",
+        "source": "About Reiki Yggdrasil system",
+        "translation": "Sobre el sistema Reiki Yggdrasil"
+      },
+      {
+        "type": "h2",
+        "source": "How broadcasting reiki iggdasil tunings",
+        "translation": "Cómo se transmiten las sintonizaciones de Reiki Yggdrasil"
+      },
+      {
+        "type": "h2",
+        "source": "INTRODUCTION",
+        "translation": "INTRODUCCIÓN"
+      },
+      {
+        "type": "p",
+        "source": "The hieroglyph ‘Rei' has got many meanings in the Japanese language but the most wide-spread of them are the Universe, the God, the Absolute. The concept of ‘Tao’, which is more familiar to us from the Oriental culture and philosophy is very close to the concept of ‘Rei’. ‘Tao’ means divine light, supreme law and order, or so-called ‘Model’. The hieroglyph ‘Ki’ (Qi/Chi) means vital energy, vital strength, breath of life, so the simplest translation of the word ‘Reiki’ is ‘universal energy of life.’",
+        "translation": "El ideograma «Rei» tiene muchos significados en japonés, pero los más extendidos son el Universo, Dios y el Absoluto. El concepto de «Tao», que nos resulta más familiar por la cultura y la filosofía orientales, es muy cercano al de «Rei». «Tao» significa luz divina, ley y orden supremos, o el llamado «Modelo». El ideograma «Ki» (Qi/Chi) significa energía vital, fuerza vital, aliento de vida; por eso la traducción más sencilla de «Reiki» es «energía universal de la vida»."
+      },
+      {
+        "type": "p",
+        "source": "What exactly is ‘Yggdrasil’? ‘Yggdrasil’ is world tree of German- Scandinavian mythology. It is a huge evergreen ash-tree or a yew-tree saturated with sacred honey. This tree connects 9 worlds, and the people’s fate is written on its leaves. The ancient Scandinavian people imagined the reality as this tree. ‘Yggdrasil’ is a classical Axis Mundi, Axis of the World connecting Heavens and Ground or the Underground world, the world of people and the world of gods.",
+        "translation": "¿Qué es exactamente «Yggdrasil»? «Yggdrasil» es el árbol del mundo de la mitología germanoescandinava. Es un enorme fresno de hoja perenne o un tejo impregnado de miel sagrada. Este árbol conecta nueve mundos y el destino de las personas está escrito en sus hojas. Los antiguos escandinavos imaginaban la realidad como este árbol. «Yggdrasil» es un Axis Mundi clásico, el Eje del Mundo que conecta los cielos con la tierra o el mundo subterráneo, el mundo de las personas con el de los dioses."
+      },
+      {
+        "type": "p",
+        "source": "‘Yggdrasil’ is world tree of German- Scandinavian mythology. It is a huge evergreen ash-tree or a yew-tree saturated with sacred honey. This tree connects 9 worlds, and the people’s fate is written on its leaves. The ancient Scandinavian people imagined the reality as this tree. ‘Yggdrasil’ is a classical Axis Mundi, Axis of the World connecting Heavens and Ground or the Underground world, the world of people and the world of gods.",
+        "translation": "«Yggdrasil» es el árbol del mundo de la mitología germanoescandinava. Es un enorme fresno de hoja perenne o un tejo impregnado de miel sagrada. Este árbol conecta nueve mundos y el destino de las personas está escrito en sus hojas. Los antiguos escandinavos imaginaban la realidad como este árbol. «Yggdrasil» es un Axis Mundi clásico, el Eje del Mundo que conecta los cielos con la tierra o el mundo subterráneo, el mundo de las personas con el de los dioses."
+      },
+      {
+        "type": "p",
+        "source": "What is Axis Mundi? In simple terms, an Axis Mundi is a space bridge, or a road between all worlds. ‘Yggdrasil’ is literally translated as “lgg’s horse”. Igg was one of Odin’s names, it meant “Terrible.” This name also hints that Odin spent 9 days and nights hanging nailed to the ash- tree with spear for getting sacred Knowledge. This name also hints that one can travel from one world to other with help of the Tree. Every day the Council of Gods gathered under the sacred Tree because three roots of Yggdrasil’ were going into 3 worlds: the world of people - Midgard, the world of icy giants-Yotunheim, and the world of the deceased and fog –Nifelheim.",
+        "translation": "¿Qué es el Axis Mundi? En términos sencillos, es un puente en el espacio, o un camino entre todos los mundos. «Yggdrasil» se traduce literalmente como «caballo de Igg». Igg era uno de los nombres de Odín y significaba «Terrible». Este nombre también alude a los nueve días y noches que Odín pasó suspendido del fresno, atravesado por una lanza, para obtener el Conocimiento sagrado. También sugiere que se puede viajar de un mundo a otro con ayuda del Árbol. Cada día el Consejo de los Dioses se reunía bajo el Árbol sagrado, cuyas tres raíces llegaban a tres mundos: Midgard, el mundo de las personas; Jötunheim, el mundo de los gigantes de hielo; y Nifelheim, el mundo de los difuntos y la niebla."
+      },
+      {
+        "type": "p",
+        "source": "In simple terms, an Axis Mundi is a space bridge, or a road between all worlds. ‘Yggdrasil’ is literally translated as “lgg’s horse”. Igg was one of Odin’s names, it meant “Terrible.” This name also hints that Odin spent 9 days and nights hanging nailed to the ash- tree with spear for getting sacred Knowledge. This name also hints that one can travel from one world to other with help of the Tree. Every day the Council of Gods gathered under the sacred Tree because three roots of Yggdrasil’ were going into 3 worlds: the world of people - Midgard, the world of icy giants-Yotunheim, and the world of the deceased and fog –Nifelheim.",
+        "translation": "En términos sencillos, es un puente en el espacio, o un camino entre todos los mundos. «Yggdrasil» se traduce literalmente como «caballo de Igg». Igg era uno de los nombres de Odín y significaba «Terrible». Este nombre también alude a los nueve días y noches que Odín pasó suspendido del fresno, atravesado por una lanza, para obtener el Conocimiento sagrado. También sugiere que se puede viajar de un mundo a otro con ayuda del Árbol. Cada día el Consejo de los Dioses se reunía bajo el Árbol sagrado, cuyas tres raíces llegaban a tres mundos: Midgard, el mundo de las personas; Jötunheim, el mundo de los gigantes de hielo; y Nifelheim, el mundo de los difuntos y la niebla."
+      },
+      {
+        "type": "p",
+        "source": "According to a legend, the first couple was created by animation of two trunks which were found at the seaside. The first man was created from ash-tree branch, so he was named Ask, that means “Ash-tree”. The first woman’s name was Ambla, that literally means “willow” (according to other source, it means “alder” or “elm”). The idea of human’s origin from trees was widely spread all over the ancient Europe.",
+        "translation": "Según una leyenda, la primera pareja fue creada al dar vida a dos troncos hallados a orillas del mar. El primer hombre fue creado de una rama de fresno y por eso recibió el nombre de Ask, que significa «fresno». La primera mujer se llamaba Ambla, que literalmente significa «sauce» (según otra fuente, «aliso» u «olmo»). La idea del origen humano a partir de los árboles estaba muy extendida en la Europa antigua."
+      },
+      {
+        "type": "p",
+        "source": "Tree of life is the Universe where the God lives. A human himself is a miniature Tree of life. A human gets back his lost immortality by connecting with the Tree. All negative deeds, reactions and emotions take a person away from his ideal state. This Reiki energy stream takes a person back to God through the Yggdrasil Tree. Conducting the runes’ energy through himself, a person makes his life conscious, he controls his life, he realizes wisdom, and he develops faster.",
+        "translation": "El Árbol de la Vida es el Universo en el que habita Dios. El ser humano es en sí mismo un Árbol de la Vida en miniatura. Según este relato simbólico, recupera la inmortalidad perdida al conectarse con el Árbol. Los actos, reacciones y emociones negativos alejan a la persona de su estado ideal. Esta corriente de energía Reiki la conduce de nuevo a Dios a través del Árbol Yggdrasil. Al hacer pasar por sí misma la energía de las runas, la persona vuelve consciente su vida, la dirige, comprende la sabiduría y se desarrolla más deprisa, según el texto histórico."
+      },
+      {
+        "type": "p",
+        "source": "What is special about the system? The ‘Reiki Yggdrasil’ system, in spite of its depth, is available for any person. Not only can the God Odin drink wisdom from the Mimir spring, but any common man. The system is easy to understand, simple to use, and any person can master it making minimum effort. Gradually, a person understands and realizes all the power of the Reiki Yggdrasil stream. He realizes that the Yggdrasil Tree’s structure is a structure of the Universe’s space consciousness (so, the Stream is a part of this structure, and the Tree itself is a part of the Stream). Having realized it, a person’s consciousness can ascend higher, step by step, by mastering the levels of the Reiki Yggdrasil system. The ‘Reiki Yggdrasil’ system includes 5 base levels of initiation. After learning 5 levels a person receives the Degree of Master of Reiki Yggdrasil. Each level includes different tunings. A tuning is a specific peculiarity of the Stream, its special frequency- and can be used for certain types of tasks.",
+        "translation": "¿Qué tiene de especial el sistema? El sistema «Reiki Yggdrasil», a pesar de su profundidad, está al alcance de cualquier persona. No solo el dios Odín puede beber sabiduría del manantial de Mimir, sino también cualquier persona común. Según el texto histórico, el sistema es fácil de entender y sencillo de utilizar, y puede dominarse con un esfuerzo mínimo. Poco a poco, la persona comprende y reconoce todo el poder de la corriente de Reiki Yggdrasil. Comprende que la estructura del Árbol Yggdrasil corresponde a la estructura de la conciencia espacial del Universo (por tanto, la Corriente forma parte de esa estructura, y el propio Árbol forma parte de la Corriente). Al comprenderlo, la conciencia de la persona puede ascender paso a paso al dominar los niveles del sistema Reiki Yggdrasil. El sistema comprende cinco niveles básicos de iniciación. Tras aprender los cinco niveles se obtiene, según la descripción histórica, el grado de Maestro de Reiki Yggdrasil. Cada nivel incluye diferentes sintonizaciones. Una sintonización es una característica particular de la Corriente, su frecuencia específica, y puede utilizarse para ciertos tipos de tareas."
+      },
+      {
+        "type": "p",
+        "source": "The ‘Reiki Yggdrasil’ system, in spite of its depth, is available for any person. Not only can the God Odin drink wisdom from the Mimir spring, but any common man. The system is easy to understand, simple to use, and any person can master it making minimum effort.",
+        "translation": "El sistema «Reiki Yggdrasil», a pesar de su profundidad, está al alcance de cualquier persona. No solo el dios Odín puede beber sabiduría del manantial de Mimir, sino también cualquier persona común. Según el texto histórico, el sistema es fácil de entender y sencillo de utilizar, y puede dominarse con un esfuerzo mínimo."
+      },
+      {
+        "type": "p",
+        "source": "Gradually, a person understands and realizes all the power of the Reiki Yggdrasil stream. He realizes that the Yggdrasil Tree’s structure is a structure of the Universe’s space consciousness (so, the Stream is a part of this structure, and the Tree itself is a part of the Stream). Having realized it, a person’s consciousness can ascend higher, step by step, by mastering the levels of the Reiki Yggdrasil system.",
+        "translation": "Poco a poco, la persona comprende y reconoce todo el poder de la corriente de Reiki Yggdrasil. Comprende que la estructura del Árbol Yggdrasil corresponde a la estructura de la conciencia espacial del Universo (por tanto, la Corriente forma parte de esa estructura, y el propio Árbol forma parte de la Corriente). Al comprenderlo, la conciencia de la persona puede ascender paso a paso al dominar los niveles del sistema Reiki Yggdrasil."
+      },
+      {
+        "type": "p",
+        "source": "The ‘Reiki Yggdrasil’ system includes 5 base levels of initiation. After learning 5 levels a person receives the Degree of Master of Reiki Yggdrasil. Each level includes different tunings. A tuning is a specific peculiarity of the Stream, its special frequency- and can be used for certain types of tasks.",
+        "translation": "El sistema «Reiki Yggdrasil» comprende cinco niveles básicos de iniciación. Tras aprender los cinco niveles se obtiene, según la descripción histórica, el grado de Maestro de Reiki Yggdrasil. Cada nivel incluye diferentes sintonizaciones. Una sintonización es una característica particular de la Corriente, su frecuencia específica, y puede utilizarse para ciertos tipos de tareas."
+      },
+      {
+        "type": "h2",
+        "source": "Recovered introduction to the Reiki Yggdrasil framework",
+        "translation": "Introducción recuperada al marco de Reiki Yggdrasil"
+      },
+      {
+        "type": "p",
+        "source": "The live FAQ introduction, which was partly lost in migration, describes Reiki Yggdrasil as Nikolay Zhuravlev's composite system joining Reiki terminology with the Scandinavian Yggdrasil / World Tree and rune symbolism.",
+        "translation": "La introducción original del FAQ, parcialmente perdida durante la migración, describe Reiki Yggdrasil como un sistema compuesto de Nikolay Zhuravlev que combina la terminología de Reiki con el Yggdrasil escandinavo, o Árbol del Mundo, y el simbolismo de las runas."
+      },
+      {
+        "type": "p",
+        "source": "In the source, runes are presented as a symbolic glyph language and Yggdrasil as the organizing 'world tree' that holds the runic framework. The name Reiki Yggdrasil reflects the combination of Reiki-style energy practice with that mythological/runic model.",
+        "translation": "En la fuente, las runas se presentan como un lenguaje de glifos simbólicos y Yggdrasil como el «árbol del mundo» que organiza el marco rúnico. El nombre Reiki Yggdrasil refleja la combinación de la práctica energética de Reiki con ese modelo mitológico y rúnico."
+      },
+      {
+        "type": "p",
+        "source": "The legacy FAQ makes many strong claims about health, money, relationships and safety. Holistic House preserves the historical model and terminology without presenting those claims as medically or scientifically established effects.",
+        "translation": "El FAQ histórico contiene muchas afirmaciones contundentes sobre salud, dinero, relaciones y seguridad. Holistic House conserva el modelo histórico y la terminología sin presentar esas afirmaciones como efectos establecidos médica o científicamente."
+      }
+    ]
+  }
+};
+
+function matchedSpanishEditorial(record: AcademySourceRecord, publicBlocks: AcademyBlock[]): SpanishEditorialEntry | undefined {
+  const entry = Object.hasOwn(spanishAcademyEditorial, record.logicalId) ? spanishAcademyEditorial[record.logicalId] : undefined;
+  if (!entry || record.sourceLocale !== "en" || record.sourceUrl !== entry.sourceUrl ||
+      publicBlocks.length !== entry.blocks.length ||
+      !publicBlocks.every((block, index) => block.type === entry.blocks[index].type &&
+        block.text === entry.blocks[index].source)) return undefined;
+  return entry;
+}
+
 function academySpanishEditorialBlocks(record: AcademySourceRecord, publicBlocks: AcademyBlock[]): AcademyBlock[] | undefined {
-  if (record.logicalId !== "mysteries/archetypes-of-gods" || record.sourceLocale !== "en" ||
-      record.sourceUrl !== "https://psitrends.com/mysteries/great-mysteries-archetypes-of-the-gods" ||
-      publicBlocks.length !== spanishMysteryEditorial.length ||
-      !publicBlocks.every((block, index) => block.type === spanishMysteryEditorial[index].type &&
-        block.text === spanishMysteryEditorial[index].source)) return undefined;
-  return spanishMysteryEditorial.map(block => ({ type: block.type, text: block.translation }));
+  return matchedSpanishEditorial(record, publicBlocks)?.blocks.map(block => ({ type: block.type, text: block.translation }));
 }
 
 export function academyPublicBlocks(record: AcademySourceRecord, locale?: PublicLocale) {
@@ -760,8 +1150,9 @@ export function academyHasSourceBackedVideo(record: AcademySourceRecord) {
   return mediaForRecord(record).some((item) => /^[A-Za-z0-9_-]{11}$/.test(youtubeIdFromUrl(item.mediaUrl) ?? ""));
 }
 export function sourceLanguageNotice(record: AcademySourceRecord, locale: PublicLocale) {
-  if (locale === "es" && academySpanishEditorialBlocks(record, academyPublicBlocks(record, "en"))) {
-    return "Traducción al español del texto editorial en inglés, basado en el archivo original de PsiTrends.";
+  if (locale === "es") {
+    const entry = matchedSpanishEditorial(record, academyPublicBlocks(record, "en"));
+    if (entry) return entry.notice;
   }
   if ((locale === "en" || locale === "ru") && academyLocalizedTranslation(record, locale)?.length) {
     if (locale === "ru") return record.sourceProvider === "psimaster"
