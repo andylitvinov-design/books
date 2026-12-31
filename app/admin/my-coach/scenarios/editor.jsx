@@ -7,6 +7,7 @@ import {checkScenarioRelease, saveSource} from './actions'
 import DynamicReleasePanel from './dynamic-release-panel'
 import styles from '../coaches/studio.module.css'
 
+const storageError='Проверьте текст на недопустимые символы и сократите переводы, если размер черновика превышает 128 КиБ.'
 const SchemaForm=lazy(()=>import('./schema-form'))
 
 const protocolStatus={
@@ -110,6 +111,7 @@ export default function Editor({rows,heads,initial,coaches=[],dynamicReleaseEnab
         size:'Выберите непустой файл размером до 256 КиБ.',
         json:'Не удалось прочитать JSON. Проверьте формат и кодировку UTF-8.',
         slug:'Код уже занят. Откройте существующий сценарий или измените slug в файле.',
+        storage:storageError,
         schema:'Нужен JSON одного неопубликованного сценария с переводами RU, EN и ES. Проверьте поля и ссылки.'
       }
       setImportStatus(errors[error.message]??'Не удалось импортировать сценарий. Проверьте порядок этапов, уникальность вопросов и связи полей.')
@@ -169,7 +171,7 @@ export default function Editor({rows,heads,initial,coaches=[],dynamicReleaseEnab
       setMessage('Структура проверена. Можно сохранить черновик.')
       return true
     } catch(error) {
-      setMessage(error.message==='version'?'Такая версия уже существует. Увеличьте номер.':
+      setMessage(error.message==='storage'?storageError:error.message==='version'?'Такая версия уже существует. Увеличьте номер.':
         'Заполните все три языка, проверьте код и уникальность вопросов. '+error.message)
       return false
     }

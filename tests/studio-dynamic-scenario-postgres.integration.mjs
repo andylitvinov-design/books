@@ -1,3 +1,4 @@
+import {studioScenarioStorageBytes} from '../lib/coaching/studio-standard-draft.mjs'
 import pg from 'pg'
 import test from 'node:test'
 import {readFile} from 'node:fs/promises'
@@ -24,6 +25,8 @@ const loc=x=>({ru:'RU '+x,en:'EN '+x,es:'ES '+x})
 const source={slug:'synthetic_studio_fresh',edition:1,published:false,title:loc('Title'),description:loc('Description'),stages:['situation','method','insight','support','integration'].map(id=>({id,label:loc(id),fields:[{key:id,label:loc(id),question:loc('Question '+id)}]}))}
 const read=async name=>readFile(new URL(name,import.meta.url),'utf8')
 try{
+ const example={...source,title:loc('字🌿\n"привет'),interactions:[]}
+ assert.equal(studioScenarioStorageBytes(example),(await client.query('select octet_length($1::jsonb::text) as bytes',[example])).rows[0].bytes)
  for(const role of ['anon','authenticated','service_role','hh_app_inbox','hh_crm_backend','hh_app_backend']){
   if(!(await client.query('select 1 from pg_roles where rolname=$1',[role])).rowCount)
    await client.query('create role '+role+' nologin nobypassrls')
