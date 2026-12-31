@@ -1,3 +1,5 @@
+import {previewRegisteredMenuEntry} from '../lib/coaching/my-coach-course-menu.mjs'
+import {smartStartCatalog} from '../lib/coaching/smart-start-guide.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID,randomBytes} from 'node:crypto'
@@ -33,6 +35,15 @@ for(const locale of ['en','ru'])test('new Studio ID runs through the owner Direc
  const run=(patch={},proof=receipt,owner=actor)=>runStudioRehearsal(db,owner,{...selection,...patch},key,proof)
  const result=await run()
  assert.equal(result.admitted,false)
+ assert.deepEqual(result.discovery,{title:source.title[locale],duration:locale==='ru'?'20 мин':'20 min',
+  category:locale==='ru'?'Символические и тематические сессии':'Symbolic and thematic sessions'})
+ const entry=previewRegisteredMenuEntry(locale,{...source,id:selection.sessionId,href:'/forged',price:'Free',program:{amount:0}})
+ assert.equal(entry.href,null)
+ assert.equal(entry.sessions[0].href,null)
+ assert.equal(entry.program,null)
+ assert.equal(entry.priceLabel,null)
+ assert.equal(previewRegisteredMenuEntry('es',source),null)
+ assert.ok(!smartStartCatalog(locale,selection.personaId,selection.sessionId,{nativeOwner:true}).choices.some(row=>row.sessionId===selection.sessionId))
  assert.equal(result.question,source.stages[0].fields[0].question[locale])
  assert.deepEqual(await run(),result)
  assert.equal(standardScenarioTopic(selection.sessionId),null)
