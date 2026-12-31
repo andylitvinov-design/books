@@ -6,7 +6,7 @@ import {standardScenarioBlueprint} from '../lib/coaching/standard-scenario-runti
 
 test('studio routes use current public identities, exact module and no activation flags',()=>{
   const topics=studioLaunchCatalog()
-  assert.ok(topics.some(t=>t.id==='module_new_year_dream_live_v1'))
+  assert.ok(topics.some(t=>t.id==='module_new_year_dream_live_v2'))
   assert.ok(topics.some(t=>t.id==='module_tarot_session_v1'))
   for(const t of topics){
     assert.deepEqual(t.entries.map(e=>e.coach),PUBLIC_COACH_PERSONA_IDS)

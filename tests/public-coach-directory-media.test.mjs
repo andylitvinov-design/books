@@ -216,7 +216,7 @@ test('goal entry stays lightweight, preserves all canonical IDs and exact public
  const {NEW_YEAR_DREAM_LIVE_ID:runtimeId}=await import('../lib/coaching/new-year-dream-session.mjs');
  const {NEW_YEAR_DREAM_LIVE_ID:publicId}=await import('../lib/coaching/new-year-dream-live-id.mjs');
  assert.equal(publicId,runtimeId);
- assert.equal(publicId,'module_new_year_dream_live_v1');
+ assert.equal(publicId,'module_new_year_dream_live_v2');
  assert.deepEqual(importPaths(indexSource),[]);
  for(const source of [goalSource,standardSource,indexSource,navigationSource,publicIdentitySource]){
   assert.doesNotMatch(source,/\bimport\s*\(|\brequire\s*\(|\bexport\s+(?:\*|\{[^}]*\})\s+from\b/);

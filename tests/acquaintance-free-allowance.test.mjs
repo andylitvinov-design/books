@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {standardModuleLiveSeconds,STANDARD_MODULE_SEGMENT_SECONDS} from '../lib/coaching/standard-module-live.mjs'
+import {NEW_YEAR_DREAM_LIVE_ID} from '../lib/coaching/new-year-dream-live-id.mjs'
 import {randomUUID} from 'node:crypto'
 import {AppError} from '../lib/assessments/contracts.js'
 import {isMyCoachProtocolId} from '../lib/personal-coaching/protocol-archive.mjs'
@@ -28,6 +30,7 @@ function fixture({remaining=2700,onReserve,reservationSnapshot={},administrator=
  const db={query:async(sql,params)=>{
   calls.push({sql,params})
   if(sql.startsWith('select clock_timestamp() as now_at'))return {rows:[{now_at:new Date(time),timezone:'UTC',busy:[...leases.values()].some(row=>row.verified===null&&row.expires>time)}]}
+  if(sql.startsWith('select coalesce(sum(coalesce(verified_seconds,reserved_seconds))'))return {rows:[{seconds:[...leases.values()].filter(x=>x.protocol===params[1]).reduce((a,x)=>a+(x.verified??x.seconds),0)}]}
   if(sql.startsWith('select possible_expires_at_ms'))return {rows:[]}
   if(sql.startsWith('insert into app_private.coaching_free_allowance_accounts'))return {rows:[]}
   if(sql.startsWith('insert into app_private.coaching_free_allowance_leases')){
@@ -72,7 +75,7 @@ function fixture({remaining=2700,onReserve,reservationSnapshot={},administrator=
   ['sharedFreeCoachingAllowanceEnabled','reserveTrustedFreeCoachingTime','reserveUnlimitedOwnerCoachingTime','settleTrustedFreeCoachingTime'],
   {AppError,isMyCoachProtocolId,transaction,verifiedCoachingQuotaOwner,lockCourseOwner:async(_db,selected)=>assert.equal(selected,actor),COACHING_FREE_DAILY_SECONDS:2700,process:{env:{}}})
  const adapter=loadSourceModule('lib/app/acquaintance-free-allowance.js',['createAcquaintanceFreeAllowance'],{
-  randomUUID,AppError,isMyCoachProtocolId,consumeVerifiedAcquaintanceFreeProject,consumeNativeOwnerDirectAdmission,transaction,verifiedCoachingQuotaOwner,...quota,process:{env:{}}})
+  randomUUID,AppError,isMyCoachProtocolId,consumeVerifiedAcquaintanceFreeProject,consumeNativeOwnerDirectAdmission,transaction,verifiedCoachingQuotaOwner,...quota,lockCourseOwner:async(_db,selected)=>assert.equal(selected,actor),standardModuleLiveSeconds,STANDARD_MODULE_SEGMENT_SECONDS,process:{env:{}}})
  const config={test:true},env={HH_COACH_SHARED_FREE_ALLOWANCE_ENABLED:'true'}
  return {calls,leases,actor,config,env,adapter,lane:adapter.createAcquaintanceFreeAllowance(config,actor,{env}),
   now:()=>time,move:value=>{time=value},remaining:()=>remaining,rollbacks:()=>rollbacks}
@@ -250,4 +253,23 @@ test('direct owner-native admission ignores exhausted daily allowance without Cl
  assert.equal(f.remaining(),0)
  await assert.rejects(lane.reserveConnection({project:receipt,protocolId,maxSeconds:180}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
  assert.throws(()=>f.adapter.createAcquaintanceFreeAllowance(f.config,f.actor,{env,nativeProgram:'clarity',nativeClarity:false}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
+})
+
+test('New Year v2 limits the trusted standard protocol to 900 seconds across connections',async()=>{
+ const f=fixture({administrator:true,remaining:0}),owner=f.actor.id,program='standard'
+ const env={...f.env,HH_GEMINI_FREE_API_KEY:'AIza'+'x'.repeat(35),HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true',HH_MY_COACH_STANDARD_MODULE_LIVE_ENABLED:'true'}
+ const direct=()=>authorizeNativeOwnerDirectFreeProject({env,country:'CA',program,owner})
+ const lane=f.adapter.createAcquaintanceFreeAllowance(f.config,f.actor,{env,nativeProgram:program})
+ const protocolId=randomUUID(),courseSessionId=NEW_YEAR_DREAM_LIVE_ID
+ const reserve=()=>lane.reserveConnection({project:direct(),protocolId,maxSeconds:600,courseSessionId})
+ const first=await reserve()
+ assert.equal(first.reservedSeconds,600)
+ f.move(f.now()+600000)
+ await lane.settleConnection(first,{elapsedMs:600000,observedEndMs:f.now()})
+ const second=await reserve()
+ assert.equal(second.reservedSeconds,300)
+ f.move(f.now()+300000)
+ await lane.settleConnection(second,{elapsedMs:300000,observedEndMs:f.now()})
+ await assert.rejects(reserve(),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
+ await assert.rejects(()=>lane.reserveConnection({project:direct(),protocolId,maxSeconds:600,courseSessionId:'module_tarot_session_v1'}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
 })
