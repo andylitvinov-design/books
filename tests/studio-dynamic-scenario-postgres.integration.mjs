@@ -1,7 +1,8 @@
 import pg from 'pg'
 import test from 'node:test'
 import {readFile} from 'node:fs/promises'
-import {randomUUID} from 'node:crypto'
+import {prepareStudioRehearsal,runStudioRehearsal} from '../lib/app/studio-director-rehearsal.mjs'
+import {randomBytes,randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {compileStandardScenario} from '../lib/coaching/standard-scenario-contract.mjs'
 import {standardScenarioCandidateTemplate} from '../lib/coaching/protocol-template-seed.mjs'
@@ -67,6 +68,16 @@ try{
  assert.deepEqual(Object.keys(catalog1[0]).sort(),['slug','releaseId','revision','activeRevision','sessionId','templateVersion','title','description','admitted'].sort())
  assert.deepEqual(await run(other,t=>listActiveStudioScenarioCatalogInTransaction(t,other),false),[])
  const previewScope={slug:source.slug,releaseId,activeRevision:1,sessionId:saved.sessionId,templateVersion:saved.templateVersion,locale:'ru'}
+ const owner={...actor,claims:{sub:actor.id,session_id:randomUUID()}}
+ const key=randomBytes(32)
+ for(const locale of ['ru','en']){
+  const selection={...previewScope,revision:1,personaId:'mira',locale}
+  const receipt=await run(owner,t=>prepareStudioRehearsal(t,owner,selection,key),false)
+  const turn=await run(owner,t=>runStudioRehearsal(t,owner,selection,key,receipt),false)
+  assert.equal(turn.admitted,false)
+  assert.equal(turn.question,source.stages[0].fields[0].question[locale])
+  await assert.rejects(run(other,t=>runStudioRehearsal(t,owner,selection,key,receipt),false))
+ }
  const preview=await run(actor,t=>readRegisteredStudioScenarioRuntimeInTransaction(t,actor,previewScope),false)
  assert.equal(preview.admitted,false);assert.equal(preview.durationSeconds,1200)
  assert.equal(preview.stages.flatMap(stage=>stage.questions)[0].question,source.stages[0].fields[0].question.ru)
