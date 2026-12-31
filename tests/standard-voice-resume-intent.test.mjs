@@ -8,7 +8,8 @@ const slice=(s,start,end)=>s.slice(s.indexOf(start),s.indexOf(end,s.indexOf(star
 test('explicit standard module voice choice survives both saved-draft entry paths',()=>{
  assert.match(host,/if\(saved\)\{void restorePrivateDraft\(saved,null,intent.startVoice===true&&Boolean\(standardScenarioTopic\(id\)\)\)/)
  const confirm=slice(host,'async function confirmFreshSession','async function acceptRelaxIntent')
- assert.ok(confirm.indexOf("if(voiceFirst&&!startVoice&&recoveryMode!=='standard-text')return")<confirm.indexOf('if(saved){await restorePrivateDraft'))
+ assert.ok(confirm.includes('if(voiceFirst&&!startVoice)return'))
+ assert.ok(confirm.indexOf("if(voiceFirst&&!startVoice)return")<confirm.indexOf('if(saved){await restorePrivateDraft'))
  assert.match(confirm,/restorePrivateDraft\(saved,null,startVoice&&voiceFirst\)/)
 })
 test('voice-only recovery keeps the exact choice through prepare, decision and receipt',()=>{

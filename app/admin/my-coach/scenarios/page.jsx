@@ -12,6 +12,7 @@ import {listSources} from './actions'
 import {listRegisteredStudioScenarios} from './release-actions'
 import Editor from './editor'
 import DynamicRuntimePreview from './dynamic-runtime-preview'
+import DirectorRehearsal from './director-rehearsal'
 import styles from '../coaches/studio.module.css'
 
 export const dynamic='force-dynamic'
@@ -69,6 +70,7 @@ export default async function Page() {
           <p>{entry.description.ru}</p><p>EN: {entry.title.en}</p><p>ES: {entry.title.es}</p>
           <p>Ревизия {entry.revision} · версия {entry.templateVersion}</p>
           <DynamicRuntimePreview key={entry.activeRevision} entry={entry}/>
+          <DirectorRehearsal key={`director-${entry.activeRevision}`} entry={entry}/>
         </details>)}
       </>}
     </section>}

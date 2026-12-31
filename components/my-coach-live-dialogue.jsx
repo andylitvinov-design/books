@@ -1069,7 +1069,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const canReplayCourseOpening=courseVoiceUnavailable&&!restoredDraft&&!privateTextOnly&&!turns.length
   const standardModuleVoiceUnavailable=Boolean(standardModule)&&!liveVoiceReady&&!acquaintanceEntry
   const standardVoiceDenial=['ru','en'].includes(conversationLang)&&standardVoiceNotice(geminiCapabilities.standard_module_live_reason,conversationLang)
-  const moduleVoiceNotice=liveVoiceSelected?(standardVoiceDenial||({ru:'Живая голосовая связь сейчас недоступна. Повторите подключение.',en:'Live voice is unavailable right now. Retry the connection.',es:'La voz en directo no está disponible. Vuelve a conectar.'})[lang]):({ru:'Для этой сессии голосовой канал пока недоступен. Вы можете открыть протокол или продолжить текстом.',en:'Live audio is not available for this session yet. You can open the protocol or continue in text.',es:'El audio en directo aún no está disponible para esta sesión. Puedes abrir el protocolo o continuar por texto.'})[lang]
+  const moduleVoiceNotice=liveVoiceSelected?(standardVoiceDenial||({ru:'Живая голосовая связь сейчас недоступна. Повторите подключение.',en:'Live voice is unavailable right now. Retry the connection.',es:'La voz en directo no está disponible. Vuelve a conectar.'})[lang]):({ru:'Голосовой канал пока недоступен. Повторите подключение.',en:'Live audio is unavailable. Retry the connection.',es:'El audio en directo no está disponible. Vuelve a conectar.'})[lang]
   const standardEntryVoiceUnavailable=standardVoiceDenial||({ru:'Живой голос для этой сессии сейчас недоступен.',en:'Live voice is currently unavailable for this session.',es:'La voz en directo no está disponible para esta sesión.'})[lang]
   const standardModuleConsentNotice=({ru:'18+ · Play запускает неперсональную голосовую практику Gemini Free (возможное обучение моделей); не сообщайте личные или конфиденциальные сведения. Черновик сохраняется в личном кабинете, ответы проверяются отдельно.',en:'18+ · Play starts a nonpersonal Gemini Free voice practice (audio may be used for model training); do not share personal or confidential details. Drafts stay in your private account and answers are reviewed separately.',es:'18+ · Play inicia una práctica de voz no personal en Gemini Free (el audio puede usarse para entrenamiento); no compartas datos personales o confidenciales.'})[lang]
   const standardVoiceOffer=Boolean(entryAccess?.allowed===true&&geminiCapabilities.standard_module_live===true&&
@@ -3863,9 +3863,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     }
     const voiceFirst=standardSessionVoiceFirst(prepared.id,conversationLang)
     const startVoice=trustedVoiceStart===true&&recoveryMode==='standard-voice'&&prepared.intent?.kind==='course'
-    // For a voice-first course, an implicit or stale event cannot commit a
-    // silent session. An explicit text choice remains a separate action.
-    if(voiceFirst&&!startVoice&&recoveryMode!=='standard-text')return
+    // A practice can only confirm a live voice start on a trusted tap.
+    if(voiceFirst&&!startVoice)return
     const saved=!prepared.freshOrdinary&&!prepared.freshModule&&resumeList?.owner===prepared.owner?resumeList.items.find(item=>item.courseSessionId===prepared.id&&canResumeWithSelectedCoach(item)):null
     if(saved){await restorePrivateDraft(saved,null,startVoice&&voiceFirst);return}
     const output=startVoice?prepareStandardOutput(prepared.id,prepared.owner,prepared.scope):null
@@ -4198,9 +4197,6 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             {standardSessionVoiceFirst(freshRecovery.id,conversationLang)?<>
               {!standardVoiceOffer&&<><p role="status">{standardEntryVoiceUnavailable}</p>
                 <button type="button" onClick={()=>setEngineAttempt(attempt=>attempt+1)}>{lang==='ru'?'Проверить голосовой канал':'Check live voice again'}</button></>}
-              <details data-coach-standard-explicit-text><summary>{lang==='ru'?'Другой способ':'Other ways to continue'}</summary>
-                <button type="button" onClick={()=>void confirmFreshSession('standard-text')}>{lang==='ru'?'Открыть без микрофона':'Open without microphone'}</button>
-              </details>
             </>:<button type="button" onClick={()=>void confirmFreshSession()}>{(['unavailable','disabled'].includes(freshRecovery.preview.kind)?
               {ru:'Начать без истории',en:'Start without history',es:'Comenzar sin historial'}:{ru:'Начать сессию',en:'Start session',es:'Comenzar sesión'})[lang]}</button>}
           </>}
@@ -4433,7 +4429,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             onDirectorProgress={setLiveDirectorProgress}
             onEmotionProgress={applyEmotionResponse}
             onNotice={setPlaybackNotice}
-          />:standardModuleVoiceUnavailable&&liveVoiceSelected?<button type="button" className={styles.keyboardControl} data-coach-standard-live-retry disabled={busy||protocolOpen} onClick={()=>setEngineAttempt(attempt=>attempt+1)}>{({ru:"Проверить голосовую связь",en:"Retry live voice",es:"Volver a comprobar la voz"})[lang]}</button>:standardModuleVoiceUnavailable?<button type="button" className={styles.keyboardControl} data-coach-standard-text-fallback disabled={busy||paused||protocolOpen||courseGateRequired} onClick={toggleComposer} aria-label={moduleVoiceNotice}>{({ru:'Текст',en:'Text',es:'Texto'})[lang]}</button>:<span data-coach-free-live-unavailable role="status" aria-label={courseVoiceOffline}>{({ru:'Нет связи',en:'Offline',es:'Sin conexión'})[lang]}</span>
+          />:standardModuleVoiceUnavailable?<button type="button" className={styles.keyboardControl} data-coach-standard-live-retry disabled={busy||protocolOpen} onClick={()=>setEngineAttempt(attempt=>attempt+1)}>{({ru:"Проверить голосовую связь",en:"Retry live voice",es:"Volver a comprobar la voz"})[lang]}</button>:<span data-coach-free-live-unavailable role="status" aria-label={courseVoiceOffline}>{({ru:'Нет связи',en:'Offline',es:'Sin conexión'})[lang]}</span>
   const preparingModule=entryRecoveryVisible&&pendingStandardModule
   const callModule=!writtenChatEntry&&(greetingAccepted?standardModule:preparingModule)
   const legacyDionOptions=!callModule&&!writtenChatEntry&&liveVoiceSelected&&liveVoiceReady&&!entryRecoveryVisible&&!trainingEntry?dionCallVideoOptions(personaId):[]

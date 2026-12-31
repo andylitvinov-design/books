@@ -75,13 +75,13 @@ test('a restored public module guest screen rechecks identity once without inter
  const mount=(patch={})=>{
   const events=new Map(),checks=[]
   const target={addEventListener:(event,fn)=>events.set(event,fn),removeEventListener:(event,fn)=>{if(events.get(event)===fn)events.delete(event)}}
-  const scope={publicModuleEntry:true,accountSaving:false,entryPending:false,entryRecoveryVisible:false,
+  const scope={monitorModuleEntry:true,accountSaving:false,entryPending:false,entryRecoveryVisible:false,
    gate:{busy:false,open:false},chosen:ref(false),switching:ref(false),window:target,document:{...target,visibilityState:'visible'},
    onRetryGreetingIdentity:()=>checks.push('identity'),...patch}
   const cleanup=Function(...Object.keys(scope),'useEffect','return '+source.slice(start,end).trim())(...Object.values(scope),effect=>effect())
   return {events,checks,cleanup}
  }
- for(const patch of [{publicModuleEntry:false},{accountSaving:true},{entryPending:true},{entryRecoveryVisible:true},{gate:{open:true}},{gate:{busy:true}}])
+ for(const patch of [{monitorModuleEntry:false},{accountSaving:true},{entryPending:true},{entryRecoveryVisible:true},{gate:{open:true}},{gate:{busy:true}}])
   assert.equal(mount(patch).events.size,0)
  const {events,checks,cleanup}=mount()
  events.get('pageshow')({persisted:false})

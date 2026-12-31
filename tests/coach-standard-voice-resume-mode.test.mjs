@@ -58,7 +58,7 @@ test('Play retries an unavailable voice choice without opening text',()=>{
   speechRef:{current:{startSession:()=>seen.push('voice')}}}
  runInNewContext(play+';startSessionFromPortrait()',context)
  assert.deepEqual(seen,[2])
- assert.match(source,/standardModuleVoiceUnavailable&&liveVoiceSelected\?<button[^]*?data-coach-standard-live-retry/)
+ assert.match(source,/standardModuleVoiceUnavailable\?<button[^]*?data-coach-standard-live-retry/)
 })
 
 test('unavailable selected live sessions show a voice status, not a text-chat label',()=>{
