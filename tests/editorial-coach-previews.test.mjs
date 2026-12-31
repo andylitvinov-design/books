@@ -15,6 +15,7 @@ test('all editorial introductions are localized and do not expand session admiss
    for(const key of ['name','role','description','archetype','style','workStyle','greeting'])assert.ok(row[key]?.length>0,key)
    assert.deepEqual(Object.keys(row).sort(),['id','name','role','description','symbol','topic','related','archetype','style','workStyle','greeting','portrait','directoryPortrait','audio','motion'].sort())
    if(locale==='es')assert.equal(row.audio,null)
+   else if(row.id==='diana'&&locale==='ru')assert.equal(row.audio,'/audio/coaches/diana/ru-intro-v1.mp3')
    else assert.equal(row.audio,'/api/coaching/intro/'+locale+'/'+row.id+'-'+getCoachModulePackage(row.id).admission.presentationVersion)
    assert.equal(editorialCoachPreviews(locale).some(item=>item.id===row.id),!PUBLIC_COACH_PERSONA_IDS.includes(row.id))
   }

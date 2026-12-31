@@ -88,7 +88,7 @@ test('direct socket retains actual binary audio and transcript parsing',()=>{
  const frame=readGeminiLiveServerMessage(bytes.buffer)
  assert.equal(frame.setupComplete,true);assert.equal(frame.input,'hello');assert.equal(frame.output,'hi');assert.deepEqual(frame.audio,['AAAA'])
 })
-test('private ordinary mint stays closed; new owner direct route uses same-origin, ledger and exact consent',()=>{
+test('private ordinary mint stays closed; registered practice route uses same-origin, ledger and exact consent',()=>{
  const source=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const legacy=readFileSync(new URL('../app/api/app/[...path]/route.js',import.meta.url),'utf8')
@@ -1058,9 +1058,10 @@ test('staged audition route uses verified owner, exact mode and existing reserva
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
  assert.match(route,/verifiedCoachingQuotaOwner\(actor\)/)
  assert.match(route,/search==='\?mode=coach-audition'/)
- const admission=readFileSync(new URL('../lib/app/native-coach-admission.js',import.meta.url),'utf8')
- assert.match(admission,/if\(!verifiedCoachingQuotaOwner\(actor\)\)return 'owner_required'/)
- assert.match(server,/const denied=nativeCoachAccessReason\(config,actor,program\)[\s\S]*?if\(denied==='owner_required'\)throw new AppError\('NATIVE_TOKEN_OWNER_REQUIRED',403\)[\s\S]*?readStagedCoachAuditionEntry\(JSON.stringify\(body\)/)
+ assert.match(server,/const quotaOwner=verifiedCoachingQuotaOwner\(actor\)/)
+ assert.match(server,/if\(\(audition\|\|serverOwned\)&&!quotaOwner\)throw new AppError\('NATIVE_TOKEN_OWNER_REQUIRED',403\)[\s\S]*?nativeCoachAccessReason\(config,actor,program\)[\s\S]*?readStagedCoachAuditionEntry\(JSON.stringify\(body\)/)
+ assert.match(server,/if\(quotaOwner&&!audition&&process.env.HH_SIMLI_OWNER_DIALOGUE_PILOT/)
+ assert.match(server,/const expressReview=!quotaOwner\|\|audition\?null:issueExpressReviewGrant/)
  assert.match(server,/if\(!audition\)\{/)
  assert.match(server,/audition\?null:issueExpressReviewGrant/)
  assert.match(server,/await reserve\(config,actor,project,program,transportSeconds\)/)

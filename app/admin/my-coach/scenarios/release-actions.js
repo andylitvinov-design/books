@@ -41,3 +41,16 @@ export async function listRegisteredStudioScenarios(){
 export async function previewRegisteredStudioScenario(input){
  return access('read',(db,actor)=>keys(input,['slug','releaseId','activeRevision','sessionId','templateVersion','locale'])?readRegisteredStudioScenarioRuntimeInTransaction(db,actor,input):{error:'Неверный запрос.'})
 }
+
+const rehearsalKeys=['slug','releaseId','revision','activeRevision','sessionId','templateVersion','personaId','locale']
+export async function rehearseRegisteredScenario(input,receipt=null){
+ return access('read',async(db,actor)=>{
+  const {verifiedCoachingQuotaOwner}=await import('@/lib/app/practitioner-access.js')
+  if(!verifiedCoachingQuotaOwner(actor)||!keys(input,rehearsalKeys)||
+     (receipt!==null&&(!keys(receipt,['runId','proof','admitted'])||receipt.admitted!==false)))
+   return {error:'Проверка доступна только владельцу для выбранной версии.'}
+  const {prepareStudioRehearsal,runStudioRehearsal}=await import('@/lib/app/studio-director-rehearsal.mjs')
+  const key=getAppConfig().encryptionKey
+  return receipt===null?prepareStudioRehearsal(db,actor,input,key):runStudioRehearsal(db,actor,input,key,receipt)
+ })
+}

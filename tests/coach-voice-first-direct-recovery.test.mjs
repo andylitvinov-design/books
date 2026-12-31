@@ -19,7 +19,7 @@ for(const id of ids) for(const locale of ['ru','en']){
  })
 }
 test('clipped consent, blocked audio and recovery checks do not create an implicit text session',async()=>{
- for(const [mode,trusted,output,want] of [[undefined,false,null,[]],['standard-voice',false,{},[]],['standard-voice',true,null,['prepare','error']],['standard-text',true,null,['confirming','confirm','entered','closed']],['standard-voice',true,{},['prepare','confirming','confirm','entered','closed']],['standard-voice',true,{expired:true},['prepare','confirming','confirm','ready']]]) {
+ for(const [mode,trusted,output,want] of [[undefined,false,null,[]],['standard-voice',false,{},[]],['standard-voice',true,null,['prepare','error']],['standard-text',true,null,[]],['standard-voice',true,{},['prepare','confirming','confirm','entered','closed']],['standard-voice',true,{expired:true},['prepare','confirming','confirm','ready']]]) {
    const effects=[]
    const id=NEW_YEAR_DREAM_LIVE_ID,owner='synthetic-owner'
    const scope={protocolId:'synthetic-protocol',courseSessionId:id}

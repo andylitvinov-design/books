@@ -14,7 +14,8 @@ test('native call retains its portrait and opens the separate chat from the left
  assert.ok(portrait>=0&&dock>portrait&&source.indexOf('<CoachCallPortrait')>=0&&chat>source.indexOf('<CoachCallPortrait'))
  assert.match(source,/openNativeChat=\{openNativeChat\}/)
  assert.match(source,/microphone=\{<button [^\n]+data-coach-microphone-icon/)
- assert.match(frame,/data-native-hero-back[\s\S]*data-native-hero-expand/)
+ assert.match(frame,/const expandButton=<button [^\n]+data-native-hero-expand/)
+ assert.match(frame.slice(portrait,dock),/data-native-hero-back[\s\S]*\{expandButton\}[\s\S]*:expandButton\}/)
  const controls=frame.slice(dock)
  const markers=['data-coach-dock-chat','{microphone}','data-coach-dock-video','data-coach-native-hangup']
  assert.ok(markers.every(marker=>controls.includes(marker)))
@@ -104,7 +105,7 @@ test('native dark chat bubbles cannot inherit the old light transcript palette',
 test('upward portrait swipe opens exactly once and ignores rating controls, cancel and multitouch', async()=>{
  const {coachTranscriptSwipe}=await import('../lib/coaching/coach-transcript-gesture.mjs');
  const frame=readFileSync(new URL('../components/coach-call-portrait.jsx',import.meta.url),'utf8');
- const start=frame.indexOf(' function startSwipe'),end=frame.indexOf(' return <div className={styles.nativePracticePortrait}');
+ const start=frame.indexOf(' function startSwipe'),end=frame.indexOf(' const expandButton=',start);
  assert.ok(start>=0&&end>start);
  assert.match(frame,/onTouchCancel=\{\(\)=>\{touch\.current=null\}\}/);
  const create=new Function('touch','swipeEnabled','onTranscriptSwipe','coachTranscriptSwipe',frame.slice(start,end)+';return {startSwipe,endSwipe}');
