@@ -988,3 +988,51 @@ test('standard microphone timeout, pause and late permission never take over a r
   assert.equal(timers.size,0)
   assert.deepEqual(events,['retry','retry','relay','released','released'])
 })
+
+import {refreshCoachLiveDuplex,restoreCoachIos27LiveDuplex} from '../lib/personal-coaching/coach-ios-live-duplex.mjs'
+const duplexEpochTick=()=>new Promise(resolve=>setTimeout(resolve,0))
+function duplexEpochFixture(){
+ let category='play-and-record'
+ const writes=[]
+ const session={get type(){return category},set type(v){category=v;writes.push(v)}}
+ const nav={userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',audioSession:session}
+ return {session,nav,writes}
+}
+test('a resumed epoch cannot inherit a stale queued route restoration',async()=>{
+ const {session,nav,writes}=duplexEpochFixture();let epoch=1
+ const current=e=>()=>epoch===e
+ assert.equal(refreshCoachLiveDuplex(nav,current(1),true),true)
+ assert.equal(session.type,'auto')
+ epoch=2
+ assert.equal(refreshCoachLiveDuplex(nav,current(2),false),true)
+ await duplexEpochTick()
+ assert.equal(session.type,'play-and-record')
+ assert.deepEqual(writes,['auto','play-and-record'])
+})
+test('a current overlapping refresh still coalesces into one transition',async()=>{
+ const {session,nav,writes}=duplexEpochFixture();const current=()=>true
+ refreshCoachLiveDuplex(nav,current,true);refreshCoachLiveDuplex(nav,current,true)
+ await duplexEpochTick()
+ assert.equal(session.type,'play-and-record')
+ assert.deepEqual(writes,['auto','play-and-record'])
+})
+test('no current owner never reopens a stopped microphone route',async()=>{
+ const {session,nav,writes}=duplexEpochFixture();let active=true
+ refreshCoachLiveDuplex(nav,()=>active,true);active=false
+ assert.equal(refreshCoachLiveDuplex(nav,()=>false,false),false)
+ restoreCoachIos27LiveDuplex(nav)
+ await duplexEpochTick()
+ assert.equal(session.type,'auto')
+ assert.deepEqual(writes,['auto','playback','auto'])
+})
+test('a new current epoch receives its own guarded task, then can stop',async()=>{
+ const {session,nav,writes}=duplexEpochFixture();let epoch=1
+ refreshCoachLiveDuplex(nav,()=>epoch===1,true)
+ epoch=2
+ session.type='play-and-record'
+ refreshCoachLiveDuplex(nav,()=>epoch===2,true)
+ epoch=3
+ await duplexEpochTick()
+ assert.equal(session.type,'auto')
+ assert.deepEqual(writes,['auto','play-and-record','auto'])
+})
