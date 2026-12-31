@@ -1,3 +1,4 @@
+import './coach-personality-channel-parity.test.mjs'
 import {EXPECTED_PERSONA_IDS} from './fixtures/coach-roster-contract.mjs'
 import test from 'node:test'
 import './coach-conversation-needs.test.mjs'
