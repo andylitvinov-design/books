@@ -670,11 +670,11 @@ test('Free Live capability discovery waits for owner and recovers a transient fa
   await done;cleanup?.()
   return {calls,selected,capabilities,auth,notices,nativeOwner}
  }
- const live={kind:'ok',capabilities:{gemini_live_free:true,native_free_owner:true}}
+ const live={kind:'ok',capabilities:{gemini_live_free:true,native_practice_access:true,native_free_owner:true}}
  assert.equal((await run({ready:false})).calls,0)
  const recovered=await run({results:[{kind:'unavailable'},live]})
  assert.equal(recovered.calls,2);assert.deepEqual(recovered.selected,['gemini_live_free']);assert.deepEqual(recovered.auth,[false])
- assert.deepEqual(recovered.nativeOwner,[{accountId:'owner',allowed:true}])
+ assert.deepEqual(recovered.nativeOwner,[{accountId:'owner',allowed:true,quotaOwner:true}])
  assert.deepEqual((await run({ownerChanged:true,results:[live]})).nativeOwner,[])
  for(const options of [{manual:true},{started:true},{turns:[{}]},{ownerChanged:true}]){
   const result=await run({...options,results:[live]});assert.deepEqual(result.selected,[])
@@ -684,8 +684,10 @@ test('Free Live capability discovery waits for owner and recovers a transient fa
  const login=await run({results:[{kind:'login'}]});assert.deepEqual(login.auth,[true]);assert.deepEqual(login.selected,[])
  assert.equal(login.calls,1)
  assert.deepEqual(login.nativeOwner,[{accountId:'owner',allowed:null,failure:'login'}])
- const ordinary=await run({results:[{kind:'ok',capabilities:{native_free_owner:false}}]})
- assert.deepEqual(ordinary.nativeOwner,[{accountId:'owner',allowed:false}])
+ const ordinary=await run({results:[{kind:'ok',capabilities:{native_practice_access:true,native_free_owner:false}}]})
+ assert.deepEqual(ordinary.nativeOwner,[{accountId:'owner',allowed:true,quotaOwner:false}])
+ const anonymous=await run({results:[{kind:'ok',capabilities:{native_practice_access:false,native_free_owner:false}}]})
+ assert.deepEqual(anonymous.nativeOwner,[{accountId:'owner',allowed:false,quotaOwner:false}])
  assert.deepEqual((await run({ownerChanged:true,results:[{kind:'login'}]})).nativeOwner,[])
 })
 
@@ -816,21 +818,28 @@ test('My Coach dynamic speech is unavailable before body, quota or any provider 
  assert.deepEqual({reads,rates,providers},{reads:0,rates:0,providers:0})
 })
 
-test('entry capability accepts only an explicit role on the same account and distinguishes login from outage',async()=>{
+test('entry requires explicit practice and quota flags on the same account and distinguishes login from outage',async()=>{
  const source=load('components/my-coach-live-dialogue.jsx')
  const probe=source.slice(source.indexOf('async function readGeminiEngineStatus('),source.indexOf('const assistantText='))
  const signal=new AbortController().signal
- for(const [status,role,kind] of [[200,true,'ok'],[200,false,'ok'],[200,null,'unavailable'],[200,'false','unavailable'],[401,null,'login'],[409,null,'login'],[503,null,'unavailable']]){
+ for(const [status,access,role,kind] of [
+  [200,true,true,'ok'],[200,true,false,'ok'],[200,false,false,'ok'],
+  [200,undefined,true,'unavailable'],[200,'true',false,'unavailable'],[200,true,null,'unavailable'],[200,true,'false','unavailable'],
+  [401,null,null,'login'],[409,null,null,'login'],[503,null,null,'unavailable'],
+ ]){
   const read=runInNewContext(probe+'\nreadGeminiEngineStatus',{fetch:async(url,options)=>{
    assert.equal(url,'/api/app/my-coach/engines')
    assert.equal(options.headers['X-HH-Account-ID'],'account')
    assert.equal(options.signal,signal)
    assert.equal(options.cache,'no-store')
-   return {status,ok:status===200,json:async()=>({schema:'HH_MY_COACH_ENGINES_V1',native_free_owner:role})}
+   return {status,ok:status===200,json:async()=>({schema:'HH_MY_COACH_ENGINES_V1',native_practice_access:access,native_free_owner:role})}
   }})
   const result=await read(signal,'account')
   assert.equal(result.kind,kind)
-  if(kind==='ok')assert.equal(result.capabilities.native_free_owner,role)
+  if(kind==='ok'){
+   assert.equal(result.capabilities.native_free_owner,role)
+   assert.equal(result.capabilities.native_practice_access,access)
+  }
  }
 })
 
@@ -853,11 +862,11 @@ test('retry only rechecks metadata after an outage, but clears the old account b
  }
 })
 
-test('only a deliberate verified text choice skips the unavailable staff pilot and preserves recovery',()=>{
+test('a verified member with voice access can still deliberately choose text and preserve recovery',()=>{
  const host=load('components/my-coach-live-dialogue.jsx'),gate=load('components/my-coach-greeting-gate.jsx')
  const handler=host.slice(host.indexOf('  function acceptGreetingIntent('),host.indexOf('  function enterCoachingFromGreeting('))
  const intent={kind:'acquaintance',courseSessionId:'acquaintance',accountId:'owner',personaId:'mira',courseRunId:null,startVoice:false,textOnly:true}
- for(const [allowed,accountId,startVoice,expected,channelEntry=null] of [
+ for(const [quotaOwner,accountId,startVoice,expected,channelEntry=null] of [
   [false,'owner',false,1],[false,'other',false,0],[false,'owner',true,0],[null,'owner',false,0],[true,'owner',false,0],
   [false,'owner',false,0,{kind:'written-chat'}],[false,'owner',false,0,{kind:'resume-call'}],
  ]){
@@ -865,7 +874,7 @@ test('only a deliberate verified text choice skips the unavailable staff pilot a
   const accept=runInNewContext(handler+'\nacceptGreetingIntent',{
    protocolOwnerRef:{current:'owner'},draftMountedRef:{current:true},greetingEntered:{current:false},resumeInFlight:{current:false},
    protocolOwnerReady:true,personaId:'mira',courseRunId:null,COACH_ACQUAINTANCE_ID:'acquaintance',clarityCourseId:()=>null,
-   clarityDay:null,initialBusinessCourseId:null,goalTopic:null,channelEntry,entryAccess:{accountId,allowed},
+   clarityDay:null,initialBusinessCourseId:null,goalTopic:null,channelEntry,entryAccess:{accountId,allowed:true,quotaOwner},
    offerFreshSession:(id,options)=>calls.push({id,options}),
   })
   accept({...intent,startVoice})

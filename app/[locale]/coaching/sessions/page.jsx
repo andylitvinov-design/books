@@ -1,3 +1,4 @@
+import {standardCoachPortraitHref} from '@/lib/coaching/coach-profile-navigation.mjs'
 import {getScenarioModule} from '@/lib/coaching/scenario-module-catalog.mjs'
 import {discoveryLesson} from '@/lib/app/self-discovery-lessons.mjs'
 import {approvedExpressProvider} from '@/lib/app/coach-express-relay.js'
@@ -82,6 +83,13 @@ export default async function PublicCoachingPage({params,searchParams}){
  const businessCourseId=typeof query?.businessCourse==='string'&&businessDaybookCoachSession(query?.businessCourse)?.id
  if(query?.businessRunId!==undefined&&(!businessRunId||!businessCourseId))notFound()
  if(query?.businessCourse!==undefined&&(!businessRunId||!businessCourseId||!selection||day||courseRunId||goalCourseId||query?.greetingTopic!==undefined||query?.greetingProgram!==undefined))notFound()
+ // Normalize unbound shared practice links before mounting the player.
+ // Keep signed return, draft recovery and course-bound requests in their own scope.
+ if(selection&&goalCourseId&&!day&&!courseRunId&&!businessRunId&&!channelEntry&&
+    Object.keys(query).every(key=>['coach','goalCourse','method','warmth','directness','pace','depth'].includes(key))){
+   const portrait=standardCoachPortraitHref(locale,selection.personaId,goalCourseId,query)
+   if(portrait)redirect(portrait)
+ }
  const scenarioModule=getScenarioModule(goalCourseId)
  if(scenarioModule){
   if(!selection||day||courseRunId||businessCourseId||businessRunId||continueAcquaintance||query?.greetingProgram!==undefined||query?.greetingTopic!==undefined)notFound()

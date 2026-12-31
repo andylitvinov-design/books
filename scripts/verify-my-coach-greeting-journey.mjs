@@ -109,7 +109,10 @@ export async function verifyDirectCoachingGuestEntry(browser,origin,locale){
         authorizations.push(body.returnPath)
         return route.fulfill({json:{redirectUrl:oauthUrl}})
       }
-      if(url.pathname==='/api/app/my-coach/engines')return route.fulfill({json:{schema:'HH_MY_COACH_ENGINES_V1',native_free_owner:false,clarity_live_ready:false}})
+      if(url.pathname==='/api/app/my-coach/engines')return route.fulfill({json:{
+        schema:'HH_MY_COACH_ENGINES_V1',native_free_owner:false,native_practice_access:signedIn,
+        standard_module_live:signedIn,clarity_live_ready:false,
+      }})
       if(/\/(?:live-token|live-context|live-checkpoint|session)$/.test(url.pathname)||request.method()!=='GET'&&/^\/api\/app\/(?:my-coach\/|clarity-course)/.test(url.pathname))starts.push(url.pathname)
       return route.fulfill({status:503,json:{error:'SYNTHETIC_OFFLINE'}})
     })
@@ -156,6 +159,33 @@ export async function verifyDirectCoachingGuestEntry(browser,origin,locale){
     assert.deepEqual(authorizations,[path])
     assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
     assert.deepEqual(starts,[],'Signing in cannot start or resume a session or provider')
+    if(locale!=='es'){
+      // The same signed-in member can see the disclosure and start control on
+      // Dion's Tarot page. Merely opening the page cannot grant mic consent.
+      await page.route('**/api/app/my-coach/protocol?view=greeting-identity*',route=>route.fulfill({json:{
+        preferredName:'',hasPreviousProtocol:false,entryContext:{},entryMemoryEnabled:false,
+      }}))
+      await page.route('**/api/app/my-coach/draft?view=summary*',route=>route.fulfill({json:{drafts:[],nextCursor:null}}))
+      await page.goto(origin+'/'+locale+'/coaching/sessions?coach=dion&goalCourse=module_tarot_session_v1',{waitUntil:'domcontentloaded'})
+      await page.locator('#hh-profile-live-voice-notice').waitFor({state:'visible',timeout:20000})
+      const start=page.locator('[data-coach-profile-chat][data-coach-selected-format="module_tarot_session_v1"]:enabled')
+      await start.waitFor({state:'visible',timeout:20000})
+      assert.equal(await start.getAttribute('aria-describedby'),'hh-profile-live-voice-notice')
+      // Exercise the same member switching from Tarot to New Year. Both
+      // formats must keep the voice disclosure and the one Chat control.
+      await page.locator('button[data-coach-greeting-course-badge]').click()
+      await page.locator('[data-coach-session-option="new-year-dream-session"] [data-coach-session-option-choose]').click()
+      const meditation=page.locator('[data-coach-profile-chat][data-coach-selected-format="new-year-dream-session"]:enabled')
+      await meditation.waitFor({state:'visible',timeout:20000})
+      assert.equal((await meditation.innerText()).trim(),locale==='ru'?'Чат':'Chat')
+      assert.equal(await meditation.getAttribute('aria-describedby'),'hh-profile-live-voice-notice')
+      assert.ok(await page.locator('p#hh-profile-live-voice-notice').isVisible())
+      assert.equal(await page.locator('[data-coach-portrait-voice-status],[data-new-year-dream-practice]').count(),0)
+      assert.equal(await page.locator('[data-coach-direct-coaching]').count(),0)
+      assert.equal(await signIn.count(),0)
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+      assert.deepEqual(starts,[])
+    }
     assert.deepEqual(errors,[])
   }finally{await context.close()}
 }
@@ -242,9 +272,8 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       }
       if (request.method()==='POST' && ['/api/app/clarity-course/runs','/api/app/my-coach/session'].includes(url.pathname)) starts.push(url.pathname)
       if(url.pathname==='/api/app/my-coach/engines'){
-        // This journey exercises the ordinary private client, not the
-        // separately tested owner-only native rehearsal.
-        return route.fulfill({json:{schema:'HH_MY_COACH_ENGINES_V1',native_free_owner:false,clarity_live_ready:false,gemini_tts_free:routeLocale!==locale}})
+        // Keep the private fallback fixture isolated from the public voice flow.
+        return route.fulfill({json:{schema:'HH_MY_COACH_ENGINES_V1',native_free_owner:false,native_practice_access:false,clarity_live_ready:false,gemini_tts_free:routeLocale!==locale}})
       }
       if (url.pathname==='/api/app/bootstrap') {
         return route.fulfill({json:{account:{id:account,onboardingState:'active'},results:[],runs:[],requests:[],consents:[],services:[]}})
@@ -561,7 +590,13 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await menu.waitFor({state:'hidden'})
       assert.equal(await talk.getAttribute('data-coach-selected-format'),'new-year-dream-session')
       assert.ok(await talk.isEnabled())
-      assert.equal((await talk.innerText()).trim(),({ru:'Чат',en:'Chat',es:'Práctica'})[profileLanguage],'New Year RU/EN goes to standard voice admission; ES retains language options')
+      // This fixture explicitly disables native practice access. A missing
+      // live channel offers an inline retry and cannot start a silent session.
+      assert.equal((await talk.innerText()).trim(),({ru:'Повторить',en:'Retry',es:'Práctica'})[profileLanguage])
+      if(profileLanguage!=='es'){
+        assert.ok(await menuGate.locator('[data-coach-portrait-voice-status]').isVisible())
+        assert.equal(await menuGate.locator('[data-coach-standard-explicit-text],[data-new-year-guided-entry]').count(),0)
+      }
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
       await menuTrigger.click()
       await menu.locator('[data-coach-session-option="life-coaching"] [data-coach-session-option-choose]').click()
@@ -634,12 +669,14 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         const exactVoice=new URL(page.url())
         assert.equal(exactVoice.pathname,'/'+routeLocale+'/coaching/sessions')
         assert.equal(exactVoice.searchParams.get('coach'),personaId)
-        assert.equal(exactVoice.searchParams.get('goalCourse'),'module_new_year_dream_live_v1')
-        await page.locator('[data-coach-direct-coaching]').waitFor({state:'visible'})
+        assert.equal(exactVoice.searchParams.get('coachFormat'),'new-year-dream-session')
+        await page.locator('[data-coach-profile-chat][data-coach-selected-format="new-year-dream-session"]').waitFor({state:'visible'})
+        assert.equal(await page.locator('[data-coach-direct-coaching]').count(),0)
       }
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0,'Navigation cannot grant microphone access')
       await page.goto(meditationEntry+'&view=archive',{waitUntil:'domcontentloaded',timeout:90000})
-      await page.locator('[data-new-year-dream-practice]').waitFor({state:'visible'})
+      await page.locator(routeLocale==='es'?'[data-coach-module-voice-unavailable]':'[data-coach-profile-chat][data-coach-selected-format="new-year-dream-session"]').waitFor({state:'visible'})
+      assert.equal(await page.locator('[data-new-year-dream-practice],[data-coach-direct-coaching]').count(),0)
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0,'Private archive does not request the microphone')
       await page.goto(origin+'/'+routeLocale+'/my-coach/programs/erotic-fantasies?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
       const loveLanding=page.locator('[data-course-landing="erotic-fantasies"]')
@@ -1100,7 +1137,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       // path stays disabled. Deny the synthetic mic before any external I/O.
       savedView=null
       await page.route('**/api/app/my-coach/engines',route=>route.fulfill({json:{
-        schema:'HH_MY_COACH_ENGINES_V1',native_free_owner:false,gemini_live_free:false,clarity_live_ready:true,
+        schema:'HH_MY_COACH_ENGINES_V1',native_free_owner:false,native_practice_access:false,gemini_live_free:false,clarity_live_ready:true,
       }}))
       await page.goto(origin+'/en/coaching/sessions?coach='+personaId+'&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
       await gate.locator('[data-coach-greeting-play]').click()
@@ -1195,7 +1232,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.deepEqual(starts,[])
 
       await page.route('**/api/app/my-coach/engines',route=>route.fulfill({json:{
-        schema:'HH_MY_COACH_ENGINES_V1',native_free_owner:true,gemini_live_free:false,clarity_live_ready:false,
+        schema:'HH_MY_COACH_ENGINES_V1',native_free_owner:true,native_practice_access:true,gemini_live_free:false,clarity_live_ready:false,
       }}))
       let readinessChecks=0
       await page.route('**/api/app/my-coach/live-relay?mode=smart-start-native',route=>{
