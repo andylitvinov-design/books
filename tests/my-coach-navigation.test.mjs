@@ -75,9 +75,13 @@ test('About coach expands inline and Start Session opens the selected persona, n
   assert.match(catalog, /aria-expanded=\{isExpanded\} aria-controls=\{'my-coach-profile-' \+ persona.id\}/)
   assert.match(catalog, /\{isExpanded && \(/)
   // About must not auto-scroll or redirect. Topic shortcuts may intentionally scroll to the directory.
-  const aboutHandler = catalog.match(/const choose = \(id\) => \{[\s\S]*?\n  \}/)?.[0]
+  const aboutHandler = catalog.match(/const choose = useCallback\(\(id, isSelected\) => \{[\s\S]*?\n  \}, \[\]\)/)?.[0]
   assert.ok(aboutHandler, 'inline About handler remains present')
   assert.doesNotMatch(aboutHandler, /scrollIntoView|router\.push|window\.location/)
+  assert.match(catalog, /<DirectoryCardContent\b[^>]*choose=\{choose\} isSelected=\{isSelected\} isExpanded=\{isExpanded\}/)
+  assert.match(catalog, /className=\{styles\.viewProfile\} onClick=\{\(\) => choose\(persona\.id, isSelected\)\}/)
+  assert.match(aboutHandler, /setExpandedId\(open => open === id \? null : id\)/)
+  assert.match(aboutHandler, /if \(!isSelected\) \{\s*setSelectedId\(id\)\s*setSelectedMethod\(''\)\s*setSettings\(normalizeCoachSettings\(id\)\)/)
   const ribbon = read('components/sitewide-review-ribbon.tsx')
   assert.match(ribbon, /my-coach/)
   assert.match(catalogCss, /\.cardSelected \.profile\{/)

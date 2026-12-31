@@ -315,3 +315,18 @@ test('public coach registry preserves canonical metadata, links and all settings
  assert.doesNotMatch(read('components/my-coach-catalog.jsx'),/from ['"][^'"]*coach-style-passports\.mjs['"]/);
  assert.match(read('components/my-coach-motion-media.jsx'),/from ['"][^'"]*public-persona-ids\.mjs['"]/);
 });
+
+test('all lazy directory portraits keep real layout boxes for observation and decoding',()=>{
+ const css=readFileSync(new URL('../components/my-coach-catalog.module.css',import.meta.url),'utf8')
+ const catalog=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
+ const contained=[...css.matchAll(/([^{}]+)\{[^{}]*content-visibility:\s*auto\b/g)].map(m=>m[1].trim())
+ assert.deepEqual(contained,['.cardGrid > article[data-my-coach-card] > .cardBody:not(:focus-within)'],
+   'Only the unfocused copy may be skipped. WebKit must see both the portrait and its ancestors.')
+ const ai=catalog.match(/<article[^>]*data-my-coach-card=\{persona\.id\}[\s\S]*?<\/article>/)?.[0]
+ assert.ok(ai)
+ assert.match(ai,/>\s*<div className=\{styles\.cardPortrait\}[^>]*>\s*<MyCoachMotionMedia [^>]*deferDirectoryPoster\s*\/>\s*<span[^>]*>[^<]*<\/span>\s*<\/div>\s*<div className=\{styles\.cardBody\}>/)
+ const human=catalog.match(/<article[^>]*data-my-coach-human-card="andrey-litvinov"[\s\S]*?<\/article>/)?.[0]
+ assert.ok(human)
+ assert.doesNotMatch(human,/\bdata-my-coach-card=/)
+ assert.match(human,/<StaticPortrait[^>]*loading="lazy"[^>]*maxVariantWidth=\{640\}/)
+})

@@ -1003,3 +1003,7 @@
  .landing .heroStage[data-my-coach-hero='harry'] .heroPortrait[data-persona='harry']{background-position:50% 20%!important}
  .landing .heroStage[data-my-coach-hero='harry'] .heroPortrait :global([data-coach-motion-context="hero"]) :is(img,video){object-position:50% 20%}
 }
+
+/* Keep panning and pinch zoom. Give immediate feedback before hydration. */
+.coachRail .railCard{touch-action:manipulation}
+.coachRail .railCard:active,.coachRail .railCard[data-hh-pending]{outline:2px solid #08755b;outline-offset:1px}

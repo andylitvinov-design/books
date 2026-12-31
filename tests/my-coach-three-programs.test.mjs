@@ -178,17 +178,17 @@ test('homepage discovery derives all seven current titles and exact coach links 
     const row=rows.find(item=>item.id===p.menuId)
     assert.ok(row)
     assert.equal(p.title,row.title)
-    assert.equal(p.coachPrices[coach],row.price)
+    assert.equal(Object.hasOwn(p.coachPrices,coach)?p.coachPrices[coach]:p.price,row.price)
     if(coach==='mira')assert.equal(p.price,row.price)
     assert.equal(p.sessionSummary,row.summary.split(' · ').slice(0,2).join(' · '))
     assert.equal(catalogCourseHref(p,coach),row.href)
-    assert.equal(p.coachStatuses[coach],row.status)
+    assert.equal(Object.hasOwn(p.coachStatuses,coach)?p.coachStatuses[coach]:p.status,row.status)
    }
   }
   const [express,,meditation,life]=featuredOptions
   assert.equal(express.selectable,false)
   assert.equal(catalogCourseHref(express,'dion'),'/'+lang+'/coaching/intake?express=1&coach=dion')
-  assert.equal(express.coachPrices.dion,({en:'Free',ru:'Бесплатно',es:'Gratis'})[lang])
+  assert.equal(Object.hasOwn(express.coachPrices,'dion')?express.coachPrices.dion:express.price,({en:'Free',ru:'Бесплатно',es:'Gratis'})[lang])
   const tarot=featuredOptions.find(p=>p.menuId==='module_tarot_session_v1')
   assert.ok(tarot)
   assert.equal(tarot.selectable,false)

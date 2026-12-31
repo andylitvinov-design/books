@@ -185,6 +185,9 @@
 .primary:hover{background:#8d2738}
 .sessionNote{margin:16px 0 0;line-height:1.55;color:#425d59;font-size:13px}
 .privacy{color:#758781;font-size:12px;line-height:1.5;margin:10px 0 0}
+/* The short-lived status sits under the fixed dock's shadow. Keep its
+   glyphs on one composited layer as deferred styles finish loading. */
+.privacy[data-my-coach-catalog-preferences]{color:#435b51;transform:translateZ(0)}
 .secondaryNav{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;margin:27px 0 0}
 .secondaryNav a{display:flex;gap:8px;align-items:center;color:#237a76;font-weight:750;text-decoration:none}
 .srOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
@@ -239,6 +242,13 @@
   .cardPortrait{min-height:131px;border-radius:13px}
   .avatarSymbol{width:68px;height:68px;font-size:40px}
   .cardBody{padding:6px 19px 3px 0}
+  .cardGrid > article[data-my-coach-card] > .cardBody:not(:focus-within){
+    /* Leave portraits observable in WebKit and reveal full keyboard focus rings. */
+    content-visibility:auto;
+    /* The collapsed copy measures ~184px including 9px padding.
+       Reserve its content box until the browser knows the real size. */
+    contain-intrinsic-block-size:auto 175px;
+  }
   .cardBody h2{font-size:19px}
   .role{font-size:11px;line-height:1.27;margin-bottom:5px}
   .cardTags{gap:3px;margin-bottom:5px}
@@ -246,10 +256,19 @@
   .cardMeta{font-size:9px;margin:0 0 5px;gap:4px}
   .cardMeta svg{width:11px}
   .heart{right:8px;top:8px}
+  .cardGrid > article[data-my-coach-card] > .heart{
+    top:1px;right:1px;width:44px;height:44px;padding:0;
+    align-items:center;justify-content:center;touch-action:manipulation;
+  }
   .heart svg{width:19px}
   .cardButton{font-size:10px;padding:8px 9px;min-height:33px}
   .cardButton svg{width:12px}
   .viewProfile{font-size:10px;padding:6px 0}
+  /* A 23px target can slip out from under a finger when a lazy card
+     settles on focus. Give the actual button room, without an overlay. */
+  .cardGrid > article[data-my-coach-card] .viewProfile{
+    min-width:44px;min-height:44px;touch-action:manipulation;
+  }
   .profile{margin-top:22px;padding:18px;border-radius:18px}
   .profileHead{gap:12px}
   .avatarLarge{width:73px;height:73px;font-size:35px}

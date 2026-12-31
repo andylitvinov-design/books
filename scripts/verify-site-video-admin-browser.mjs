@@ -264,6 +264,12 @@ async function navigate(target){
   assert.equal(response.status(),200,target)
   if(destination.hash)await expect(page).toHaveURL(destination.href)
   await expect(page.locator('main').first()).toBeVisible()
+  // The intro and FAQ publish to the same document. Its server-rendered
+  // player can be visible while React is still attaching the router. Wait
+  // for the mounted router here and the actual player controls below.
+  if(await page.locator('main.homeopathy-shell').count()){
+    await page.waitForFunction(()=>history.pushState.toString().includes('__NA'))
+  }
 }
 // Keep first-paint fast; the real user must deliberately open discovery
 // before the source-backed testimonial videos are expected in the DOM.
@@ -326,8 +332,15 @@ try{
   storeServer.listen(443,'127.0.0.1')
   await once(storeServer,'listening')
 
+  // Launching next dev directly skips predev. Build the same pinned local
+  // covers before Next indexes public/ so the streamed page never races
+  // missing priority images and their development 404 routes.
+  await exec(process.execPath, ['scripts/build-public-card-artwork.mjs'])
   const log=createWriteStream(evidence+'/admin-dev.log')
-  app=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','-p','3100','-H','127.0.0.1'],{
+  // Keep both authenticated tabs on one dev worker throughout the full
+  // multi-route journey. Webpack dev retained enough compiler state to
+  // restart Next mid-action. The production Webpack build stays independent.
+  app=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--turbopack','-p','3100','-H','127.0.0.1'],{
     env:{...process.env,NODE_ENV:'development',
       PRESCRIPTIONS_ADMIN_TOKEN:testToken,PRESCRIPTIONS_ADMIN_PIN:'',
       PRESCRIPTIONS_KV_REST_API_URL:'https://127.0.0.1',
@@ -448,6 +461,21 @@ try{
         await fill(title)
         await expect(editor.locator('.site-video-admin-button--primary')).toBeDisabled()
         const destination = await editor.locator('.site-video-editor-heading > a').getAttribute('href')
+        if (slot.id === 'homeopathy-intro' || slot.id === 'services-intro') {
+          // Verify invalidation of a previously read public document too.
+          // The separate owner context must never supply this request.
+          const library = slot.id === 'homeopathy-intro'
+          assert.equal(destination, '/' + locale + (library ? '/homeopathy' : '/services?assist=quiz#meet-andrey'))
+          const before = await publicContext.request.get(origin + destination, {maxRedirects: 0})
+          try {
+            assert.equal(before.status(), 200)
+            const markup = await before.text()
+            assert.ok(markup.includes(library ? 'remedies-book-grid' : 'data-services-unified-panel'))
+            assert.ok(!markup.includes(title))
+          } finally {
+            await before.dispose()
+          }
+        }
         if (slot.id === 'book-detail') {
           // The first compilation of the real book detail route can coincide
           // with its short public Redis read. Warm the renderer before writing
@@ -506,6 +534,26 @@ try{
           await page.reload({ waitUntil: 'domcontentloaded' })
         }
         await expect(page.locator('.site-video-player').filter({ hasText: title })).toHaveCount(1)
+        if (slot.id === 'homeopathy-intro' || slot.id === 'homeopathy-faq') {
+          // Both records invalidate the same document. A visible SSR title
+          // and the parent router can be ready while the player is still
+          // disabled. Finish hydrating it before the next real publication.
+          await page.waitForLoadState('load')
+          const covers = page.locator('main.homeopathy-shell .remedies-book-grid img:not([loading="lazy"])')
+          assert.ok(await covers.count() >= 2, 'Missing priority book covers')
+          await covers.evaluateAll(images => Promise.all(images.map(image => image.decode())))
+          const placements = slot.id === 'homeopathy-intro'
+            ? ['homeopathy-intro'] : ['homeopathy-intro', 'homeopathy-faq']
+          for (const id of placements) {
+            const section = page.locator(`main.homeopathy-shell [data-video-slot="${id}"][data-video-locale="${locale}"]`)
+            const play = section.locator('button.site-video-play')
+            await expect(section).toContainText(`QA ${id} ${locale}`)
+            await expect(play).toBeVisible()
+            await expect(play).toBeEnabled()
+            await expect(play).toHaveAttribute('aria-busy', 'false')
+          }
+          assert.deepEqual(pageErrors, [], `Public player hydration failed at ${slot.id} (${locale})`)
+        }
       }
       pass(`All ${publicSlots.length} ${locale.toUpperCase()} owner-managed placements publish via real actions; retired Home intro cannot leak`)
     }

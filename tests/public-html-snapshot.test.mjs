@@ -116,3 +116,221 @@ test('performance CI isolates the static pilot and owns real Next processes',asy
  assert.ok(snapshot.includes('build-static-v1'),'actual snapshot response');
  assert.ok(snapshot.includes('node scripts/verify-public-html-snapshot-local.mjs'),'full audit retained');
 });
+
+test('catalogue loader pins both representations, starts once on paint or input and keeps canonical fallback',async t=>{
+ const {mkdtemp,readFile,rm}=await import('node:fs/promises')
+ const {tmpdir}=await import('node:os')
+ const {join}=await import('node:path')
+ const {brotliDecompressSync}=await import('node:zlib')
+ const {runInNewContext}=await import('node:vm')
+ const staticDir=await mkdtemp(join(tmpdir(),'hh-public-sri-'))
+ t.after(()=>rm(staticDir,{recursive:true,force:true}))
+ const chunk=Buffer.from('window.fixture=1;'.repeat(2400))
+ const src='/_next/static/chunks/123-456.js?dpl=fixture'
+ const compressed='/_next/static/hh-br/'+createHash('sha256').update(chunk).digest('hex')+'.js'
+ const html=doc('<main data-my-coach-catalog><link media="print" fetchpriority="low" data-hh-full-css="" rel="stylesheet" href="/a.css"></main>'+
+  '<script src="'+src+'" async="" nonce="'+nonce+'"></script>')
+ const args={html,item,csp:policy,staticDir,read:async()=>chunk}
+ const result=await securePublicSnapshot(args)
+ assert.deepEqual(brotliDecompressSync(await readFile(join(staticDir,compressed.slice('/_next/static/'.length)))),chunk)
+ const loader=result.html.match(/<script>([\s\S]+)<\/script><\/body>/)?.[1]
+ assert.ok(loader)
+ for(const payload of [chunk,loader])assert.ok(result.csp.includes("'"+sha(payload)+"'"))
+ assert.ok(result.html.includes('data-hh-full-css="" disabled=""'))
+ assert.ok(result.html.includes('type="application/x-hh-chunk" src="'+src+'"'))
+ assert.ok(result.html.includes('integrity="'+sha(chunk)+'"'))
+ for(const invalid of ['../outside','123-456.js?dpl=x&extra=1','123-456.js?dpl=bad%3C']){
+  await assert.rejects(securePublicSnapshot({...args,html:html.replace('123-456.js?dpl=fixture',invalid)}))
+ }
+ for(const [encoding,trigger] of [['br','frame'],['gzip','pointerdown'],[null,'keydown'],['br','beforeprint'],['br','timeout'],['identity','hidden']]){
+  const frames=[],events=new Map(),appended=[],link={disabled:true}
+  let timer
+  const document={hidden:trigger==='hidden',querySelector:()=>null,querySelectorAll:()=>[link],
+    createElement:tag=>{assert.equal(tag,'script');return {}},head:{appendChild:node=>appended.push(node)}}
+  const window={performance:{getEntriesByType:()=>[{contentEncoding:encoding}]}}
+  runInNewContext(loader,{document,window,requestAnimationFrame:fn=>frames.push(fn),setTimeout:fn=>{timer=fn},
+    addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:name=>events.delete(name)})
+  if(trigger!=='hidden'){
+   assert.equal(appended.length,0)
+   assert.equal(link.disabled,true)
+   if(trigger==='timeout')timer()
+   else if(trigger==='frame'){frames.shift()();assert.equal(appended.length,0);frames.shift()()}
+   else events.get(trigger)()
+  }
+  while(frames.length)frames.shift()()
+  timer()
+  assert.equal(events.size,0)
+  assert.equal(link.disabled,false)
+  assert.equal(appended.length,1)
+  assert.equal(appended[0].integrity,sha(chunk))
+  if(encoding==='br'){
+   assert.equal(appended[0].src,compressed+'?dpl=fixture')
+   appended[0].onerror()
+   assert.equal(appended.length,2)
+  }
+  assert.equal(appended.at(-1).src,src)
+  assert.equal(appended.at(-1).integrity,sha(chunk))
+  assert.equal(appended.at(-1).onerror,undefined)
+ }
+})
+
+test('an early change of coach makes the initial Talk link inert until cancellation or handoff',async()=>{
+ const {loadCatalogueResources}=await import('../lib/public-snapshot-hydration.mjs')
+ const {runInNewContext}=await import('node:vm')
+ const link={inert:false,toggleAttribute(name,on){assert.equal(name,'inert');this.inert=on}}
+ const rail={closest:()=>({querySelector:selector=>{
+  assert.match(selector,/data-my-coach-hero-start.*data-my-coach-mira-talk.*:not\(\[inert\]\)/)
+  return link
+ }})}
+ let click
+ runInNewContext('('+loadCatalogueResources.toString()+')([])',{
+  document:{querySelector:()=>rail,querySelectorAll:()=>[]},window:{},
+  requestAnimationFrame:()=>{},setTimeout:()=>{},
+  addEventListener(name,fn){if(name==='click')click=fn},removeEventListener(){},
+ })
+ function choose(persona){
+  const button={parentNode:rail,querySelector:()=>({dataset:{persona}}),
+   getAttribute:key=>key==='aria-pressed'?String(persona==='mira'):null,
+   setAttribute(){},removeAttribute(){}}
+  click({isTrusted:true,type:'click',stopPropagation(){},
+   target:{closest:selector=>selector==='button[type="button"]'?button:null}})
+ }
+ assert.equal(link.inert,false)
+ choose('merlin')
+ assert.equal(link.inert,true)
+ choose('mira')
+ assert.equal(link.inert,false)
+ choose('merlin')
+ choose('harry')
+ assert.equal(link.inert,true)
+ assert.equal(rail.takePortraitSelection(),'harry')
+ assert.equal(link.inert,false)
+})
+
+test('only a trusted public portrait click queues a choice before hydration and listeners detach at handoff',async()=>{
+ const {loadCatalogueResources}=await import('../lib/public-snapshot-hydration.mjs')
+ const {runInNewContext}=await import('node:vm')
+ const listeners=new Map(),rail={}
+ const target=(persona,options={})=>{
+  const button={parentNode:rail,querySelector:()=>({dataset:{persona}}),
+   setAttribute(){this.pending=true},removeAttribute(){this.pending=false},...options}
+  return {button,closest:selector=>selector==='button[type="button"]'?button:null}
+ }
+ const a=target('mira'),b=target('merlin')
+ const doc={querySelector:()=>rail,querySelectorAll:()=>[]}
+ runInNewContext('('+loadCatalogueResources.toString()+')([])',{
+  document:doc,window:{},requestAnimationFrame:()=>{},setTimeout:()=>{},
+  addEventListener:(name,fn,options)=>{
+   assert.equal(options.capture,true)
+   assert.equal(options.passive,true)
+   if(!listeners.has(name))listeners.set(name,new Set())
+   listeners.get(name).add(fn)
+  },
+  removeEventListener:(name,fn,capture)=>{assert.equal(capture,true);listeners.get(name).delete(fn)}
+ })
+ function send(type,target,isTrusted=true){
+  let stops=0
+  for(const fn of listeners.get(type)||[])fn({target,type,isTrusted,stopPropagation(){stops++}})
+  return stops
+ }
+ assert.equal(send('click',a,false),0)
+ assert.equal(send('click',target('max',{parentNode:{}})),0)
+ assert.equal(send('click',target('max',{form:{}})),0)
+ assert.equal(send('click',target('max',{disabled:true})),0)
+ assert.equal(send('click',target('max',{querySelector:()=>null})),0)
+ assert.equal(send('click',{closest:()=>null}),0)
+ assert.equal(send('click',{closest:()=>a.button}),0)
+ assert.equal(send('keydown',a),0)
+ for(const type of ['pointerdown','touchstart','touchend','pointerup','mousedown','mouseup'])assert.equal(send(type,a),1)
+ assert.equal(a.button.pending,undefined)
+ assert.equal(send('click',a),1)
+ assert.equal(a.button.pending,true)
+ assert.equal(send('click',b),1)
+ assert.equal(a.button.pending,false)
+ assert.equal(rail.takePortraitSelection(),'merlin')
+ assert.equal(rail.takePortraitSelection,undefined)
+ assert.equal(b.button.pending,false)
+ for(const events of listeners.values())assert.equal(events.size,0)
+ assert.equal(send('click',b),0)
+})
+
+test('missing chunk scenarios require a real browser 404 from the interrupted navigation',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const verifier=await readFile(new URL('../scripts/verify-public-html-snapshot-local.mjs',import.meta.url),'utf8');
+ const scope=verifier.slice(verifier.indexOf('async function verifyHeroWithoutHydration'),verifier.indexOf('for(const browserType of browserEngines)'));
+ assert.ok(scope.includes('failedChunks.add(route.request())'));
+ assert.ok(scope.includes('response.status()===404&&failedChunks.has(response.request())'));
+ assert.ok(scope.indexOf('page.waitForResponse(')>=0&&scope.indexOf('page.waitForResponse(')<scope.indexOf('page.reload('));
+ assert.ok(scope.includes('assert.ok(missing>0'));
+})
+
+test('automatic hydration yields the second paint, while input wins the queued task exactly once',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const {loadCatalogueResources}=await import('../lib/public-snapshot-hydration.mjs')
+ for(const trigger of ['task','pointerdown','deadline']){
+  const frames=[],timers=new Map(),events=new Map(),loaded=[]
+  const document={hidden:false,querySelector:()=>null,querySelectorAll:()=>[],
+   createElement:()=>({}),head:{appendChild:node=>loaded.push(node.src)}}
+  runInNewContext('('+loadCatalogueResources.toString()+')([["/boot.js","hash"]])',{
+   window:{},document,requestAnimationFrame:fn=>frames.push(fn),setTimeout:(fn,ms)=>timers.set(ms,fn),
+   addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:name=>events.delete(name)})
+  frames.shift()()
+  frames.shift()()
+  assert.deepEqual(loaded,[])
+  assert.equal(typeof timers.get(750),'function')
+  assert.equal(typeof timers.get(0),'function')
+  if(trigger==='pointerdown')events.get(trigger)()
+  else timers.get(trigger==='deadline'?750:0)()
+  assert.deepEqual(loaded,['/boot.js'])
+  for(const fn of timers.values())fn()
+  assert.deepEqual(loaded,['/boot.js'])
+  assert.equal(events.size,0)
+ }
+})
+
+test('automatic catalogue startup follows first content even when frames run before paint',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const {loadCatalogueResources}=await import('../lib/public-snapshot-hydration.mjs')
+ for(const trigger of ['paint','pointerdown','keydown','beforeprint','visibilitychange','deadline','unsupported']){
+  const frames=[],timers=new Map(),events=new Map(),loaded=[]
+  let observer,disconnected=false
+  class PerformanceObserver{
+   static supportedEntryTypes=['paint']
+   constructor(cb){observer=name=>cb({getEntries:()=>[{name}]})}
+   observe(opts){
+    assert.equal(opts.type,'paint')
+    assert.equal(opts.buffered,true)
+    if(trigger==='unsupported')throw Error('buffered observation unavailable')
+   }
+   disconnect(){disconnected=true}
+  }
+  const sheet={disabled:true}
+  const document={hidden:false,querySelector:()=>null,querySelectorAll:()=>[sheet],
+   createElement:()=>({}),head:{appendChild:node=>loaded.push(node.src)}}
+  runInNewContext('('+loadCatalogueResources.toString()+')([["/boot.js","hash"]])',{
+   window:{},document,PerformanceObserver,requestAnimationFrame:fn=>frames.push(fn),setTimeout:(fn,ms)=>timers.set(ms,fn),
+   addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:name=>events.delete(name)})
+  if(trigger!=='unsupported'){
+   observer('first-paint')
+   assert.equal(frames.length,0)
+   assert.equal(sheet.disabled,true)
+   assert.deepEqual(loaded,[])
+   if(trigger==='paint')observer('first-contentful-paint')
+   else if(trigger==='deadline')timers.get(750)()
+   else events.get(trigger)()
+  }
+  if(trigger==='paint'||trigger==='unsupported'){
+   frames.shift()()
+   frames.shift()()
+   assert.deepEqual(loaded,[])
+   timers.get(0)()
+  }
+  assert.equal(disconnected,true)
+  assert.equal(sheet.disabled,false)
+  assert.equal(events.size,0)
+  observer('first-contentful-paint')
+  for(const fn of timers.values())fn()
+  assert.equal(frames.length,0)
+  assert.deepEqual(loaded,['/boot.js'])
+ }
+})

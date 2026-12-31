@@ -67,13 +67,18 @@ const nextConfig: NextConfig = {
     // Explicitly keep the worker when using the custom Webpack callback.
     webpackBuildWorker: true,
   },
+  // Next dev compiles routes on demand. Retaining an entire navigation
+  // history can restart the server in the middle of a subsequent GET.
+  // Keep active entries, evict idle entries earlier and recompile on demand.
+  onDemandEntries: { maxInactiveAge: 20_000, pagesBufferLength: 3 },
   webpack(config, { dev }) {
+    // Cap concurrent module work in dev as well as in production. No change
+    // to the runner, V8 heap limit, memory watchdog or verification timeouts.
+    config.parallelism = 8;
     if (!dev) {
       // The standard 2-core/8 GiB Vercel build was killed twice during
       // Webpack compilation, including with memory optimizations enabled.
-      // Bound in-flight modules on all production builds; on Vercel also
-      // avoid restoring or accumulating a large Webpack cache in memory.
-      config.parallelism = 8;
+      // Avoid restoring or accumulating a large Webpack cache on Vercel.
       if (process.env.VERCEL === "1") config.cache = false;
     }
     return config;
@@ -116,6 +121,16 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      // Only precompressed, build-hashed catalogue JS. Never attach encoding
+      // headers to normal Next chunks, documents or dynamic responses.
+      {
+        source: "/_next/static/hh-br/:digest([0-9a-f]{64}).js",
+        headers: [
+          { key: "Content-Encoding", value: "br" },
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
       // Responsive Andy portrait variants include their content hash in the name.
       // Immutable caching saves repeated bytes without Vercel image transforms.
       {

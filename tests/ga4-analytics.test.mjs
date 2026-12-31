@@ -91,9 +91,9 @@ test("Google collection is limited to the canonical production host and the shar
 test("analytics is opt-in through the Privacy page with no sitewide popup", () => {
   const consent = readFileSync(consentModule, "utf8");
   const privacy = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8");
-  const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+  const shell = readFileSync(new URL("../components/site-shell.tsx", import.meta.url), "utf8");
 
-  assert.match(layout, /<AnalyticsConsent\s*\/>/);
+  assert.match(shell, /<AnalyticsConsent\s*\/>/);
   assert.match(consent, /export function AnalyticsConsent\(\)/);
   assert.match(consent, /return null;/);
   assert.doesNotMatch(consent, /<aside\b|className="analytics-consent"/);

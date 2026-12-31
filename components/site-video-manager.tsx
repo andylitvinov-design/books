@@ -117,6 +117,7 @@ export function SiteVideoManager({ initialRecords, initialLocale, storageReady, 
   const [records, setRecords] = useState(initialRecords);
   // Unsaved edits survive switching between placements and languages in this editor.
   const [edits, setEdits] = useState<Record<string, FormValues>>({});
+  const [editorReady, setEditorReady] = useState(false);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<{ key: string; kind: "draft" | "publish" | "hide" | "refreshed" | "error"; error?: string } | null>(null);
   const text = copy[uiLocale];
@@ -144,6 +145,9 @@ export function SiteVideoManager({ initialRecords, initialLocale, storageReady, 
     // readUiLocale comes from JS and TypeScript cannot infer its union type.
     // Validate the value before committing it to the typed editor state.
     setUiLocale(readUiLocale(document.cookie) === "ru" ? "ru" : "en");
+    // A server-rendered language button has no handler until this editor
+    // hydrates independently of the header. Only then offer the action.
+    setEditorReady(true);
     return () => window.removeEventListener("holistic-house-ui-locale", onLocale);
   }, []);
 
@@ -215,7 +219,7 @@ export function SiteVideoManager({ initialRecords, initialLocale, storageReady, 
         <div>
           <span className="site-video-field-label" id="video-language-label"><Globe2 size={16} aria-hidden="true" />{text.language}</span>
           <div className="site-video-language-picker" role="group" aria-labelledby="video-language-label">
-            {(["en", "ru", "es"] as const).map(language => <button key={language} type="button" aria-pressed={locale === language} disabled={pending} onClick={() => { setLocale(language); if (language === "es") { setSlotId("about-intro"); setEntityId(""); } setNotice(null); }}>{text[language]}<span>{language.toUpperCase()}</span></button>)}
+            {(["en", "ru", "es"] as const).map(language => <button key={language} type="button" aria-pressed={locale === language} disabled={!editorReady || pending} onClick={() => { setLocale(language); if (language === "es") { setSlotId("about-intro"); setEntityId(""); } setNotice(null); }}>{text[language]}<span>{language.toUpperCase()}</span></button>)}
           </div>
         </div>
         <p className="site-video-readiness"><strong>{publishedCount}</strong> {text.available}<span> · {draftCount} {text.draftCount}</span>{missingYouTubeCount > 0 && <span data-youtube-missing-count> · {missingYouTubeCount} {text.youtubePending}</span>}</p>

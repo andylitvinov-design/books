@@ -51,6 +51,33 @@ test('video editor reconciles locale after independently hydrated header and man
 
 
 
+test('shared homeopathy players wait for hydration before another publication',()=>{
+  const navigate=source.slice(source.indexOf('async function navigate(target)'),source.indexOf('\n}',source.indexOf('async function navigate(target)')))
+  assert.match(navigate,/main\.homeopathy-shell[\s\S]*await page\.waitForFunction\(\(\)=>history\.pushState\.toString\(\)\.includes\('__NA'\)\)/)
+  assert.match(source,/assert\.deepEqual\(pageErrors,\s*\[\]/)
+})
+
+test('both published slots stay interactive in their own locale after FAQ replaces the document',()=>{
+  const check=source.slice(source.indexOf("if (slot.id === 'homeopathy-intro'"),source.indexOf('pass(`All ${publicSlots.length}'))
+  assert.match(check,/\['homeopathy-intro', 'homeopathy-faq'\]/)
+  assert.ok(check.includes('[data-video-slot="${id}"][data-video-locale="${locale}"]'))
+  assert.ok(check.includes('await expect(section).toContainText(`QA ${id} ${locale}`)'))
+  assert.match(check,/button\.site-video-play[\s\S]*await expect\(play\)\.toBeEnabled\(\)/)
+  assert.ok(check.includes("await expect(play).toHaveAttribute('aria-busy', 'false')"))
+  assert.match(check,/assert\.deepEqual\(pageErrors, \[\]/)
+})
+
+test('owner publication reads the anonymous page first and loads the real priority covers',()=>{
+  const generate=source.indexOf("await exec(process.execPath, ['scripts/build-public-card-artwork.mjs'])")
+  assert.ok(generate>=0 && generate<source.indexOf('app=spawn('))
+  const loop=source.slice(source.indexOf('for (const slot of publicSlots)'))
+  assert.ok(loop.includes("if (slot.id === 'homeopathy-intro' || slot.id === 'services-intro')"))
+  const before=loop.indexOf('await publicContext.request.get(origin + destination')
+  assert.ok(before>=0 && before<loop.indexOf("await save('publish')"))
+  assert.match(loop,/!markup\.includes\(title\)/)
+  assert.match(loop,/await save\('publish'\)[\s\S]*await navigate\(destination\)[\s\S]*remedies-book-grid[\s\S]*image\.decode\(\)/)
+})
+
 test('same-document anchor navigation reloads published snapshot without popstate recursion',()=>{
   for (const script of [source, publicSource]) {
     assert.match(script,/const sameDocument\s*=/);
@@ -95,4 +122,22 @@ test('draft acknowledgement follows an actual action and durable revision; only 
   assert.match(source,/assert\.equal\(response\.status\(\), 200, 'real draft action must respond'\)/)
   assert.match(source,/assert\.equal\(stored\.revision, input\.expectedRevision \+ 1/)
   assert.match(source,/assert\.deepEqual\(await publishedSnapshot\(\), beforeDraft/)
+})
+
+test('video language buttons accept the first click only once the editor has subscribed',()=>{
+  const ui=readFileSync('components/site-video-manager.tsx','utf8')
+  assert.match(ui,/const \[editorReady, setEditorReady\] = useState\(false\)/)
+  assert.match(ui,/window\.addEventListener\("holistic-house-ui-locale", onLocale\);[^}]*setEditorReady\(true\)/)
+  assert.match(ui,/site-video-language-picker[^]*?aria-pressed=\{locale === language\} disabled=\{!editorReady \|\| pending\}/)
+  assert.match(source,/await videoLanguage\.nth\(1\)\.click\(\)\s*await expect\(videoLanguage\.nth\(1\)\)\.toHaveAttribute\('aria-pressed', 'true'\)/)
+})
+
+test('one isolated editor worker uses Turbopack without overriding Next memory limits or replaying actions',()=>{
+  const spawn=source.slice(source.indexOf('app=spawn(process.execPath'),source.indexOf('app.stdout.pipe(log)'))
+  assert.ok(spawn.includes("['node_modules/next/dist/bin/next','dev','--turbopack','-p','3100','-H','127.0.0.1']"))
+  assert.equal(source.match(/app=spawn\(process\.execPath/g)?.length,1)
+  assert.doesNotMatch(spawn,/--disable-source-maps/)
+  assert.doesNotMatch(spawn,/max[-_]old[-_]space[-_]size|NEXT_DISABLE_MEM_OVERRIDE|NODE_OPTIONS/)
+  assert.match(spawn,/HH_APP_TEST_RUNTIME:'isolated'/)
+  assert.match(spawn,/HH_APP_PRODUCTION_APPROVED:'false'/)
 })

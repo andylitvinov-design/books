@@ -56,3 +56,11 @@
 .embeddedWrap .talkButton svg:first-of-type{margin-left:auto}
 .embeddedWrap .talkButton svg:last-of-type{margin-left:auto}
 @media(max-width:355px){.embeddedWrap .talkButton{min-height:47px;font-size:13px;padding:7px 11px}}
+
+/* Preserve the button box while a pre-hydration choice is pending. */
+.switching{display:none}
+.embeddedWrap .talkButton[inert]{visibility:hidden}
+.embeddedWrap .talkButton[inert]+.switching{
+ position:absolute;inset:0;display:grid;place-items:center;border-radius:999px;
+ background:#164532;color:#fff5df;font:700 15px/1.2 system-ui;
+}

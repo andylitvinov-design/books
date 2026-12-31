@@ -61,6 +61,7 @@ export function CspNavigationBoundary() {
   const pathname = usePathname();
   const documentClass = useRef<string | undefined>(undefined);
   const interruptedRouterNavigation = useRef(false);
+  const pushedDocument = useRef<string | null>(null);
 
   useEffect(() => {
     documentClass.current ??= document.body.dataset.cspClass;
@@ -95,6 +96,25 @@ export function CspNavigationBoundary() {
       interruptedRouterNavigation.current = true;
       window.location.replace(url.href);
     };
+    // pushState changes the URL before React commits a new pathname. On a
+    // busy page the outgoing router can still be rendering the old document.
+    // Act on the committed native entry, without wrapping history or waiting
+    // for the route bundle. Leave traversal and BFCache to the handlers above.
+    const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+    let active = true;
+    const onEntryChange = (event: Event) => {
+      pushedDocument.current = null;
+      if ((event as Event & { navigationType?: string }).navigationType !== "push") return;
+      const url = new URL(window.location.href);
+      if (!crossesPolicy(url)) return;
+      void Promise.resolve().then(() => {
+        if (!active || window.location.href !== url.href || interruptedRouterNavigation.current) return;
+        interruptedRouterNavigation.current = true;
+        pushedDocument.current = url.href;
+        window.location.replace(url.href);
+      });
+    };
+    navigation?.addEventListener("currententrychange", onEntryChange);
     document.addEventListener("click", onClick, true);
     window.addEventListener("popstate", onPopState, true);
     window.addEventListener("pageshow", onPopState, true);
@@ -110,6 +130,8 @@ export function CspNavigationBoundary() {
       onPopState();
     }
     return () => {
+      active = false;
+      navigation?.removeEventListener("currententrychange", onEntryChange);
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("popstate", onPopState, true);
       window.removeEventListener("pageshow", onPopState, true);
@@ -119,6 +141,7 @@ export function CspNavigationBoundary() {
   useEffect(() => {
     documentClass.current ??= document.body.dataset.cspClass;
     if (documentClass.current && documentClass.current !== cspClassForPath(window.location.pathname, window.location.search)) {
+      if (pushedDocument.current === window.location.href) return;
       // Programmatic router/history navigation also needs a fresh document.
       // Replace preserves the history entry and pins the destination before
       // Next can replay an old canonical URL. On bfcache restore, discard the

@@ -38,7 +38,7 @@ test('retired beige compass banner never reappears on public site routes or comp
 
 test('top free-review bar exactly matches approved screenshot while beige strip remains absent', async () => {
   const [layout, service, ribbon, offers, landing] = await Promise.all([
-    readFile(join(root, 'app/layout.tsx'), 'utf8'),
+    readFile(join(root, 'components/site-shell.tsx'), 'utf8'),
     readFile(join(root, 'app/[locale]/services/free-situation-review/page.tsx'), 'utf8'),
     readFile(join(root, 'components/sitewide-review-ribbon.tsx'), 'utf8'),
     readFile(join(root, 'components/sitewide-antistress-banner.tsx'), 'utf8'),

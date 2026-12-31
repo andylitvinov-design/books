@@ -1,5 +1,5 @@
 'use client'
-import {useEffect,useRef,useState} from 'react'
+import {useCallback,useEffect,useRef,useState} from 'react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {emptyCatalogPreferences,guestCatalogPreferences} from '@/lib/personal-coaching/coach-catalog-preferences.mjs'
 import {createCatalogPreferenceSession} from '@/lib/personal-coaching/coach-catalog-preference-session.mjs'
@@ -43,5 +43,6 @@ export default function useCoachCatalogPreferences(){
    if(session.current===controller)session.current=null
   }
  },[])
- return {...view,write:action=>session.current?.write(action),reload:()=>session.current?.refresh()}
+ const write=useCallback(action=>session.current?.write(action),[])
+ return {...view,write,reload:()=>session.current?.refresh()}
 }

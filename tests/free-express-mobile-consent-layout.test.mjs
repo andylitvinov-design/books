@@ -17,14 +17,14 @@ test('free express mobile theme legend spans two equal choices instead of occupy
 })
 
 test('no anonymous analytics popup blocks public/mobile forms; preferences stay on Privacy page',()=>{
- const layout=read('app/layout.tsx')
+ const shell=read('components/site-shell.tsx')
  const choice=read('components/analytics-consent.tsx')
  const privacy=read('app/privacy/page.tsx')
  const css=read('components/personal-express-enquiry.module.css')
  // The public notice was intentionally retired. Consent is never solicited
  // with an interrupting banner; visitors can change it on the Privacy page.
- assert.match(layout,/<AnalyticsConsent \/>[\s\S]*<PublicPageTraffic \/>/)
- assert.doesNotMatch(layout,/FirstPartyStatsNotice|<FirstPartyStatsPreferences\s*\/>/)
+ assert.match(shell,/<AnalyticsConsent \/>[\s\S]*<PublicPageTraffic \/>/)
+ assert.doesNotMatch(shell,/FirstPartyStatsNotice|<FirstPartyStatsPreferences\s*\/>/)
  assert.match(choice,/export function AnalyticsConsent\(\)/)
  assert.match(choice,/export function FirstPartyStatsPreferences\(\)/)
  assert.match(privacy,/<FirstPartyStatsPreferences \/>/)

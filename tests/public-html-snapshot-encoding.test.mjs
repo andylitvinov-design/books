@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {gunzipSync,brotliDecompressSync} from 'node:zlib';
-import {encodePublicSnapshot,negotiateSnapshotEncoding,snapshotRepresentation} from '../lib/public-html-snapshot-encoding.mjs';
+import {blockingStyleHints,encodePublicSnapshot,negotiateSnapshotEncoding,snapshotRepresentation} from '../lib/public-html-snapshot-encoding.mjs';
 
 const html='<!DOCTYPE html><html lang="ru"><body data-my-coach-page>'+('Моя опора / My Coach / Mi objetivo. <span>Practice</span>'.repeat(2500))+'</body></html>';
 const original={version:1,path:'/ru/my-coach',html,csp:"script-src 'strict-dynamic' 'sha256-example'"};
@@ -24,4 +24,14 @@ test('identity remains available for a valid old artifact; missing negotiated by
  assert.throws(()=>snapshotRepresentation(original,'gzip'),/missing or invalid/);
  assert.throws(()=>snapshotRepresentation({...original,encodings:{gzip:'%%%%'}},'gzip'),/invalid/);
  assert.throws(()=>snapshotRepresentation({...original,encodings:{gzip:'AB=='}},'gzip'),/invalid/);
+});
+
+test('blocking style hints are bounded, content addressed and preserve the deployment pin',()=>{
+ const href='/_next/static/css/hh-critical-'+'a'.repeat(64)+'.css';
+ const pinned=href+'?dpl=previous-release&v=1';
+ assert.deepEqual(blockingStyleHints(),[]);
+ assert.deepEqual(blockingStyleHints([href,pinned]),[href,pinned].map(src=>'<'+src+'>; rel=preload; as="style"'));
+ for(const bad of [null,href,[1],[href,href],[href,pinned,href+'?dpl=b'],['https://other.invalid'+href],
+   [href+'?dpl=a>,<x'],[href+'?cookie=x'],[href+'\r\nX: y'],[href.replace('hh-critical-','')]])
+   assert.throws(()=>blockingStyleHints(bad),/invalid critical stylesheet/);
 });
