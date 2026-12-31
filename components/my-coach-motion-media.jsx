@@ -23,6 +23,7 @@ import {coachContextualPresence,contextualPresenceRole,contextualPresenceMetadat
 import {selectCoachReactionCameraGroup,ownerSessionCameraPreference} from '@/lib/coaching/coach-reaction-director.mjs'
 import {qualityScreenedReactionMedia,qualityScreenedPublicPresence,coachPresentationReturn} from '@/lib/coaching/coach-reaction-quality.mjs'
 import {withStagedV8Reactions,stagedV8Presentation,stagedV8Return} from '@/lib/coaching/coach-reaction-v8.mjs'
+import {withBalancedReactions} from '@/lib/coaching/coach-balanced-reactions.mjs'
 
 // Samir has a calm, silent cinematic loop. Keep the original six videos and do not connect decorative motion to TTS or client microphone audio.
 // Merlin and Harry have welcoming smiles, with Harry's existing attentive loop retained.
@@ -116,7 +117,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const requestedGroup=sessionContext&&!selectedDion&&sessionCamera?.persona===personaId?sessionCamera.group:null
   const cameraGroup=useMemo(()=>!requestedGroup?null:selectCoachReactionCameraGroup(personaId,REACTION_V4_RELEASED,requestedGroup),[personaId,requestedGroup])
   const released=useMemo(()=>{
-    const original=sessionContext&&cameraGroup?withStagedV8Reactions(qualityScreenedReactionMedia(releasedReactionMedia(personaId,REACTION_V4_RELEASED,cameraGroup),{restoreApprovedOriginals:true})):null
+    const original=sessionContext&&cameraGroup?withBalancedReactions(withStagedV8Reactions(qualityScreenedReactionMedia(releasedReactionMedia(personaId,REACTION_V4_RELEASED,cameraGroup),{restoreApprovedOriginals:true}))):null
     return original&&emotionRelease?.personaId===personaId&&emotionRelease.cameraGroup===cameraGroup?
       {...original,emotionRelease}:original
   },[sessionContext,personaId,cameraGroup,emotionRelease])
