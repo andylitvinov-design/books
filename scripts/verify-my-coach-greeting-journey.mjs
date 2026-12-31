@@ -171,6 +171,16 @@ export async function verifyDirectCoachingGuestEntry(browser,origin,locale){
       const start=page.locator('[data-coach-profile-chat][data-coach-selected-format="module_tarot_session_v1"]:enabled')
       await start.waitFor({state:'visible',timeout:20000})
       assert.equal(await start.getAttribute('aria-describedby'),'hh-profile-live-voice-notice')
+      // Exercise the same member switching from Tarot to New Year. Both
+      // formats must keep the voice disclosure and the one Chat control.
+      await page.locator('button[data-coach-greeting-course-badge]').click()
+      await page.locator('[data-coach-session-option="new-year-dream-session"] [data-coach-session-option-choose]').click()
+      const meditation=page.locator('[data-coach-profile-chat][data-coach-selected-format="new-year-dream-session"]:enabled')
+      await meditation.waitFor({state:'visible',timeout:20000})
+      assert.equal((await meditation.innerText()).trim(),locale==='ru'?'Чат':'Chat')
+      assert.equal(await meditation.getAttribute('aria-describedby'),'hh-profile-live-voice-notice')
+      assert.ok(await page.locator('p#hh-profile-live-voice-notice').isVisible())
+      assert.equal(await page.locator('[data-coach-portrait-voice-status],[data-new-year-dream-practice]').count(),0)
       assert.equal(await page.locator('[data-coach-direct-coaching]').count(),0)
       assert.equal(await signIn.count(),0)
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
@@ -580,7 +590,13 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await menu.waitFor({state:'hidden'})
       assert.equal(await talk.getAttribute('data-coach-selected-format'),'new-year-dream-session')
       assert.ok(await talk.isEnabled())
-      assert.equal((await talk.innerText()).trim(),({ru:'Чат',en:'Chat',es:'Práctica'})[profileLanguage],'New Year RU/EN goes to standard voice admission; ES retains language options')
+      // This fixture explicitly disables native practice access. A missing
+      // live channel offers an inline retry and cannot start a silent session.
+      assert.equal((await talk.innerText()).trim(),({ru:'Повторить',en:'Retry',es:'Práctica'})[profileLanguage])
+      if(profileLanguage!=='es'){
+        assert.ok(await menuGate.locator('[data-coach-portrait-voice-status]').isVisible())
+        assert.equal(await menuGate.locator('[data-coach-standard-explicit-text],[data-new-year-guided-entry]').count(),0)
+      }
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
       await menuTrigger.click()
       await menu.locator('[data-coach-session-option="life-coaching"] [data-coach-session-option-choose]').click()
