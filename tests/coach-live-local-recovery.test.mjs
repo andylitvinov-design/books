@@ -37,7 +37,7 @@ test('recovery wired to current in-tab host, incomplete ASR never treated as con
  assert.match(preserve,/onUnconfirmedInput/);
  assert.ok(!preserve.includes('onInputFinal'));
  assert.ok(!preserve.includes('checkpoint('));
- assert.match(host,/localRecoveryTurns=\{restoredDraft\?\[\]:coachProviderHistory\(turns.filter\(row=>!row.privateGreetingPrefix\)\)\}/);
+ assert.match(host,/localRecoveryTurns=\{restoredDraft\?\[\]:standardModule\?\[\]:coachProviderHistory\(turns.filter\(row=>!row.privateGreetingPrefix\)\)\}/);
  assert.match(host,/onUnconfirmedInput=\{acquaintanceEntry\?undefined:text=>setDraft\(previous=>previous.trim\(\)\?previous:text\)\}/);
 });
 test('voice outage keeps text available without a new external provider call',()=>{
