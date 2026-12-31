@@ -4,7 +4,7 @@ import {coachGreetingPoster} from '@/lib/coaching/coach-greeting-loops.mjs'
 import {coachProfileHref,coachPresentationHref,coachPresentationFormat,resolveCoachPresentationFormat,DEFAULT_COACH_PRESENTATION_FORMAT} from '@/lib/coaching/coach-profile-navigation.mjs'
 import {NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_LIVE_ID} from '@/lib/coaching/new-year-dream-session.mjs'
 import {hasVoicePracticeEntry,standardVoicePracticeEntry} from '@/lib/coaching/meditation-live-entry.mjs'
-import {newYearDreamVoiceHref} from '@/lib/coaching/new-year-dream-entry.mjs'
+import {newYearDreamHref,newYearDreamVoiceHref} from '@/lib/coaching/new-year-dream-entry.mjs'
 import {standardVoiceNoticeVisible} from '@/lib/coaching/standard-voice-gesture.mjs'
 import {exactSmartStartVoiceGesture} from '@/lib/coaching/smart-start-standard-gesture.mjs'
 import {standardScenarioTopic,STANDARD_SCENARIO_SECONDS,isStandardScenarioGroup,STANDARD_SCENARIO_GROUP,STANDARD_PROGRAM_GROUPS} from '@/lib/coaching/standard-scenario-public.mjs'
@@ -197,6 +197,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const program=goalTopic?'goal':lifeEntry?'clarity':browsedProgram
  const {course,copy:launchCopy}=getCoachCourseLaunch(lang,program)
  const modularScenario=standardScenarioTopic(goalTopic?.id)
+ const newYearEntry=modularScenario?.id===NEW_YEAR_DREAM_LIVE_ID&&PUBLIC_COACH_PERSONA_IDS.includes(personaId)
  const ui=screenWords[lang],presentation=modularScenario?{title:coachCourseLocal(modularScenario.title,lang),duration:({en:'20 min',ru:'20 мин',es:'20 min'})[lang],price:null,bonus:null}:courseLaunchPresentation(lang,course)
  const allowance=useCoachingDailyAllowance(accountSaving?accountId:null,locale)
  // Meeting the coach is independent of the session button, even when the
@@ -595,7 +596,25 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      router.replace(path+'?'+params.toString())
    }else if(action.id===INTRODUCTORY_COACH_SESSION_ID)setReadyTopic(action.id)
  }})
- const primaryDisabled=entryPending||gate.busy||relaxBusy||(nativeOwnerPending&&sessionProgram==='clarity'&&!courseRunId&&!goalTopic&&!businessRunId)||(!nativeClarityEntry&&checkingSession)||Boolean(courseRunId&&!accountSaving)
+ // A return to a guest page from another tab or the back-forward cache
+ // can follow a successful sign-in. Refresh identity only, never start audio.
+ useEffect(()=>{
+   if(!newYearEntry||accountSaving||entryPending||entryRecoveryVisible||gate.open||gate.busy)return
+   let requested=false
+   function refresh(){
+     if(requested||document.visibilityState!=='visible'||chosen.current||switching.current)return
+     requested=true
+     onRetryGreetingIdentity?.()
+   }
+   function restored(event){if(event.persisted)refresh()}
+   document.addEventListener('visibilitychange',refresh)
+   window.addEventListener('pageshow',restored)
+   return()=>{
+     document.removeEventListener('visibilitychange',refresh)
+     window.removeEventListener('pageshow',restored)
+   }
+ },[newYearEntry,accountSaving,entryPending,entryRecoveryVisible,gate.open,gate.busy,onRetryGreetingIdentity])
+ const primaryDisabled=entryPending||gate.busy||relaxBusy||(newYearEntry&&nativeOwnerPending)||(nativeOwnerPending&&sessionProgram==='clarity'&&!courseRunId&&!goalTopic&&!businessRunId)||(!nativeClarityEntry&&checkingSession)||Boolean(courseRunId&&!accountSaving)
  useEffect(()=>{
    if(!acquaintanceRequest)return
    if(acquaintanceRequest.personaId!==personaId){setAcquaintanceRequest(null);return}
@@ -1018,17 +1037,34 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      {accessError&&!quickLanding&&<div role="alert" data-coach-access-error><p>{accessMessage}</p><button type="button" className={styles.nativeCallEntry} onClick={onRetryAccess}>{accessRetryLabel}</button></div>}
      {directCoaching?<section data-coach-direct-coaching>
        <Link className={styles.nativeCallBack} href={coachSessionHref(lang,personaId)} prefetch={false}><ArrowLeft size={18} aria-hidden="true"/>{t.back}</Link>
-       <h2>{modularScenario?presentation.title:lifeEntry?BASIC_COACHING_TITLE:quickTitle} · {label}</h2>
-       <p>{primaryLabel}</p>
+       <h2 data-new-year-entry={newYearEntry||undefined}>{modularScenario?presentation.title:lifeEntry?BASIC_COACHING_TITLE:quickTitle} · {label}</h2>
+       {(!newYearEntry||primaryLabel!==presentation.title)&&<p>{primaryLabel}</p>}
        {disclosedModuleId&&<p className={styles.freeNotice} id="hh-direct-module-voice">{standardVoiceNotice}</p>}
-       {modularScenario&&!accountSaving&&<p className={styles.freeNotice} role="status">{({ru:'Голосовая практика пока доступна только подтверждённому владельцу.',en:'Voice practice currently requires the verified owner account.',es:'La práctica de voz requiere la cuenta del propietario verificado.'})[lang]}</p>}
+       {modularScenario&&!accountSaving&&<p className={styles.freeNotice} role="status">{newYearEntry&&entryPending?checkingLabel:newYearEntry?({
+         ru:'Живой разговор доступен владельцу сайта. После входа через Google вы также можете пройти медитацию самостоятельно.',
+         en:'Live conversation is available to the site owner. Anyone can sign in with Google to follow the self-guided meditation.',
+         es:'La conversación en directo está disponible para el propietario del sitio. Puedes iniciar sesión con Google para meditar por tu cuenta.'
+       })[lang]:({ru:'Голосовая практика пока доступна только подтверждённому владельцу.',en:'Voice practice currently requires the verified owner account.',es:'La práctica de voz requiere la cuenta del propietario verificado.'})[lang]}</p>}
        {modularScenario&&accountSaving&&mainEntry?.kind==='new'&&!disclosedModuleId&&<p id="hh-direct-module-status" role="status" className={styles.freeNotice}>{nativeOwnerPending?checkingLabel:standardVoiceUnavailable||quickUnavailable}</p>}
        {(nativeClarityEntry||readyForLive)&&<p className={styles.freeNotice} id="hh-direct-coaching-voice">{nativeClarityEntry?nativeVoiceStartNotice(lang,personaId):liveNotice}</p>}
-       {(launchIntent.kind==='authorize'||modularScenario&&!accountSaving)?<button type="button" className={styles.nativeCallEntry} data-coach-direct-coaching-sign-in disabled={entryPending||gate.busy} onClick={authorizeDirectCoaching}>{({ru:'Войти и продолжить',en:'Sign in to continue',es:'Iniciar sesión para continuar'})[lang]}</button>:
+       {(launchIntent.kind==='authorize'||modularScenario&&!accountSaving)?<button type="button" className={styles.nativeCallEntry} data-coach-direct-coaching-sign-in disabled={entryPending||gate.busy} onClick={authorizeDirectCoaching}>{newYearEntry&&entryPending?checkingLabel:({ru:'Войти и продолжить',en:'Sign in to continue',es:'Iniciar sesión para continuar'})[lang]}</button>:
        <button type="button" className={styles.nativeCallEntry} data-coach-direct-coaching-start data-coach-greeting-session-id={selectedTopic||undefined} disabled={primaryDisabled||!playerReady} aria-describedby={disclosedModuleId?'hh-direct-module-voice':modularScenario&&accountSaving&&mainEntry?.kind==='new'?'hh-direct-module-status':nativeClarityEntry||readyForLive?'hh-direct-coaching-voice':undefined} onClick={event=>{
-        if(modularScenario&&mainEntry?.kind==='new'&&!disclosedModuleId){if(event.nativeEvent.isTrusted&&!nativeOwnerPending)onRetryStandardVoice?.();return}
+        if(modularScenario&&mainEntry?.kind==='new'&&!disclosedModuleId){
+          if(!event.nativeEvent.isTrusted||nativeOwnerPending)return
+          // A definitive role denial is not a failed engine request. Check
+          // the signed-in account again before asking for its capabilities.
+          if(newYearEntry&&nativeFreeOwner===false)onRetryGreetingIdentity?.()
+          else onRetryStandardVoice?.()
+          return
+        }
         choosePrimarySession(event.nativeEvent.isTrusted)
        }}>{launchIntent.kind==='completed'?ui.done:modularScenario&&mainEntry?.kind==='new'?(disclosedModuleId?({ru:'Начать голосом',en:'Start voice session',es:'Iniciar voz'})[lang]:({ru:'Проверить доступ к голосу',en:'Check voice availability',es:'Comprobar acceso de voz'})[lang]):actionLabel}</button>}
+       {newYearEntry&&!entryPending&&!entryRecoveryVisible&&!disclosedModuleId&&
+         (!accountSaving||mainEntry?.kind==='new'&&(!nativeOwnerPending||accessError))&&
+         <Link className={styles.guidedAlternative} data-new-year-guided-entry prefetch={false}
+           href={newYearDreamHref(lang,personaId)+'&view=archive'}>
+           {({ru:'Пройти самостоятельно, без микрофона',en:'Continue on your own, without a microphone',es:'Meditar por tu cuenta, sin micrófono'})[lang]}
+         </Link>}
        {primaryNotice&&<p role="status">{primaryNotice}</p>}
        {speechReviewControl}
      </section>:<div className={styles.cinema} data-coach-greeting-cinema data-expanded={expanded?'true':'false'}
