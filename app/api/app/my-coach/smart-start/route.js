@@ -1,7 +1,7 @@
 import {NextResponse} from 'next/server'
 import {getAppConfig,requireSameOrigin} from '@/lib/app/config'
 import {createRequestAuth} from '@/lib/app/session'
-import {verifiedCoachingQuotaOwner} from '@/lib/app/practitioner-access'
+import {registeredCoachAccount} from '@/lib/app/coach-practice-access.mjs'
 import {consumeRateBatch} from '@/lib/app/database'
 import {PRIVATE_HEADERS,readBody,safeError} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
@@ -23,7 +23,7 @@ export async function POST(request){
   const actor=await auth.verified()
   const result=await smartStartTextTurn(await readBody(request,8192),{
    actor,headers:request.headers,key:config.encryptionKey,signal:request.signal,
-   nativeOwner:verifiedCoachingQuotaOwner(actor),
+   nativeOwner:registeredCoachAccount(actor),
    reserve:entries=>consumeRateBatch(config,entries)
   })
   return auth.apply(NextResponse.json(result,{headers:PRIVATE_HEADERS}))

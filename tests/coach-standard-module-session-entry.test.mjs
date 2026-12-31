@@ -1,3 +1,4 @@
+import {registeredCoachAccount} from '../lib/app/coach-practice-access.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -42,11 +43,12 @@ test('standard module host uses the native call portrait and the existing protoc
   assert.match(host,/greetingAccepted&&standardModule&&selectedCourseProtocol&&!courseUnavailable&&!gateConflict/)
   assert.match(host,/data-coach-standard-open-protocol/)
   assert.match(host,/querySelector\('\[data-coach-progress-accordion\]'\)/)
-  assert.match(host,/data-coach-standard-text-fallback/)
+  assert.doesNotMatch(host,/data-coach-standard-text-fallback|data-coach-standard-explicit-text|confirmFreshSession\('standard-text'/)
+  assert.match(host,/data-coach-standard-live-retry/)
   assert.match(host,/standardModuleVoiceUnavailable=Boolean\(standardModule\)&&!liveVoiceReady/)
 })
 
-test('published standard module has distinct owner relay admission and a trusted voice control',()=>{
+test('published standard module has registered account relay admission and a trusted voice control',()=>{
   const status=readFileSync(new URL('../app/api/app/my-coach/engines/route.js',import.meta.url),'utf8')
   const relay=readFileSync(new URL('../app/api/app/my-coach/live-relay/route.js',import.meta.url),'utf8')
   assert.match(status,/standard_module_live:standardModuleLiveReason===null/)
@@ -76,7 +78,7 @@ test('restored practice retains the same owner recovery and does not turn a priv
  assert.match(server,/await standardModuleResumeDecision\(db,actor,draft,template/)
  assert.match(server,/readStandardModuleEntry\(frame,\{actor,key:config.encryptionKey,decision\}\)/)
  assert.match(drafts,/export async function standardModuleResumeEligible/)
- assert.match(drafts,/!verifiedCoachingQuotaOwner\(actor\)/)
+ assert.match(drafts,/!registeredCoachAccount\(actor\)/)
  assert.match(drafts,/usage\.leases>0/)
  assert.match(drafts,/return directDraftDecision\(db,draft,actor,scope\)/)
  assert.match(host,/result\.standardVoiceResume===true&&standardScenarioTopic/)
@@ -195,37 +197,50 @@ test('a slow draft lookup keeps the module Chat gesture on the current portrait'
  assert.equal(pending(standardScenarioTopic,null,true,'a',null,null,null,null,null,true,false,false),false)
 })
 
-test('a portrait Tarot tap without visible scoped disclosure lands on the actual voice entry, not silent text',async()=>{
- const {runInNewContext}=await import('node:vm')
- const body=gate.slice(gate.indexOf(' function selectModule('),gate.indexOf(' function startQuickFormat(')).trim()
- const id='module_tarot_session_v1'
- for(const opts of [
-  {trusted:true,visible:true,scope:id,want:'voice'},
-  {trusted:true,visible:false,scope:id,want:'route'},
-  {trusted:true,visible:true,scope:'module_dreams_lesson_1_v1',want:'route'},
-  {trusted:false,visible:true,scope:id,want:null}
- ]){
-  const seen=[]
-  const invoke=runInNewContext('('+body+')',{
-   standardScenarioTopic,accountSaving:true,accountId:'synthetic',entryPending:false,gate:{busy:false},
-   resumeLookupReady:true,resumeBusy:false,resumeError:false,goalTopic:null,clarityDay:null,courseRunId:null,businessRunId:null,initialBusinessCourseId:null,
-   disclosedModuleId:opts.scope,document:{getElementById:()=>({})},standardVoiceNoticeVisible:()=>opts.visible,lang:'ru',personaId:'cleopatra',
-   chooseSession:(topic,options)=>{
-    assert.equal(topic,id)
-    assert.equal(options.autoEnterModule,true)
-    assert.equal(options.startVoice,true)
-    seen.push('voice')
-   },
-   coachSessionHref:(locale,persona)=>'/'+locale+'/coaching/sessions?coach='+persona,
-   goalCoachHref:(url,topic)=>url+'&goalCourse='+topic,
-   router:{push:url=>{
-    assert.equal(url,'/ru/coaching/sessions?coach=cleopatra&goalCourse='+id)
-    seen.push('route')
-   }},
-  })
-  invoke({id},opts.trusted)
-  assert.deepEqual(seen,opts.want?[opts.want]:[])
+test('every public portrait uses the same in-place live tap and keeps guest access, voice and retry separate',async()=>{
+ const select=gate.slice(gate.indexOf(' function selectModule('),gate.indexOf(' function startQuickFormat('))
+ const {PUBLIC_COACH_PERSONA_IDS}=await import('../lib/coaching/public-persona-ids.mjs')
+ const {standardCoachPortraitHref,resolveCoachPresentationFormat}=await import('../lib/coaching/coach-profile-navigation.mjs')
+ const {coachCourseMenuEntries}=await import('../lib/coaching/my-coach-course-menu.mjs')
+ const {getVisibleCoachPrograms}=await import('../lib/coach-program-comparison.mjs')
+ const {pageAuthReturnPath}=await import('../lib/app/page-auth-continuation.mjs')
+ for(const lang of ['ru','en'])for(const personaId of PUBLIC_COACH_PERSONA_IDS){
+  const menu=coachCourseMenuEntries(lang,personaId,getVisibleCoachPrograms(lang).programs)
+  for(const {id} of STANDARD_SCENARIO_TOPICS){
+   const path=standardCoachPortraitHref(lang,personaId,id,{pace:'slow',next:'private',draft:'secret'})
+   const format=id==='module_new_year_dream_live_v1'?'new-year-dream-session':id
+   assert.equal(path,'/'+lang+'/coaching/sessions?coach='+personaId+'&pace=slow&coachFormat='+format)
+   assert.equal(pageAuthReturnPath(path+'&hh_resume=my-coach-action','my-coach-action',lang),path)
+   const selected=resolveCoachPresentationFormat(menu,format)
+   assert.equal(selected.session?.id||selected.entry?.id,format)
+  }
  }
+ for(const {id} of STANDARD_SCENARIO_TOPICS){
+  const effects=[]
+  const scope={standardScenarioTopic,accountSaving:true,accountId:'fixture',entryPending:false,entryRecoveryVisible:false,
+   gate:{busy:false,begin:action=>effects.push(['login',action.id])},
+   resumeLookupReady:true,resumeBusy:false,resumeError:false,goalTopic:null,clarityDay:null,courseRunId:null,businessRunId:null,initialBusinessCourseId:null,
+   disclosedModuleId:id,nativePracticeAccess:true,lang:'ru',document:{getElementById:()=>({scrollIntoView:()=>effects.push('reveal')})},
+   standardVoiceNoticeVisible:()=>true,setPrimaryNotice:()=>{},onReloadSessions:()=>effects.push('reload'),
+   onRetryStandardVoice:()=>effects.push('retry'),onRetryGreetingIdentity:()=>effects.push('identify'),
+   chooseSession:(topic,options)=>effects.push(['voice',topic,options.autoEnterModule,options.startVoice])}
+  const tap=(options,trusted=true)=>{
+   effects.length=0
+   runInNewContext(select+'\nselectModule', {...scope,...options})({id},trusted)
+   return effects
+  }
+  assert.deepEqual(tap({},false),[])
+  assert.deepEqual(tap({accountSaving:false,accountId:null}),[['login',id]])
+  assert.deepEqual(tap({resumeError:true}),['reload'])
+  assert.deepEqual(tap({disclosedModuleId:null}),['retry'])
+  assert.deepEqual(tap({disclosedModuleId:null,nativePracticeAccess:false}),['identify'])
+  assert.deepEqual(tap({standardVoiceNoticeVisible:()=>false}),['reveal'])
+  for(const patch of [{resumeBusy:true},{entryPending:true},{entryRecoveryVisible:true},{goalTopic:{id}},{courseRunId:'run'}])assert.deepEqual(tap(patch),[])
+  assert.deepEqual(tap({}),[['voice',id,true,true]])
+ }
+ assert.doesNotMatch(select,/router\.|location\.|getUserMedia/)
+ assert.doesNotMatch(gate,/data-new-year-guided-entry|view=archive/)
+ assert.match(gate,/moduleTap&&options\?\.startVoice===true\)\{\s*void onResumeSession\(entry.item,null,true\)/)
 })
 
 test('New Year voice on the portrait uses the exact standard module and keeps other authored practices separate',async()=>{
@@ -248,27 +263,6 @@ test('New Year voice on the portrait uses the exact standard module and keeps ot
  }
 })
 
-test('New Year without verified access navigates to admission but never claims consent or starts a provider',async()=>{
- const {runInNewContext}=await import('node:vm')
- const {NEW_YEAR_DREAM_LIVE_ID:id}=await import('../lib/coaching/new-year-dream-session.mjs')
- const select=gate.slice(gate.indexOf(' function selectModule('),gate.indexOf(' function startQuickFormat('))
- for(const disclosed of [false,true]){
-  const effects=[]
-  const start=runInNewContext(select+'\nselectModule',{
-   standardScenarioTopic,disclosedModuleId:disclosed?id:null,
-   standardVoiceNoticeVisible:()=>disclosed,document:{getElementById:()=>null},
-   accountSaving:true,accountId:'fixture',entryPending:false,gate:{busy:false},
-   resumeLookupReady:true,resumeBusy:false,resumeError:false,goalTopic:null,clarityDay:null,
-   courseRunId:null,businessRunId:null,initialBusinessCourseId:null,lang:'ru',personaId:'mira',
-   goalCoachHref:(path,id)=>path+'?goalCourse='+id,coachSessionHref:()=>'/ru/coaching/sessions',
-   router:{push:path=>effects.push(['admission',path])},chooseSession:(id,opts)=>effects.push(['entry',id,opts.startVoice])
-  })
-  start({id},false)
-  assert.deepEqual(effects,[])
-  start({id},true)
-  assert.deepEqual(effects,disclosed?[['entry',id,true]]:[['admission','/ru/coaching/sessions?goalCourse='+id]])
- }
-})
 const source=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
 test('a stalled intake times out even when its loader ignores abort',async()=>{
  let child
@@ -291,14 +285,17 @@ test('successful scoped lookup returns draft and exact capability',async()=>{
 test('available provider alone is not advertised without the registry',async()=>{
  const script=source('lib/app/native-coach-admission.js')
  const body=script.replace(/^import.*$/gm,'').replace(/^export /gm,'')+';return standardModuleLiveUnavailableReason(request,config,actor)'
- const run=new Function('request','config','actor','process','verifiedCoachingQuotaOwner','sharedFreeCoachingAllowanceEnabled','nativeFreeProjectUnavailableReason','acquaintanceCountry',body)
- const check=(env,admitted,allowance=true,projectReason=null)=>run(null,null,null,{env},()=>admitted,()=>allowance,()=>projectReason,()=> 'CA')
+ const run=new Function('request','config','actor','process','registeredCoachAccount','sharedFreeCoachingAllowanceEnabled','nativeFreeProjectUnavailableReason','acquaintanceCountry',body)
+ const member={id:'fixture',claims:{sub:'fixture',session_id:'session',role:'authenticated'},isAnonymous:false}
+ const check=(env,actor,allowance=true,projectReason=null)=>run(null,null,actor,{env},registeredCoachAccount,()=>allowance,()=>projectReason,()=> 'CA')
  const env={HH_PROTOCOL_REGISTRY_ENABLED:'true'}
- assert.equal(check({},true),'protocol_registry_unavailable')
- assert.equal(check(env,false),'owner_required')
- assert.equal(check(env,true,false),'allowance_unavailable')
- assert.equal(check(env,true,true,'audio_processing_unapproved'),'audio_processing_unapproved')
- assert.equal(check(env,true),null)
+ assert.equal(check({},member),'protocol_registry_unavailable')
+ for(const denied of [null,{}, {...member,isAnonymous:true},{...member,id:'different'},
+   {...member,claims:{sub:member.id,role:'authenticated'}},{...member,claims:{...member.claims,role:'anon'}}])
+   assert.equal(check(env,denied),'login')
+ assert.equal(check(env,member,false),'allowance_unavailable')
+ assert.equal(check(env,member,true,'audio_processing_unapproved'),'audio_processing_unapproved')
+ assert.equal(check(env,member),null)
 })
 test('all standard scenarios share the explicit no-voice preflight before protocol allocation',()=>{
  for(const {id} of STANDARD_SCENARIO_TOPICS)assert.ok(standardScenarioTopic(id))
@@ -355,8 +352,8 @@ test('direct and topic-dialog launch require the exact visible voice notice and 
   ${gate.slice(start,end)}
   choosePrimarySession(f.trusted,f.dialog);return calls
  `)
- const ids=['module_tarot_session_v1',...STANDARD_SCENARIO_TOPICS.map(t=>t.id).filter(id=>id.includes('new_year'))]
- assert.equal(ids.length,2)
+ const ids=STANDARD_SCENARIO_TOPICS.map(t=>t.id)
+ assert.ok(ids.includes('module_tarot_session_v1')&&ids.includes('module_new_year_dream_live_v1'))
  for(const id of ids)for(const lang of ['ru','en'])for(const dialog of [false,true]){
    const common={id,lang,dialog,trusted:true,offered:true,visible:true}
    for(const [args,allowed] of [[{},true],[{trusted:false},false],[{visible:false},false],
