@@ -20,7 +20,10 @@ for(const coach of ['caesar','carmen','cleopatra','dion'])for(const locale of ['
   assert.match(text,/wait for an unambiguous current yes before any optional imagery/)
   assert.match(text,/only after an unambiguous separately confirmed yes to imagery/)
   assert.match(text,/remain with ordinary sensory orientation/)
-  assert.match(text,/may be passed or answered with no action/)
+  assert.match(text,/There are no action or timing questions/)
+  assert.match(text,/15-minute maximum/)
+  assert.match(text,/without asking for a wish/)
+  assert.match(text,/3–4 minute guided resource meditation/)
   for(const f of template.fields)assert.ok(text.includes(f.question[locale]),f.id)
  })
  test('Tarot quiet, deliberate selected cards only with '+coach+' '+locale,()=>{

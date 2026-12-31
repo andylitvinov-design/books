@@ -356,7 +356,7 @@ test('direct and topic-dialog launch require the exact visible voice notice and 
   choosePrimarySession(f.trusted,f.dialog);return calls
  `)
  const ids=['module_tarot_session_v1',...STANDARD_SCENARIO_TOPICS.map(t=>t.id).filter(id=>id.includes('new_year'))]
- assert.equal(ids.length,2)
+ assert.deepEqual(new Set(ids),new Set(['module_tarot_session_v1','module_new_year_dream_live_v1','module_new_year_dream_live_v2']))
  for(const id of ids)for(const lang of ['ru','en'])for(const dialog of [false,true]){
    const common={id,lang,dialog,trusted:true,offered:true,visible:true}
    for(const [args,allowed] of [[{},true],[{trusted:false},false],[{visible:false},false],

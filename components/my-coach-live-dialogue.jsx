@@ -103,7 +103,7 @@ import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach
 import {DEFAULT_COACH_COURSE_SESSION_ID,INTRODUCTORY_COACH_SESSION_ID,coachCourseFocusLabel,coachCourseScenarioFirst,COACH_PROGRAM_GROUPS} from '@/lib/coaching/coach-course-journey.mjs'
 import {goalTopicById,goalCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
 import {primeStandardVoiceOutput} from '@/lib/coaching/standard-voice-gesture.mjs'
-import {STANDARD_SCENARIO_SECONDS,canAutoEnterStandardScenario,standardSessionVoiceFirst,standardScenarioInteraction,standardScenarioTopic} from '@/lib/coaching/standard-scenario-public.mjs'
+import {standardScenarioDurationSeconds,canAutoEnterStandardScenario,standardSessionVoiceFirst,standardScenarioInteraction,standardScenarioTopic} from '@/lib/coaching/standard-scenario-public.mjs'
 import {coachChannelHref,introductoryCoachHref} from '@/lib/coaching/goal-entry-link.mjs'
 import {writtenChatSendScope,writtenChatSendIntent,writtenChatSendDecision} from '@/lib/coaching/written-chat-send-intent.mjs'
 import {chatPersonalizationPayload} from '@/lib/coaching/coach-chat-personalization.mjs'
@@ -4437,7 +4437,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const callModule=!writtenChatEntry&&(greetingAccepted?standardModule:preparingModule)
   const legacyDionOptions=!callModule&&!writtenChatEntry&&liveVoiceSelected&&liveVoiceReady&&!entryRecoveryVisible&&!trainingEntry?dionCallVideoOptions(personaId):[]
   const legacyDionChoice=dionCallVideoChoice(legacyDionOptions,legacyDionVideoStyle)
-  const moduleRemaining=Math.max(0,STANDARD_SCENARIO_SECONDS-Math.floor(greetingAccepted?activeSessionSeconds:0))
+  const moduleSeconds=standardScenarioDurationSeconds(callModule?.id)
+  const moduleRemaining=Math.max(0,moduleSeconds-Math.floor(greetingAccepted?activeSessionSeconds:0))
   const moduleTitle=callModule?coachCourseFocusLabel(callModule.id,conversationLang):''
   const moduleBusy=Boolean(protocolOpen||earlyExit||protocolSaving||courseGateBusy||busy)
   const moduleWait=({ru:'Подготовка сессии…',en:'Preparing session…',es:'Preparando sesión…'})[lang]
@@ -4633,7 +4634,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     {callModule?<div className={nativeStyles.screen} data-standard-call-screen>
       <CoachCallPanel>
         <CoachCallPortrait locale={conversationLang} personaId={personaId} name={name} sessionName={moduleTitle}
-          seconds={STANDARD_SCENARIO_SECONDS} unit={conversationLang==='ru'?'мин':'min'}
+          seconds={moduleSeconds} unit={conversationLang==='ru'?'мин':'min'}
           expanded={moduleExpanded} setExpanded={setModuleExpanded} portraitVisible={modulePortrait} setPortraitVisible={setModulePortrait}
           onBack={preparingModule?closeFreshRecovery:()=>void leaveCoachSession(coachFeedBackHref(lang,goalCoachHref('/'+lang+'/my-coach',selectedCourseId),feedOrigin,false))}
           openNativeChat={openModuleChat} swipeTranscript={canSwipeModuleTranscript} onTranscriptSwipe={openModuleTranscript}

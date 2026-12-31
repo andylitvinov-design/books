@@ -634,7 +634,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         const exactVoice=new URL(page.url())
         assert.equal(exactVoice.pathname,'/'+routeLocale+'/coaching/sessions')
         assert.equal(exactVoice.searchParams.get('coach'),personaId)
-        assert.equal(exactVoice.searchParams.get('goalCourse'),'module_new_year_dream_live_v1')
+        assert.equal(exactVoice.searchParams.get('goalCourse'),'module_new_year_dream_live_v2')
         await page.locator('[data-coach-direct-coaching]').waitFor({state:'visible'})
       }
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0,'Navigation cannot grant microphone access')

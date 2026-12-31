@@ -7,7 +7,7 @@ import {hasVoicePracticeEntry,standardVoicePracticeEntry} from '@/lib/coaching/m
 import {newYearDreamVoiceHref} from '@/lib/coaching/new-year-dream-entry.mjs'
 import {standardVoiceNoticeVisible} from '@/lib/coaching/standard-voice-gesture.mjs'
 import {exactSmartStartVoiceGesture} from '@/lib/coaching/smart-start-standard-gesture.mjs'
-import {standardScenarioTopic,STANDARD_SCENARIO_SECONDS,isStandardScenarioGroup,STANDARD_SCENARIO_GROUP,STANDARD_PROGRAM_GROUPS} from '@/lib/coaching/standard-scenario-public.mjs'
+import {standardScenarioTopic,standardScenarioDurationSeconds,isStandardScenarioGroup,STANDARD_SCENARIO_GROUP,STANDARD_PROGRAM_GROUPS} from '@/lib/coaching/standard-scenario-public.mjs'
 import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '@/lib/coaching/clarity-scenario-releases/active.mjs'
 import {BASIC_GOAL_MEASURED_RELEASE} from '@/lib/coaching/basic-coaching-measurements.mjs'
 import {FRESH_EXPRESS_SCENARIO_RELEASE,resolveExpressScenarioRelease} from '@/lib/coaching/express-scenario-releases.mjs'
@@ -527,7 +527,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    businessLesson?coachCourseLocal(businessLesson.title,lang):goalTopic?coachCourseLocal(goalTopic.title,lang):selectedTopic&&clarityCourseDay(selectedTopic)?CLARITY_COURSE_GROUP.sessions[clarityCourseDay(selectedTopic)-1].title[lang]:sessionCourse.title
  // Durations come from the selected authored scenario. A saved percentage is
  // never converted into an invented remaining-time or provider allowance.
- const sessionSeconds=modularScenario?STANDARD_SCENARIO_SECONDS:businessLesson?businessDaybookCoachBlueprint(businessLesson.id,lang).durationSeconds:
+ const sessionSeconds=modularScenario?standardScenarioDurationSeconds(modularScenario.id):businessLesson?businessDaybookCoachBlueprint(businessLesson.id,lang).durationSeconds:
    !freshIntroduction&&sessionProgram==='clarity'?CLARITY_COURSE_SECONDS:
    sessionProgram==='anti-stress'?ANTI_STRESS_SESSION_SECONDS:null
  const sessionMinutes=sessionSeconds===null?null:sessionSeconds/60
