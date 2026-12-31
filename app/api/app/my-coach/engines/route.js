@@ -1,3 +1,4 @@
+import {registeredCoachAccount} from '@/lib/app/coach-practice-access.mjs'
 import {practitionerEmailAllowed} from '@/lib/app/practitioner-access.js'
 import {acquaintanceFreePilotReadiness} from '@/lib/app/acquaintance-free-pilot-readiness.js'
 // Dedicated metadata-only My Coach route. The literal URL is unchanged;
@@ -39,6 +40,7 @@ async function handle(request){
         gemini_live_free:false,
         standard_module_live:standardModuleLiveReason===null,
         standard_module_live_reason:standardModuleLiveReason,
+        native_practice_access:registeredCoachAccount(actor),
         native_free_owner:practitionerEmailAllowed(actor),
         gemini_live_free_training:acquaintanceFreePilotReadiness(request,config,actor),
         clarity_live_ready:Boolean(clarityLiveRelayConfig()),

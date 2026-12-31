@@ -186,7 +186,7 @@ function CourseProgress({progress,lang}){
 
 // Audio is the existing public, first-party recorded welcome MP3. The video
 // portrait is silent; no fake lip-sync or Gemini/TTS billing is involved.
-export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en',pageLocale=locale,onRestoreLocale,name,methodId,onStart,onExpressStart,onRelaxStart,expressAvailable=false,accountSaving=false,accountId=null,entryPending=false,entryRecoveryVisible=false,onRetryGreetingIdentity,resumeControl,speechReviewControl,selectedMethod='',onMethodSelect,methodSelectionEnabled=false,privateProfileEnabled=false,clarityDay=null,initialBusinessCourseId=null,businessRunId=null,draftCourses=[],courseRunId=null,boundStart=null,savedSessions=[],smartStartHistory=null,smartTextAvailable=false,resumeLookupReady=false,resumeBusy=false,resumeError=false,resumeCursor=null,onResumeSession,onReloadSessions,canResume,standardVoiceNotice='',standardVoiceUnavailable='',onRetryStandardVoice,clarityLiveReady=false,clarityPreparation=null,onPrepareClaritySession,nativeFreeOwner=null,accessFailure=null,onRetryAccess}){
+export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en',pageLocale=locale,onRestoreLocale,name,methodId,onStart,onExpressStart,onRelaxStart,expressAvailable=false,accountSaving=false,accountId=null,entryPending=false,entryRecoveryVisible=false,onRetryGreetingIdentity,resumeControl,speechReviewControl,selectedMethod='',onMethodSelect,methodSelectionEnabled=false,privateProfileEnabled=false,clarityDay=null,initialBusinessCourseId=null,businessRunId=null,draftCourses=[],courseRunId=null,boundStart=null,savedSessions=[],smartStartHistory=null,smartTextAvailable=false,resumeLookupReady=false,resumeBusy=false,resumeError=false,resumeCursor=null,onResumeSession,onReloadSessions,canResume,standardVoiceNotice='',standardVoiceUnavailable='',onRetryStandardVoice,clarityLiveReady=false,clarityPreparation=null,onPrepareClaritySession,nativePracticeAccess=null,nativeFreeOwner=null,accessFailure=null,onRetryAccess}){
  const lang=words[locale]?locale:'en',t=words[lang]
  const playerReady=useSyncExternalStore(subscribeToHydration,playerIsReadyInBrowser,playerIsPendingOnServer)
  const router=useRouter(),query=useSearchParams()
@@ -210,11 +210,12 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const [primaryNotice,setPrimaryNotice]=useState('')
 
  const [nativeRequest,setNativeRequest]=useState(null),nativePanel=useRef(null),nativeStartRef=useRef(null)
- const nativeOwner=accountSaving&&accountId&&nativeFreeOwner===true&&['ru','en'].includes(lang)
+ // This flag enables practice navigation only. The server rechecks each launch.
+ const nativeOwner=accountSaving&&accountId&&nativePracticeAccess===true&&['ru','en'].includes(lang)
  const relaxRelease=resolveExpressScenarioRelease(personaId,lang,FRESH_EXPRESS_SCENARIO_RELEASE)
  const relaxMinutes=(nativeOwner&&relaxRelease?relaxRelease.durationSeconds:ANTI_STRESS_MINI_SECONDS)/60
  const independentPracticeHref=expressRelaxExercisesHref(lang,personaId)
- const accessError=accountSaving&&accountId&&nativeFreeOwner===null&&accessFailure
+ const accessError=accountSaving&&accountId&&nativePracticeAccess===null&&accessFailure
  const accessMessage=accessError==='login'
    ?({ru:'Вход нужно подтвердить заново.',en:'Please verify your sign-in again.',es:'Vuelve a verificar tu sesión.'})[lang]
    :({ru:'Не удалось проверить доступ к голосу.',en:'Could not check voice access.',es:'No se pudo comprobar el acceso a la voz.'})[lang]
@@ -304,7 +305,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  // An unbound portrait proposes Smart Start; legacy intro URLs remain compatible.
  const catalogIntroEntry=query?.get('greetingProgram')==='clarity'&&query?.get('greetingTopic')===INTRODUCTORY_COACH_SESSION_ID
  const quickLanding=!expressIntent&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!archiveResumeTopic&&program==='clarity'&&(!query?.has('greetingProgram')||catalogIntroEntry)
- const nativeOwnerPending=accountSaving&&Boolean(accountId)&&nativeFreeOwner===null&&(quickLanding||['ru','en'].includes(lang))
+ const nativeOwnerPending=accountSaving&&Boolean(accountId)&&nativePracticeAccess===null&&(quickLanding||['ru','en'].includes(lang))
  const writeOnly=accountSaving&&accountId&&nativeFreeOwner===false
  // Presentation appearance is independent of session scope. A public course landing may preselect a day, topic or programme without a private run.
  const profilePresentation=quickLanding||(!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!requestedNativeResume)
@@ -360,7 +361,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  // explicit source/format may influence the Smart Start recommendation.
  const lastTopic=lastTopicChoice?.personaId===personaId&&lastTopicChoice?.lang===lang?lastTopicChoice.id:null
  const smartStartContext=selectedPresentationFormat===SMART_START_DESCRIPTOR.id?lastTopic:selectedPresentationFormat?selectedPresentationFormat:!quickLanding&&query?.has('greetingProgram')?({'clarity':'express-coaching','goal':'life-coaching','anti-stress':'express-relax','express-relax':'express-relax'})[program]||program:null
- const practiceOnly=lang==='es'||Boolean(accountSaving&&accountId&&nativeFreeOwner===false)
+ const practiceOnly=lang==='es'||Boolean(accountSaving&&accountId&&nativePracticeAccess===false)
  const allowNewLife=Boolean(!accountSaving||accountId&&courseLookup.status==='ready'&&card?.runId===null&&
    selectedTopic===clarityCourseId(1)&&resumeLookupReady&&!resumeBusy&&!resumeError)
  const smartStartModel=useMemo(()=>{
@@ -601,9 +602,9 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    if(acquaintanceRequest.personaId!==personaId){setAcquaintanceRequest(null);return}
    if(!accountSaving||!accountId||nativeOwnerPending)return
    setAcquaintanceRequest(null)
-   if(quickLanding&&nativeFreeOwner===false)return
+   if(quickLanding&&nativePracticeAccess===false)return
    if(acquaintanceRequest.owner===accountId){if(!openNativeVoice('acquaintance','acquaintance_public'))enterOrNavigateAcquaintance()}
- },[acquaintanceRequest,accountSaving,accountId,personaId,nativeOwnerPending,nativeOwner,quickLanding,nativeFreeOwner])
+ },[acquaintanceRequest,accountSaving,accountId,personaId,nativeOwnerPending,nativeOwner,quickLanding,nativePracticeAccess])
  useEffect(()=>()=>{clearTimeout(shortGreetingReveal.current);relaxRequest.current=null;audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null},[])
  useEffect(()=>{
    if(relaxRequest.current){relaxRequest.current=null;chosen.current=false}
@@ -1021,7 +1022,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
        <h2>{modularScenario?presentation.title:lifeEntry?BASIC_COACHING_TITLE:quickTitle} · {label}</h2>
        <p>{primaryLabel}</p>
        {disclosedModuleId&&<p className={styles.freeNotice} id="hh-direct-module-voice">{standardVoiceNotice}</p>}
-       {modularScenario&&!accountSaving&&<p className={styles.freeNotice} role="status">{({ru:'Голосовая практика пока доступна только подтверждённому владельцу.',en:'Voice practice currently requires the verified owner account.',es:'La práctica de voz requiere la cuenta del propietario verificado.'})[lang]}</p>}
+       {modularScenario&&!accountSaving&&<p className={styles.freeNotice} role="status">{({ru:'Войдите или зарегистрируйтесь, чтобы начать голосовую практику.',en:'Sign in or create an account to start voice practice.',es:'Inicia sesión o regístrate para empezar la práctica de voz.'})[lang]}</p>}
        {modularScenario&&accountSaving&&mainEntry?.kind==='new'&&!disclosedModuleId&&<p id="hh-direct-module-status" role="status" className={styles.freeNotice}>{nativeOwnerPending?checkingLabel:standardVoiceUnavailable||quickUnavailable}</p>}
        {(nativeClarityEntry||readyForLive)&&<p className={styles.freeNotice} id="hh-direct-coaching-voice">{nativeClarityEntry?nativeVoiceStartNotice(lang,personaId):liveNotice}</p>}
        {(launchIntent.kind==='authorize'||modularScenario&&!accountSaving)?<button type="button" className={styles.nativeCallEntry} data-coach-direct-coaching-sign-in disabled={entryPending||gate.busy} onClick={authorizeDirectCoaching}>{({ru:'Войти и продолжить',en:'Sign in to continue',es:'Iniciar sesión para continuar'})[lang]}</button>:

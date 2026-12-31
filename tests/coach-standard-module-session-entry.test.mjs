@@ -1,3 +1,4 @@
+import {registeredCoachAccount} from '../lib/app/coach-practice-access.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -46,7 +47,7 @@ test('standard module host uses the native call portrait and the existing protoc
   assert.match(host,/standardModuleVoiceUnavailable=Boolean\(standardModule\)&&!liveVoiceReady/)
 })
 
-test('published standard module has distinct owner relay admission and a trusted voice control',()=>{
+test('published standard module has registered account relay admission and a trusted voice control',()=>{
   const status=readFileSync(new URL('../app/api/app/my-coach/engines/route.js',import.meta.url),'utf8')
   const relay=readFileSync(new URL('../app/api/app/my-coach/live-relay/route.js',import.meta.url),'utf8')
   assert.match(status,/standard_module_live:standardModuleLiveReason===null/)
@@ -76,7 +77,7 @@ test('restored practice retains the same owner recovery and does not turn a priv
  assert.match(server,/await standardModuleResumeDecision\(db,actor,draft,template/)
  assert.match(server,/readStandardModuleEntry\(frame,\{actor,key:config.encryptionKey,decision\}\)/)
  assert.match(drafts,/export async function standardModuleResumeEligible/)
- assert.match(drafts,/!verifiedCoachingQuotaOwner\(actor\)/)
+ assert.match(drafts,/!registeredCoachAccount\(actor\)/)
  assert.match(drafts,/usage\.leases>0/)
  assert.match(drafts,/return directDraftDecision\(db,draft,actor,scope\)/)
  assert.match(host,/result\.standardVoiceResume===true&&standardScenarioTopic/)
@@ -291,14 +292,17 @@ test('successful scoped lookup returns draft and exact capability',async()=>{
 test('available provider alone is not advertised without the registry',async()=>{
  const script=source('lib/app/native-coach-admission.js')
  const body=script.replace(/^import.*$/gm,'').replace(/^export /gm,'')+';return standardModuleLiveUnavailableReason(request,config,actor)'
- const run=new Function('request','config','actor','process','verifiedCoachingQuotaOwner','sharedFreeCoachingAllowanceEnabled','nativeFreeProjectUnavailableReason','acquaintanceCountry',body)
- const check=(env,admitted,allowance=true,projectReason=null)=>run(null,null,null,{env},()=>admitted,()=>allowance,()=>projectReason,()=> 'CA')
+ const run=new Function('request','config','actor','process','registeredCoachAccount','sharedFreeCoachingAllowanceEnabled','nativeFreeProjectUnavailableReason','acquaintanceCountry',body)
+ const member={id:'fixture',claims:{sub:'fixture',session_id:'session',role:'authenticated'},isAnonymous:false}
+ const check=(env,actor,allowance=true,projectReason=null)=>run(null,null,actor,{env},registeredCoachAccount,()=>allowance,()=>projectReason,()=> 'CA')
  const env={HH_PROTOCOL_REGISTRY_ENABLED:'true'}
- assert.equal(check({},true),'protocol_registry_unavailable')
- assert.equal(check(env,false),'owner_required')
- assert.equal(check(env,true,false),'allowance_unavailable')
- assert.equal(check(env,true,true,'audio_processing_unapproved'),'audio_processing_unapproved')
- assert.equal(check(env,true),null)
+ assert.equal(check({},member),'protocol_registry_unavailable')
+ for(const denied of [null,{}, {...member,isAnonymous:true},{...member,id:'different'},
+   {...member,claims:{sub:member.id,role:'authenticated'}},{...member,claims:{...member.claims,role:'anon'}}])
+   assert.equal(check(env,denied),'login')
+ assert.equal(check(env,member,false),'allowance_unavailable')
+ assert.equal(check(env,member,true,'audio_processing_unapproved'),'audio_processing_unapproved')
+ assert.equal(check(env,member),null)
 })
 test('all standard scenarios share the explicit no-voice preflight before protocol allocation',()=>{
  for(const {id} of STANDARD_SCENARIO_TOPICS)assert.ok(standardScenarioTopic(id))
@@ -355,8 +359,8 @@ test('direct and topic-dialog launch require the exact visible voice notice and 
   ${gate.slice(start,end)}
   choosePrimarySession(f.trusted,f.dialog);return calls
  `)
- const ids=['module_tarot_session_v1',...STANDARD_SCENARIO_TOPICS.map(t=>t.id).filter(id=>id.includes('new_year'))]
- assert.equal(ids.length,2)
+ const ids=STANDARD_SCENARIO_TOPICS.map(t=>t.id)
+ assert.ok(ids.includes('module_tarot_session_v1')&&ids.includes('module_new_year_dream_live_v1'))
  for(const id of ids)for(const lang of ['ru','en'])for(const dialog of [false,true]){
    const common={id,lang,dialog,trusted:true,offered:true,visible:true}
    for(const [args,allowed] of [[{},true],[{trusted:false},false],[{visible:false},false],

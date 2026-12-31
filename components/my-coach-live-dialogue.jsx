@@ -301,7 +301,7 @@ async function readGeminiEngineStatus(signal,accountId){
     if(response.status===401||response.status===409)return {kind:'login'}
     if(!response.ok)return {kind:'unavailable'}
     const data=await response.json().catch(()=>null)
-    if(data?.schema!=='HH_MY_COACH_ENGINES_V1'||typeof data.native_free_owner!=='boolean')return {kind:'unavailable'}
+    if(data?.schema!=='HH_MY_COACH_ENGINES_V1'||typeof data.native_practice_access!=='boolean'||typeof data.native_free_owner!=='boolean')return {kind:'unavailable'}
     return {kind:'ok',capabilities:{
       gemini_free:data.gemini_free===true,gemini_paid:data.gemini_paid===true,
       gemini_tts_free:data.gemini_tts_free===true,
@@ -309,6 +309,7 @@ async function readGeminiEngineStatus(signal,accountId){
       gemini_live_free:data.gemini_live_free===true,
       standard_module_live:data.standard_module_live===true,
       standard_module_live_reason:data.standard_module_live_reason,
+      native_practice_access:data.native_practice_access===true,
       native_free_owner:data.native_free_owner===true,
       clarity_live_ready:data.clarity_live_ready===true,
       speech_review_free:data.speech_review_free===true,
@@ -920,7 +921,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       const status=await readCoachEntryCapabilities(signal=>readGeminiEngineStatus(signal,owner),{signal:controller.signal})
       if(!current())return
       if(status.kind==='ok'){
-        setNativeOwnerStatus({accountId:owner,allowed:status.capabilities.native_free_owner===true})
+        setNativeOwnerStatus({accountId:owner,allowed:status.capabilities.native_practice_access===true,quotaOwner:status.capabilities.native_free_owner===true})
         setGeminiCapabilities(status.capabilities)
         if(canChoose()){
           setAuthRequired(false)
@@ -3932,7 +3933,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       (kind==='acquaintance'&&courseRunId))return false
     if(privateProfile&&(!profileV3Enabled||!coachProfileTrackForCourse(id)))return false
     if(kind==='acquaintance'&&intent.textOnly===true){
-      if(intent.startVoice!==false||entryAccess?.allowed!==false||entryAccess.accountId!==accountId)return false
+      if(intent.startVoice!==false||entryAccess?.quotaOwner!==false||entryAccess.accountId!==accountId)return false
       offerFreshSession(id,{intent,privateProfile:false,textOnly:true})
       return 'pending'
     }
@@ -4556,7 +4557,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       standardVoiceUnavailable={standardEntryVoiceUnavailable}
       onRetryStandardVoice={()=>{if(entryAccess?.allowed!==true)retryEntryAccess();else setEngineAttempt(attempt=>attempt+1)}}
       clarityLiveReady={geminiCapabilities.clarity_live_ready}
-      nativeFreeOwner={entryAccess?.allowed??null} accessFailure={entryAccess?.failure} onRetryAccess={retryEntryAccess}
+      nativePracticeAccess={entryAccess?.allowed??null} nativeFreeOwner={entryAccess?.quotaOwner??null} accessFailure={entryAccess?.failure} onRetryAccess={retryEntryAccess}
       clarityPreparation={preparedGreetingClarity} onPrepareClaritySession={(id,options)=>{void greetingClarityReader.current.prepare(id,options)}}
       personaId={personaId} locale={conversationLang} pageLocale={lang} onRestoreLocale={setSpeechLocale} name={name}
       onRetryGreetingIdentity={retryGreetingIdentity}
