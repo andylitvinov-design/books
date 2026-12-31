@@ -319,7 +319,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     r.pauseEpoch=(r.pauseEpoch||0)+1
     r.parkedWelcomePending=false
     invalidateDirectorSideband(r)
-    r.turnTiming?.discard()
+    attempt(()=>r.turnTiming?.discard())
     // Invalidate an outstanding Play even when iOS delays its permission promise.
     r.resumeInFlight=false
     if(!r.paused){
@@ -374,7 +374,15 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     r.source=null;r.processor=null;r.sink=null
     // Keep the ended stream reference until replacement, so pending cold startup
     // is distinguishable from an established session on pause.
-    for(const track of r.stream?.getTracks?.()||[]){try{track.enabled=false;track.stop()}catch{try{if(track.readyState!=='ended')track.stop()}catch{}}}
+    // Some stream wrappers lose the full track list before the audio tracks.
+    // Neither enumeration nor a revoked setter may block socket cleanup.
+    let tracks
+    try{tracks=r.stream?.getTracks?.()}catch{}
+    if(!tracks?.length)try{tracks=r.stream?.getAudioTracks?.()}catch{}
+    for(const track of tracks||[]){
+      try{track.enabled=false}catch{}
+      try{track.stop()}catch{try{if(track.readyState!=='ended')track.stop()}catch{}}
+    }
   }
   function parkPausedSocket(r,denied=false){
     r.ready=false;r.socket=null;r.reconnectSoon=false
@@ -1637,9 +1645,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       r.ended=true
       attempt(()=>r.abort?.abort())
       attempt(()=>releasePausedCapture(r))
-      for(const track of r.stream?.getTracks?.()||[])if(track.readyState!=='ended'){
+      attempt(()=>{for(const track of r.stream?.getTracks?.()||[])if(track.readyState!=='ended'){
         attempt(()=>{track.enabled=false});attempt(()=>track.stop())
-      }
+      }})
       attempt(()=>{if(r.context)r.context.onstatechange=null;void r.context?.close?.().catch?.(()=>{})})
       r.pendingMic=[]
       attempt(()=>r.screenWakeLock?.release())

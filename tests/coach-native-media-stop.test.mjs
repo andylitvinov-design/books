@@ -8,22 +8,23 @@ function fixture(fault,finish=true){
  let resolve
  const closed=new Promise(r=>{resolve=r}),calls=[]
  const track={readyState:'live',enabled:true,stop(){calls.push('track.stop');this.readyState='ended'}}
- const r={nativeAcquaintance:{mode:'standard'},clarityRelay:{closed,finish(){calls.push('relay.finish');return true},pause(){calls.push('relay.pause');return true}},stream:{getTracks:()=>[track]},abort:{abort:()=>calls.push('abort')},context:{close:()=>{calls.push('context.close');return Promise.resolve()}},ready:true,outputText:'partial'}
+ const r={nativeAcquaintance:{mode:'standard'},clarityRelay:{closed,finish(){calls.push('relay.finish');return true},pause(){calls.push('relay.pause');return true}},stream:{getTracks:()=>{step('tracks');return [track]},getAudioTracks:()=>[track]},abort:{abort:()=>calls.push('abort')},context:{close:()=>{calls.push('context.close');return Promise.resolve()}},ready:true,outputText:'partial'}
  const runtime={current:r},standardClosing={current:null},starting={current:true}
  const step=name=>{calls.push(name);if(fault===name)throw Error(name)}
- const context={runtime,standardClosing,starting,
+ const context={turnDiagnosticRef:{current:{removeAttribute:()=>step('diagnostic')}},runtime,standardClosing,starting,
   preserveUnconfirmedInput:()=>step('preserve'),commitOutput:()=>step('commit'),
-  teardown:()=>{step('teardown');r.ended=true;track.enabled=false;track.stop()},
-  releasePausedCapture:()=>{step('release');track.enabled=false;track.stop()},
+  teardown:()=>{step('teardown');r.ended=true;for(const current of r.stream.getTracks()){current.enabled=false;current.stop()}},
   setAudioNeedsGesture:()=>step('gesture'),phaseChange:()=>step('phase'),notify:()=>step('notice'),t:{connection:'unconfirmed'}}
- const stop=runInNewContext(extract('finishCourseMedia','stopCourseRelay')+extract('stopAcquaintanceMedia','finishStandardSession')+'\nstopAcquaintanceMedia',context)
+ const accounting=source.slice(source.indexOf('  function clearTurnAccounting('),source.indexOf('  const notify='))
+ const stop=runInNewContext(accounting+extract('releasePausedCapture','parkPausedSocket')+extract('finishCourseMedia','stopCourseRelay')+extract('stopAcquaintanceMedia','finishStandardSession')+'\nstopAcquaintanceMedia',context)
  return {stop:()=>stop(r,finish?'idle':'paused',finish),r,track,calls,runtime,standardClosing,closed,resolve}
 }
-for(const fault of ['preserve','commit','teardown','gesture','phase']){
+for(const fault of ['preserve','commit','teardown','gesture','phase','diagnostic','tracks']){
  test('standard End still releases capture and sends one terminal stop if '+fault+' throws',async()=>{
   const f=fixture(fault)
   assert.equal(f.stop(),true)
   assert.equal(f.track.readyState,'ended');assert.equal(f.track.enabled,false)
+  assert.ok(f.calls.includes('diagnostic'))
   assert.equal(f.runtime.current,null);assert.equal(f.r.ready,false)
   assert.equal(f.calls.filter(x=>x==='relay.finish').length,1)
   assert.equal(f.standardClosing.current,f.closed)
