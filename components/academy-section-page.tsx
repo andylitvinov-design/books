@@ -3,6 +3,7 @@ import type { PublicLocale } from "@/lib/public-locales";
 import { academySelection, academyVideoSelection, type AcademySectionView, type AcademyVideoSelection } from "@/lib/academy-navigation.mjs";
 import { MyReikiHeader } from "./my-reiki-header";
 import { AcademyNavigation } from "./shamanic-main-navigation";
+import { FreeReadingLanding } from "./free-reading-landing";
 import { ReadingsPanel } from "./readings-panel";
 import { ArtifactsPanel } from "./artifacts-panel";
 import { AcademyHub } from "./academy-hub";
@@ -24,7 +25,7 @@ export async function AcademySectionPage({locale,view,video,videoSelection=acade
       <AcademyNavigation locale={locale} selection={academySelection("free",view)} videoSelection={videoSelection}/>
     </div>
     <div className={[styles.wrap,styles.courseDeck,view==="myvideo"&&panelStyles.videoDeck].filter(Boolean).join(" ")}>
-      {view==="free-reading"&&<ReadingsPanel key={view} locale={locale} mode="free"/>}
+      {view==="free-reading"&&<FreeReadingLanding locale={locale}/>}
       {view==="deep-analyses"&&<ReadingsPanel key={view} locale={locale} mode="deep"/>}
       {(view==="egyptian"||view==="taoist")&&<ArtifactsPanel key={view} locale={locale} tradition={view}/>}
       {view==="special"&&<section className={panelStyles.catalog} aria-label={t.special}><AcademyHub locale={locale} embedded/></section>}

@@ -11,6 +11,44 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin))
   throw new Error("Academy QA must run against an isolated local server, never a real messenger.");
 const output = "artifacts/academy-messenger-order";
 await mkdir(output, { recursive: true });
+async function checkFreeReading(page, locale, width, label) {
+  const root = origin + "/" + locale + "/academy/principles-of-energywork";
+  const url = root + "?section=free-reading";
+  await page.goto(root + "?section=deep-analyses", { waitUntil: "domcontentloaded" });
+  const primary = page.locator('[data-academy-primary="diagnostics"]');
+  assert.equal(await primary.getAttribute("href"), new URL(url).pathname + "?section=free-reading", label);
+  await primary.click();
+  await page.waitForURL(url);
+  const landing = page.locator("[data-free-reading-landing]");
+  await landing.waitFor({ state: "visible" });
+  const tabs = page.locator("[data-academy-secondary]");
+  assert.deepEqual(await tabs.allTextContents(), ["Free Reading", "TAO Advice", "Deep Analyses"], label);
+  assert.equal(await tabs.first().getAttribute("aria-current"), "page", label);
+  assert.equal(await tabs.nth(1).getAttribute("href"), "/" + locale + "/shamanica/guidance", label);
+  assert.equal(await landing.locator("li").count(), 3, label);
+  assert.equal(await landing.locator("input,form").count(), 0, label);
+  const order = landing.locator("[data-free-reading-order] summary");
+  const links = landing.locator("[data-express-review-channel]");
+  assert.equal(await order.innerText(), { en: "Order", ru: "Заказать", es: "Solicitar" }[locale], label);
+  assert.equal(await links.count(), 2, label);
+  assert.equal(await links.first().isVisible(), false, label);
+  await order.click();
+  const dock = await page.locator("[data-hh-unified-dock]").first().boundingBox();
+  for (const el of [order, links.first(), links.last()]) {
+    const box = await el.boundingBox();
+    assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1 && box.height >= 44, label);
+    assert.ok(!dock || box.y + box.height <= dock.y, label + ": actions clear the dock");
+  }
+  const telegram = landing.locator('[data-express-review-channel="telegram"]');
+  assert.equal(await telegram.getAttribute("href"), "https://t.me/holistichouse_bot?start=hhreview_" + locale, label);
+  const whatsapp = new URL(await landing.locator('[data-express-review-channel="whatsapp-manual"]').getAttribute("href"));
+  assert.equal(whatsapp.origin, "https://wa.me", label);
+  assert.ok(whatsapp.searchParams.get("text")?.includes("HHREVIEW_" + locale.toUpperCase()), label);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), label);
+  await order.click();
+  assert.equal(await links.last().isVisible(), false, label);
+}
+
 const results = [];
 for (const browserType of [chromium, webkit]) {
   const browser = await browserType.launch();
@@ -85,6 +123,7 @@ for (const browserType of [chromium, webkit]) {
           }
           await order.click();
           assert.equal(await channels.isVisible(), false, label + ": chooser closes");
+          await checkFreeReading(page, locale, width, label);
           assert.equal(errors.length, 0, label + ": no JS runtime errors: " + errors.join(" | "));
           results.push({ label, checked: true });
         } finally {
