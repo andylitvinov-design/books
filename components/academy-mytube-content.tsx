@@ -25,7 +25,7 @@ export async function AcademyMyTubeContent({locale,video,selection}:{locale:Publ
   // Courses use existing landing routes and never load the practice inventory.
   if(feed==="courses")return <section className={styles.video} data-academy-video data-academy-video-feed={feed} aria-label="MyVideo">{controls}<AcademyVideoCourseFeed locale={locale} topic={topic}/></section>;
   const [videos,approvedMeditations]=await Promise.all([loadPublicMyTubeVideos(),loadApprovedVideoDiscoveries()]);
-  const {items:publicVideos,selected}=academyPracticeFeed(buildPublicVideoDiscoveryItems(locale,videos,approvedMeditations),selection,video);
+  const {items:publicVideos,selected}=academyPracticeFeed(buildPublicVideoDiscoveryItems(locale,videos,approvedMeditations,"academy"),selection,video);
   return <section className={styles.video} data-academy-video data-academy-video-feed={feed} aria-label="MyVideo">
     {controls}
     <VideoDiscovery key={locale+":"+topic+":"+(selected?.youtubeId??"")} locale={locale} videos={publicVideos} variant="mytube" embedded academyPracticeOnly subtitle={t.subtitle}
