@@ -58,6 +58,8 @@ export function speechBenchmarkAcceptance(fixture,baseline,candidate,{latencyKin
  if(!Array.isArray(fixture)||fixture.some(f=>!locales.includes(f.locale)||typeof f.reference!=='string'||!normalize(f.reference)))throw Error('INVALID_ACCEPTANCE_FIXTURES')
  for(const model of [baseline,candidate]){
   if(!Array.isArray(model.results)||model.results.some(row=>typeof row.audioId!=='string'||! /^[0-9a-f]{64}$/i.test(row.audioId)))throw Error('AUDIO_SHA256_REQUIRED')
+  // Identical bytes cannot inflate an independent 100-utterance test.
+  if(new Set(model.results.map(row=>row.audioId.toLowerCase())).size!==model.results.length)throw Error('DUPLICATE_AUDIO_SAMPLE')
  }
  const {reports:[a,b]}=compare(fixture,[baseline,candidate])
  const checks=[]
@@ -74,7 +76,8 @@ export function speechBenchmarkAcceptance(fixture,baseline,candidate,{latencyKin
  const improvement=typeof aw==='number'&&aw>0&&typeof bw==='number'?(aw-bw)/aw:null
  check('ru_relative_wer_reduction_30pct',improvement===null?null:improvement>=.30,{baseline:aw??null,candidate:bw??null,relativeReduction:improvement})
  const numericScreen=checks.some(x=>x.status==='fail')?'fail':checks.some(x=>x.status==='not_measured')?'not_measured':'pass'
- const validLatency=latencyKind==='hosted_background'&&b.overall.latencySamples===fixture.length&&typeof b.overall.p95Ms==='number'
+ // A timed timeout/drop/punctuation-only response is not a successful transcript.
+ const validLatency=latencyKind==='hosted_background'&&b.overall.coverage===1&&b.overall.latencySamples===fixture.length&&typeof b.overall.p95Ms==='number'
  return {schema:'hh-coach-speech-acceptance-v1',baseline:a.name,candidate:b.name,numericScreen,checks,
   backgroundLatencyTarget:{status:validLatency?(b.overall.p95Ms<=3000?'pass':'fail'):'not_measured',p95Ms:validLatency?b.overall.p95Ms:null,latencyKind},
   cleanSpeechWordAccuracyTarget:{status:'not_measured',target:.95},
