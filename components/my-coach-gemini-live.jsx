@@ -380,8 +380,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     try{tracks=r.stream?.getTracks?.()}catch{}
     if(!tracks?.length)try{tracks=r.stream?.getAudioTracks?.()}catch{}
     for(const track of tracks||[]){
-      try{track.enabled=false}catch{}
-      try{track.stop()}catch{try{if(track.readyState!=='ended')track.stop()}catch{}}
+      try{track.enabled=false;track.stop()}catch{try{if(track.readyState!=='ended')track.stop()}catch{}}
     }
   }
   function parkPausedSocket(r,denied=false){
