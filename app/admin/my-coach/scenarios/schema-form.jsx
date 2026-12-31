@@ -7,6 +7,9 @@ import validators from '@/build/studio-validators.generated.cjs'
 import {schema} from '@/lib/coaching/studio-editable-schema.mjs'
 
 const validator=createPrecompiledValidator(validators,schema)
+export function validStudioImport(source){
+ return !validator.rawValidation(schema,source).errors
+}
 const fixed={'ui:options':{addable:false,removable:false,orderable:false}}
 const short={ru:{'ui:title':'Русский'},en:{'ui:title':'English'},es:{'ui:title':'Español'}}
 const long=Object.fromEntries(Object.entries(short).map(([code,opt])=>[code,{...opt,'ui:widget':'textarea'}]))
