@@ -49,14 +49,14 @@ test('first edition may register only without preexisting history or a head',asy
 
 test('admin history does not silently return an unpublish snapshot superseded by a pointer change',async()=>{
  const source=fixture(3),row=compileStandardScenario(source),template=standardScenarioCandidateTemplate(row)
- const head={source_id:sourceId,active_release_id:null,revision:5}
+ const head={source_id:sourceId,slug:source.slug,active_release_id:null,revision:5}
  const history=[{release_id:oldRelease,revision:4,session_id:row.id,template_version:template.templateVersion}]
  for(const change of [true,false]){
   let reads=0;const calls=[]
   const db={async query(sql,args){calls.push(sql)
    if(sql.includes('my_coach_scenario_sources'))return {rows:[{owner_id:actor.id,id:sourceId,revision:7,source}]}
-   if(sql.startsWith('select source_id,active_release_id,revision from app_private.studio_scenario_heads')){
-    assert.deepEqual(args,[source.slug,actor.id]);reads++
+   if(sql.startsWith('select source_id,slug,active_release_id,revision from app_private.studio_scenario_heads')){
+    assert.deepEqual(args,[source.slug,actor.id,sourceId]);reads++
     return {rows:[change&&reads===2?{...head,active_release_id:oldRelease,revision:6}:head]}
    }
    if(sql.startsWith('select release_id,revision,session_id,template_version'))return {rows:history}
@@ -79,3 +79,25 @@ for(const priorSlugActive of [true,false])test('renaming a registered scenario s
  await assert.rejects(publishStudioScenarioInTransaction(t.db,actor,t.input),error=>error.code==='STUDIO_SCENARIO_SLUG_LOCKED');
  assert.ok(t.calls.every(({sql})=>!sql.startsWith('insert')&&!sql.startsWith('update')));
 });
+
+test('registered preview retains Tarot only on the reviewed question in every locale',async()=>{
+ const {readRegisteredStudioScenarioRuntimeInTransaction}=await import('../lib/app/studio-dynamic-scenario-release-core.mjs')
+ const source={...fixture(1),interactions:[{kind:'tarot-selection-v1',field:'method'}]}
+ const row=compileStandardScenario(source),payload=standardScenarioCandidateTemplate(row)
+ const release={owner_id:actor.id,slug:source.slug,source_id:sourceId,review_id:reviewId,release_id:releaseId,
+  revision:1,session_id:row.id,template_version:payload.templateVersion,source}
+ const db={async query(sql){
+  assert.match(sql,/^select /)
+  if(sql.includes('studio_scenario_heads'))return {rows:[{source_id:sourceId,active_release_id:releaseId,revision:3}]}
+  if(sql.includes('protocol_templates'))return {rows:[{version:payload.templateVersion,payload}]}
+  assert.match(sql,/studio_scenario_(reviews|releases)/)
+  return {rows:[release]}
+ }}
+ for(const locale of ['ru','en','es']){
+  const preview=await readRegisteredStudioScenarioRuntimeInTransaction(db,actor,{
+   slug:source.slug,releaseId,activeRevision:3,sessionId:row.id,templateVersion:payload.templateVersion,locale})
+  assert.equal(preview.admitted,false)
+  const marked=preview.stages.flatMap(stage=>stage.questions).filter(q=>q.interaction)
+  assert.deepEqual(marked.map(q=>[q.id,q.interaction,q.question]),[[row.id+'_method','tarot-selection-v1',source.stages[1].fields[0].question[locale]]])
+ }
+})

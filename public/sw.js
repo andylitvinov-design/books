@@ -15,6 +15,17 @@ function policy(url) {
   if (/^\/(ru|en)\/homeopathy(?:\/remedies(?:\/[-a-z0-9]+)?)?$/.test(pathname)) return 'public-route'
   return 'network-first'
 }
+// Never persist a navigation/error document under a hashed build asset URL.
+function validAssetResponse(request, response) {
+  const pathname = new URL(request.url).pathname
+  if (!pathname.startsWith('/_next/static/')) return true
+  const type = (response.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase()
+  if (request.destination === 'style' || pathname.endsWith('.css')) return type === 'text/css'
+  if (request.destination === 'script' || /\.(?:js|mjs)$/.test(pathname)) {
+    return ['text/javascript', 'application/javascript', 'application/x-javascript'].includes(type)
+  }
+  return true
+}
 function mayCache(response) { return response.ok && !/private|no-store/i.test(response.headers.get('Cache-Control') || '') && !/cookie/i.test(response.headers.get('Vary') || '') }
 self.addEventListener('install', (event) => {
   // Cache only anonymous standalone fallback documents; no private HTML.
@@ -73,10 +84,15 @@ self.addEventListener('fetch', (event) => {
     return
   }
   if (requestPolicy === 'public-asset') {
-    event.respondWith(caches.open(CACHE_NAME).then(async (cache) => (await cache.match(request)) || fetch(request).then((response) => {
-      if (mayCache(response)) cache.put(request, response.clone())
+    event.respondWith(caches.open(CACHE_NAME).then(async (cache) => {
+      const saved = await cache.match(request)
+      if (saved && validAssetResponse(request, saved)) return saved
+      if (saved) { try { await cache.delete(request) } catch {} }
+      const response = await fetch(request)
+      if (mayCache(response) && validAssetResponse(request, response)) {
+        try { await cache.put(request, response.clone()) } catch {}
+      }
       return response
-    })))
+    }))
   }
 })
-

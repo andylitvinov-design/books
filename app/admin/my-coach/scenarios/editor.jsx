@@ -2,10 +2,12 @@
 
 import {lazy,Suspense,useRef,useState} from 'react'
 import {studioSource,checkStudioSource,appendStudioField,removeStudioField,firstStudioLanguageIssue,studioScenarioSavedDraft} from '@/lib/coaching/studio-standard-draft.mjs'
+import {importStudioScenario} from '@/lib/coaching/studio-scenario-import.mjs'
 import {checkScenarioRelease, saveSource} from './actions'
 import DynamicReleasePanel from './dynamic-release-panel'
 import styles from '../coaches/studio.module.css'
 
+const storageError='Проверьте текст на недопустимые символы и сократите переводы, если размер черновика превышает 128 КиБ.'
 const SchemaForm=lazy(()=>import('./schema-form'))
 
 const protocolStatus={
@@ -38,10 +40,16 @@ function ReleaseReadiness({result,locale}) {
   if (!result) return null
   if (result.status==='checked') return <ul role="status">
     <li>Карточка · {cardStatus[result.card]}</li>
-    <li>Протокол · <code>{result.protocolId}</code> · {result.expectedVersion}
+    <li>Основной протокол (встроенный реестр) · <code>{result.protocolId}</code> · {result.expectedVersion}
       {result.protocol==='version_mismatch' && <> · В реестре {result.registeredVersion}</>}
       {' · '}{protocolStatus[result.protocol]}
     </li>
+    {result.dynamicRegistration && <li>Динамический реестр · {{
+      active_revision:'Текущая сохранённая ревизия зарегистрирована для внутренней проверки.',
+      previous_revision_active:'Активна предыдущая ревизия. Текущие изменения ещё не зарегистрированы.',
+      not_registered:'Нет активной регистрации.',
+      unavailable:'Состояние регистрации не подтверждено.',
+    }[result.dynamicRegistration.status]}{result.dynamicRegistration.revision && <> · ред. {result.dynamicRegistration.revision}</>}</li>}
     <li>{locale.toUpperCase()} · {voiceStatus[result.voice]}</li>
   </ul>
   if (result.status==='invalid_language') return <p role="status">Проверьте поля сценария на {result.issue.locale.toUpperCase()}.</p>
@@ -55,6 +63,8 @@ export default function Editor({rows,heads,initial,coaches=[],dynamicReleaseEnab
   const [coachId,setCoachId]=useState('')
   const [lang,setLang]=useState('ru')
   const [busy,setBusy]=useState(false)
+  const importEpoch=useRef(0)
+  const [importStatus,setImportStatus]=useState('')
   const saveLock=useRef(false)
   const pendingSave=useRef(null)
   const [message,setMessage]=useState('')
@@ -82,7 +92,34 @@ export default function Editor({rows,heads,initial,coaches=[],dynamicReleaseEnab
     setReadiness({key:releaseKey,result})
     setCheckingRelease(false)
   }
+  async function importFile(event) {
+    const file=event.target.files?.[0]
+    event.target.value=''
+    if(!file)return
+    const epoch=++importEpoch.current
+    setImportStatus('Проверяем файл…')
+    try {
+      const {validStudioImport}=await import('./schema-form')
+      const {source,preview}=await importStudioScenario(file,rows,drafts,validStudioImport)
+      if(epoch!==importEpoch.current)return
+      open({id:crypto.randomUUID(),revision:0,source,dirty:true})
+      setPreview(preview)
+      setMessage('Файл проверен. Проверьте вопросы и сохраните новый черновик.')
+    } catch(error) {
+      if(epoch!==importEpoch.current)return
+      const errors={
+        size:'Выберите непустой файл размером до 256 КиБ.',
+        json:'Не удалось прочитать JSON. Проверьте формат и кодировку UTF-8.',
+        slug:'Код уже занят. Откройте существующий сценарий или измените slug в файле.',
+        storage:storageError,
+        schema:'Нужен JSON одного неопубликованного сценария с переводами RU, EN и ES. Проверьте поля и ссылки.'
+      }
+      setImportStatus(errors[error.message]??'Не удалось импортировать сценарий. Проверьте порядок этапов, уникальность вопросов и связи полей.')
+    }
+  }
   function open(item,row) {
+    importEpoch.current++
+    setImportStatus('')
     pendingSave.current=null
     setDraft(item ?? {id:crypto.randomUUID(),revision:0,source:studioSource(row)})
     setMessage('')
@@ -134,7 +171,7 @@ export default function Editor({rows,heads,initial,coaches=[],dynamicReleaseEnab
       setMessage('Структура проверена. Можно сохранить черновик.')
       return true
     } catch(error) {
-      setMessage(error.message==='version'?'Такая версия уже существует. Увеличьте номер.':
+      setMessage(error.message==='storage'?storageError:error.message==='version'?'Такая версия уже существует. Увеличьте номер.':
         'Заполните все три языка, проверьте код и уникальность вопросов. '+error.message)
       return false
     }
@@ -175,6 +212,9 @@ export default function Editor({rows,heads,initial,coaches=[],dynamicReleaseEnab
   }
   if (!draft) return <section className={styles.panel}>
     <button className={styles.primary} onClick={()=>open()}>＋ Новый сценарий</button>
+    <p><label>Импорт сценария из JSON <input type="file" accept=".json,application/json" onChange={importFile} aria-describedby="scenario-import-note"/></label></p>
+    <p id="scenario-import-note">Один файл до 256 КиБ. Проверка проходит в браузере. Сохранение и регистрация выполняются отдельно. Не включайте данные клиентов.</p>
+    <p role="status">{importStatus}</p>
     <h2>Черновики ({drafts.length})</h2>
     {drafts.map(d=><p key={d.id}><button onClick={()=>open(d)}>{d.source.title.ru} · {d.source.slug} · ред. {d.revision}</button></p>)}
     <h2>Встроенные сценарии ({rows.length})</h2>

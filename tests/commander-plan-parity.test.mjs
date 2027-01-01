@@ -40,3 +40,45 @@ test('a verified functional LIVE receipt unlocks a typed successor, independent 
  const plan=f2(a,{...options,verifiedEvidence:r=>r.id===id(3)&&r.state==='LIVE_VERIFIED',limit:3})
  assert.deepEqual(plan.selected,[id(4),id(2),id(1)])
 })
+
+
+test('both planners reject case aliases of an identical UUID instead of scheduling duplicate tasks',()=>{
+ const duplicate=[rows[0],{...rows[0],id:rows[0].id.toUpperCase()}]
+ assert.throws(()=>f2(f2Input(duplicate),options),/INVALID_TASK/)
+ assert.equal(preview(previewInput(duplicate)).reason,'INVALID_TASK')
+})
+test('both planners resolve mixed-case dependency UUIDs to the same canonical task and evidence',()=>{
+ const mixed=[{...rows[2],id:rows[2].id.toUpperCase()},{...rows[3],depends:rows[2].id}]
+ const tasks=f2Input(mixed)
+ tasks[0].ownerId=ownerId.toUpperCase()
+ const plan=f2(tasks,{...options,ownerId:ownerId.toUpperCase(),verifiedEvidence:r=>r.id===id(3)&&r.ownerId===ownerId})
+ assert.equal(plan.decisions.find(r=>r.taskId===id(4)).status,'DEPENDENCY_BLOCKED')
+ assert.equal(preview(previewInput(mixed)).blocked.find(r=>r.id===id(4)).reason,'FAILED_DEPENDENCY')
+})
+test('case aliases cannot conceal repeated prerequisite edges or a self-cycle',()=>{
+ const a=f2Input([rows[0],rows[1]])
+ a[1].dependencies=[{taskId:a[0].id,requires:'verified'},{taskId:a[0].id.toUpperCase(),requires:'live'}]
+ assert.throws(()=>f2(a,options),/INVALID_TASK/)
+ a[1].dependencies=[{taskId:a[1].id.toUpperCase(),requires:'verified'}]
+ assert.throws(()=>f2(a,options),/CYCLE/)
+})
+
+test('ready planner rejects sparse task resources rather than treating unknown locks as free',()=>{
+ const rows1=f2Input([rows[0]])
+ rows1[0].resources=Array(1)
+ assert.throws(()=>f2(rows1,options),/INVALID_TASK/)
+})
+test('read-only preview rejects sparse task resources rather than treating unknown locks as free',()=>{
+ const view=previewInput([rows[0]]);view.tasks[0].resources=Array(1)
+ assert.equal(preview(view).reason,'INVALID_TASK')
+})
+test('both planners reject sparse active locks',()=>{
+ assert.equal(preview({...previewInput([rows[0]]),activeResources:Array(1)}).reason,'INVALID_RESOURCE')
+ assert.throws(()=>f2(f2Input([rows[0]]),{...options,activeResourceKeys:Array(1)}),/INVALID_SCOPE/)
+})
+
+test('ready planner rejects sparse prerequisite arrays with a stable validation failure',()=>{
+ const graph=f2Input([rows[0],rows[1]])
+ graph[1].dependencies=Array(1)
+ assert.throws(()=>f2(graph,options),/INVALID_TASK/)
+})

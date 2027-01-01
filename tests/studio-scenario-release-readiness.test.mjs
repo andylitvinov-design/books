@@ -57,3 +57,39 @@ test('scenario readiness keeps public voice, draft card and protocol statuses in
   const en=await inspectStudioScenarioRelease({...args,locale:'en',coach:{...coach,active_version:null,content:{...coach.content,voiceCandidates:{}}},readProtocol})
   assert.deepEqual(en,{status:'checked',protocol:'matches',...identity,registeredVersion:candidate.templateVersion,card:'unpublished',voice:'voice_required'})
 })
+
+const sourceId='11111111-1111-4111-8111-111111111111',releaseId='22222222-2222-4222-8222-222222222222'
+const activeHistory={sourceId,revision:4,slug:source.slug,activeReleaseId:releaseId,activeRevision:1,
+ releases:[{releaseId,revision:4,sessionId:candidate.sessionId,templateVersion:candidate.templateVersion}],
+ active:{sessionId:candidate.sessionId,templateVersion:candidate.templateVersion,admitted:false}}
+test('an exact active dynamic registration is shown separately from the absent base protocol and held voice',async()=>{
+ const result=await inspectStudioScenarioRelease({...args,sourceId,readProtocol:()=>null,readDynamic:async()=>activeHistory})
+ assert.equal(result.protocol,'missing')
+ assert.equal(result.dynamicRegistration.status,'active_revision')
+ assert.equal(result.dynamicRegistration.revision,4)
+ assert.equal(result.voice,'public_transport_unavailable')
+})
+test('dynamic status distinguishes older active version, no active pointer and unverifiable metadata',async()=>{
+ for(const [history,expected] of [
+  [{...activeHistory,releases:[{...activeHistory.releases[0],revision:3}]},'previous_revision_active'],
+  [{...activeHistory,activeReleaseId:null,active:null},'not_registered'],
+  [{...activeHistory,sourceId:'other'},'unavailable'],
+  [{...activeHistory,activeRevision:0},'unavailable'],
+  [{...activeHistory,revision:5},'unavailable'],
+  [{...activeHistory,releases:[{...activeHistory.releases[0],templateVersion:'other'}]},'unavailable'],
+  [{...activeHistory,active:{...activeHistory.active,admitted:true}},'unavailable'],
+  [{...activeHistory,active:{...activeHistory.active,templateVersion:'other'}},'unavailable'],
+  [{...activeHistory,releases:[]},'unavailable'],
+ ]){
+  const result=await inspectStudioScenarioRelease({...args,sourceId,readProtocol:()=>null,readDynamic:()=>history})
+  assert.equal(result.dynamicRegistration.status,expected)
+  assert.equal(result.voice,'public_transport_unavailable')
+ }
+ const fail=await inspectStudioScenarioRelease({...args,sourceId,readProtocol:()=>null,readDynamic:()=>{throw Error('unavailable')}})
+ assert.equal(fail.dynamicRegistration.status,'unavailable')
+ assert.equal(fail.protocol,'missing')
+})
+test('an invalid revision cannot reach a dynamic registry read',async()=>{
+ const result=await inspectStudioScenarioRelease({...args,sourceId,revision:3,readProtocol:()=>assert.fail(),readDynamic:()=>assert.fail()})
+ assert.equal(result.status,'conflict')
+})

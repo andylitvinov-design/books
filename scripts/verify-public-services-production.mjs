@@ -1032,12 +1032,12 @@ try {
       const goalRequest=business.locator("[data-goal-program-landing] [data-program-request-trigger]");
       await expect(goalRequest).toHaveCount(1);
       const personalPdf=business.locator("[data-goal-program-landing] [data-personal-goal-report-pdf]");
-      const personalPdfHref="/reports/egyptian-goal-program/"+brochureLocale+"-a4-20261225.pdf";
+      const personalPdfHref="/reports/egyptian-goal-program/"+brochureLocale+"-a4-20261227.pdf";
       await expect(personalPdf).toHaveCount(1);
       await expect(personalPdf).toBeVisible();
       await expect(personalPdf).toHaveAttribute("href",personalPdfHref);
       await expect(personalPdf).toHaveAttribute("hreflang",brochureLocale);
-      await expect(personalPdf).toHaveAttribute("download","egyptian-coaching-program-"+brochureLocale+"-20261225.pdf");
+      await expect(personalPdf).toHaveAttribute("download","egyptian-coaching-program-"+brochureLocale+"-20261227.pdf");
       if(locale==="es")await expect(personalPdf).toContainText("EN");
       await page.evaluate(()=>document.fonts.ready);
       const goalCtas=await business.locator("[data-goal-program-landing]").evaluate(root=>{
@@ -1047,7 +1047,7 @@ try {
       });
       assert.ok(goalCtas.fits&&goalCtas.row,"Personal goal hero must show Request Details and a smaller adjacent PDF: "+JSON.stringify(goalCtas));
       if(width===390){
-        const exactHashes={ru:"40adea1079a02127202761c5f1b63e6deebc995af20aacc3683da5e3ad83e34f",en:"10eec5ff54c3bced3869f632abee0c6273106e1da36877be8c4d4249edd35443"};
+        const exactHashes={ru:"c8330f5d59e5087b75d1fe001bfca2a18686df26a68698127738d1d8c6630c17",en:"cb75072cfa19ca4e6f0c3d213ecaa3911d8c647da65750927575f86f7302fefc"};
         const response=await page.request.get(origin+personalPdfHref);
         assert.ok(response.ok(),"Approved personal goal PDF must be served by the isolated build");
         assert.equal(createHash("sha256").update(await response.body()).digest("hex"),exactHashes[brochureLocale]);
@@ -1098,8 +1098,8 @@ try {
           await expect(pdf.getByRole("link")).toHaveCount(2);
           for(const lang of ["ru","en"]) {
             const link=pdf.locator('a[hreflang="'+lang+'"]');
-            await expect(link).toHaveAttribute("href","/reports/egyptian-goal-program/"+lang+"-a4-20261225.pdf");
-            await expect(link).toHaveAttribute("download","egyptian-coaching-program-"+lang+"-20261225.pdf");
+            await expect(link).toHaveAttribute("href","/reports/egyptian-goal-program/"+lang+"-a4-20261227.pdf");
+            await expect(link).toHaveAttribute("download","egyptian-coaching-program-"+lang+"-20261227.pdf");
           }
         }
         await expect(overview.locator("[data-goal-session-support]")).toHaveCount(tradition==="talisman"?8:0);
@@ -1120,7 +1120,7 @@ try {
           } else {
             await expect(screen.locator("ul li")).toHaveCount(3);
           }
-          const photoIds=tradition==="greek"?[["hermes"],["dionysus-eros","pan"],["ares","artemis"],["athena"],["demeter"],["poseidon"],["zeus"],["apollo","aphrodite"]]:tradition==="egyptian"?[["isis"],["min","tefnut"],["osiris"],["maat"],["hathor"],["amun-ra"],["horus"],["thoth"]]:null;
+          const photoIds=tradition==="greek"?[["hermes"],["dionysus-eros","pan"],["ares","artemis"],["athena"],["demeter"],["poseidon"],["zeus"],["apollo","aphrodite"]]:tradition==="egyptian"?[["isis"],["hathor"],["osiris"],["maat"],["min"],["amun-ra"],["horus"],["thoth"]]:null;
           if(photoIds){
             await screen.scrollIntoViewIfNeeded();
             const images=screen.locator("[data-goal-channel-photo]");

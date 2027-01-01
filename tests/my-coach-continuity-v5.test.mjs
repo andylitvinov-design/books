@@ -40,7 +40,12 @@ test('interruption watches thinking, waiting and speaking; no busy-guard drops t
  assert.match(s,/\['thinking','loading','speaking'\]\.includes\(phaseRef\.current\)/)
  assert.match(s,/monitorGeneration=generationRef\.current\+1/)
  assert.match(s,/cancelRef\.current\?\.\(\)/)
- assert.match(d,/onCoachInterrupted=\{markCoachSpeechInterrupted\}/)
+ // The duplex host carries interruption metadata on the final transcript.
+ const live=source('components/my-coach-gemini-live.jsx')
+ assert.match(live,/onOutputFinal\?\.\(value,\{interrupted:r\.interrupted,/)
+ assert.match(d,/onOutputFinal=\{\(text,details\)=>appendLiveTranscript\('assistant',text,\{interrupted:details\?\.interrupted===true,/)
+ assert.match(d,/\.\.\.\(interrupted\?\{interrupted:true\}:\{\}\)/)
+ assert.match(d,/markCoachSpeechInterrupted\(latestCoachText\)/)
  assert.match(d,/if\(!message\|\|paused\|\|voicePauseRef\.current\|\|protocolOpen\|\|\(!voiceTurn&&busy\)\)return null/)
  assert.match(d,/turnRequestRef\.current!==requestId/)
 })

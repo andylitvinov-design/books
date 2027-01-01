@@ -222,3 +222,28 @@ test('invalid PCM never mutates already accepted playback',()=>{
   assert.ok(sound.created.every(x=>!x.stopped))
   player.stop()
 })
+
+test('a synchronous cut from an optional scheduled-audio observer cannot restore a retired cursor or start event',()=>{
+ const sound=audioClock();let scheduled=0,starts=0,ends=0;let player;
+ player=new GeminiLivePcmPlayer(sound.context,{onScheduledPcm:()=>{if(++scheduled===1)player.stop()},onStart:()=>starts++,onEnd:()=>ends++});
+ player.append(pcm(.5,1));assert.equal(player.playing,false);assert.equal(player.cursor,0);assert.equal(starts,0);
+ player.append(pcm(.5,42));assert.ok(sound.created.at(-1).startAt<.1);
+ sound.advanceTo(1);assert.equal(ends,1);assert.equal(sound.heard.length,GEMINI_LIVE_OUTPUT_RATE/2);
+ assert.ok(sound.heard.every(x=>x===42/32768));
+});
+
+test('a cut and fresh reply admitted inside the scheduled-audio observer preserves all new queued samples',()=>{
+ const sound=audioClock();let cut=false,ends=0,player;
+ player=new GeminiLivePcmPlayer(sound.context,{onScheduledPcm:()=>{if(!cut){cut=true;player.stop();player.append(pcm(4,42))}},onEnd:()=>ends++});
+ player.append(pcm(.5,1));sound.advanceTo(6);
+ assert.equal(ends,1);assert.equal(player.bufferedSamples,0);assert.equal(sound.heard.length,GEMINI_LIVE_OUTPUT_RATE*4);
+ assert.ok(sound.heard.every(x=>x===42/32768));
+});
+
+test('reentrant append from the optional observer does not duplicate the same pending PCM slice',()=>{
+ const sound=audioClock();let added=false,ends=0,player;
+ player=new GeminiLivePcmPlayer(sound.context,{onScheduledPcm:()=>{if(!added){added=true;player.append(pcm(.5,42))}},onEnd:()=>ends++});
+ player.append(pcm(.5,1));sound.advanceTo(2);
+ assert.equal(ends,1);assert.equal(player.bufferedSamples,0);
+ assert.deepEqual(sound.heard,[...new Array(GEMINI_LIVE_OUTPUT_RATE/2).fill(1/32768),...new Array(GEMINI_LIVE_OUTPUT_RATE/2).fill(42/32768)]);
+});

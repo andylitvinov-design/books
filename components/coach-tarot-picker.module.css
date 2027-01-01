@@ -39,3 +39,7 @@
  .panel .selected{min-height:20px}
  .panel[data-placement=dock] .grid{max-height:28dvh}
 }
+
+/* In-flow Tarot meditation: the chooser must never cover the call microphone. */
+.panel[data-placement=meditation]{position:relative;margin:6px auto;max-width:650px}
+.panel[data-placement=meditation] .grid{max-height:min(35dvh,320px)}

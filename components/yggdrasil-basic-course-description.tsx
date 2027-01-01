@@ -8,6 +8,8 @@ import { YggdrasilSideNavigation } from "@/components/reiki-course-side-nav";
 import type { PublicLocale } from "@/lib/public-locales";
 import fullManual from "@/data/academy/yggdrasil-basic-manual-original.ru.json";
 import englishManual from "@/data/academy/yggdrasil-basic-manual.en.json";
+import spanishManual from "@/data/academy/yggdrasil-basic-manual.es.json";
+import { selectSpanishYggdrasilManual } from "@/lib/academy/yggdrasil-manual-edition.mjs";
 
 type LevelCopy = {
   title: string;
@@ -240,6 +242,25 @@ const bookUi: Record<PublicLocale, { heading: string; lead: string; start: strin
   },
 };
 
+const completeSpanishBook = {
+  ...bookUi.es,
+  lead: "Traducción completa al español de los cinco niveles, sintonizaciones, ejercicios y materiales sobre la mitología nórdica.",
+  start: "Leer el libro completo en español",
+  note: "Traducción al español alineada con las 38 páginas del manual ruso, incluido el material de título, los ejercicios y los apéndices. Se conservan las referencias de página. Las afirmaciones curativas, económicas y esotéricas pertenecen a la fuente histórica y no constituyen tratamientos demostrados, garantías de resultados ni asesoramiento médico o financiero. El original íntegro en ruso permanece disponible por separado.",
+};
+
+const manualChaptersEs = [
+  { page: 3, title: "Introducción · ¿Qué es Reiki Yggdrasil?" },
+  { page: 5, title: "Cinco niveles · Resumen de sintonizaciones" },
+  { page: 8, title: "Nivel I · Sanación, intuición, protección y situaciones" },
+  { page: 14, title: "Nivel II · Objetos, dinero, limpieza y vínculos" },
+  { page: 19, title: "Nivel III · Propósito vital, emoción, poder y otros temas" },
+  { page: 28, title: "Nivel IV · Visión, vidas pasadas y conocimiento" },
+  { page: 32, title: "Nivel V · El mundo, los dioses y las cualidades arquetípicas" },
+  { page: 33, title: "Apéndice · El panteón escandinavo" },
+  { page: 37, title: "Apéndice · Descripción de los dioses, versión 2" },
+];
+
 const manualChapters = [
   { page: 3, title: "Введение · Что такое Рейки Иггдрасиль?" },
   { page: 5, title: "Пять ступеней · Обзор настроек" },
@@ -270,10 +291,11 @@ function manualParagraphHeading(paragraph: string) {
 
 export function YggdrasilBasicCourseDescription({ locale }: { locale: PublicLocale }) {
   const text = copy[locale];
-  const book = bookUi[locale];
-  const manualForLocale = locale === "en" ? englishManual : fullManual;
-  const chapters = locale === "en" ? manualChaptersEn : manualChapters;
-  const manualLanguage = locale === "en" ? "en" : "ru";
+  const spanishEdition = locale === "es" ? selectSpanishYggdrasilManual(fullManual, spanishManual) : null;
+  const book = spanishEdition ? completeSpanishBook : bookUi[locale];
+  const manualForLocale = spanishEdition ?? (locale === "en" ? englishManual : fullManual);
+  const chapters = spanishEdition ? manualChaptersEs : locale === "en" ? manualChaptersEn : manualChapters;
+  const manualLanguage = spanishEdition ? "es" : locale === "en" ? "en" : "ru";
   const base = "/" + locale + "/academy/reiki/yggdrasil";
   return (
     <main className="academy-reading-shell academy-reading-shell--wide yggdrasil-description-page" lang={locale}>
@@ -350,18 +372,19 @@ export function YggdrasilBasicCourseDescription({ locale }: { locale: PublicLoca
               <summary>{book.start}<span aria-hidden="true">＋</span></summary>
               <div className="reiki-full-manual__body">
             <p className="yggdrasil-book-edition">{book.note}</p>
+            {spanishEdition ? <p><Link href="/ru/academy/reiki/yggdrasil/basic-course/description#full-book" prefetch={false}>Leer el original íntegro en ruso →</Link></p> : null}
             <nav className="yggdrasil-book-toc" aria-label={book.contents}>
               <h2>{book.contents}</h2>
               <ol>{chapters.map((chapter) => (
-                <li key={chapter.page}><a href={"#book-page-" + chapter.page}>{chapter.title}</a></li>
+                <li key={chapter.page}><a href={"#book-page-" + chapter.page} lang={manualLanguage}>{chapter.title}</a></li>
               ))}</ol>
             </nav>
             <div className="yggdrasil-book-pages" lang={manualLanguage}>
               {manualForLocale.pages.filter((sourcePage) => sourcePage.page >= 3).map((sourcePage) => (
                 <section className="yggdrasil-book-page" id={"book-page-" + sourcePage.page} key={sourcePage.page}>
-                  <div className="yggdrasil-book-page-counter">{book.page} {sourcePage.page} / {manualForLocale.originalPages}</div>
+                  <div className="yggdrasil-book-page-counter" lang={locale}>{book.page} {sourcePage.page} / {manualForLocale.originalPages}</div>
                   {chapters.find((chapter) => chapter.page === sourcePage.page) ? <h2>{chapters.find((chapter) => chapter.page === sourcePage.page)?.title}</h2> : null}
-                  {sourcePage.paragraphs.map((paragraph, idx) => manualParagraphHeading(paragraph)
+                  {sourcePage.paragraphs.map((paragraph, idx) => (manualParagraphHeading(paragraph) || (manualLanguage === "es" && /^(?:Introducción|Sintonizaci[oó]n(?:es)?:|PRÁCTICA DE LAS SINTONIZACIONES|Los niveles de Reiki Yggdrasil|Primer nivel|Segundo nivel|Tercer nivel|Cuarto nivel|Quinto nivel|Principales deidades|DESCRIPCIÓN DE LOS DIOSES)/i.test(paragraph)))
                     ? <p className="yggdrasil-book-standout" key={idx}>{paragraph}</p>
                     : <p key={idx}>{paragraph}</p>
                   )}
@@ -373,7 +396,7 @@ export function YggdrasilBasicCourseDescription({ locale }: { locale: PublicLoca
           </section>
 
           <footer className="yggdrasil-description-source">
-            <p>{text.sourceNote}</p>
+            <p>{spanishEdition ? "Traducción al español del manual ruso «Reiki Yggdrasil: Curso Básico, niveles I–V», alineada con todas las páginas y párrafos de la fuente. El original ruso se conserva íntegro y puede leerse por separado." : text.sourceNote}</p>
             <p>{text.safetyNote}</p>
           </footer>
         </article>

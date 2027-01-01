@@ -81,7 +81,7 @@ export default function CoachingCourseDashboard({locale='en',program,title,sessi
    <div className={css.sheet} ref={sheet} tabIndex={0} aria-label={panel?panelTitle:t.tasks}>
     {!panel&&<>
      <div className={css.card} data-course-standard="golden-v4">
-      <div className={css.banner}><span>{t.session} {selected} / {sessions.length}</span><h2>{sessionTitle}</h2><p>{description}</p><div className={css.progress}><progress max={known?count.total:1} value={known?count.done:0} aria-label={t.practiceProgress}/><strong>{known?count.done+'/'+count.total:'—'}</strong></div></div>
+      <div className={css.banner}><span>{t.session} {selected} / {sessions.length}</span><h2>{sessionTitle}</h2><p>{description}</p><div className={css.progress}><progress max={known?count.total:1} value={known?count.done:undefined} aria-label={t.practiceProgress}/><strong>{known?count.done+'/'+count.total:'—'}</strong></div></div>
 {!selfGuided&&<button type="button" className={css.coach} data-coaching-coach={coach?.id||'choose'} disabled={locked} onClick={()=>open('coach')}>
     <span className={css.portrait}><img src={portrait(preview.id)} alt="" width="72" height="72"/></span><span className={css.coachName}><small>{v.coach}</small><strong>{coach?localCoachText(coach.name,lang):t.coach}</strong></span><span className={css.change}>{coach?t.change:''}<ChevronRight size={20}/></span>
    </button>}

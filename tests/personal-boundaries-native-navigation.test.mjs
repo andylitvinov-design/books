@@ -38,7 +38,7 @@ test('Spanish stays visibly unadmitted, never an implied live launch',()=>{
 })
 test('native course dialog uses explicit lesson selection and existing switch handshake',()=>{
  const src=readFileSync(new URL('../components/native-session-type-picker.jsx',import.meta.url),'utf8')
- assert.match(src,/boundariesSessionPickerChoices\(row,locale,personaId\)/)
+ assert.match(src,/standardProgramChoices\(row,locale,personaId\)/)
  assert.match(src,/onClick=\{\(\)=>grouped\?setExpandedGroup/)
  assert.match(src,/onClick=\{\(\)=>select\(lesson\)\}/)
  assert.match(src,/onConfirm\(selected,event\)/)

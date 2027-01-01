@@ -1,10 +1,48 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs'
 import {academyPracticeFeed,matchesAcademyVideoPractice} from '../lib/academy-video-topics.mjs'
 import {academyVideoSelection} from '../lib/academy-navigation.mjs'
+import {publicAataPractices} from '../lib/video-discovery/aata-practices.mjs'
+import {buildPublishedVideoIndex} from '../lib/video-discovery/catalog.mjs'
+import {rankDiscoveryVideos} from '../lib/video-discovery/ranker.mjs'
+import {matchesMyTubeShelf} from '../lib/video-discovery/mytube-shelves.mjs'
 const item=(id,facets={})=>({kind:'video',youtubeId:id,sourceApproved:true,curation:'verified',durationVerifiedSeconds:120,contentType:'soft_meditation',sourceGroup:'approved-meditations',editorial_status:'approved',embed_status:'confirmed',rights_status:'embed_approved',...facets})
 const energy=item('0123456789a',{lifeAreas:['energy_health']}),money=item('0123456789b',{lifeAreas:['business']}),greek=item('0123456789c',{directions:['temple'],traditions:['greek']}),egypt=item('0123456789d',{directions:['temple'],traditions:['egyptian']})
 const unapproved=item('0123456789e',{lifeAreas:['business'],rights_status:'pending'}),lesson=item('0123456789f',{sourceGroup:'videos/greek-mysteries-demeter',seriesOrder:1,directions:['temple'],traditions:['greek']})
 const items=[energy,money,greek,egypt,unapproved,lesson]
+test('Academy Energy offers exactly the selected AATA originals in English, once per ID',()=>{
+ const expected=[['HqfixazXqRY',534],['w2BN-HYmHUk',947],['wp-wywZlHO0',1427],['80xZ7jN6o2Y',2538]]
+ const owner=publicAataPractices()
+ const ru={...energy,audioLanguage:'ru',content_checked_at:'2026-12-31'}
+ const archive={...owner[1],sourceGroup:'tantra-reiki',durationVerifiedSeconds:undefined}
+ const index=buildPublishedVideoIndex([ru,...owner,archive])
+ const selection=academyVideoSelection('energy','practices')
+ const feed=academyPracticeFeed(index,selection).items
+ const en=rankDiscoveryVideos(feed,{language:'en'})
+ assert.deepEqual(en.map(v=>[v.youtubeId,v.durationVerifiedSeconds]),expected)
+ assert.deepEqual(rankDiscoveryVideos(feed,{language:'ru'}).map(v=>v.youtubeId),[ru.youtubeId])
+ assert.equal(feed.length,5)
+ for(const v of en){
+  assert.equal(v.href,'https://www.youtube.com/watch?v='+v.youtubeId)
+  assert.equal(academyPracticeFeed(index,selection,v.youtubeId).selected,v)
+  assert.equal(matchesMyTubeShelf(v,'practices'),true)
+  assert.equal(matchesMyTubeShelf(v,'courses'),false)
+  for(const topic of ['money','egypt','greek'])assert.equal(matchesAcademyVideoPractice(v,topic),false)
+ }
+ const read=p=>readFileSync(new URL('../components/'+p,import.meta.url),'utf8')
+ assert.ok(read('academy-mytube-content.tsx').includes('buildPublicVideoDiscoveryItems(locale,videos,approvedMeditations,"academy")'))
+ assert.match(read('library-hub.tsx'),/scope==="academy" \? publicAataPractices\(\) : \[\][\s\S]*?\.\.\.approvedAcademyDiscoveryVideos\(\)/)
+})
+test('the owner selection cannot admit unlisted or duplicate uploads, candidates or other long practices',()=>{
+ const [sun,tantra]=publicAataPractices()
+ for(const youtubeId of ['_IOX0E8N-To','6jnTa_FKfQs','2ufR87yvc3s','0123456789a']){
+  assert.equal(matchesAcademyVideoPractice({...sun,youtubeId},'energy'),false)
+ }
+ for(const overrides of [{sourceApproved:false},{audioLanguage:'ru'},{durationVerifiedSeconds:900},
+  {editorial_status:'candidate'},{embed_status:'unverified'},{rights_status:'pending_embed_check'},
+  {seriesOrder:1},{playbackMode:'youtube_only'},{sourceGroup:'owner-library'}]){
+  assert.equal(matchesAcademyVideoPractice({...tantra,...overrides},'energy'),false)
+ }
+})
 test('topic selection preserves only approved practice facets, not unapproved and numbered lessons',()=>{
  for(const [topic,v] of [['energy',energy],['money',money],['greek',greek],['egypt',egypt]]){
   assert.deepEqual(academyPracticeFeed(items,academyVideoSelection(topic,'practices')).items,[v])

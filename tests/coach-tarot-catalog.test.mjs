@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {TAROT_CARDS,TAROT_DECKS,validateTarotDeck,normalizeTarotDeckRows,tarotDeckKey,bundledTarotDecks,tarotSelection,tarotCardMatches,tarotDiscussionDraft,tarotPositions,tarotCheckpointAnswer,readTarotCheckpointAnswer} from '../lib/coaching/coach-tarot-catalog.mjs'
+import {readFileSync} from 'node:fs'
+import {submitTarotPickerDraft,tarotPickerMessage,TAROT_CARDS,TAROT_DECKS,validateTarotDeck,normalizeTarotDeckRows,tarotDeckKey,bundledTarotDecks,tarotSelection,tarotCardMatches,tarotDiscussionDraft,tarotPositions,tarotCheckpointAnswer,readTarotCheckpointAnswer} from '../lib/coaching/coach-tarot-catalog.mjs'
 test('78 canonical cards and two versioned graphic editions',()=>{
  assert.equal(TAROT_CARDS.length,78);assert.equal(new Set(TAROT_CARDS.map(c=>c.id)).size,78)
  assert.equal(TAROT_CARDS.filter(c=>c.arcana==='major').length,22)
@@ -45,4 +46,42 @@ test('literal ordered checkpoint selection round trips without claiming card mea
   assert.equal(readTarotCheckpointAnswer(answer+'; '+answer.split('; ')[1],locale),null)
   assert.equal(tarotCheckpointAnswer({deck:TAROT_DECKS[1],selected:[cards[0],cards[0],cards[2]],count:3,locale}),null)
  }
+})
+
+test('contextual Tarot picker accepts only a trusted, visible, current draft once per open',()=>{
+ for(const locale of ['ru','en','es'])for(const count of [1,3,5])for(const checkpoint of [false,true]){
+  const message=tarotPickerMessage({deck:TAROT_DECKS[0],selected:TAROT_CARDS.slice(0,count).map(c=>c.id),count,locale,question:'A synthetic question?'},checkpoint)
+  assert.ok(message)
+  const latch={current:false}
+  let calls=0
+  const submit=(changes={})=>submitTarotPickerDraft(latch,{trusted:true,visible:true,disabled:false,message,onDraft:actual=>{
+   calls++;assert.equal(actual,message);return true
+  },...changes})
+  for(const changes of [{trusted:false},{visible:false},{disabled:true},{message:null}]){
+   assert.equal(submit(changes),false)
+  }
+  assert.equal(calls,0)
+  assert.equal(submit(),true);assert.equal(submit(),false);assert.equal(calls,1)
+  latch.current=false // the existing picker closed, then deliberately reopened
+  assert.equal(submit(),true);assert.equal(calls,2)
+ }
+})
+test('rejection or synchronous re-entry never consumes or duplicates a draft',()=>{
+ const latch={current:false},base={trusted:true,visible:true,disabled:false,message:'Synthetic selection'}
+ let calls=0
+ assert.equal(submitTarotPickerDraft(latch,{...base,onDraft:()=>false}),false)
+ assert.equal(latch.current,false)
+ assert.equal(submitTarotPickerDraft(latch,{...base,onDraft:()=>{throw Error('not accepted')}}),false)
+ assert.equal(latch.current,false)
+ assert.equal(submitTarotPickerDraft(latch,{...base,onDraft:()=>{calls++;
+  assert.equal(submitTarotPickerDraft(latch,{...base,onDraft:()=>{calls++;return true}}),false)
+  return true
+ }}),true)
+ assert.equal(calls,1)
+})
+test('the actual picker forwards native trust and only closes on accepted draft',()=>{
+ const source=readFileSync(new URL('../components/coach-tarot-picker.jsx',import.meta.url),'utf8')
+ assert.match(source,/useEffect\(\(\)=>\{if\(!visible\)submitLatch.current=false\},\[visible\]\)/)
+ assert.match(source,/if\(submitTarotPickerDraft\(submitLatch,\{trusted:event.nativeEvent.isTrusted,visible,disabled,message,onDraft\}\)\)onClose\(\)/)
+ assert.doesNotMatch(source,/if\(message&&onDraft\(message\)===true\)onClose\(\)/)
 })

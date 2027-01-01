@@ -34,7 +34,7 @@ export default function ProfileProgramRequest({locale='en',program,open,onOpenCh
       aria-expanded={expanded} aria-controls={id} onClick={()=>toggle(!expanded)}>
       {t.details}<ChevronDown size={20} aria-hidden="true"/>
     </button>}
-    {brochure&&<a className={styles.brochure} href={egyptianGoalReportPdf(brochureLang)} hrefLang={brochureLang} download={'egyptian-coaching-program-'+brochureLang+'-20261225.pdf'} data-personal-goal-report-pdf aria-label={{ru:'Скачать PDF программы личной цели в Египетской традиции',en:'Download personal goal programme PDF (Egyptian tradition)',es:'Descargar PDF del programa de meta personal (EN, tradición egipcia)'}[lang]}><FileText size={17} aria-hidden="true"/>{{ru:'Скачать PDF',en:'Download PDF',es:'PDF (EN)'}[lang]}</a>}
+    {brochure&&<a className={styles.brochure} href={egyptianGoalReportPdf(brochureLang)} hrefLang={brochureLang} download={'egyptian-coaching-program-'+brochureLang+'-20261227.pdf'} data-personal-goal-report-pdf aria-label={{ru:'Скачать PDF программы личной цели в Египетской традиции',en:'Download personal goal programme PDF (Egyptian tradition)',es:'Descargar PDF del programa de meta personal (EN, tradición egipcia)'}[lang]}><FileText size={17} aria-hidden="true"/>{{ru:'Скачать PDF',en:'Download PDF',es:'PDF (EN)'}[lang]}</a>}
     <div className={styles.options} id={id} hidden={!expanded} data-program-contact-options>
       {expanded&&<><MandatoryMessengerActions locale={lang} compact label={detailsOnly?t.details:t.book}
         whatsappUrl={whatsappEnquiryUrl({locale:lang,service:telegramBusinessServiceTitle(service,lang),request:request??t.request,option:option??coachCourseTitle(program==='business'?'goal':program,lang)})}

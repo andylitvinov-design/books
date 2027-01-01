@@ -22,7 +22,7 @@ import { PublicSiteHeader } from "@/components/public-site-header";
 import { TantraReikiSideNavigation, YggdrasilSideNavigation } from "@/components/reiki-course-side-nav";
 import { TantraReikiJourney } from "@/components/tantra-reiki-journey";
 import { TantraReikiTestimonials } from "@/components/tantra-reiki-testimonials";
-import { academyCopy, academyDisplayTitle, academyPublicBlocks, academyPublicOmittedCount, findAcademyRecord, mediaForRecord, sourceLanguageNotice, youtubeIdFromUrl, type AcademyBlock, type AcademySourceRecord } from "@/data/academy/catalog";
+import { academyCopy, academyDisplayTitle, academyPublicBlocks, academyPublicContentLanguage, academyPublicOmittedCount, findAcademyRecord, mediaForRecord, sourceLanguageNotice, youtubeIdFromUrl, type AcademyBlock, type AcademySourceRecord } from "@/data/academy/catalog";
 import tantraReikiFullArchive from "@/data/academy/tantra-reiki-full.generated.json";
 import { reikiPhotoUrl } from "@/lib/academy/reiki-photo";
 import type { PublicLocale } from "@/lib/public-locales";
@@ -155,6 +155,7 @@ export function AcademyRecordPage({ locale, record }: { locale: PublicLocale; re
   const sourceImages = isVerbatimTantraArchive ? tantraReikiFullArchive.images[archiveLocale] : [];
   const sourceVideos = isVerbatimTantraArchive ? tantraReikiFullArchive.html5Videos[archiveLocale] : [];
   const publicBlocks = isCanonicalYggdrasil ? [] : academyPublicBlocks(record, locale);
+  const publicContentLanguage = academyPublicContentLanguage(record, locale);
   const publicOmittedCount = isCanonicalYggdrasil ? 0 : academyPublicOmittedCount(record, locale);
   const isRussianEmbeddedCourse = record.sourceLocale === "ru" && (
     record.logicalId === "mysteries/archetypes-of-gods" ||
@@ -324,7 +325,7 @@ export function AcademyRecordPage({ locale, record }: { locale: PublicLocale; re
             <div className="reiki-screen reiki-screen--social"><TantraReikiTestimonials locale={locale} /></div>
           </>
         ) : null}
-        {!isVerbatimTantraArchive && record.direction !== "videos" && !isRussianEmbeddedCourse && outline.length >= 2 ? <nav className="academy-outline" aria-label={locale === "ru" ? "Содержание программы" : locale === "es" ? "Contenido del programa" : "Program contents"}><p>{locale === "ru" ? "Содержание" : locale === "es" ? "Contenido" : "Contents"}</p><ol>{outline.map(({ block, index }) => <li className={block.type === "h3" ? "academy-outline-subitem" : undefined} key={index}><a href={"#academy-section-" + index}>{block.text}</a></li>)}</ol></nav> : null}
+        {!isVerbatimTantraArchive && record.direction !== "videos" && !isRussianEmbeddedCourse && outline.length >= 2 ? <nav className="academy-outline" aria-label={locale === "ru" ? "Содержание программы" : locale === "es" ? "Contenido del programa" : "Program contents"}><p>{locale === "ru" ? "Содержание" : locale === "es" ? "Contenido" : "Contents"}</p><ol>{outline.map(({ block, index }) => <li className={block.type === "h3" ? "academy-outline-subitem" : undefined} key={index}><a href={"#academy-section-" + index} lang={publicContentLanguage}>{block.text}</a></li>)}</ol></nav> : null}
         {record.routeKey === "history" ? <section className="academy-history-links" aria-label="Academy history"><Link href={"/" + locale + "/academy/history/faculties"}>{locale === "ru" ? "Исторические факультеты и традиции" : locale === "es" ? "Facultades y tradiciones históricas" : "Historical faculties & traditions"}<span aria-hidden="true">→</span></Link><Link href={"/" + locale + "/academy/history/student-experiences"}>{locale === "ru" ? "Исторические отзывы студентов" : locale === "es" ? "Experiencias históricas de estudiantes" : "Historical student experiences"}<span aria-hidden="true">→</span></Link></section> : null}
         {(record.direction === "videos" || isRussianEmbeddedCourse) && videos.length > 0 ? (
           <AcademyCourseVideoPlaylist
@@ -354,7 +355,7 @@ export function AcademyRecordPage({ locale, record }: { locale: PublicLocale; re
           <YggdrasilProgramLanding locale={locale} />
         ) : isVerbatimTantraArchive ? (
           <section className="reiki-screen reiki-screen--archive" aria-label={locale === "ru" ? "Материалы и история Тантра Рейки" : locale === "es" ? "Materiales e historia de Tantra Reiki" : "Tantra Reiki teaching & source archive"}><TantraReikiProgrammeModules locale={locale} publicBlocks={publicBlocks} /></section>
-        ) : hasBody ? <div className="academy-source-content">{renderBlocks(publicBlocks)}</div> : <p className="academy-empty-source">{text.noContent}</p>}
+        ) : hasBody ? <div className="academy-source-content" lang={publicContentLanguage}>{renderBlocks(publicBlocks)}</div> : <p className="academy-empty-source">{text.noContent}</p>}
         {!isVerbatimTantraArchive && record.direction !== "videos" && !isRussianEmbeddedCourse && (sourceVideos.length || videos.length) ? (
           <section className="academy-media-section" aria-label={text.videos}>
             <h2>{text.videos}</h2>

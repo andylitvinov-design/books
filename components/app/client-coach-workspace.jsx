@@ -35,7 +35,7 @@ export default function ClientCoachWorkspace({locale='en'}){
  const [busy,setBusy]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[preview,setPreview]=useState(null)
  const [dirty,setDirty]=useState(false)
  const [voiceLocale,setVoiceLocale]=useState(locale),[group,setGroup]=useState('all')
- const guard=useRef({epoch:0,owner:null,controller:null,busy:false,suspended:null,pendingSave:null})
+ const guard=useRef({epoch:0,owner:null,controller:null,busy:false,suspended:null,pendingSave:null,editStamp:0})
  const editorState=useRef(null)
  editorState.current={draft,dirty,voiceLocale,group}
  function clear({preserve=false}={}){
@@ -114,11 +114,11 @@ export default function ClientCoachWorkspace({locale='en'}){
   const current=editorState.current?.draft
   if(cmd.action==='save'&&(cmd.draft!==g.pendingSave&&cmd.draft!==current))return
   if(['discard','preview'].includes(cmd.action)&&(cmd.id!==current?.id||cmd.revision!==current?.revision))return
-  if(cmd.action==='preview'&&editorState.current?.dirty)return
+  if(cmd.action==='preview'&&(editorState.current?.dirty||cmd.locale!==editorState.current?.voiceLocale||!current?.voices?.[cmd.locale]))return
   // Do not replace an unconfirmed save with a later edit. Only an explicit
   // retry may send the original in-memory snapshot until readback resolves it.
   if(g.pendingSave&&(cmd.action!=='save'||cmd.draft!==g.pendingSave))return
-  const epoch=g.epoch,accountId=g.owner,controller=new AbortController()
+  const epoch=g.epoch,editStamp=g.editStamp,accountId=g.owner,controller=new AbortController()
   g.controller=controller;g.busy=true;setBusy(true);setError('');setNotice('');setPreview(null)
   if(cmd.action==='save')g.pendingSave=cmd.draft
   try{
@@ -139,8 +139,11 @@ export default function ClientCoachWorkspace({locale='en'}){
     if(result.receipt?.id!==cmd.id||result.receipt?.revision!==cmd.revision+1||!result.receipt.discarded)throw Error('BAD_RECEIPT')
     setCoaches(old=>old.filter(x=>x.id!==cmd.id));setDraft(null);setDirty(false);g.pendingSave=null;setNotice(L('Удалено.','Removed.'))
    }else if(cmd.action==='preview'){
+    // A retained field event can change the selected voice/style before
+    // rendering the disabled controls. Never display the obsolete receipt.
+    if(g.editStamp!==editStamp||editorState.current?.dirty||editorState.current?.voiceLocale!==cmd.locale)return
     const x=result.preview
-    if(!clientCoachPreviewMatchesDraft(x,draft,cmd.locale))throw Error('BAD_RECEIPT')
+    if(!clientCoachPreviewMatchesDraft(x,editorState.current?.draft,cmd.locale))throw Error('BAD_RECEIPT')
     setPreview(x)
    }
   }catch(e){if(epoch===g.epoch){if(e.status===401||e.status===403||e.code==='ACCOUNT_CHANGED'||e.message==='ACCOUNT_CHANGED'){clear();setBusy(false);setError(L('Сессия изменилась. Повторите вход.','Session changed. Sign in again.'))}else setError(L('Операция не подтверждена. Повторите или обновите список.','Operation not confirmed. Retry or refresh the list.'))}}
@@ -161,7 +164,7 @@ export default function ClientCoachWorkspace({locale='en'}){
   if(!viewIsCurrent()||g.busy||g.pendingSave)return false
   return !editorState.current?.dirty||window.confirm(L('Отменить несохранённые изменения?','Discard unsaved changes?'))
  }
- const change=(key,value)=>{if(!draftIsCurrent())return;setDraft(old=>old&&old.id===draft.id&&old.revision===draft.revision?{...old,[key]:value}:old);setDirty(true);setPreview(null)}
+ const change=(key,value)=>{if(!draftIsCurrent())return;guard.current.editStamp++;setDraft(old=>old&&old.id===draft.id&&old.revision===draft.revision?{...old,[key]:value}:old);setDirty(true);setPreview(null)}
  async function choosePhoto(event){
   const file=event.target.files?.[0];event.target.value=''
   const g=guard.current,epoch=g.epoch;if(!file||!draftIsCurrent()||g.busy)return
@@ -187,7 +190,7 @@ export default function ClientCoachWorkspace({locale='en'}){
     <label>{L('Стиль и характер (без личных данных)','Style and character (no personal data)')}<textarea maxLength={600} value={draft.description} disabled={busy} onChange={e=>change('description',e.target.value.replace(/[\r\n]/g,' '))}/></label>
     <label>{L('Фото (необязательно)','Photo (optional)')}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={choosePhoto}/></label>
     {draft.photoJpeg&&<div><img width="128" height="128" className={styles.portrait} src={'data:image/jpeg;base64,'+draft.photoJpeg} alt={L('Портрет личного коуча','Personal coach portrait')}/><button type="button" disabled={busy} onClick={()=>change('photoJpeg',null)}>{L('Убрать фото','Remove photo')}</button></div>}
-    <label>{L('Язык голоса','Voice language')}<select value={voiceLocale} onChange={e=>{if(!draftIsCurrent())return;setVoiceLocale(e.target.value);setGroup('all');setPreview(null)}} disabled={busy}><option value="ru">Русский</option><option value="en">English</option></select></label>
+    <label>{L('Язык голоса','Voice language')}<select value={voiceLocale} onChange={e=>{if(!draftIsCurrent())return;guard.current.editStamp++;setVoiceLocale(e.target.value);setGroup('all');setPreview(null)}} disabled={busy}><option value="ru">Русский</option><option value="en">English</option></select></label>
     <label>{L('Тембр','Voice register')}<select value={group} onChange={e=>{if(draftIsCurrent())setGroup(e.target.value)}} disabled={busy}><option value="all">{L('Все','All')}</option><option value="feminine">{L('Женский','Feminine')}</option><option value="masculine">{L('Мужской','Masculine')}</option></select></label>
     <label>{L('Голос Gemini','Gemini voice')}<select value={selectedVoice} onChange={e=>{const next={...draft.voices};if(e.target.value)next[voiceLocale]=e.target.value;else delete next[voiceLocale];change('voices',next)}} disabled={busy}><option value="">{L('Выберите голос','Choose a voice')}</option>{voiceOptions.map(v=><option key={v.name} value={v.name}>{v.name} · {v.register}</option>)}{selectedVoice&&!voiceOptions.some(v=>v.name===selectedVoice)&&<option value={selectedVoice}>{selectedVoice}</option>}</select></label>
     <label>{L('Тон','Tone')}<select value={draft.tone} onChange={e=>change('tone',e.target.value)} disabled={busy}>{CLIENT_COACH_TONES.map((x,i)=><option key={x} value={x}>{ru?['Тёплый','Спокойный','Прямой','Энергичный'][i]:x}</option>)}</select></label>

@@ -11,7 +11,7 @@ const source=readFileSync(new URL('../components/app/client-coach-workspace.jsx'
 const tick=()=>new Promise(resolve=>setImmediate(resolve))
 function harness(previewPatch={}){
  const slots=[],events={},windowEvents={},effects=[]
- let n=0,tree,started=false,owner='owner-a',saveCount=0,saved=null,pending=null,pendingReject=null,pendingPayload=null,listOverride=null
+ let n=0,tree,started=false,owner='owner-a',saveCount=0,previewCount=0,saved=null,pending=null,pendingReject=null,pendingPayload=null,listOverride=null
  const payloads=[]
  const doc={visibilityState:'visible',addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]}
  const win={confirm:()=>false,addEventListener:(k,f)=>windowEvents[k]=f,removeEventListener:k=>delete windowEvents[k]}
@@ -29,7 +29,7 @@ function harness(previewPatch={}){
    return new Promise((resolve,reject)=>{pending=resolve;pendingReject=reject})
   }
   if(body.action==='read')return {accountId:owner,coach:saved}
-  if(body.action==='preview')return {accountId:owner,preview:{...draftModule.clientCoachPreviewCandidate({ownerId:owner,id:saved.id,revision:saved.revision,content:saved},{owner,revision:body.revision,locale:body.locale}),...previewPatch}}
+  if(body.action==='preview'){previewCount++;return {accountId:owner,preview:{...draftModule.clientCoachPreviewCandidate({ownerId:owner,id:saved.id,revision:saved.revision,content:saved},{owner,revision:body.revision,locale:body.locale}),...previewPatch}}}
   throw Error('unexpected request')
  }
  const modules={react:{useState,useRef,useEffect},'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},'next/link':{default:'link'},
@@ -43,7 +43,7 @@ function harness(previewPatch={}){
  const walk=(node,out=[])=>{if(Array.isArray(node)){for(const x of node)walk(x,out)}else if(node&&typeof node==='object'){out.push(node);walk(node.props?.children,out)}return out}
  const find=(type,pred=()=>true)=>walk(tree).find(x=>x.type===type&&pred(x.props))
  const button=text=>find('button',p=>p.children===text)
- return {render,find,button,payloads,nextList:x=>listOverride=x,setOwner:x=>owner=x,externallyRemove:()=>{saved=null},saveCount:()=>saveCount,settle:async()=>{await tick();await tick();render()},
+ return {render,find,button,payloads,nextList:x=>listOverride=x,setOwner:x=>owner=x,externallyRemove:()=>{saved=null},saveCount:()=>saveCount,previewCount:()=>previewCount,settle:async()=>{await tick();await tick();render()},
   hide:()=>{doc.visibilityState='hidden';events.visibilitychange();render()},
   show:async()=>{doc.visibilityState='visible';events.visibilitychange();await tick();await tick();render()},
   showCached:async()=>{windowEvents.pageshow({persisted:true});await tick();await tick();render()},
@@ -235,4 +235,32 @@ test('a stale form from before a same-owner refresh cannot submit an older priva
  h.find('form').props.onSubmit({preventDefault(){}});h.render()
  assert.equal(h.saveCount(),1);assert.equal(h.payloads[0].name,'Current draft')
  h.finishSave();await h.settle()
+})
+
+test('a pending sample cannot reappear after voice language or style has changed',async()=>{
+ for(const [key,value] of [['en','ru'],['warm','direct']]){
+  const h=harness();h.render();await h.settle()
+  h.button('Create coach').props.onClick();h.render()
+  h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Synthetic sample'}});h.render()
+  h.find('select',p=>p.value==='').props.onChange({target:{value:draftModule.clientCoachVoiceOptions('en')[0].name}});h.render()
+  h.find('form').props.onSubmit({preventDefault(){}});h.render();h.finishSave();await h.settle()
+  const retainedControl=h.find('select',p=>p.value===key)
+  h.button('Check sample phrase').props.onClick()
+  retainedControl.props.onChange({target:{value}});h.render()
+  await h.settle()
+  assert.equal(h.find('p',p=>p.role==='status'),undefined)
+  assert.equal(h.find('audio'),undefined)
+ }
+})
+
+test('a retained sample button for a different current voice language never requests a sample',async()=>{
+ const h=harness();h.render();await h.settle()
+ h.button('Create coach').props.onClick();h.render()
+ h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Synthetic sample'}});h.render()
+ h.find('select',p=>p.value==='').props.onChange({target:{value:draftModule.clientCoachVoiceOptions('en')[0].name}});h.render()
+ h.find('form').props.onSubmit({preventDefault(){}});h.render();h.finishSave();await h.settle()
+ const retained=h.button('Check sample phrase');h.find('select',p=>p.value==='en').props.onChange({target:{value:'ru'}});h.render()
+ retained.props.onClick();await h.settle()
+ assert.equal(h.previewCount(),0)
+ assert.equal(h.find('p',p=>p.role==='status'&&Array.isArray(p.children)),undefined)
 })

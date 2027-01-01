@@ -717,3 +717,10 @@
 .methodSection .methodUrgent{margin:0;font-size:clamp(12px,3.5vw,14px);line-height:1.4}
 .methodUrgent a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .methodSafety a{color:inherit;text-underline-offset:3px;text-decoration:underline;min-height:44px;display:flex;align-items:center}
+
+/* First screen: a real format link, with concise outcomes before any video. */
+.hero .heroOutcomes{margin:8px 0 0;color:#effff9;font:650 14px/1.35 Arial,Helvetica,sans-serif;overflow-wrap:anywhere}
+.heroOrder .heroAction{display:flex;width:100%;margin:0;min-height:48px;text-align:center}
+.heroOrder .heroAction:focus-visible{outline:3px solid #fff4ba;outline-offset:3px}
+@media(max-width:680px){.hero .heroOutcomes{font-size:12px;margin-top:6px}.heroOrder .heroAction{min-height:44px;padding:8px 12px}.hero .heroGrid{gap:10px}}
+@media(max-width:350px) and (max-height:650px){.hero .heroGrid{gap:6px}.hero .heroOutcomes{font-size:11px;line-height:1.25;margin-top:4px}}

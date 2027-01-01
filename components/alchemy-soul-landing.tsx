@@ -2,7 +2,7 @@ import { StaticPortrait } from "@/components/static-portrait";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, Check,
+  ArrowLeft, ArrowRight, ArrowUpRight,
   Heart, Layers3, PlayCircle, ShieldCheck, Sparkles,
 } from "lucide-react";
 import type { Locale } from "@/data/remedies";
@@ -10,8 +10,6 @@ type AlchemyLocale = Locale | "es";
 import { SiteVideoPlayer } from "@/components/site-video-player";
 import { testimonialVideos, locallyArchivedVideoPosterIds } from "@/components/personal-testimonials";
 import { AlchemySoulFormatSelector, AlchemySoulLeadForm } from "@/components/alchemy-soul-lead-form";
-import { ContactChannelChooser } from "@/components/contact-channel-chooser";
-import { whatsappEnquiryUrl } from "@/lib/whatsapp-enquiry";
 import { getServiceVideoMedia } from "@/data/service-video-library";
 import styles from "./alchemy-soul-landing.module.css";
 
@@ -27,10 +25,10 @@ const copy = {
     kicker: "ЛИЧНАЯ РАБОТА · АНДРЕЙ ЛИТВИНОВ",
     title: "Алхимия души",
     titleDetail: "Psychic Alchemy · Психогомеопатия",
-    headline: "Понять свой сценарий, найти ресурс и выбрать следующий шаг.",
+    headline: "Разберите, что повторяется в вашей ситуации, и найдите следующий шаг.",
     intro: "Сначала исследуем ситуацию через расстановку, затем через образную гипнотерапию — возможный внутренний корень. Дополнительные ресурсы подбираем индивидуально.",
-    chips: ["Карта ситуации", "Личный ресурс", "План действий"],
-    cta: "Забронировать сеанс",
+    chips: ["Карта ситуации", "Практика для себя", "Следующий шаг"],
+    cta: "Выбрать формат и время",
     freeStart: "Начать с бесплатного письменного разбора",
     practitioner: "С Андреем Литвиновым",
     place: "Онлайн · Торонто по договорённости",
@@ -48,7 +46,7 @@ const copy = {
 
     methodKicker: "МОЙ АВТОРСКИЙ ПОДХОД",
     methodTitle: "Внутренняя алхимия: как проходит работа",
-    methodIntro: "Ко мне всё чаще обращаются с вопросами о связи стресса и телесных ощущений. Вот пять шагов, которые я использую, чтобы исследовать повторяющуюся реакцию и найти больше свободы в том, как на неё отвечать.",
+    methodIntro: "Первая встреча: уточняем запрос, исследуем привычную реакцию и согласуем следующий шаг. При продолжении работы используем пять этапов; обычно ориентируемся на четыре встречи.",
     steps: [
       { title: "Истоки реакции", text: "В системной расстановке исследуем, что запускает привычную эмоциональную реакцию. Затем спрашиваем, какое глубинное желание или потребность может стоять за ней. Это рабочие гипотезы, а не диагноз." },
       { title: "Субличность", text: "Обращаемся к ранней истории или к части себя, которая долго оставалась без внимания. Замечаем, что она переживает и чего ей сейчас не хватает." },
@@ -70,7 +68,7 @@ const copy = {
 
     featuredKicker: "ПЕРВОЕ ЗНАКОМСТВО · ВИДЕО",
     featuredTitle: "Психогомеопатия и Алхимия души — рассказываю сам",
-    featuredIntro: "Начните с моего видео. Ниже — как проходит персональная работа: сначала ваш запрос, затем исследование ситуации, внутренних реакций и доступных ресурсов.",
+    featuredIntro: "В коротком видео рассказываю о подходе и индивидуальном выборе ресурсов. Смотреть необязательно.",
     featuredVideoNote: "Оригинальная запись на русском. Видео загружается только после нажатия Play; просмотр необязателен.",
     featuredVideoAction: "Обсудить мой запрос",
     featuredVideoFree: "Сначала бесплатно",
@@ -104,7 +102,7 @@ const copy = {
       { q: "Это медицинская диагностика?", a: "Нет. Расстановка и работа с образами служат для исследования переживаний и ситуаций, а не для установления медицинских диагнозов." },
       { q: "Нужна ли гомеопатия каждому?", a: "Нет. Гомеопатический компонент добровольный. Надёжных доказательств эффективности гомеопатии для лечения заболеваний нет." },
       { q: "Это можно делать онлайн?", a: "Да. Основной формат — онлайн. Возможность личной встречи в Торонто обсуждается индивидуально." },
-      { q: "Что будет после заявки?", a: "Откроется WhatsApp с подготовленным сообщением. Вы сами решите, отправлять ли его. Затем согласуем время и формат; никакого списания денег нет." },
+      { q: "Что будет после заявки?", a: "Выберите формат и WhatsApp или Telegram. Откроется подготовленное сообщение, которое вы отправляете сами. Время и оплата согласуются отдельно. Автоматического списания нет." },
     ],
 
     requestKicker: "ВАШ ПЕРВЫЙ ШАГ",
@@ -117,10 +115,10 @@ const copy = {
     kicker: "PERSONAL WORK · ANDREY LITVINOV",
     title: "Alchemy of the Soul",
     titleDetail: "Psychic Alchemy · Psycho-homeopathy",
-    headline: "Understand the pattern. Find a resource. Choose your next step.",
+    headline: "Understand a recurring pattern and identify your next step.",
     intro: "We first map the situation through a constellation, then explore the possible inner root through guided-imagery hypnotherapy. Additional resources are chosen individually.",
-    chips: ["Situation map", "Personal resource", "Action plan"],
-    cta: "Book a Session",
+    chips: ["Situation map", "Personal practice", "Next step"],
+    cta: "Choose a format and time",
     freeStart: "Start with a free written situation review",
     practitioner: "With Andrey Litvinov",
     place: "Online · Toronto by arrangement",
@@ -138,7 +136,7 @@ const copy = {
 
     methodKicker: "MY APPROACH",
     methodTitle: "Inner Alchemy: How the Process Works",
-    methodIntro: "More people have been asking me about the connection between stress and physical sensations. Here are the five steps I use to explore a recurring response and help you find more choice in how you respond.",
+    methodIntro: "First session: clarify your concern, explore a recurring response and agree on a next step. For ongoing work, these five stages guide us; around four sessions is an initial estimate.",
     steps: [
       { title: "Origins of the response", text: "Through systemic constellations, we explore what may trigger a familiar emotional response. Then we ask what deeper wish or need might lie beneath it. These are working hypotheses, not a diagnosis." },
       { title: "An inner part of you", text: "We turn to an early story or a part of yourself that has long gone unnoticed. We make room for what that part feels and consider what it needs now." },
@@ -160,7 +158,7 @@ const copy = {
 
     featuredKicker: "MEET THE PRACTITIONER · 5-MINUTE VIDEO",
     featuredTitle: "Psychic Alchemy — in my own words",
-    featuredIntro: "Begin with my introduction, then explore how a personal session starts with your real question and combines systemic exploration, guided imagery and optional complementary resources.",
+    featuredIntro: "In this optional introduction I explain my approach and how I choose resources for each individual.",
     featuredVideoNote: "Original English audio. The YouTube player loads only after you choose to press Play. Watching is optional.",
     featuredVideoAction: "Discuss my situation",
     featuredVideoFree: "Start free",
@@ -194,7 +192,7 @@ const copy = {
       { q: "Is this medical diagnosis?", a: "No. Constellation and imagery work explore experiences and situations. They do not establish medical diagnoses." },
       { q: "Is homeopathy required?", a: "No, it is optional. Homeopathy has no reliable evidence of effectiveness for treating medical or mental-health conditions." },
       { q: "Can we work online?", a: "Yes. Online is the main option, with in-person Toronto availability discussed individually." },
-      { q: "What happens when I enquire?", a: "Choose your phone number or Google sign-in to send a booking enquiry. Andrey confirms a time before Pay Your Session reveals the cart. No automatic charge." },
+      { q: "What happens when I enquire?", a: "Choose a format and WhatsApp or Telegram. You decide whether to send the prepared message. Andrey confirms the available time and payment separately. No automatic charge." },
     ],
 
     requestKicker: "YOUR FIRST STEP",
@@ -207,10 +205,10 @@ const copy = {
     kicker: "TRABAJO PERSONAL · ANDREY LITVINOV",
     title: "Alquimia del Alma",
     titleDetail: "Psychic Alchemy · Psicohomeopatía",
-    headline: "Comprende el patrón, encuentra un recurso y elige tu siguiente paso.",
+    headline: "Comprende qué se repite en tu situación y elige tu siguiente paso.",
     intro: "Primero observamos la situación mediante una constelación y después exploramos posibles patrones internos con hipnoterapia de imágenes guiadas. Elegimos los recursos complementarios de forma individual.",
-    chips: ["Mapa de situación", "Recurso personal", "Plan de acción"],
-    cta: "Reservar una sesión",
+    chips: ["Mapa de situación", "Práctica personal", "Siguiente paso"],
+    cta: "Elegir formato y horario",
     freeStart: "Empezar con una revisión escrita gratuita",
     practitioner: "Con Andrey Litvinov",
     place: "En línea · Toronto con cita previa",
@@ -228,7 +226,7 @@ const copy = {
 
     methodKicker: "MI ENFOQUE",
     methodTitle: "Alquimia interior: cómo es el proceso",
-    methodIntro: "Cada vez más personas me preguntan por la relación entre el estrés y las sensaciones físicas. Estos son los cinco pasos que uso para explorar una reacción recurrente y encontrar más libertad al responder.",
+    methodIntro: "Primera sesión: aclaramos tu consulta, exploramos una reacción habitual y acordamos un siguiente paso. Si continuamos, estas cinco etapas orientan el trabajo; unas cuatro sesiones son una estimación inicial.",
     steps: [
       { title: "Origen de la reacción", text: "Con constelaciones sistémicas exploramos qué puede activar una reacción emocional habitual. Después nos preguntamos qué deseo profundo o necesidad podría haber detrás. Son hipótesis, no un diagnóstico." },
       { title: "Una parte de ti", text: "Volvemos a una historia temprana o a una parte de ti que ha pasado mucho tiempo sin recibir atención. Escuchamos lo que siente y lo que necesita ahora." },
@@ -250,7 +248,7 @@ const copy = {
 
     featuredKicker: "CONOCE AL FACILITADOR · VÍDEO DE 5 MINUTOS",
     featuredTitle: "Psychic Alchemy — explicado por mí",
-    featuredIntro: "Comienza con mi presentación y descubre cómo una sesión parte de tu pregunta para explorar la situación, las imágenes guiadas y los recursos complementarios opcionales.",
+    featuredIntro: "En esta presentación opcional explico mi enfoque y cómo elijo los recursos para cada persona.",
     featuredVideoNote: "El audio original está en inglés. YouTube solo se carga cuando pulsas Play. El vídeo es opcional.",
     featuredVideoAction: "Consultar mi situación",
     featuredVideoFree: "Empezar gratis",
@@ -284,7 +282,7 @@ const copy = {
       { q: "¿Es un diagnóstico médico?", a: "No. Las constelaciones y las imágenes guiadas permiten reflexionar sobre experiencias y situaciones, pero no establecen diagnósticos médicos." },
       { q: "¿Es necesaria la homeopatía?", a: "No, es opcional. La homeopatía carece de pruebas científicas fiables de eficacia para tratar enfermedades físicas o problemas de salud mental." },
       { q: "¿Podemos trabajar en línea?", a: "Sí. La modalidad principal es en línea. La posibilidad de una sesión presencial en Toronto se consulta individualmente." },
-      { q: "¿Qué ocurre al enviar una solicitud?", a: "Reserva por teléfono o Google. Andrey confirma primero la hora; después se muestran el carrito y los métodos de pago. Sin cobro automático." },
+      { q: "¿Qué ocurre al enviar una solicitud?", a: "Elige una modalidad y WhatsApp o Telegram. Tú decides si envías el mensaje preparado. Andrey confirma el horario y el pago por separado. Sin cobro automático." },
     ],
 
     requestKicker: "TU PRIMER PASO",
@@ -299,7 +297,7 @@ const copy = {
 const reportCopy = {
   ru: {
     kicker: "ЧТО ВЫ ПОЛУЧАЕТЕ", title: "От понимания к реальному действию",
-    intro: "После работы остаются карта ситуации, найденный ресурс и конкретный следующий шаг. Возможность письменного резюме согласуем отдельно.",
+    intro: "Цель встречи — прояснить ситуацию, подобрать подходящую практику для самостоятельного наблюдения и договориться о следующем шаге. Письменное резюме не входит автоматически: его согласуем отдельно.",
     label: "ПРИМЕР · ВЫМЫШЛЕННАЯ СИТУАЦИЯ",
     rows: [
       { key: "Запрос", value: "Трудно сказать о своём решении вслух." },
@@ -311,7 +309,7 @@ const reportCopy = {
   },
   en: {
     kicker: "WHAT YOU TAKE AWAY", title: "Turn an insight into action",
-    intro: "Leave with a clearer situation map, a resource to try, and a practical next step. A written recap can be agreed separately.",
+    intro: "The aim is a clearer situation map, a personal reflection practice and an agreed next step. A written recap is not automatically included; we agree it separately.",
     label: "EXAMPLE · FICTIONAL SITUATION",
     rows: [
       { key: "Question", value: "I struggle to say my decision aloud." },
@@ -323,7 +321,7 @@ const reportCopy = {
   },
   es: {
     kicker: "LO QUE TE LLEVAS", title: "De la reflexión a la acción",
-    intro: "Una visión más clara de la situación, un recurso personal y un siguiente paso. El resumen escrito se acuerda por separado.",
+    intro: "El objetivo es un mapa más claro de la situación, una práctica personal de reflexión y un siguiente paso acordado. El resumen escrito no se incluye automáticamente; se acuerda aparte.",
     label: "EJEMPLO · SITUACIÓN FICTICIA",
     rows: [
       { key: "Pregunta", value: "Me cuesta expresar mi decisión." },
@@ -365,15 +363,7 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
   const video = getServiceVideoMedia("alchemy", locale);
   const reviews = [...testimonialVideos[locale], ...testimonialVideos[locale === "ru" ? "en" : "ru"]];
   const freeReview = "/" + locale + "/services/free-situation-review";
-  const heroWhatsApp = whatsappEnquiryUrl({
-    locale,
-    service: locale === "ru" ? "Алхимия души / Психогомеопатия" : locale === "es" ? "Alquimia del Alma / Psicohomeopatía" : "Alchemy of the Soul / Psycho-homeopathy",
-    request: locale === "ru"
-      ? "Хочу заказать индивидуальный сеанс. Подскажите доступные дату и время для подтверждения записи."
-      : locale === "es" ? "Quisiera solicitar una sesión personal. Indícame las fechas y los horarios disponibles para confirmar." : "I would like to book a personal session. Please send your available dates and times to confirm.",
-    option: locale === "ru" ? "Личная сессия · 60 минут · €100" : locale === "es" ? "Sesión personal · 60 minutos · €100" : "Personal session · 60 min · €100",
-    pagePath: "/" + locale + "/services/alchemy-of-soul",
-  });
+
 
   return (
     <main className={styles.page} lang={locale} data-core-service-detail="alchemy" data-alchemy-soul-landing="teal-media-story-v4">
@@ -383,23 +373,6 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
           <span aria-hidden="true">/</span><span>{t.title}</span>
         </nav>
 
-
-        <section className={[styles.panel, styles.featuredVideoSection].join(" ")}
-          data-alchemy-panel="featured-video" data-alchemy-visual="video" aria-labelledby="alchemy-featured-video-title">
-          <div className={styles.featuredVideoText}>
-            <span className={styles.eyebrow}><PlayCircle size={15} aria-hidden="true" />{t.featuredKicker}</span>
-            <h2 id="alchemy-featured-video-title">{t.featuredTitle}</h2>
-            <p>{t.featuredIntro}</p>
-            <div className={styles.featuredVideoActions}>
-              <a className={styles.featuredVideoAction} href="#alchemy-request">{t.featuredVideoAction}<ArrowRight size={16} aria-hidden="true" /></a>
-              <Link prefetch={false} className={styles.featuredFree} href={freeReview}>{t.featuredVideoFree}<ArrowUpRight size={14} aria-hidden="true" /></Link>
-            </div>
-          </div>
-          <div className={styles.featuredVideoMedia} data-alchemy-featured-video={featuredIntroVideo.youtubeId}>
-            <SiteVideoPlayer video={featuredIntroVideo} locale={locale} compact minimal posterPriority fallbackPoster="/images/holistic-house/andy-about.png" />
-          </div>
-          <p className={styles.featuredVideoNote}>{t.featuredVideoNote}</p>
-        </section>
 
         <section className={[styles.panel, styles.hero].join(" ")} data-alchemy-panel="hero" data-alchemy-visual="photo" aria-labelledby="alchemy-title">
           <p className={styles.heroEyebrow}><Sparkles size={14} aria-hidden="true" />{t.kicker}</p>
@@ -414,19 +387,16 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
             </div>
           </div>
 
+          <p className={styles.heroOutcomes} data-alchemy-hero-outcomes>{t.chips.join(" · ")}</p>
           <div className={styles.heroPricing}>
             <span>{locale === "ru" ? "Экспресс · 30 мин · €50" : locale === "es" ? "Exprés · 30 min · €50" : "Express · 30 min · €50"}</span>
             <span>{locale === "ru" ? "Личная сессия · 60 мин · €100" : locale === "es" ? "Sesión personal · 60 min · €100" : "Personal session · 60 min · €100"}</span>
           </div>
           <div className={styles.heroOrder}>
-            <ContactChannelChooser locale={locale} whatsappUrl={heroWhatsApp} label={t.cta}
-              compactPhone compactTrigger stayAfterSave bookingSku="personal-session-60"
-              className={styles.heroOrderButton} event="service_request_start"
-              attributes={{ "data-alchemy-booking": "hero" }} />
+            <a className={styles.heroAction} href="#alchemy-options-title" data-alchemy-choose-format>{t.cta}<ArrowRight size={16} aria-hidden="true" /></a>
           </div>
           <div className={styles.heroRequestNote}>
             <span>{locale === "ru" ? "Запрос не списывает оплату и не подтверждает запись." : locale === "es" ? "Enviar una solicitud no cobra ni confirma una reserva." : "An enquiry does not charge you or confirm a booking."}</span>
-            <a href="#alchemy-options-title">{locale === "ru" ? "Сравнить форматы" : locale === "es" ? "Comparar formatos" : "Compare formats"}<ArrowRight size={14} aria-hidden="true" /></a>
           </div>
           <div className={styles.heroBottom}><span>{t.place}</span><Link prefetch={false} href={freeReview}>{t.freeStart}<ArrowUpRight size={14} aria-hidden="true" /></Link></div>
           <details className={styles.heroMore} data-alchemy-details="introduction">
@@ -434,12 +404,37 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
             <div className={styles.heroMoreContent}>
               <p className={styles.heroLead}>{t.intro}</p>
               <a className={styles.methodLink} href="#alchemy-method-title">{t.methodAnchor}<ArrowRight size={15} aria-hidden="true" /></a>
-              <div className={styles.chips}>{t.chips.map((chip) => <span key={chip}><Check size={13} aria-hidden="true" />{chip}</span>)}</div>
             </div>
           </details>
         </section>
 
         <AlchemyMethodSlides locale={locale} />
+
+        <section className={[styles.panel, styles.optionsSection].join(" ")} data-alchemy-panel="formats" data-alchemy-visual="photo" role="region" tabIndex={0} aria-labelledby="alchemy-options-title">
+          <div className={styles.panelPhoto}><Image src="/images/holistic-house/andy-about.png" alt="" fill sizes="(max-width:680px) 100vw, 540px" /></div>
+          <header className={styles.sectionHeading}>
+            <span className={styles.eyebrow}>{t.optionsKicker}</span>
+            <h2 id="alchemy-options-title">{t.optionsTitle}</h2>
+          </header>
+          <AlchemySoulFormatSelector locale={locale} />
+        </section>
+
+        <section className={[styles.panel, styles.featuredVideoSection].join(" ")}
+          data-alchemy-panel="featured-video" data-alchemy-visual="video" aria-labelledby="alchemy-featured-video-title">
+          <div className={styles.featuredVideoText}>
+            <span className={styles.eyebrow}><PlayCircle size={15} aria-hidden="true" />{t.featuredKicker}</span>
+            <h2 id="alchemy-featured-video-title">{t.featuredTitle}</h2>
+            <p>{t.featuredIntro}</p>
+            <div className={styles.featuredVideoActions}>
+              <a className={styles.featuredVideoAction} href="#alchemy-request">{t.featuredVideoAction}<ArrowRight size={16} aria-hidden="true" /></a>
+              <Link prefetch={false} className={styles.featuredFree} href={freeReview}>{t.featuredVideoFree}<ArrowUpRight size={14} aria-hidden="true" /></Link>
+            </div>
+          </div>
+          <div className={styles.featuredVideoMedia} data-alchemy-featured-video={featuredIntroVideo.youtubeId}>
+            <SiteVideoPlayer video={featuredIntroVideo} locale={locale} compact minimal fallbackPoster="/images/holistic-house/andy-about.png" />
+          </div>
+          <p className={styles.featuredVideoNote}>{t.featuredVideoNote}</p>
+        </section>
 
         <section className={[styles.panel, styles.videoSection].join(" ")} id="service-video" data-alchemy-panel="video" data-alchemy-visual="video" aria-labelledby="alchemy-video-title">
           <div className={styles.videoText}>
@@ -490,15 +485,6 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
             ))}
           </div>
           <p className={styles.reviewNote} data-alchemy-review-note>{t.reviewsNote}</p>
-        </section>
-
-        <section className={[styles.panel, styles.optionsSection].join(" ")} data-alchemy-panel="formats" data-alchemy-visual="photo" role="region" tabIndex={0} aria-labelledby="alchemy-options-title">
-          <div className={styles.panelPhoto}><Image src="/images/holistic-house/andy-about.png" alt="" fill sizes="(max-width:680px) 100vw, 540px" /></div>
-          <header className={styles.sectionHeading}>
-            <span className={styles.eyebrow}>{t.optionsKicker}</span>
-            <h2 id="alchemy-options-title">{t.optionsTitle}</h2>
-          </header>
-          <AlchemySoulFormatSelector locale={locale} />
         </section>
 
         <section className={[styles.panel, styles.faqSection].join(" ")} data-alchemy-panel="faq" data-alchemy-visual="photo" aria-labelledby="alchemy-faq-title">

@@ -93,3 +93,26 @@ test('Eight Love Stories lessons have three localized consent-gated exercise sta
   assert.equal(sexGuidedRecord(questions,i,answered,'choice:decline')[p.id],undefined)
  }
 })
+
+test('consent must be an explicit own answer; repeated denial removes stale dependent data',()=>{
+ const consent={id:'approval',guidedKind:'consent',choices:[{id:'allow'},{id:'decline'}]}
+ const child={id:'dependent',requiresConsent:'approval',choices:[{id:'continue'}]}
+ const questions=[consent,child]
+ const inherited=Object.create({approval:'choice:allow'})
+ assert.equal(sexGuidedMayVisit(child,inherited),false)
+ assert.equal(sexGuidedRecord(questions,1,inherited,'choice:continue'),null)
+ assert.equal(sexGuidedNext(questions,0,inherited),-1)
+ assert.equal(sexGuidedMayVisit(child,{approval:'choice:allow'}),true)
+ assert.deepEqual(sexGuidedRecord(questions,0,{approval:'choice:decline',dependent:'choice:continue'},'choice:decline'),{approval:'choice:decline'})
+ assert.deepEqual(sexGuidedRecord(questions,0,{approval:'choice:allow',dependent:'choice:continue'},'choice:allow'),{approval:'choice:allow',dependent:'choice:continue'})
+})
+
+test('paired optional measures require current consent and own submitted values',()=>{
+ const before={id:'b',type:'scale_0_10',metric:{phase:'before',id:'m',label:'wellbeing'}}
+ const after={id:'a',type:'scale_0_10',metric:{phase:'after',id:'m',label:'wellbeing'},requiresConsent:'approval'}
+ const q=[before,after]
+ assert.deepEqual(sexGuidedPairedMeasures(q,{b:'choice:0',a:'choice:4',approval:'choice:decline'}),[])
+ const inherited=Object.create({b:'choice:0'});Object.assign(inherited,{a:'choice:4',approval:'choice:allow'})
+ assert.deepEqual(sexGuidedPairedMeasures(q,inherited),[])
+ assert.deepEqual(sexGuidedPairedMeasures(q,{b:'choice:0',a:'choice:4',approval:'choice:allow'}),[{id:'m',label:'wellbeing',before:0,after:4,delta:4}])
+})

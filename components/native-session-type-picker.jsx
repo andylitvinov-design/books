@@ -3,7 +3,7 @@ import {Fragment,useEffect,useId,useRef,useState} from 'react'
 import {ChevronDown,Check} from 'lucide-react'
 import {getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
 import {coachCourseMenuEntries} from '@/lib/coaching/my-coach-course-menu.mjs'
-import {BOUNDARIES_VOICE_PROGRAM_ID,boundariesSessionPickerChoices,nativeVoicePickerEntry} from '@/lib/coaching/meditation-live-entry.mjs'
+import {standardProgramChoices,nativeVoicePickerEntry} from '@/lib/coaching/meditation-live-entry.mjs'
 import {expressRelaxSessionHref} from '@/lib/coaching/express-relax-completion.mjs'
 import styles from './native-session-type-picker.module.css'
 
@@ -56,14 +56,14 @@ export default function NativeSessionTypePicker({locale,personaId,currentName,cu
   </button>
   {open&&<div id={menuId} className={styles.menu} role="group" aria-label={t.choose}>
    {entries.map(row=>{
-    const lessons=boundariesSessionPickerChoices(row,locale,personaId),grouped=Boolean(lessons?.length)
+    const lessons=standardProgramChoices(row,locale,personaId),grouped=Boolean(lessons?.length)
     const expanded=grouped&&expandedGroup===row.id
     return <Fragment key={row.id}>
-     <button type="button" data-native-session-type-option={row.id} className={styles.option} disabled={disabled||(!grouped&&(!row.href||row.id===BOUNDARIES_VOICE_PROGRAM_ID))||row.id===currentId} aria-expanded={grouped?expanded:undefined} onClick={()=>grouped?setExpandedGroup(expanded?null:row.id):select(row)}>
+     <button type="button" data-native-session-type-option={row.id} className={styles.option} disabled={disabled||(!grouped&&(!row.href||lessons!==null))||row.id===currentId} aria-expanded={grouped?expanded:undefined} onClick={()=>grouped?setExpandedGroup(expanded?null:row.id):select(row)}>
       <span><strong>{row.title}</strong><small>{row.id===currentId?t.current:[row.duration,grouped?row.priceLabel:row.status].filter(Boolean).join(' · ')}</small></span>
       {row.id===currentId?<Check size={16} aria-hidden="true"/>:grouped?<ChevronDown size={16} aria-hidden="true"/>:null}
      </button>
-     {expanded&&<div role="group" aria-label={row.title} data-boundaries-lesson-list>{lessons.map(lesson=><button key={lesson.id} type="button" data-native-session-type-option={lesson.id} className={styles.option} disabled={disabled||!lesson.href||lesson.id===currentId} onClick={()=>select(lesson)}>
+     {expanded&&<div role="group" aria-label={row.title} data-program-lesson-list>{lessons.map(lesson=><button key={lesson.id} type="button" data-native-session-type-option={lesson.id} className={styles.option} disabled={disabled||!lesson.href||lesson.id===currentId} onClick={()=>select(lesson)}>
       <span><strong>{lesson.title}</strong><small>{lesson.id===currentId?t.current:[lesson.duration,lesson.status].filter(Boolean).join(' · ')}</small></span>{lesson.id===currentId&&<Check size={16} aria-hidden="true"/>}
      </button>)}</div>}
     </Fragment>

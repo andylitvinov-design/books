@@ -12,7 +12,7 @@ import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
 
 const sessionId='11111111-1111-4111-8111-111111111111',entryId='22222222-2222-4222-8222-222222222222'
 const replies={
- ru:['Окей.','Ну, окей.','Ок.','Ну, ок.','Хорошо.','Ну, хорошо.','Да, окей.','Да, хорошо.','Давайте начнем.','Давайте начнём.','Ну, давайте.'],
+ ru:['Окей.','Ну, окей.','Ок.','Ну, ок.','Хорошо.','Ну, хорошо.','Да, окей.','Да, хорошо.','Давайте начнем.','Давайте начнём.','Ну, давайте.','Ну, давай здесь.'],
  en:['Okay.','OK.','Well, okay.','Well, OK.','All right.','Alright.','Okay, lets start.','Okay, let\'s start.','Okay, let’s start.'],
 }
 const nativeMiniCoachIds=PUBLIC_COACH_PERSONA_IDS.filter(id=>['ru','en'].every(locale=>nativeMiniScenarioSupported(id,locale)))
@@ -111,7 +111,7 @@ test('opening aliases keep exact question, microphone, finalization and rejectio
 
 test('questions, quotes, negatives and reported opening aliases never manufacture agreement',()=>{
  for(const spec of scopes){
-  const invalid=spec.locale==='ru'?['Ну, окей?','«Ну, окей.»','Нет, ну окей.','Не окей.','Наверное, окей.','Он сказал: ну окей.']:
+  const invalid=spec.locale==='ru'?['Ну, окей?','«Ну, окей.»','Нет, ну окей.','Не окей.','Наверное, окей.','Он сказал: ну окей.','Ну, давай здесь?','«Ну, давай здесь.»','Нет, ну давай здесь.','Наверное, давай здесь.']:
    ['Well, okay?','"Well, okay."','No, okay.','Not okay.','Maybe okay.','They said okay.']
   for(const answer of invalid){
    const {capture,ask,reply}=conversation(spec)
