@@ -3,6 +3,7 @@ import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {connectSimliAvatar} from '@/lib/coaching/live-avatar-renderers.mjs'
 import {watchLukasVideo} from '@/lib/coaching/lukas-video-evidence.mjs'
+import {motionEncoder,motionFrame} from '@/lib/coaching/caesar-mouth-shapes.mjs'
 import {createSimliSpeechRelay,ownerSimliPhaseAllowsConnection} from '@/lib/coaching/simli-speech-relay.mjs'
 import {GeminiLivePcmResampler} from '@/lib/coaching/gemini-live-transport.mjs'
 import {OWNER_NATIVE_CAESAR_VIDEO_SECONDS,remainingCaesarVideoMs} from '@/lib/coaching/live-avatar-pilot.mjs'
@@ -169,7 +170,14 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       stamp('transport')
       if(target==='coach'){
         // A token and SDK connection are not evidence of moving video frames.
-        const relayRenderer=current.receipt?{sendPcm16(bytes){renderer.sendPcm16(bytes);stamp('simliSent')},interrupt:()=>renderer.interrupt()}:renderer
+        // The coach's original voice stays on the local speaker. Only
+        // fixed synthetic frames reach this renderer, even for the owner.
+        const shape=motionEncoder(code=>{
+          if(current.stopped||run.current!==current)return
+          const bytes=motionFrame(code)
+          renderer.sendPcm16(bytes);stamp('simliSent')
+        })
+        const relayRenderer={sendPcm16:shape.push,interrupt(){shape.reset();renderer.interrupt()}}
         if(!current.relay.attach(relayRenderer)||current.stopped)return
         // Safari may suspend a completely transparent inline video. Keep the
         // pending layer on screen and explicitly request muted playback.
