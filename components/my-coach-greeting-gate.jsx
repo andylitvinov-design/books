@@ -476,7 +476,9 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const monitorModuleEntry=publicModuleEntry||Boolean(portraitModule)
  const disclosedModuleId=standardVoiceNotice&&nativeOwner?
    (modularScenario?.id||(quickLanding&&standardScenarioTopic(quickVoiceModule?.id)?.id)):null
- const retryPortraitVoice=Boolean(portraitModule&&accountSaving&&!entryPending&&!nativeOwnerPending&&(resumeError||!disclosedModuleId))
+ const portraitRecovery=Boolean(resumeError&&!resumeBusy&&accountSaving&&accountId&&portraitModule&&
+   disclosedModuleId===quickVoiceModule.id&&!nativeOwnerPending&&!accessError&&!goalTopic&&!courseRunId&&!businessRunId&&!clarityDay&&!initialBusinessCourseId)
+ const retryPortraitVoice=Boolean(portraitModule&&accountSaving&&!entryPending&&!nativeOwnerPending&&!portraitRecovery&&(resumeError||!disclosedModuleId))
  // A navigation during draft lookup loses the trusted microphone gesture.
  // Keep the current portrait until its owner-specific entry decision is ready.
  const moduleLookupPending=Boolean(standardScenarioTopic(quickVoiceModule?.id)&&accountSaving&&accountId&&
@@ -1000,7 +1002,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    // would lose the trusted Chat gesture and require a second start screen.
    if(!accountSaving){void gate.begin({id:session.id,locale:lang});return}
    if(!accountId||resumeBusy)return
-   if(resumeError||!resumeLookupReady){void onReloadSessions?.();return}
+   if(!portraitRecovery&&(resumeError||!resumeLookupReady)){void onReloadSessions?.();return}
    if(session.id!==disclosedModuleId){
      if(nativePracticeAccess===false)onRetryGreetingIdentity?.()
      else onRetryStandardVoice?.()
@@ -1013,6 +1015,9 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      return
    }
    setPrimaryNotice('')
+   // The archive list is optional here. The exact session still requires
+   // server recovery, confirmation and a matching template before entry.
+   if(portraitRecovery)return chooseSession(session.id,{autoEnterModule:true,startVoice:true},{kind:'new'})
    chooseSession(session.id,{autoEnterModule:true,startVoice:true})
  }
  function startQuickFormat(trusted){
@@ -1129,8 +1134,8 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
          {quickLanding&&!practiceMode&&<>
            {smartStartSelected&&smartStartVoiceAllowed&&<p className={styles.moduleConsent} id="hh-profile-smart-start-voice">{smartGuideLabels(lang).voiceNotice}</p>}
            {disclosedModuleId&&<p className={styles.moduleConsent} id="hh-profile-live-voice-notice">{lang==='ru'?
-             'Для взрослых. Нажимая «Чат», вы разрешаете включить микрофон. Gemini Free может использовать аудио для обучения. Только вымышленные примеры без личных данных. Черновик в кабинете.':
-             'Adults only. Tap Chat to allow microphone access. Gemini Free may use audio for training. Use fictional examples only, without personal data. Drafts are saved in your account.'}</p>}
+             '«Чат» включает микрофон. Gemini Free может использовать аудио для обучения. Без личных данных.':
+             'Tap Chat to enable the microphone. Gemini Free may use audio for training. Avoid personal data.'}</p>}
            {retryPortraitVoice&&!accessError&&
              <p className={styles.moduleConsent} role="status" data-coach-portrait-voice-status>{resumeError?retryLabel:standardVoiceUnavailable||quickUnavailable}</p>}
            <div className={styles.profileBottom} data-coach-profile-bottom>
@@ -1183,7 +1188,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
              {(!displayProgress||businessLesson)&&!freshIntroduction&&<CourseProgress progress={null} lang={lang}/>}</span><ChevronRight size={23} aria-hidden="true"/>
            </button>}
            {nativeOwner&&<details className={styles.entryVoiceNotice} id="hh-greeting-native-voice">
-             <summary>{({ru:'Для взрослых. Выбор голоса — согласие на передачу аудио Google Gemini Free (возможно обучение моделей). Без личных данных.',en:'Adults only. Choosing voice consents to sending audio to Google Gemini Free, possibly for model training. No personal data.',es:'Para adultos. Elegir voz implica aceptar el envío de audio a Google Gemini Free, posiblemente para entrenamiento. Sin datos personales.'})[lang]}</summary>
+             <summary>{({ru:'Выбор голоса — согласие на передачу аудио Google Gemini Free (возможно обучение моделей). Без личных данных.',en:'Choosing voice consents to sending audio to Google Gemini Free, possibly for model training. No personal data.',es:'Elegir voz implica aceptar el envío de audio a Google Gemini Free, posiblemente para entrenamiento. Sin datos personales.'})[lang]}</summary>
              <p>{nativeVoiceStartNotice(lang,personaId)}</p>
            </details>}
            {readyForLive&&!nativeClarityEntry&&<details className={styles.entryVoiceNotice} id="hh-greeting-course-voice">
