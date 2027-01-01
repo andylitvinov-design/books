@@ -41,7 +41,7 @@ test('Caesar entry, existing sign-in and shared host are connected without start
   assert.doesNotMatch(gemini,/onScheduledPcm:[^\n]*caesarVideoBinding/)
   assert.match(host,/reviewedCaesarAudio=null/)
   assert.match(host,/liveVoiceSelected&&liveVoiceReady\?<MyCoachGeminiLive/)
-  assert.match(entry,/\},\[available,identity,locale\]\)/)
+  assert.match(entry,/\},\[available,identity,locale,motionTicket\]\)/)
 })
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')

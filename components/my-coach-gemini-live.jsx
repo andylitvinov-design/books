@@ -27,6 +27,7 @@ import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react'
 import {beginPrivateCoachSalutation} from '@/lib/coaching/coach-private-greeting.mjs'
 import {coachExplicitRecall} from '@/lib/coaching/coach-private-recall.mjs'
 import {coachCharacterObservedIds} from '@/lib/coaching/coach-character-signature.mjs'
+import {createCaesarMotionSource} from '@/lib/coaching/caesar-motion.mjs'
 import SimliDialoguePilot from './simli-dialogue-pilot'
 import {blocksSyntheticCoachAvatar} from '@/lib/coaching/simli-speech-relay.mjs'
 import {createSpeechReviewBuffer,createSpeechReviewQueue,requestSpeechReview} from '@/lib/coaching/coach-speech-review.mjs'
@@ -152,7 +153,7 @@ function audioTranscription(value){return typeof value==='string'?value.trim():'
 // client-side transcript persistence or unconsented fallback.
 const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   locale='en',personaId='mira',settings={},courseSessionId='life_direction',courseScenarioVersion=null,dialogueRelease=null,voiceName='Puck',enabled=false,playNoticeId='hh-coach-voice-play-notice',
-  caesarVideoBinding=null,canStart=true,elapsedSeconds=0,contactElapsedSeconds=0,outputMuted=false,onSessionStart,onVoiceStateChange,
+  caesarVideoBinding=null,onCaesarMotion=null,canStart=true,elapsedSeconds=0,contactElapsedSeconds=0,outputMuted=false,onSessionStart,onVoiceStateChange,
   onMicLevel,onInputInterim,onInputFinal,onOutputInterim,onOutputFinal,
   onInterrupted,onDirectorProgress,onEmotionProgress,onOpeningProgress,onNotice,
   nativeAcquaintance=null,nativeMini=null,standardModuleLive=null,contextRevision=0,
@@ -171,7 +172,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   const standardClosing=useRef(null)
   const relayStopUnverified=useRef(false)
   const propsRef=useRef({})
-  propsRef.current={locale:lang,personaId,settings,courseSessionId,courseScenarioVersion,dialogueRelease,voiceName,enabled,canStart,
+  propsRef.current={onCaesarMotion,locale:lang,personaId,settings,courseSessionId,courseScenarioVersion,dialogueRelease,voiceName,enabled,canStart,
     elapsedSeconds,contactElapsedSeconds,outputMuted,onSessionStart,onVoiceStateChange,onMicLevel,onInputInterim,
     onInputFinal,onOutputInterim,onOutputFinal,onInterrupted,
     onDirectorProgress,onEmotionProgress,onOpeningProgress,onNotice,nativeAcquaintance:standardModuleLive||nativeMini||nativeAcquaintance,
@@ -227,6 +228,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     propsRef.current.onOutputInterim?.('')
   }
   function teardown(r){
+    r?.motion?.close()
     r?.speechReviewBuffer?.clear();r?.speechReviewQueue?.cancel()
     if(!r||r.ended)return
     r.ended=true
@@ -1800,9 +1802,13 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       const live=r.nativeAcquaintance
       const current=()=>runtime.current===r&&!r.ended&&!r.paused
       r.clarityRelay=connectSmartStartRelay({entry,mode:live.mode,
-        onReady:ms=>{
+        onReady:(ms,ticket)=>{
           if(!current()||document.visibilityState==='hidden'){r.clarityRelay.finish();return}
           r.ready=true;r.introSent=true;r.sessionStarted=true
+          if(ticket&&r.personaId==='caesar'&&propsRef.current.onCaesarMotion){
+            r.motion=createCaesarMotionSource(ticket,()=>current()&&r.ready&&!r.player.userMuted)
+            propsRef.current.onCaesarMotion(r.motion)
+          }
           // The relay requests the opening. Bound silence without sending
           // a second greeting or changing the selection or course clock.
           propsRef.current.onSessionStart?.(Date.now()+ms);phaseChange('thinking');r.replyWatch?.touch()
@@ -2050,9 +2056,10 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       personaId:r.personaId,locale:r.locale,
       onScheduledPcm:(samples,start,ctx)=>{
         if(!r.ended&&!r.paused&&!r.player.userMuted)r.turnTiming?.playbackStart(performance.now())
+        r.motion?.playback(samples,start,ctx)
         simliPilotRef.current?.schedule(samples,start,ctx,canMirrorAudio)
       },
-      onPlaybackClear:()=>{r.turnTiming?.discard();r.speakerGuard.protect(performance.now());simliPilotRef.current?.clear()},
+      onPlaybackClear:()=>{r.turnTiming?.discard();r.speakerGuard.protect(performance.now());r.motion?.clear();simliPilotRef.current?.clear()},
       onError:()=>discardAudioTurn(r),
       onStart:()=>{r.speakerGuard.protect(performance.now());if(!r.ended)phaseChange('speaking')},
       onEnd:()=>{r.speakerGuard.protect(performance.now());if(!r.ended){

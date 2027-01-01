@@ -135,3 +135,19 @@ test('the existing twenty-minute scenario stays live for its complete authorized
  assert.equal(f.session.getState(),'ended')
  assert.deepEqual(f.events.filter(e=>e[0]==='start'||e[0]==='end').map(e=>e[0]),['start','end'])
 })
+test('a relay countdown includes elapsed account checks once, and cannot extend the provider grant',async()=>{
+ const pending=deferred(),f=fixture({getGrant:()=>pending.promise})
+ const opening=f.session.start({consent:true})
+ f.advance(4000)
+ pending.resolve({...grant,maxVideoSeconds:176,remainingMs:174500})
+ assert.equal(await opening,true)
+ assert.equal(f.session.remainingSeconds(),175)
+ f.advance(174499)
+ assert.equal(f.session.getState(),'playing')
+ f.advance(1);await flush()
+ assert.equal(f.session.getState(),'ended')
+ for(const remainingMs of [0,-1,301000,'20000']){
+  const invalid=fixture({getGrant:async()=>({...grant,remainingMs})})
+  assert.equal(await invalid.session.start({consent:true}),false)
+ }
+})

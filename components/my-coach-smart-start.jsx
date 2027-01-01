@@ -4,6 +4,7 @@ import MyCoachSmartGuide,{smartGuideLabels} from './my-coach-smart-guide'
 import {ChevronRight,ListChecks,UserRound} from 'lucide-react'
 import CoachCallPortrait,{CoachCallPanel} from './coach-call-portrait'
 import NativeSessionTypePicker from './native-session-type-picker'
+import {CaesarMotionPortrait} from './caesar-video-layer'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import {SMART_START_DESCRIPTOR,smartStartCopy,smartStartHistory,smartStartRankedOptions,smartStartTextSelection} from '@/lib/coaching/scenario-modules/smart-start.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry-public.mjs'
@@ -55,6 +56,7 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
  const [expanded,setExpanded]=useState(voiceAvailable),[portrait,setPortrait]=useState(true)
  const wave=useRef(null),guideVoice=useRef(null)
  useImperativeHandle(ref,()=>({start:trusted=>guideVoice.current?.start(trusted)===true}),[])
+ const [motion,setMotion]=useState(null),[moving,setMoving]=useState(false)
  const [guide,setGuide]=useState(()=>voiceAvailable?'voice':null)
  const [manualOpen,setManualOpen]=useState(false),[voicePhase,setVoicePhase]=useState('idle')
  const fallback=({ru:{unavailable:'Голосовая сессия сейчас недоступна.',manual:'Список сессий',back:'К коучу'},en:{unavailable:'The voice session is not available right now.',manual:'Browse sessions',back:'Back to coach'},es:{unavailable:'La sesión de voz no está disponible en este momento.',manual:'Ver sesiones',back:'Volver al coach'}})[lang]
@@ -130,7 +132,10 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
      data-smart-guide={guide||undefined} aria-label="Smart Start">
     <CoachCallPortrait locale={lang} personaId={personaId} name={name} sessionName="Smart Start" programLabel={w.free}
       expanded={expanded} setExpanded={setExpanded} portraitVisible={portrait} setPortraitVisible={setPortrait}
-      media={dionVideoStyle=>portrait?<MyCoachMotionMedia personaId={personaId} phase={['speaking','listening','thinking'].includes(voicePhase)?voicePhase:'idle'} context="session" dionVideoStyle={dionVideoStyle}/>:
+      showLiveVideo={moving} hideVideo={({ru:'Скрыть видео',en:'Hide video',es:'Ocultar vídeo'})[lang]}
+      media={dionVideoStyle=>portrait?<>{!moving&&<MyCoachMotionMedia personaId={personaId} phase={['speaking','listening','thinking'].includes(voicePhase)?voicePhase:'idle'} context="session" dionVideoStyle={dionVideoStyle}/>}
+       {personaId==='caesar'&&guide==='voice'&&!closing&&motion&&['listening','speaking','thinking'].includes(voicePhase)&&
+        <CaesarMotionPortrait source={motion} locale={lang} onLive={setMoving}/>}</>:
        <div className={styles.nativePortraitOff}><UserRound size={36}/></div>}
       picker={<NativeSessionTypePicker locale={lang} personaId={personaId} currentName="Smart Start"
         currentId={SMART_START_DESCRIPTOR.id} choices={entries} live={['speaking','listening','thinking'].includes(voicePhase)}
@@ -153,7 +158,7 @@ export default function MyCoachSmartStart({lang='en',personaId,name,history,opti
     </div>}
    </CoachCallPanel>
  }
- return guide?<MyCoachSmartGuide ref={guideVoice} key={guide} lang={lang} accountId={accountId} personaId={personaId} options={options} contextScenarioId={contextScenarioId} mode={guide} onVoicePhase={setVoicePhase}
+ return guide?<MyCoachSmartGuide ref={guideVoice} key={guide} lang={lang} accountId={accountId} personaId={personaId} options={options} contextScenarioId={contextScenarioId} mode={guide} onVoicePhase={setVoicePhase} onCaesarMotion={setMotion}
    renderSession={renderSession} wave={wave} onPick={pick} directVoice={directVoice} actionTitle={actionTitle} destinationVoiceNotice={voiceStartNotice} onStartChoice={launchChoice}
    onBack={()=>{setExpanded(false);setVoicePhase('idle');setManualOpen(true);setGuide(null)}}/>:
    renderSession({content:!manualOpen&&!chosen?<div className={styles.smartGuide}>

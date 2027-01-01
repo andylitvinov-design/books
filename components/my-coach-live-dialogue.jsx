@@ -95,7 +95,7 @@ import {coachSessionOpeningAudioPath,findAcquaintanceGreeting,startDirectCoachIn
 import CoachingAvatar from '@/components/app/coaching-avatar'
 import MyCoachMotionMedia from '@/components/my-coach-motion-media'
 import MyCoachGreetingGate from './my-coach-greeting-gate'
-import {CaesarVideoEntry,CaesarVideoLayer} from './caesar-video-layer'
+import {CaesarVideoEntry,CaesarVideoLayer,CaesarMotionPortrait} from './caesar-video-layer'
 import {createCaesarVideoHttp} from '@/lib/coaching/caesar-video-http.mjs'
 import {reviewedCaesarOutput,bindCaesarOutput} from '@/lib/coaching/caesar-video-dialogue-binding.mjs'
 import CoachExpressPanel from './my-coach-express-panel'
@@ -433,6 +433,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     return()=>window.removeEventListener('hashchange',sync)
   },[personaId,lang])
   const caesarVideo=useRef(null),caesarRequest=useRef(0)
+  const [caesarMotion,setCaesarMotion]=useState(null),[motionLive,setMotionLive]=useState(false)
   const [caesarChoice,setCaesarChoice]=useState(null)
   const [caesarState,setCaesarState]=useState('idle')
   const [caesarNotice,setCaesarNotice]=useState('')
@@ -4316,7 +4317,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               <Volume2 size={20} aria-hidden="true"/><span>{hearOpening}</span>
             </button>
           </div>:courseVoiceUnavailable?<span data-coach-course-text-only>{({ru:'Текст',en:'Text',es:'Texto'})[lang]}</span>:liveVoiceSelected&&liveVoiceReady?<MyCoachGeminiLive ref={speechRef}
-            caesarVideoBinding={caesarBound?{accountId:caesarOwner,protocolId:caesarProtocol,layer:caesarVideo}:null} outputMuted={outputMuted} contextRevision={contextRevision}
+            onCaesarMotion={setCaesarMotion} caesarVideoBinding={caesarBound?{accountId:caesarOwner,protocolId:caesarProtocol,layer:caesarVideo}:null} outputMuted={outputMuted} contextRevision={contextRevision}
             locale={conversationLang} personaId={personaId} settings={settings}
             courseSessionId={acquaintanceEntry?null:selectedCourseId} courseScenarioVersion={acquaintanceEntry?null:conversationalScenarioVersion} dialogueRelease={dialogueRelease}
             nativeAcquaintance={acquaintanceEntry?{prepare:prepareAcquaintanceSession,unavailable:acquaintanceUnavailable,
@@ -4484,6 +4485,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   // (including the Tarot picker) and the original dialogue screen.
   const caesarPortraitLayer=(!callModule||modulePortrait)&&!paused&&!protocolOpen&&!earlyExit&&
     !writtenChatEntry&&['listening','speaking','thinking'].includes(voiceState.phase)?<>
+      {personaId==='caesar'&&greetingAccepted&&!outputMuted&&standardModuleVoiceAdmitted&&!caesarBound&&caesarMotion&&
+        <CaesarMotionPortrait source={caesarMotion} locale={conversationLang} onLive={setMotionLive}/>}
       {greetingAccepted&&!caesarBound&&personaId==='caesar'&&liveVoiceSelected&&liveVoiceReady&&!outputMuted&&
         reviewedCaesarOutput(reviewedCaesarAudio,caesarOwner,caesarProtocol)&&
         <div style={{position:'absolute',top:74,right:12,zIndex:3,pointerEvents:'auto'}}><CaesarVideoEntry personaId={personaId} locale={conversationLang} onRequest={()=>setCaesarChoice({owner:caesarOwner,protocol:caesarProtocol})}/></div>}
@@ -4695,7 +4698,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           pending={Boolean(preparingModule)} waveRef={micWaveRef}
           hangupDisabled={!preparingModule&&Boolean(protocolOpen||earlyExit)}
           onHangup={preparingModule?closeFreshRecovery:openHangupMenu} hangupLabel={hangupLabel}
-          showLiveVideo={Boolean(caesarPortraitLayer&&caesarBound&&caesarState==='playing')} hideVideo={({ru:'Скрыть видео',en:'Hide video',es:'Ocultar vídeo'})[lang]}
+          showLiveVideo={Boolean(caesarPortraitLayer&&(motionLive||caesarBound&&caesarState==='playing'))} hideVideo={({ru:'Скрыть видео',en:'Hide video',es:'Ocultar vídeo'})[lang]}
           media={dionVideoStyle=>modulePortrait?<><MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={emotionRelease} dionVideoStyle={dionVideoStyle}/>{caesarPortraitLayer}</>:
             <div className={nativeStyles.nativePortraitOff}><UserRound size={36}/></div>}
           picker={<NativeSessionTypePicker key={personaId+'|'+conversationLang+'|'+callModule.id} locale={conversationLang} personaId={personaId} currentName={moduleTitle}

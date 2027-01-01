@@ -1,6 +1,7 @@
 import WebSocket from 'ws'
 import {experimental_upgradeWebSocket,getDeadline,waitUntil} from '@vercel/functions'
 import {attachCaesarSimliRelay,caesarIceServers} from '@/lib/coaching/caesar-simli-relay.mjs'
+import {readCaesarVoiceWindow} from '@/lib/coaching/caesar-voice-window.mjs'
 import {requireLukasGoogleActor} from '@/lib/coaching/lukas-video-auth.mjs'
 import {NextResponse} from 'next/server'
 import {getAppConfig,requireSameOrigin} from '@/lib/app/config'
@@ -19,17 +20,16 @@ export const preferredRegion='yul1'
 
 export const maxDuration=1800
 
-function service(auth,config){
+function service(auth,config,voice=null){
     const repository=createAppRepository(config)
-    const readCycle=createCaesarSimliProviderState({config,transaction,apiKey:process.env.SIMLI_API_KEY})
+    const readCycle=createCaesarSimliProviderState({config,transaction,apiKey:process.env.SIMLI_API_KEY,
+      brokerReview:process.env.HH_CAESAR_MOTION_PREVIEW==='reviewed-timing-v1'?process.env.HH_CAESAR_BROKER_REVIEW_SHA:null})
     async function readProviderState(access,action){
       const state=await readCycle(access,action)
       if(action!=='start'||!state||state.channelActiveCount!==0)return state
-      const row=await transaction(config,access.actor,async db=>(await db.query(
-        'select floor((possible_expires_at_ms-extract(epoch from clock_timestamp())*1000)/1000)::int as remaining from app_private.coaching_direct_live_windows where account_id=$1',
-        [access.actor.id])).rows[0])
-      if(!Number.isSafeInteger(row?.remaining)||row.remaining<1)return null
-      return {...state,voiceWindowSeconds:row.remaining}
+      const current=await voice?.(access.actor)
+      if(!current)return null
+      return {...state,voiceWindowSeconds:current.seconds}
     }
     return createCaesarVideoService({auth,config,transaction,consumeRate,
       sessionDb:createLukasSessionDb({config,transaction,target:'coach'}),
@@ -47,13 +47,23 @@ export async function GET(request){
     const config=getAppConfig()
     requireSameOrigin(request,config)
     const auth=createRequestAuth(request,config)
-    if(!await requireLukasGoogleActor(auth))return deny(403)
-    const handle=service(auth,config)
+    const actor=await requireLukasGoogleActor(auth)
+    if(!actor||process.env.HH_CAESAR_MOTION_PREVIEW!=='reviewed-timing-v1')return deny(403)
+    let binding=null
+    const verifyVoice=(ticket,account=actor)=>{
+      if(account.id!==actor.id)return null
+      return transaction(config,account,db=>readCaesarVoiceWindow(db,config.encryptionKey,account.id,ticket))
+    }
+    const serviceHandler=service(auth,config,account=>verifyVoice(binding,account))
+    const handle=(intent,ticket)=>{
+      if(intent.action==='start')binding=ticket
+      return serviceHandler(intent)
+    }
     const deadline=Math.min(Date.now()+1800000,getDeadline()?.getTime()??Infinity)-20000
     return await experimental_upgradeWebSocket(client=>{
       let bridge
       try{
-        bridge=attachCaesarSimliRelay(client,{handle,deadline,readIce:()=>caesarIceServers(process.env.SIMLI_API_KEY),openProvider:token=>{
+        bridge=attachCaesarSimliRelay(client,{handle,verifyVoice,deadline,readIce:()=>caesarIceServers(process.env.SIMLI_API_KEY),openProvider:token=>{
           const url=new URL('wss://api.simli.ai/compose/webrtc/p2p')
           url.searchParams.set('enableSFU','true')
           url.searchParams.set('session_token',token)

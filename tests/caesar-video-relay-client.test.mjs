@@ -11,7 +11,7 @@ async function fixture(failures){
  const peer={iceGatheringState:'complete',localDescription:null,addTransceiver(){},async createOffer(){return {type:'offer',sdp:'synthetic'}},async setLocalDescription(x){this.localDescription=x},async setRemoteDescription(){},close(){}}
  const video={srcObject:null,muted:false,paused:true,pause(){this.paused=true},async play(){plays++;assert.equal(this.muted,true);if(plays<=failures)throw Object.assign(Error('interrupted'),{name:'AbortError'});this.paused=false}}
  const controller=new AbortController()
- const transport=createCaesarRelayTransport({origin:'https://example.invalid',createSocket(){sockets++;return socket},createPeer(){peers++;return peer},createStream:()=>({getTracks:()=>[track]}),setTimer(fn,ms){timers.set(++id,{fn,at:time+ms});return id},clearTimer(key){timers.delete(key)}})
+ const transport=createCaesarRelayTransport({motionTicket:'fixture',origin:'https://example.invalid',createSocket(){sockets++;return socket},createPeer(){peers++;return peer},createStream:()=>({getTracks:()=>[track]}),setTimer(fn,ms){timers.set(++id,{fn,at:time+ms});return id},clearTimer(key){timers.delete(key)}})
  const start=transport.requestStart(consent,controller.signal)
  socket.onopen()
  await socket.onmessage({data:JSON.stringify(grant)})
