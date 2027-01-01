@@ -130,11 +130,11 @@ test('Caesar-only owner permission never enables Ali; all owner paths share the 
  for(const role of ['chatbot','unknown',null])assert.equal(ownerSimliDialogueReady(configured,role),false)
  for(const key of ['NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT','HH_SIMLI_DIALOGUE_PRIVACY_APPROVED','HH_SIMLI_FREE_ACCOUNT_VERIFIED','SIMLI_API_KEY'])assert.equal(ownerSimliDialogueReady({...configured,[key]:''},'coach'),false)
  assert.equal(ownerSimliDialogueReady({...configured,HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-non-sensitive-only'},'chatbot'),true)
- assert.equal(OWNER_SIMLI_REUSE_HOLD_SECONDS,540)
+ assert.equal(OWNER_SIMLI_REUSE_HOLD_SECONDS,840)
  for(const mode of [true,false]){
   const budgets=ownerSimliStartBudget(mode)
   assert.equal(budgets.length,3)
-  assert.deepEqual(budgets[0],{bucket:{op:'owner-simli-reusable-token-hold'},limit:1,seconds:540})
+  assert.deepEqual(budgets[0],{bucket:{op:'owner-simli-reusable-token-hold'},limit:1,seconds:840})
   assert.deepEqual(budgets[1],{bucket:{op:'owner-simli-start-day'},limit:2,seconds:86400})
   assert.equal(budgets[2].bucket.op,mode?'owner-caesar-static-video-day':'owner-simli-start-minute')
  }
@@ -184,7 +184,7 @@ import {startOwnerNativeCaesarDialogue} from '../lib/coaching/live-avatar-pilot-
 test('native owner Caesar covers full Mini without changing generic pilots or minting for other roles',async()=>{
  const env={VERCEL_ENV:'production',NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true',SIMLI_API_KEY:'synthetic'}
  const body={action:'start-dialogue',provider:'simli',target:'coach',freeOnly:true,nonSensitiveTest:true,privacyConsent:true}
- assert.equal(OWNER_NATIVE_CAESAR_VIDEO_SECONDS,180)
+ assert.equal(OWNER_NATIVE_CAESAR_VIDEO_SECONDS,480)
  assert.deepEqual(ownerNativeCaesarSimliTokenBody(),{faceId:SIMLI_ROLE_PRESETS.coach.faceId,maxSessionLength:180,maxIdleTime:180,streaming_width:768,streaming_height:1366})
  assert.equal(simliTokenBody(SIMLI_ROLE_PRESETS.chatbot.faceId).maxSessionLength,60)
  let calls=0
@@ -193,7 +193,7 @@ test('native owner Caesar covers full Mini without changing generic pilots or mi
  for(const rejected of [{...body,target:'chatbot'},{...body,freeOnly:false},{...body,seconds:600}])await assert.rejects(startOwnerNativeCaesarDialogue(rejected,{env,fetcher}))
  await assert.rejects(startOwnerNativeCaesarDialogue(body,{env:{...env,VERCEL_ENV:'preview'},fetcher}))
  assert.equal(calls,1)
- assert.match(read('app/api/app/my-coach/owner-caesar-video/route.js'),/mint:\(body,signal\)=>startOwnerNativeCaesarDialogue\(body,\{signal\}\)/)
+ assert.match(read('app/api/app/my-coach/owner-caesar-video/route.js'),/mint:\(body,signal\)=>startOwnerNativeCaesarDialogue\(body,\{signal,videoSeconds\}\)/)
  assert.match(read('components/simli-dialogue-pilot.jsx'),/automatic\?OWNER_NATIVE_CAESAR_VIDEO_SECONDS\*1000:55000/)
 })
 test('Simli mirror accepts a normal burst of 20ms Gemini packets',()=>{
@@ -525,12 +525,12 @@ test('owner Caesar provider mint and channel read respect cancellation before fe
  const route=read('app/api/app/my-coach/owner-caesar-video/route.js')
  assert.match(route,/signal:request\.signal/)
  assert.match(route,/readChannel:signal=>readSimliChannel\(\{apiKey:process\.env\.SIMLI_API_KEY,signal\}\)/)
- assert.match(route,/mint:\(body,signal\)=>startOwnerNativeCaesarDialogue\(body,\{signal\}\)/)
+ assert.match(route,/mint:\(body,signal\)=>startOwnerNativeCaesarDialogue\(body,\{signal,videoSeconds\}\)/)
 })
 
 import {GUIDED_IMMERSION_RELEASE} from '../lib/coaching/express-relax-guided-immersion.mjs'
 import {geminiOwnerPracticeWindow,geminiOwnerTransportWindow} from '../lib/coaching/gemini-live-transport.mjs'
-import {issueCaesarVideoGrant,verifyCaesarVideoGrant} from '../lib/coaching/caesar-owner-video-grant.mjs'
+import {issueCaesarVideoGrant,verifyCaesarVideoGrant,verifiedCaesarVideoSeconds} from '../lib/coaching/caesar-owner-video-grant.mjs'
 test('fresh Caesar Mini and shared Express voice windows bind exact account, release, duration and both DB reads',async()=>{
  const env={VERCEL_ENV:'production',NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true',SIMLI_API_KEY:'synthetic'}
  const body={action:'start-dialogue',provider:'simli',target:'coach',freeOnly:true,nonSensitiveTest:true,privacyConsent:true}
@@ -551,6 +551,11 @@ test('fresh Caesar Mini and shared Express voice windows bind exact account, rel
   const row={possible_expires_at_ms:String(grant.expiresAtMs),now_ms:'1001000'}
   const verifyWindow=w=>verifyCaesarVideoGrant(key,owner,w,proof)
   assert.equal(verifyWindow(row),true)
+  const duration=verifiedCaesarVideoSeconds(key,owner,row,proof)
+  assert.equal(duration,seconds)
+  assert.equal(ownerNativeCaesarSimliTokenBody(duration).maxSessionLength,seconds)
+  assert.equal(ownerNativeCaesarSimliTokenBody(duration).maxIdleTime,seconds)
+  assert.throws(()=>ownerNativeCaesarSimliTokenBody(verifiedCaesarVideoSeconds(key,'other',row,proof)))
   assert.equal(verifyWindow({...row,now_ms:1060000}),false)
   assert.equal(verifyCaesarVideoGrant(key,'other',row,proof),false)
   const calls=[]
