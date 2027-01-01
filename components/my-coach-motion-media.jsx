@@ -18,9 +18,9 @@ import dynamic from 'next/dynamic'
 const loadReactionDirector=()=>import('./coach-reaction-director-media')
 const CoachReactionDirectorMedia=dynamic(()=>import('./coach-reaction-director-media'),{ssr:false})
 import CoachPresentationLayers from './coach-presentation-layers'
-import CarmenSessionPresence from './carmen-session-presence'
+const CarmenSessionPresence=dynamic(()=>import('./carmen-session-presence'),{ssr:false})
 import {coachContextualPresence,contextualPresenceRole,contextualPresenceMetadataMatches} from '@/lib/coaching/coach-contextual-presence.mjs'
-import {selectCoachReactionCameraGroup,ownerSessionCameraPreference} from '@/lib/coaching/coach-reaction-director.mjs'
+import {selectCoachReactionCameraGroup,ownerSessionCameraPreference} from '@/lib/coaching/coach-reaction-camera.mjs'
 import {qualityScreenedReactionMedia,qualityScreenedPublicPresence,coachPresentationReturn} from '@/lib/coaching/coach-reaction-quality.mjs'
 import {withStagedV8Reactions,stagedV8Presentation,stagedV8Return} from '@/lib/coaching/coach-reaction-v8.mjs'
 import {withBalancedReactions} from '@/lib/coaching/coach-balanced-reactions.mjs'
