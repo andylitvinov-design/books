@@ -61,19 +61,23 @@ for (const browserType of [chromium, webkit]) {
   const browser = await browserType.launch();
   try {
     for (const locale of ["en", "ru", "es"]) {
-      for (const width of widths) {
-        const label = browserType.name() + ":" + locale + ":" + width;
-        const page = await browser.newPage({
-          viewport: { width, height: 844 }, deviceScaleFactor: 1,
-          isMobile: true, hasTouch: true, reducedMotion: "reduce",
+      const scenario = browserType.name() + ":" + locale;
+      const page = await browser.newPage({
+        viewport: { width: widths[0], height: 844 }, deviceScaleFactor: 1,
+        isMobile: true, hasTouch: true, reducedMotion: "reduce",
+      });
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.message));
+      try {
+        const response = await page.goto(origin + "/" + locale + "/academy/mysteries", {
+          waitUntil: "domcontentloaded", timeout: 60000,
         });
-        const errors = [];
-        page.on("pageerror", error => errors.push(error.message));
-        try {
-          const response = await page.goto(origin + "/" + locale + "/academy/mysteries", {
-            waitUntil: "domcontentloaded", timeout: 60000,
-          });
-          assert.equal(response?.status(), 200, label + ": course loads");
+        assert.equal(response?.status(), 200, scenario + ": course loads");
+        // The disclosure is closed before each resize. Check every viewport
+        // on the same hydrated page without downloading the course again.
+        for (const width of widths) {
+          const label = scenario + ":" + width;
+          await page.setViewportSize({ width, height: 844 });
           const card = page.locator('[data-sitewide-capture="training"]');
           await card.waitFor({ state: "visible", timeout: 30000 });
           assert.equal(await card.count(), 1, label + ": one footer order card");
@@ -130,14 +134,13 @@ for (const browserType of [chromium, webkit]) {
           }
           await order.click();
           assert.equal(await channels.isVisible(), false, label + ": chooser closes");
-          if (width === widths[0]) {
-            await checkFreeReading(page, locale, widths, browserType.name() + ":" + locale);
-          }
           assert.equal(errors.length, 0, label + ": no JS runtime errors: " + errors.join(" | "));
           results.push({ label, checked: true });
-        } finally {
-          await page.close();
         }
+        await checkFreeReading(page, locale, widths, scenario);
+        assert.equal(errors.length, 0, scenario + ": no JS runtime errors: " + errors.join(" | "));
+      } finally {
+        await page.close();
       }
     }
   } finally {
