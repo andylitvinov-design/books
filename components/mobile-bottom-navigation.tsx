@@ -1,7 +1,7 @@
 "use client";
 import { compactNavigationIcons } from './compact-navigation-icons';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { useDocumentPathname } from './document-pathname';
 import { useEffect, useRef } from 'react';
 import type { PublicLocale } from '@/lib/public-locales';
 import { activeCompactNavigationId, getCompactNavigation, isPublicTestDiscoveryPath, navigationCopy } from '@/lib/site-navigation-model';
@@ -16,7 +16,7 @@ const mobileBarLabels = {
 } as const;
 
 export function MobileBottomNavigation({ initialLocale = 'en' }: { initialLocale?: PublicLocale }) {
-  const pathname = usePathname();
+  const pathname = useDocumentPathname();
   const locale = useNavigationLocale(initialLocale);
   const nav = useRef<HTMLElement>(null);
   // /client and /client/tests are public test-selection pages; other client

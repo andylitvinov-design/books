@@ -1,6 +1,6 @@
 "use client";
 
-import { isShamanicPracticePage } from "@/lib/shamanica-personal-catalog";
+import { isShamanicPracticePage } from "@/lib/shamanica-route-scope";
 import { registerInlineHelp } from "@/lib/ihelp/inline-help-readiness.mjs";
 import {lazy,Suspense,useEffect,useRef,useState} from "react";
 import {useDocumentPathname} from "./document-pathname";

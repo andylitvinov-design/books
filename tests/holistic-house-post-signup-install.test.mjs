@@ -60,8 +60,10 @@ test('post-signup offer requires successful persisted consent and account identi
   assert.match(app,/visible=\{data\.account\.onboardingState==='active' && installOfferAccountId===data\.account\.id\}/)
   assert.match(app,/setInstallOfferAccountId\(null\)/)
   const save=app.substring(app.indexOf('function Preferences('),app.indexOf('function TestCatalog('))
-  assert.ok(save.indexOf("await appFetch(onboarding ? 'onboarding' : 'preferences', body)")<
-    save.indexOf('await onDone()'))
+  const write = save.indexOf("await appFetch(onboarding ? 'onboarding' : 'preferences', body, 'POST', { accountId })")
+  assert.ok(write >= 0 && write < save.indexOf('await onDone()'))
+  assert.match(save, /result\?\.id !== accountId/)
+  assert.ok(save.indexOf('setSaved(true)') > save.indexOf('fresh.account.preferencesRevision !== result.preferencesRevision'))
   assert.doesNotMatch(app,/localStorage\.(setItem|getItem)\(/)
 })
 

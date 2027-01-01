@@ -59,7 +59,7 @@ test('private wellbeing report versions, missing values, separate score directio
  assert.equal(previousWellbeingReport([first],'a'),null)
  assert.ok(!first.text.includes('phq9.09'))
 })
-test('report requires explicit consent and acknowledged journal save; links from V13.1',()=>{
+test('report requires explicit consent and acknowledged journal save; links from the current course',()=>{
  const ui=readFileSync(new URL('../components/app/wellbeing-golden.jsx',import.meta.url),'utf8')
  const landing=readFileSync(new URL('../components/self-discovery-course.jsx',import.meta.url),'utf8')
  assert.ok(ui.includes('!saveConsent'))
@@ -75,7 +75,10 @@ test('wellbeing cover uses separate audio, short visible text and explicit conti
  const ui=readFileSync(new URL('../components/app/wellbeing-golden.jsx',import.meta.url),'utf8')
  const welcome=readFileSync(new URL('../components/app/discovery-welcome.jsx',import.meta.url),'utf8')
  const css=readFileSync(new URL('../components/app/discovery-golden-frame.module.css',import.meta.url),'utf8')
- assert.match(welcome,/<\/div>}\s*\{coach&&enabled&&<div className=\{styles.portraitAudio\}/)
+ assert.match(welcome,/<\/div>}\s*\{coach&&enabled&&!portraitOverlay&&<div className=\{styles.portraitAudio\}/)
+ assert.match(welcome,/portraitOverlay=false/)
+ assert.doesNotMatch(ui,/<DiscoveryWelcome[^>]*portraitOverlay/)
+ assert.match(welcome,/portraitOverlay&&enabled&&<AssessmentVoice[^>]*variant="portraitOverlay"/)
  assert.match(welcome,/item=\{\{id:itemId,locale,text\}\}/)
  assert.ok(welcome.includes('<p>{displayText}</p>'))
  assert.ok(ui.includes('text={DISCOVERY_WELLBEING_WELCOME} displayText='))
@@ -87,4 +90,13 @@ test('wellbeing cover uses separate audio, short visible text and explicit conti
  assert.ok(ui.includes('checked={saveConsent}'))
  assert.ok(css.includes('.welcome>.portraitAudio{position:static'))
  assert.ok(css.includes('.welcome[data-compact=true] .coachPortrait{height:clamp'))
+})
+
+
+test('legacy wellbeing and external WHO-5 use the shared directional gauge',()=>{
+ const ui=readFileSync(new URL('../components/app/wellbeing-golden.jsx',import.meta.url),'utf8')
+ const who=readFileSync(new URL('../components/app/v13-who-result.jsx',import.meta.url),'utf8')
+ assert.match(ui,/<ScoreGauge dimension=\{\{key,value,min:0,max,direction:key==='who'\?'higher-reported-resource':'lower-reported-difficulty'/)
+ assert.match(who,/<ScoreGauge dimension=\{\{key:'who-5',value:prior.score,min:0,max:100,direction:'higher-reported-resource'/)
+ assert.match(ui,/if\(value===null\)return <svg/)
 })

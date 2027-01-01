@@ -6,7 +6,7 @@ create table app_private.lukas_video_reservations (
  provider_cycle text not null check (length(provider_cycle) between 1 and 100),
  kind text not null check (kind in ('customer','owner','coach')),
  state text not null check (state in ('reserved','uncertain','settled')),
- video_reserved integer not null check (video_reserved between 1 and 3000 and (kind='owner' or video_reserved<=300)),
+ video_reserved integer not null check (video_reserved between 1 and 3000) constraint initial_video_limit check (kind='owner' or video_reserved<=300),
  provider_reserved integer not null check (provider_reserved between 1 and 3000 and provider_reserved >= video_reserved),
  video_charged integer check (video_charged between 0 and video_reserved),
  provider_charged integer check (provider_charged >= 0),

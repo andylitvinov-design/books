@@ -1,6 +1,6 @@
 .root { display: grid; gap: 10px; min-width: 0; width: 100%; }
 .visuallyHidden { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
-.profiles { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.profiles { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
 .profile { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px; min-width:0; min-height:102px; padding:13px 7px; border:1px solid #c1d7ca; border-radius:16px; background:#fffdf8; color:#244137; font:inherit; text-align:center; cursor:pointer; box-shadow:0 3px 9px #2441370a; }
 .profile svg { flex:none; color:#188e6c; }
 .profile strong { font-size:clamp(13px,1.4vw,17px); font-weight:800; line-height:1.13; text-wrap:balance; }
@@ -78,3 +78,9 @@
   .actions { max-width:258px; }
 }
 @media (prefers-reduced-motion:reduce) { .profile,.actions button { transition:none; } }
+
+/* A profile's test wizard expands below the photo, without a route change. */
+.inlineTests { display:grid; min-width:0; gap:9px; padding:12px; border:1px solid #b7ddc9; border-radius:17px; background:#f4f8ee; scroll-margin-top:16px; }
+.inlineTestsHeading { display:flex; align-items:center; gap:8px; padding:3px 4px; color:#185d4b; font-size:clamp(15px,2vw,19px); }
+.inlineTestsHeading svg { flex:none; }
+@media (max-width:640px) { .inlineTests { padding:8px 6px; gap:6px; } .inlineTestsHeading { font-size:15px; } }

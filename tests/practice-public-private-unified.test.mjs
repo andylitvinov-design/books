@@ -17,7 +17,7 @@ const masterEntry=read('components/home-master-path.tsx')
 const pro=read('components/profi-hub.tsx')
 const proCss=read('components/profi-hub.module.css')
 const middleware=read('middleware.ts')
-const promo=read('components/sitewide-antistress-banner.tsx')
+const promo=read('components/sitewide-review-ribbon.tsx')
 
 test('first practitioner screen is public in EN/RU/ES, never a Google gate',()=>{
  assert.match(publicPage,/SUPPORTED_LOCALES = \['en', 'ru', 'es'\]/)
@@ -58,7 +58,7 @@ test('public showcase OAuth returns to reviewed dashboard without automatic priv
   // After login, the user explicitly reselects a protected action.
   assert.match(showcase,/appFetch\('auth\/start', \{ locale, continueTo:'practice-preview' \}\)/)
   assert.doesNotMatch(showcase,/continueTo:'practice-preview'\s*,\s*profi:/)
- assert.match(showcase,/router\.push\(destination\(locale, key\)\)/)
+ assert.match(showcase,/window\.location\.assign\(destination\(locale, key\)\)/)
  assert.match(server,/reiki:'\/app\/practice\?panel=services&create=1&starter=reiki'/)
  assert.match(server,/diagnostic:'\/app\/practice\?panel=services&create=1&starter=diagnostic'/)
  assert.match(server,/personal:'\/app\/practice\?panel=services&create=1&starter=personal'/)

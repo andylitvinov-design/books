@@ -361,6 +361,16 @@ export default function MessengerTestJourney({ locale = 'en', focus = null, onAd
     if (reason?.status !== 409) { setError(t.error); return }
     try {
       const fresh = await request('guest/runs/' + run.id)
+      if (fresh?.id !== run.id) throw Error('RUN_MISMATCH')
+      if (['submitted','completed','discarded'].includes(fresh.status)) {
+        // Another tab completed the owned run. Remove stale input controls
+        // without resubmission, new guest session, or deleting a saved result.
+        operation.current = null;completion.current = null
+        setRun(null);setSelectedKey('');setResult(null);setPendingAnswer(null)
+        setRestorable(null);setCancelPending(false);setPaused(false)
+        setError(extra.conflict);notify();return
+      }
+      if (!['draft','in_progress'].includes(fresh.status)) throw Error('RUN_STATUS_UNCONFIRMED')
       setRun(fresh);operation.current = null;setPendingAnswer(null)
       setError(extra.conflict);notify()
     } catch { setError(t.sessionError) }
@@ -401,6 +411,13 @@ export default function MessengerTestJourney({ locale = 'en', focus = null, onAd
     setBusy(true);setError('')
     try {
       const fresh = await request('guest/runs/' + restorable.id)
+      // Another tab can have submitted or discarded a once-active draft.
+      // Keep the historical result on the server; remove only the stale card.
+      if (fresh?.id !== restorable.id) throw Error('RUN_MISMATCH')
+      if (['submitted','completed','discarded'].includes(fresh.status)) {
+        setRestorable(null);setError(t.sessionError);return
+      }
+      if (!['draft','in_progress'].includes(fresh.status)) throw Error('RUN_STATUS_UNCONFIRMED')
       if (!ALL_TESTS.some(entry => entry.definitions.some(def =>
         def.id === fresh.definitionId && !hasTraumaAdministration(def)))) throw Error('NOT_ELIGIBLE')
       setRun(fresh);setSelectedKey(fresh.definitionKey);setResult(null);setPaused(false)

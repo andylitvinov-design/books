@@ -1,4 +1,5 @@
 'use client';
+import {visibleGithubEvidence,visibleGithubPrStatus} from '@/lib/command-center/visible-github-evidence.mjs';
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
@@ -22,7 +23,7 @@ const labels={
    current:'Текущий этап',iterations:'Итераций',history:'История выполнений',noRuns:'Пока нет запусков',notKnown:'Нет подтверждения',
    ready:'Готова к запуску',running:'Выполняется',needsSpec:'Нужен исполнитель',stopped:'Остановлена',
    verifiedMetadata:'Данные GitHub проверены',noRuntime:'Исполнитель для кода пока не подключён',
-   noLive:'LIVE ещё не подтверждён',needsEvidence:'Нет независимого подтверждения',missingProofCount:'Задачи без доказательств',prOpened:'PR открыт',prMerged:'PR смержен',prWaiting:'PR ещё не найден',
+   noLive:'LIVE ещё не подтверждён',needsEvidence:'Нет независимого подтверждения',missingProofCount:'Задачи без доказательств',prOpened:'PR открыт',prClosed:'PR закрыт без мерджа',prStatusUnknown:'Статус PR не подтверждён',prMerged:'PR смержен',prWaiting:'PR ещё не найден',
    status:'Статус',start:'Запустить безопасную проверку',pause:'Приостановить проверки',
    resume:'Включить проверки',disabled:'Запуск пока недоступен',readOnly:'Только проверка GitHub',
    unavailable:'Хранилище задач недоступно. Не удалось подтвердить изменения.',
@@ -35,7 +36,7 @@ const labels={
    noMetrics:'Метрик пока нет',locked:'Войдите в админ-кабинет',admin:'Админка',
    healthy:'Доступны данные',unknown:'Статус неизвестен',newProject:'Новый проект',projectName:'Название проекта',
    projectSummary:'Для чего нужен проект?',createProject:'Создать проект',settings:'Управление автоматизацией',
-   viewAutomations:'Все автоматизации',details:'Подробности',activity:'Журнал агентов',runSafe:'Проверить очередь сейчас',scheduler:'Циклы проверок',nothingVerified:'Нет подтверждённых результатов',partial:'Показаны только последние задачи',pm:'Большие задачи и планы',pmHint:'3 решения → работы → PR → LIVE',runEmpty:'Очередь пуста: ни один агент не запускался',runLimit:'Дневной лимит проверок исчерпан',runFailed:'Проверка не завершилась — смотрите журнал',pauseTask:'Приостановить задачу',cancelTask:'Отменить задачу',confirmCancel:'Подтвердить отмену',alreadyExists:'Такая проверка уже есть',suggestion:'GitHub-ссылка распознана. Проверка остаётся только для чтения',inspectDelivery:'Проверить PR, CI и production',delivery:'Проверка выпуска',releaseServed:'Код подтверждён на production',releaseUnproven:'Нет независимого подтверждения кода на production',releaseCi:'Текущие CI-проверки',releaseUnknown:'Недостаточно данных',releasePass:'Успешно',releaseFail:'Ошибка',releasePending:'Ещё выполняются',releaseBrowser:'Функциональная проверка интерфейса ещё не выполнена',proofFiles:'Изменённые файлы',proofMissing:'Список файлов не подтверждён',proofPartial:'неполный список',proofNext:'Следующее действие',proofOpenDiff:'Открыть изменения в GitHub'},
+   viewAutomations:'Все автоматизации',details:'Подробности',activity:'Журнал агентов',runSafe:'Проверить очередь сейчас',scheduler:'Циклы проверок',nothingVerified:'Нет подтверждённых результатов',partial:'Показаны только последние задачи',pm:'Большие задачи и планы',pmHint:'3 решения → работы → PR → LIVE',runEmpty:'Очередь пуста: ни один агент не запускался',runLimit:'Дневной лимит проверок исчерпан',runBudgetUnknown:'Не удалось подтвердить доступный лимит. Новая проверка не запущена.',runFailed:'Проверка не завершилась — смотрите журнал',pauseTask:'Приостановить задачу',cancelTask:'Отменить задачу',confirmCancel:'Подтвердить отмену',alreadyExists:'Такая проверка уже есть',suggestion:'GitHub-ссылка распознана. Проверка остаётся только для чтения',inspectDelivery:'Проверить PR, CI и production',delivery:'Проверка выпуска',releaseMergedAt:'Мердж по данным GitHub',releaseServed:'Код есть в сборке, ответившей на проверку. Публичные домены ещё не сверены.',releaseUnproven:'Нет независимого подтверждения кода на production',releaseCi:'Текущие CI-проверки',releaseUnknown:'Недостаточно данных',releasePass:'Успешно',releaseFail:'Ошибка',releasePending:'Ещё выполняются',releaseBrowser:'Функциональная проверка интерфейса ещё не выполнена',proofFiles:'Изменённые файлы',proofMissing:'Список файлов не подтверждён',proofPartial:'неполный список',proofNext:'Следующее действие',proofOpenDiff:'Открыть изменения в GitHub'},
  en:{home:'Home',tasks:'Tasks',agents:'Agents',projects:'Projects',hello:'My briefing',subtitle:'Projects and agents · verified status',
    newTask:'New task',today:'Top priorities',allTasks:'All tasks',working:'Working',blocked:'Blocked',
    verified:'Verified',topProjects:'Projects',noProjects:'Create a project to group tasks',
@@ -46,7 +47,7 @@ const labels={
    needsSetup:'Needs setup',view:'Details',accepted:'Accepted',executor:'Agent',pr:'PR',tests:'Tests',live:'LIVE',
    current:'Current stage',iterations:'Iterations',history:'Execution history',noRuns:'No runs yet',notKnown:'Not verified',
    ready:'Ready',running:'In progress',needsSpec:'No executor',stopped:'Stopped',verifiedMetadata:'GitHub data verified',
-   noRuntime:'Coding runtime is not connected',noLive:'LIVE has not been verified',needsEvidence:'No independent verification receipt',missingProofCount:'Tasks without evidence',prOpened:'PR opened',
+   noRuntime:'Coding runtime is not connected',noLive:'LIVE has not been verified',needsEvidence:'No independent verification receipt',missingProofCount:'Tasks without evidence',prOpened:'PR opened',prClosed:'PR closed without merging',prStatusUnknown:'PR status is unconfirmed',
    prMerged:'PR merged',prWaiting:'PR not linked',status:'Status',start:'Run safe check',pause:'Pause checks',
    resume:'Enable checks',disabled:'Execution unavailable',readOnly:'GitHub read-only',
    unavailable:'Task storage unavailable; changes could not be confirmed.',retry:'Retry permitted task',
@@ -58,7 +59,7 @@ const labels={
    noMetrics:'No metrics yet',locked:'Admin login required',admin:'Admin',
    healthy:'Data available',unknown:'Unknown',newProject:'New project',projectName:'Project name',
    projectSummary:'What is the project for?',createProject:'Create project',settings:'Automation controls',
-   viewAutomations:'All automations',details:'Details',activity:'Agent activity',runSafe:'Check safe queue now',scheduler:'Scheduler cycles',nothingVerified:'No verified results yet',partial:'Showing only the latest tasks',pm:'Major tasks and plans',pmHint:'3 solutions → tasks → PR → LIVE',runEmpty:'No ready work: no agent was launched',runLimit:'Daily audit limit reached',runFailed:'Audit not completed — see execution history',pauseTask:'Pause task',cancelTask:'Cancel task',confirmCancel:'Confirm cancellation',alreadyExists:'This audit task already exists',suggestion:'GitHub URL recognized. The audit is read-only',inspectDelivery:'Check PR, CI and production',delivery:'Release verification',releaseServed:'Code confirmed on production',releaseUnproven:'No independent production-code evidence',releaseCi:'Current CI checks',releaseUnknown:'Not independently confirmed',releasePass:'Passed',releaseFail:'Failed',releasePending:'Still running',releaseBrowser:'Functional UI acceptance is still pending',proofFiles:'Changed files',proofMissing:'File list not verified',proofPartial:'partial list',proofNext:'Next action',proofOpenDiff:'View changes on GitHub'},
+   viewAutomations:'All automations',details:'Details',activity:'Agent activity',runSafe:'Check safe queue now',scheduler:'Scheduler cycles',nothingVerified:'No verified results yet',partial:'Showing only the latest tasks',pm:'Major tasks and plans',pmHint:'3 solutions → tasks → PR → LIVE',runEmpty:'No ready work: no agent was launched',runLimit:'Daily audit limit reached',runBudgetUnknown:'Available capacity could not be verified. No audit started.',runFailed:'Audit not completed — see execution history',pauseTask:'Pause task',cancelTask:'Cancel task',confirmCancel:'Confirm cancellation',alreadyExists:'This audit task already exists',suggestion:'GitHub URL recognized. The audit is read-only',inspectDelivery:'Check PR, CI and production',delivery:'Release verification',releaseMergedAt:'Merged at (GitHub)',releaseServed:'Code found in the responding build. Public domains have not been verified.',releaseUnproven:'No independent production-code evidence',releaseCi:'Current CI checks',releaseUnknown:'Not independently confirmed',releasePass:'Passed',releaseFail:'Failed',releasePending:'Still running',releaseBrowser:'Functional UI acceptance is still pending',proofFiles:'Changed files',proofMissing:'File list not verified',proofPartial:'partial list',proofNext:'Next action',proofOpenDiff:'View changes on GitHub'},
  es:{home:'Inicio',tasks:'Tareas',agents:'Agentes',projects:'Proyectos',hello:'Mi informe',subtitle:'Proyectos y agentes · estado verificado',
    newTask:'Nueva tarea',today:'Prioridades',allTasks:'Todas las tareas',working:'En curso',blocked:'Bloqueadas',
    verified:'Verificadas',topProjects:'Proyectos',noProjects:'Crea un proyecto para organizar tareas',
@@ -72,7 +73,7 @@ const labels={
    notKnown:'Sin verificar',ready:'Lista',running:'En curso',needsSpec:'Sin ejecutor',
    stopped:'Detenida',verifiedMetadata:'Datos de GitHub verificados',
    noRuntime:'No hay ejecutor de código',noLive:'LIVE sin verificar',needsEvidence:'Sin comprobante independiente',missingProofCount:'Tareas sin pruebas',
-   prOpened:'PR abierto',prMerged:'PR integrado',prWaiting:'PR sin vincular',status:'Estado',
+   prOpened:'PR abierto',prClosed:'PR cerrado sin fusionar',prStatusUnknown:'Estado del PR sin confirmar',prMerged:'PR integrado',prWaiting:'PR sin vincular',status:'Estado',
    start:'Ejecutar revisión segura',pause:'Pausar',resume:'Activar revisiones',disabled:'No disponible',
    readOnly:'GitHub de solo lectura',unavailable:'Almacenamiento no disponible.',
    retry:'Reintentar tarea permitida',tasksFilter:'Filtrar tareas',all:'Todas',active:'Activas',
@@ -83,12 +84,12 @@ const labels={
    actionFailed:'Cambio sin confirmar',noMetrics:'Sin métricas',locked:'Requiere login',
    admin:'Admin',healthy:'Datos disponibles',unknown:'Desconocido',newProject:'Nuevo proyecto',
    projectName:'Nombre',projectSummary:'Objetivo',createProject:'Crear proyecto',
-   settings:'Automatizaciones',viewAutomations:'Todas las automatizaciones',details:'Detalles',activity:'Actividad de agentes',runSafe:'Revisar cola segura ahora',scheduler:'Ciclos programados',nothingVerified:'Aún no hay resultados verificados',partial:'Solo se muestran las tareas recientes',pm:'Grandes tareas y planes',pmHint:'3 soluciones → tareas → PR → LIVE',runEmpty:'No hay tareas listas: ningún agente se inició',runLimit:'Límite diario de auditorías alcanzado',runFailed:'Auditoría sin completar: revisa el historial',pauseTask:'Pausar tarea',cancelTask:'Cancelar tarea',confirmCancel:'Confirmar cancelación',alreadyExists:'Esta auditoría ya existe',suggestion:'Enlace GitHub reconocido. La revisión es de solo lectura',inspectDelivery:'Verificar PR, CI y producción',delivery:'Verificación del lanzamiento',releaseServed:'Código confirmado en producción',releaseUnproven:'No hay prueba independiente de código en producción',releaseCi:'Verificaciones CI actuales',releaseUnknown:'No verificado',releasePass:'Correcto',releaseFail:'Error',releasePending:'En curso',releaseBrowser:'Falta la prueba funcional del sitio',proofFiles:'Archivos modificados',proofMissing:'Lista de archivos no verificada',proofPartial:'lista parcial',proofNext:'Siguiente acción',proofOpenDiff:'Ver cambios en GitHub'}
+   settings:'Automatizaciones',viewAutomations:'Todas las automatizaciones',details:'Detalles',activity:'Actividad de agentes',runSafe:'Revisar cola segura ahora',scheduler:'Ciclos programados',nothingVerified:'Aún no hay resultados verificados',partial:'Solo se muestran las tareas recientes',pm:'Grandes tareas y planes',pmHint:'3 soluciones → tareas → PR → LIVE',runEmpty:'No hay tareas listas: ningún agente se inició',runLimit:'Límite diario de auditorías alcanzado',runBudgetUnknown:'No se pudo verificar el límite disponible. No se inició la revisión.',runFailed:'Auditoría sin completar: revisa el historial',pauseTask:'Pausar tarea',cancelTask:'Cancelar tarea',confirmCancel:'Confirmar cancelación',alreadyExists:'Esta auditoría ya existe',suggestion:'Enlace GitHub reconocido. La revisión es de solo lectura',inspectDelivery:'Verificar PR, CI y producción',delivery:'Verificación del lanzamiento',releaseMergedAt:'Fusión registrada en GitHub',releaseServed:'Código encontrado en la versión que respondió. Aún no se han comprobado los dominios públicos.',releaseUnproven:'No hay prueba independiente de código en producción',releaseCi:'Verificaciones CI actuales',releaseUnknown:'No verificado',releasePass:'Correcto',releaseFail:'Error',releasePending:'En curso',releaseBrowser:'Falta la prueba funcional del sitio',proofFiles:'Archivos modificados',proofMissing:'Lista de archivos no verificada',proofPartial:'lista parcial',proofNext:'Siguiente acción',proofOpenDiff:'Ver cambios en GitHub'}
 };
 const deliveryNextLabels={
- ru:{inspect_again:'Повторить проверку данных',closed_without_merge:'PR закрыт без слияния',repair_checks:'Исправить проваленные проверки CI',wait_checks:'Дождаться окончания текущего CI',review_protected_merge:'Проверить защищённое слияние PR',check_ci_evidence:'Уточнить CI для текущего HEAD',check_functional_live:'Проверить работу функции на LIVE',verify_deployment_identity:'Проверить SHA production-деплоя',await_verified_deployment:'Проверить обновление production'},
- en:{inspect_again:'Repeat the evidence check',closed_without_merge:'PR was closed without merge',repair_checks:'Repair failed CI checks',wait_checks:'Wait for running CI',review_protected_merge:'Review protected PR merge',check_ci_evidence:'Verify CI evidence on current HEAD',check_functional_live:'Test the feature on LIVE',verify_deployment_identity:'Verify production deployment SHA',await_verified_deployment:'Check production deployment'},
- es:{inspect_again:'Repetir verificación',closed_without_merge:'PR cerrado sin integrar',repair_checks:'Corregir pruebas CI fallidas',wait_checks:'Esperar las pruebas CI',review_protected_merge:'Revisar integración protegida',check_ci_evidence:'Verificar CI del commit actual',check_functional_live:'Probar función en producción',verify_deployment_identity:'Verificar SHA del despliegue',await_verified_deployment:'Verificar despliegue de producción'}
+ ru:{inspect_again:'Повторить проверку данных',closed_without_merge:'PR закрыт без слияния',inspect_failed_checks:'Посмотреть упавший шаг CI',review_ci_environment:'Проверить, почему прервался запуск CI',wait_checks:'Дождаться окончания текущего CI',review_protected_merge:'Проверить защищённое слияние PR',check_ci_evidence:'Уточнить CI для текущего HEAD',check_functional_live:'Проверить работу функции на LIVE',verify_deployment_identity:'Проверить SHA production-деплоя',await_verified_deployment:'Проверить обновление production'},
+ en:{inspect_again:'Repeat the evidence check',closed_without_merge:'PR was closed without merge',inspect_failed_checks:'Inspect the failing CI step',review_ci_environment:'Check why the CI run did not complete',wait_checks:'Wait for running CI',review_protected_merge:'Review protected PR merge',check_ci_evidence:'Verify CI evidence on current HEAD',check_functional_live:'Test the feature on LIVE',verify_deployment_identity:'Verify production deployment SHA',await_verified_deployment:'Check production deployment'},
+ es:{inspect_again:'Repetir verificación',closed_without_merge:'PR cerrado sin integrar',inspect_failed_checks:'Revisar el paso de CI que falló',review_ci_environment:'Comprobar por qué no terminó la ejecución de CI',wait_checks:'Esperar las pruebas CI',review_protected_merge:'Revisar integración protegida',check_ci_evidence:'Verificar CI del commit actual',check_functional_live:'Probar función en producción',verify_deployment_identity:'Verificar SHA del despliegue',await_verified_deployment:'Verificar despliegue de producción'}
 };
 const transferLabels={
  ru:{notice:'Черновик получен с отдельного Agent Commander. Проверьте данные и сохраните задачу вручную.',heading:'Полный промпт для исполнителя',explain:'База задач хранит описание до 800 символов. Краткая версия ниже будет сохранена по вашему нажатию; полный промпт пока доступен только здесь для копирования.',copy:'Копировать полный промпт',copied:'Полный промпт скопирован.',failed:'Копирование недоступно — выделите текст вручную.'},
@@ -99,7 +100,6 @@ const blockedStates=new Set(['needs_spec','blocked_dependency','blocked_no_runne
 const runningStates=new Set(['running','awaiting_evidence','retry_wait','ready','planned']);
 const verifiedStates=new Set(['completed_verified','completed_live']);
 const safe=(value,max=180)=>typeof value==='string'?value.trim().slice(0,max):'';
-const isTrustedEvidenceUrl=value=>typeof value==='string'&&/^https:\/\/github\.com\/andylitvinov-design\/books\/(pull|issues)\/[1-9]\d{0,7}$/.test(value);
 const date=value=>{if(!value)return '—';try{return new Intl.DateTimeFormat('ru-RU',{timeZone:'America/Toronto',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(value));}catch{return '—';}};
 const glyph={home:'⌂',tasks:'☑',agents:'♧',projects:'▦'};
 function stateLabel(state,t,hasEvidence=false){
@@ -128,7 +128,7 @@ export default function CommandCenterMobile({lang='ru',initialSnapshot=null,regi
  const transferText=transferLabels[lang]||transferLabels.ru;
  const [deliveryCheck,setDeliveryCheck]=useState(null);
  const enabled=Boolean(snapshot?.settings?.enabled&&envReady),available=Boolean(snapshot);
- const tasks=snapshot?.tasks||[],projects=snapshot?.projects||[],runs=snapshot?.runs||[],evidences=snapshot?.evidence||[],slots=snapshot?.slots||[];
+ const tasks=snapshot?.tasks||[],projects=snapshot?.projects||[],runs=snapshot?.runs||[],evidences=visibleGithubEvidence(snapshot?.evidence),slots=snapshot?.slots||[];
  const visibleTasks=useMemo(()=>[...tasks].filter(v=>filter==='all'||(filter==='active'?runningStates.has(v.state):blockedStates.has(v.state)))
    .sort((a,b)=>(b.priority||0)-(a.priority||0)),[tasks,filter]);
  const refresh=useCallback(async()=>{
@@ -164,7 +164,7 @@ export default function CommandCenterMobile({lang='ru',initialSnapshot=null,regi
    }
    if(action==='run_now'&&result.status!=='completed_verified'){
     setNotice(result.status==='no_ready_work'?t.runEmpty:
-      result.status==='budget_paused'?t.runLimit:t.runFailed);
+      result.status==='budget_paused'?(result.reason==='BUDGET_UNVERIFIED'?t.runBudgetUnknown:t.runLimit):t.runFailed);
     await refresh();return null;
    }
    await refresh();router.refresh();return result;
@@ -184,24 +184,31 @@ export default function CommandCenterMobile({lang='ru',initialSnapshot=null,regi
  };
  const inspectDelivery=async()=>{
    if(!selected)return;
-   const id=selected;
+   const id=selected,url=tasks.find(v=>v.id===selected)?.source_ref;
    const result=await send('inspect_delivery',{taskId:id});
-   if(result?.status==='observed'&&result.proof)setDeliveryCheck({id,proof:result.proof});
+   if(result?.status==='observed'&&result.proof)setDeliveryCheck({id,url,proof:result.proof});
  };
  const selectedTask=tasks.find(v=>v.id===selected);
- const selectedProof=deliveryCheck?.id===selected?deliveryCheck.proof:null;
+
  const taskActions=ownerTaskActions(selectedTask);
  const taskEvidence=evidences.filter(v=>v.task_id===selectedTask?.id);
- const latestEvidence=taskEvidence[0]||null;
- const observed=latestEvidence?.observed||null;
- const prMatched=Boolean(selectedTask?.source_ref?.includes('/pull/'));
- const merged=selectedProof?selectedProof.prState==='merged':Boolean(observed?.merged);
+ const sameProofRequest=deliveryCheck?.id===selected&&deliveryCheck.url===selectedTask?.source_ref;
+ const prStatus=visibleGithubPrStatus(selectedTask,taskEvidence,sameProofRequest?deliveryCheck.proof:null);
+ const selectedProof=prStatus.proof;
+ const prMatched=prStatus.state!=='unlinked';
+ const prLabel=prStatus.state==='merged'?t.prMerged:prStatus.state==='closed'?t.prClosed:
+   prStatus.state==='open'?t.prOpened:prMatched?t.prStatusUnknown:t.prWaiting;
  const agentActive=Boolean(selectedTask?.state==='running');
  const verifiedTask=selectedTask?.state==='completed_verified'&&selectedTask?.has_evidence===true;
+ // Only the independently confirmed current run supplies this timestamp.
+ // Older receipts remain in execution history, not the current verification.
+ const latestEvidence=verifiedTask&&selectedTask.current_run_id?taskEvidence.find(e=>
+  e.run_id===selectedTask.current_run_id&&e.verifier==='github_api'&&e.source_url===selectedTask.source_ref&&
+  e.evidence_kind===(selectedTask.kind==='repo_pr_audit'?'github_pr_readback':'github_issue_readback')):null;
  const phases=[
   {label:t.accepted,ok:Boolean(selectedTask),current:false},
   {label:t.executor,ok:agentActive||verifiedTask,current:agentActive},
-  {label:t.pr,ok:prMatched&&Boolean(latestEvidence),current:prMatched&&!latestEvidence},
+  {label:t.pr,ok:['open','closed','merged'].includes(prStatus.state),current:prStatus.state==='unknown'},
   {label:t.tests,ok:selectedProof?.ci==='passed',current:false},
   {label:t.live,ok:selectedTask?.state==='completed_live',current:false}
  ];
@@ -229,17 +236,19 @@ export default function CommandCenterMobile({lang='ru',initialSnapshot=null,regi
      <div className={styles.pipeline}>{phases.map((p,i)=><div key={p.label} className={styles.phase}>
        <span className={p.ok?styles.phaseDone:p.current?styles.phaseCurrent:styles.phasePending}>{p.ok?'✓':i+1}</span>
        <small>{p.label}</small></div>)}</div>
-     <p className={styles.subline}>{merged?t.prMerged:prMatched&&latestEvidence?t.prOpened:t.prWaiting} · {t.noLive}</p>
+     <p className={styles.subline}>{prLabel} · {t.noLive}</p>
     </div>
     {prMatched&&<div className={styles.panel} aria-label={t.delivery}>
      <h2>{t.delivery}</h2>
      <button className={styles.secondary} type="button" disabled={!available||busy}
        onClick={inspectDelivery}>{t.inspectDelivery}</button>
+     {sameProofRequest&&!selectedProof&&<p role="status">{t.prStatusUnknown}</p>}
      {selectedProof&&<div className={styles.proofDetail} role="status">
-      <p className={selectedProof.codeOnProduction?styles.good:styles.muted}>
+      <p className={styles.muted}>
        {selectedProof.codeOnProduction?t.releaseServed:t.releaseUnproven}</p>
       <p>{t.releaseCi}: {selectedProof.ci==='passed'?t.releasePass:selectedProof.ci==='failed'?t.releaseFail:selectedProof.ci==='pending'?t.releasePending:t.releaseUnknown}</p>
       {selectedProof.servingSha&&<small>Production SHA: {selectedProof.servingSha.slice(0,12)}</small>}
+      {selectedProof.githubTimeline?.mergedAt&&<p>{t.releaseMergedAt}: {date(selectedProof.githubTimeline.mergedAt)}</p>}
       {selectedProof.observedAt&&<small>{date(selectedProof.observedAt)}</small>}
       <p><strong>{t.proofNext}:</strong> {deliveryNextLabels[lang]?.[selectedProof.nextAction]||t.releaseUnknown}</p>
       {selectedProof.fileSummary?.known?
@@ -305,6 +314,7 @@ export default function CommandCenterMobile({lang='ru',initialSnapshot=null,regi
    tab==='tasks'?<section className={styles.section}><div className={styles.heading}><h1>{t.tasks}</h1><span>{snapshot?.partial?tasks.length+'+':snapshot?.brief?.total??tasks.length}</span></div>
      <div className={styles.filters}>{[['all',t.all],['active',t.active],['blocked',t.blocked]].map(([value,label])=>
        <button type="button" key={value} onClick={()=>setFilter(value)} className={filter===value?styles.selectedFilter:''}>{label}</button>)}</div>
+     <p><Link className={styles.github} href="/admin/command-center?view=dependencies" prefetch={false}>{lang==='ru'?'Зависимости задач':lang==='es'?'Dependencias de tareas':'Task dependencies'} ↗</Link></p>
      <CommandCenterBatch key={filter} lang={lang} tasks={visibleTasks} projects={projects}
       available={available} enabled={enabled} busy={busy}
       onRun={taskIds=>send('run_selected_safe',{taskIds})}
@@ -333,12 +343,12 @@ export default function CommandCenterMobile({lang='ru',initialSnapshot=null,regi
      </div>)}
      {!runs.length&&<p className={styles.muted}>{t.noRuns}</p>}
      <h2>{t.evidence}</h2>
-     {evidences.slice(0,5).map(e=>isTrustedEvidenceUrl(e.source_url)?
-      <a className={styles.github} key={e.run_id} href={e.source_url} target="_blank" rel="noopener noreferrer">{e.evidence_kind} · {date(e.created_at)} ↗</a>:null)}
+     {evidences.slice(0,5).map(e=>
+      <a className={styles.github} key={e.run_id} href={e.source_url} target="_blank" rel="noopener noreferrer">{e.evidence_kind} · {date(e.created_at)} ↗</a>)}
      {!evidences.length&&<p className={styles.muted}>{t.nothingVerified}</p>}
      <h2>{t.scheduler}</h2>
      {slots.slice(0,4).map(slot=><div className={styles.event} key={slot.slot_utc}>
-      <span aria-hidden="true">↻</span><div><strong>{slot.last_error==='DAILY_LIMIT'?t.runLimit:slot.state==='no_change'?t.runEmpty:
+      <span aria-hidden="true">↻</span><div><strong>{slot.last_error==='BUDGET_UNVERIFIED'?t.runBudgetUnknown:slot.last_error==='DAILY_LIMIT'?t.runLimit:slot.state==='no_change'?t.runEmpty:
        slot.state==='succeeded'?t.verifiedMetadata:slot.state==='failed'?t.runFailed:slot.state}</strong><small>{date(slot.slot_utc)} {slot.last_error||''}</small></div>
      </div>)}
      {!slots.length&&<p className={styles.muted}>{t.notKnown}</p>}

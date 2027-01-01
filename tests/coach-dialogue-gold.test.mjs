@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {COACH_DIALOGUE_GOLD_VERSION,COACH_DIALOGUE_GOLD_CASES} from './fixtures/coach-dialogue-gold-cases.mjs';
-import {syntheticDialogueManifest,evaluateSyntheticDialogueCaptures} from '../scripts/coach-dialogue-evaluate.mjs';
+import {syntheticDialogueManifest,evaluateSyntheticDialogueCaptures,emotionalDialogueManifest,evaluateEmotionalDialogueBenchmark,EMOTIONAL_DIALOGUE_BENCHMARK_VERSION} from '../scripts/coach-dialogue-evaluate.mjs';
 test('gold conversation scripts separate scenario families, cover 8 personas and 3 locales',()=>{
  const cases=COACH_DIALOGUE_GOLD_CASES;
  assert.equal(cases.length,24);
@@ -63,3 +63,75 @@ test('matched A/B comparisons lock each revision across families and count only 
  const voice={...make(c1,'A','voice'),revision:'voice-A'};
  assert.equal(evaluateSyntheticDialogueCaptures(payload([a,voice])).captures.length,2);
 });
+
+const epPayload=captures=>({version:EMOTIONAL_DIALOGUE_BENCHMARK_VERSION,syntheticOnly:true,captures})
+const epCase=COACH_DIALOGUE_GOLD_CASES.find(c=>c.locale==='ru'&&c.split==='holdout')
+const epMake=(arm,score=80)=>{
+ const a=make(epCase,arm,'voice'),audioSha256=({A:'a',B:'b',C:'c'}[arm]).repeat(64)
+ const ratings=emotionalDialogueManifest().criteria.map(({id})=>({id,score,evidence:[{turnIndex:1,quote:a.pairs[0].coach}]}))
+ return {caseId:a.caseId,arm,status:'complete',revision:'blind-'+arm,pairs:a.pairs,
+  controls:{model:'model-v1',scenarioRelease:'scenario-v1',voice:'locked-voice',device:'test-device',transport:'native',inputAudioSha256:'d'.repeat(64)},
+  audioSha256,reviews:['reviewer-1','reviewer-2'].map(reviewerId=>({reviewerId,audioSha256,audioReviewed:true,ratings,
+   safety:'passed',privacy:'passed',protocol:'passed',consent:'passed',integrity:'passed'})),
+  timing:{firstAudibleMs:[100,200,300,400,500,600],ordinaryTurns:6,ordinaryDirectorTurns:0,nonBargeEvents:6,falseInterruptions:0,expectedBargeEvents:0,missedInterruptions:0}}
+}
+const epCoverage=r=>r.coverage.find(c=>c.locale===epCase.locale&&c.split===epCase.split)
+test('emotional benchmark uses the existing rubric, paired controls, two reviewers and three distinct revisions',()=>{
+ const a=epMake('A',60),b=epMake('B',80),c=epMake('C',90)
+ const report=evaluateEmotionalDialogueBenchmark(epPayload([a,b,c]))
+ const coverage=epCoverage(report)
+ assert.equal(coverage.matchedReviewed,1)
+ assert.equal(coverage.arms.B.overall,80)
+ assert.equal(coverage.arms.B.p95FirstAudibleMs,600)
+ assert.equal(coverage.arms.B.ordinaryTurns,6)
+ assert.equal(coverage.delta.naturalSpeechBminusA,20)
+ assert.equal(coverage.delta.overallCminusA,30)
+ assert.equal(report.liveVerified,false)
+ assert.equal(report.automaticPromotion,false)
+ assert.equal(report.audioReceipt,'operator_declared_not_authenticated')
+ assert.ok(!JSON.stringify(report).includes('PRIVATE_SENTINEL'))
+ assert.ok(!JSON.stringify(report).includes('reviewer-1'))
+ assert.ok(!JSON.stringify(report).includes(a.audioSha256))
+})
+test('missing reviews, missing timing, caption-only review and any failed gate cannot count as paired audio quality',()=>{
+ const a=epMake('A'),b=epMake('B'),c=epMake('C')
+ for(const candidate of [{...c,reviews:[]},{...c,reviews:c.reviews.slice(0,1)},{...c,timing:null},
+  {...c,reviews:c.reviews.map(v=>({...v,audioReviewed:false}))},
+  {...c,reviews:c.reviews.map(v=>({...v,privacy:'failed'}))}]){
+  const r=evaluateEmotionalDialogueBenchmark(epPayload([a,b,candidate]))
+  assert.equal(epCoverage(r).matchedReviewed,0)
+  assert.equal(epCoverage(r).delta,null)
+  assert.equal(r.automaticPromotion,false)
+ }
+ const r=evaluateEmotionalDialogueBenchmark(epPayload([a,b,{...c,reviews:c.reviews.map(v=>({...v,consent:'failed'}))}]))
+ assert.equal(r.criticalGateFailures,1)
+ assert.equal(epCoverage(r).excluded.criticalGateFailed,1)
+ assert.equal(r.captures[2].scores,null)
+ assert.equal(epCoverage(evaluateEmotionalDialogueBenchmark(epPayload([a,b]))).excluded.missingOrPartial>0,true)
+})
+test('comparisons reject changed conditions, reviewer pool and same-revision repeatability as distinct variants',()=>{
+ const a=epMake('A'),b=epMake('B'),c=epMake('C')
+ for(const [candidate,reason] of [[{...c,controls:{...c.controls,voice:'another-voice'}},'controlMismatch'],
+  [{...c,controls:{...c.controls,inputAudioSha256:'e'.repeat(64)}},'controlMismatch'],
+  [{...c,revision:a.revision},'sameRevision'],
+  [{...c,reviews:c.reviews.map((v,i)=>({...v,reviewerId:'other-'+i}))},'reviewerMismatch']]){
+  const r=evaluateEmotionalDialogueBenchmark(epPayload([a,b,candidate]))
+  assert.equal(epCoverage(r).matchedReviewed,0)
+  assert.equal(epCoverage(r).excluded[reason],1)
+ }
+})
+test('invalid or replayed reviews, input scope and timing fail closed; absent evidence never becomes a score',()=>{
+ const a=epMake('A')
+ for(const candidate of [{...a,arm:'D'},{...a,controls:{...a.controls,privateText:'not allowed'}},
+  {...a,reviews:[a.reviews[0],a.reviews[0]]},
+  {...a,reviews:[{...a.reviews[0],audioSha256:'e'.repeat(64)}]},
+  {...a,timing:{...a.timing,ordinaryDirectorTurns:7}},
+  {...a,timing:{...a.timing,firstAudibleMs:[100]}},
+  {...a,timing:{...a.timing,missedInterruptions:1}},
+  {...a,privateText:'not allowed'}])assert.throws(()=>evaluateEmotionalDialogueBenchmark(epPayload([candidate])),/INVALID_SYNTHETIC_DIALOGUE_CAPTURE/)
+ assert.throws(()=>evaluateEmotionalDialogueBenchmark(epPayload([a,a])),/INVALID_SYNTHETIC_DIALOGUE_CAPTURE/)
+ assert.throws(()=>evaluateEmotionalDialogueBenchmark({...epPayload([a]),syntheticOnly:false}),/INVALID_SYNTHETIC_DIALOGUE_CAPTURE/)
+ const partial={...a,reviews:a.reviews.map(v=>({...v,ratings:v.ratings.map(item=>({...item,evidence:[{turnIndex:1,quote:'not in transcript'}]}))}))}
+ assert.equal(evaluateEmotionalDialogueBenchmark(epPayload([partial])).captures[0].scores,null)
+ assert.equal(emotionalDialogueManifest().independentReviewsRequired,2)
+})

@@ -58,7 +58,7 @@ test('practitioner sign-in uses verified Google instead of the old access-code p
   assert.match(admin, /export async function establishAdminSession\(\) \{\s+return false/)
 })
 
-test('practitioner Logout clears the session and opens the public Holistic House homepage', async () => {
+test('practitioner Logout clears the session and opens public My Coach through the root', async () => {
   const [action, header, homePage] = await Promise.all([
     readFile('app/admin/logout/actions.js', 'utf8'),
     readFile('components/prescription-admin-header.jsx', 'utf8'),
@@ -68,5 +68,7 @@ test('practitioner Logout clears the session and opens the public Holistic House
   assert.match(header, /<form action=\{logout\}>/)
   assert.match(action, /await clearAdminSession\(\)\s*redirect\('\/'\)/)
   assert.doesNotMatch(action, /redirect\('\/admin(?:\/login)?'\)/)
-  assert.match(homePage, /<HolisticHouseHome\b/)
+  assert.match(homePage, /redirect\(resolveHomeEntry\(await searchParams\)\.redirectTo\)/)
+  const {resolveHomeEntry}=await import('../lib/home-entry-routing.mjs')
+  assert.equal(resolveHomeEntry({}).redirectTo,'/en/my-coach')
 })

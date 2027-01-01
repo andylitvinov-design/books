@@ -88,3 +88,6 @@
 
 /* The guide uses the single approved workspace strip; other tabs keep their destinations. */
 .page[data-daybook-page][data-daybook-view="stages"] .destinations {display:none}
+
+/* Course surfaces must not inherit the generic journal descendant selectors. */
+.expressCoursePage{width:100%;max-width:760px;min-height:100dvh;margin:0 auto;padding:0;box-sizing:border-box;background:#352314;color:#fff5df}

@@ -10,7 +10,7 @@ import { portraitAxisChoices } from '../lib/assessments/portrait-constructs.js'
 import {
   PORTRAIT_SECTORS, PORTRAIT_SECTOR_KEYS, PORTRAIT_AXIS_ORDER,
   portraitAngleForAxis, portraitAxesForSectors, summarizePortraitSectors, portraitSectorReadouts,
-  portraitSectorMidAngle, portraitFullCircleAngleForAxis,
+  portraitSectorMidAngle, portraitFullCircleAngleForAxis, portraitLifeAreaProgress,
 } from '../lib/assessments/portrait-sectors.js'
 
 const require = createRequire(import.meta.url)
@@ -57,7 +57,7 @@ function harness(locale, measured = TEST_EXPLORER_AXES.filter(axis => axis !== '
       if (name === '@/lib/assessments/portrait-sectors') return {
         PORTRAIT_SECTORS,PORTRAIT_SECTOR_KEYS,PORTRAIT_AXIS_ORDER,
         portraitAngleForAxis,portraitAxesForSectors,summarizePortraitSectors,portraitSectorReadouts,
-        portraitSectorMidAngle,portraitFullCircleAngleForAxis,
+        portraitSectorMidAngle, portraitFullCircleAngleForAxis, portraitLifeAreaProgress,
       }
       if (name.endsWith('.module.css')) return {__esModule:true,default:new Proxy({}, {get:(_,key)=>key})}
       return require(name)

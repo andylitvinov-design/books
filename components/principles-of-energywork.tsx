@@ -6,9 +6,11 @@ import { ArrowDown, ArrowRight, BookOpen, Sparkles, Layers, Leaf, UserRound } fr
 import { PublicSiteHeader } from "@/components/public-site-header";
 import { ReikiDaybookStart } from "@/components/reiki-practitioner-entry";
 import { MyReikiHeader } from "@/components/my-reiki-header";
-import { ReikiServiceNavigation, ReikiServicePanel, resolveReikiSection } from "@/components/reiki-service-sections";
+import { ReikiServicePanel, resolveReikiSection } from "@/components/reiki-service-sections";
+import { AcademyNavigation } from "@/components/shamanic-main-navigation";
+import { academySelection } from "@/lib/academy-navigation.mjs";
 import { MyReikiQuiz } from "@/components/my-reiki-quiz";
-import { ReikiProgramNavigation, ReikiAdvancedProgram, resolveReikiProgram } from "@/components/reiki-programs";
+import { ReikiAdvancedProgram, resolveReikiProgram } from "@/components/reiki-programs";
 import { AcademyVideoPlayer } from "@/components/academy-video-player";
 import { whatsappEnquiryUrl } from "@/lib/whatsapp-enquiry";
 import { ContactChannelChooser } from "@/components/contact-channel-chooser";
@@ -348,8 +350,7 @@ export function PrinciplesOfEnergywork({ locale, program: rawProgram, section: r
     <main className={styles.page} lang={locale} data-reiki-practitioner-landing>
       <div className={styles.reikiShell}>
         <MyReikiHeader locale={locale} program={program} section={section} />
-        <ReikiProgramNavigation locale={locale} active={section ? undefined : program} showMain={section === "readings" || section === "artifacts" || section === "rituals"} />
-        <ReikiServiceNavigation locale={locale} program={program} active={section} />
+        <AcademyNavigation locale={locale} selection={academySelection(program,section)} />
       </div>
       <div className={`${styles.wrap} ${styles.courseDeck}`}>
 

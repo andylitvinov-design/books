@@ -251,17 +251,18 @@ async function navigate(target){
   const options={waitUntil:'domcontentloaded',timeout:60000}
   const destination=new URL(target,origin)
   const previous=new URL(page.url())
-  // Repeated slots share a Services URL and differ only by #anchor.
-  // A hash-only page.goto dispatches Next.js history events without fetching a
-  // new published server snapshot; reload directly rather than entering popstate.
+  // Reload uses the previous fragment, not the requested one. Repeated
+  // editor slots may share a path and query, but require a new published
+  // server snapshot and the exact new receiver fragment.
   const sameDocument=previous.origin===destination.origin &&
     previous.pathname===destination.pathname && previous.search===destination.search
-  let response=sameDocument
+  if(sameDocument&&previous.hash!==destination.hash)await page.goto('about:blank',options)
+  const response=sameDocument&&previous.hash===destination.hash
     ? await page.reload(options)
     : await page.goto(destination.href,options)
-  if(!response)response=await page.reload(options)
-  assert.ok(response,'No response for '+target)
+  assert.ok(response,'No fresh document response for '+target)
   assert.equal(response.status(),200,target)
+  if(destination.hash)await expect(page).toHaveURL(destination.href)
   await expect(page.locator('main').first()).toBeVisible()
 }
 // Keep first-paint fast; the real user must deliberately open discovery
@@ -399,8 +400,29 @@ try{
         await target.locator('.site-video-admin-button--primary').click()
         await expect(target.locator('[aria-live="polite"]')).toContainText('Video published to the selected page.', { timeout: 30_000 })
       } else if (intent === 'draft') {
-        await target.getByRole('button', { name: 'Save draft', exact: true }).click()
-        await expect(target.locator('[aria-live="polite"]')).toContainText('Draft saved.')
+        // Observe the actual action for this draft, rather than racing a generic
+        // five-second UI timer against a verified owner + Redis server action.
+        const draftTitle = await target.locator('input[name="title"]').inputValue()
+        const action = target.waitForResponse(response => {
+          if (response.url() !== origin + '/admin/videos' || response.request().method() !== 'POST') return false
+          try {
+            const args = JSON.parse(response.request().postData() || '')
+            const input = Array.isArray(args) && args.length === 1 ? args[0] : null
+            return input?.intent === 'draft' && input.title === draftTitle &&
+              Number.isSafeInteger(input.expectedRevision)
+          } catch { return false }
+        }, {timeout: 30_000})
+        const [response] = await Promise.all([action, target.getByRole('button', { name: 'Save draft', exact: true }).click()])
+        assert.equal(response.status(), 200, 'real draft action must respond')
+        await expect(target.locator('.site-video-manager [aria-live="polite"]')).toContainText('Draft saved.', { timeout: 30_000 })
+        const [input] = JSON.parse(response.request().postData())
+        const key = [input.slot, input.locale, input.entityId].filter(Boolean).join(':')
+        const {stdout} = await exec('redis-cli',['-h','127.0.0.1','-p','6379','--raw','HGET',namespace,key])
+        const stored = JSON.parse(stdout)
+        assert.equal(stored.key, key)
+        assert.equal(stored.revision, input.expectedRevision + 1, 'one real draft revision must persist')
+        assert.equal(stored.draft.title, draftTitle)
+
       } else {
         await target.getByRole('button', { name: 'Hide from website', exact: true }).click()
         await expect(target.locator('[aria-live="polite"]')).toContainText('Video hidden from the website.', { timeout: 30_000 })
@@ -425,8 +447,15 @@ try{
         const title = `QA ${slot.id} ${locale}`
         await fill(title)
         await expect(editor.locator('.site-video-admin-button--primary')).toBeDisabled()
-        await save('publish')
         const destination = await editor.locator('.site-video-editor-heading > a').getAttribute('href')
+        if (slot.id === 'book-detail') {
+          // The first compilation of the real book detail route can coincide
+          // with its short public Redis read. Warm the renderer before writing
+          // the test record; the publication must still invalidate that read.
+          await navigate(destination)
+          await expect(page.locator('.site-video-player').filter({ hasText: title })).toHaveCount(0)
+        }
+        await save('publish')
         await navigate(destination)
         // Owner editor links must open the actual compatibility catalogue, not
         // the new Support programs entry. Verify the real public disclosure.
@@ -487,8 +516,15 @@ try{
     await editor.screenshot({ path: `${evidence}/editor-mobile.png`, fullPage: true })
     pass('Authenticated mobile editor has no overflow')
     await editor.setViewportSize({ width: 1365, height: 1000 })
+    const publishedSnapshot = async () => {
+      const {stdout} = await exec('redis-cli',['-h','127.0.0.1','-p','6379','--raw','HGET',namespace,'home-intro:en'])
+      return JSON.parse(stdout).published
+    }
+    const beforeDraft = await publishedSnapshot()
+    assert.ok(beforeDraft, 'published snapshot must exist before the private draft')
     await fill('QA newer draft preserves publication')
     await save('draft')
+    assert.deepEqual(await publishedSnapshot(), beforeDraft, 'private draft must preserve the entire public snapshot')
     await navigate('/?lang=en')
     await expect(page.locator('[data-video-slot="home-intro"]')).toHaveCount(0)
     assert.ok(!(await page.content()).includes('QA newer draft preserves publication'))

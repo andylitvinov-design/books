@@ -47,3 +47,7 @@ test('material annotations bind review to the current source version while prese
  assert.throws(()=>daybookCoachExcerpt(entry,range,version))
  assert.equal(parseDaybookCoachExcerptRevision('journal:2:4:body_health:19:37'),null)
 })
+test('unreviewed native raw drafts cannot become a shareable excerpt through direct projection',()=>{
+ for(const marker of [{tags:['native-draft-v1']},{nativeDraft:{schema:'HH_NATIVE_DRAFT_V1'}},{nativeDraft:null}])
+  assert.throws(()=>daybookCoachExcerpt({...entry,...marker},range),{code:'DAYBOOK_COACH_EXCERPT_INVALID'})
+})

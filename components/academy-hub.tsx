@@ -204,7 +204,7 @@ const restoredMysteryLinks = [
   },
 ] as const;
 
-export function AcademyHub({ locale, view = "programs" }: { locale: PublicLocale; view?: AcademyView }) {
+export function AcademyHub({ locale, view = "programs", embedded = false }: { locale: PublicLocale; view?: AcademyView; embedded?: boolean }) {
   const text = academyCopy[locale];
   const action = academyActionCopy[locale];
   const hints = academyCourseHints[locale];
@@ -437,9 +437,7 @@ export function AcademyHub({ locale, view = "programs" }: { locale: PublicLocale
       }))
     : [];
 
-  return (
-    <main className="library-shell academy-shell" lang={locale}>
-      <PublicSiteHeader locale={locale} showAssessmentStrip={false} />
+  const content = (<>
       <section data-academy-learning-path-entry style={{
         maxWidth:1100,margin:'14px auto',padding:'13px 18px',border:'1px solid #e9dfd1',
         borderRadius:20,background:'#fff9f3',display:'flex',alignItems:'center',
@@ -478,8 +476,9 @@ export function AcademyHub({ locale, view = "programs" }: { locale: PublicLocale
         </p>
       ) : null}
       <AcademyCourseCapture locale={locale} />
-    </main>
-  );
+    </>);
+  if (embedded) return <div className="library-shell academy-shell" data-academy-embedded-catalog lang={locale}>{content}</div>;
+  return <main className="library-shell academy-shell" lang={locale}><PublicSiteHeader locale={locale} showAssessmentStrip={false} />{content}</main>;
 }
 
 export function AcademyDirection({ locale, direction }: { locale: PublicLocale; direction: AcademyDirectionId }) {

@@ -100,7 +100,7 @@ export default async function AboutPage({ params }: PageProps) {
       <section className="about-explore" aria-labelledby="about-explore-title">
         <p className="about-kicker">Holistic House</p>
         <h2 id="about-explore-title">{current.explore.heading}</h2>
-        <nav aria-label={current.explore.heading}>{current.explore.links.map((link) => <Link href={link.href} key={link.href}>{link.label}<span aria-hidden="true">→</span></Link>)}</nav>
+        <nav aria-label={current.explore.heading}>{current.explore.links.map((link) => <Link prefetch={false} href={link.href} key={link.href}>{link.label}<span aria-hidden="true">→</span></Link>)}</nav>
       </section>
 
       <section className="about-testimonials" aria-labelledby="testimonials-title">
@@ -136,11 +136,11 @@ export default async function AboutPage({ params }: PageProps) {
       <section className="about-client-cabinet" aria-labelledby="client-cabinet-title">
         <h2 id="client-cabinet-title">{current.cabinet.heading}</h2>
         <p>{current.cabinet.body}</p>
-        <Link className="about-client-cabinet-login" href={"/" + typedLocale + "/client"}>
+        <Link prefetch={false} className="about-client-cabinet-login" href={"/" + typedLocale + "/client"}>
           {consultation.cabinetAction}<span aria-hidden="true">→</span>
         </Link>
         <p className="about-client-cabinet-prompt">{current.cabinet.prompt}</p>
-        <Link href={current.cabinet.href}>{current.cabinet.action}<span aria-hidden="true">→</span></Link>
+        <Link prefetch={false} href={current.cabinet.href}>{current.cabinet.action}<span aria-hidden="true">→</span></Link>
       </section>
     </main>
   );

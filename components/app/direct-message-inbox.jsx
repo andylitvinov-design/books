@@ -126,7 +126,7 @@ function AudioPublication({message,onAction,busy,locale,t}){
     </div>
   </details>
 }
-export default function DirectMessageInbox({locale='en',embedded=false,ownerCrmAvailable=false,compact=false,onOpenChange,simpleDetail=false,initialThreadId='',onThreadsLoaded,expectedAccountId=null}){
+export default function DirectMessageInbox({locale='en',embedded=false,ownerCrmAvailable=false,compact=false,onOpenChange,simpleDetail=false,initialThreadId='',onThreadsLoaded,expectedAccountId=null,refreshNonce=0}){
   const t=COPY[locale]||COPY.en
   const verificationSettings='/'+(locale==='ru'?'ru':locale==='es'?'es':'en')+'/app/settings#hh-telegram-connect'
   const [accountId,setAccountId]=useState(''),[threads,setThreads]=useState([]),
@@ -138,6 +138,7 @@ export default function DirectMessageInbox({locale='en',embedded=false,ownerCrmA
     [signedOut,setSignedOut]=useState(false),[destination,setDestination]=useState('')
   const shellRef=useRef(null),uploadRef=useRef(null),operationRef=useRef(null),readGeneration=useRef(0),openThreadRef=useRef(null),
     fileSelectionRef=useRef(0)
+  const parentRefreshSeen=useRef(refreshNonce)
   const recording=voiceRecording||videoRecording
   const [showNotices,setShowNotices]=useState(false)
   const [olderBusy,setOlderBusy]=useState(false)
@@ -200,6 +201,19 @@ export default function DirectMessageInbox({locale='en',embedded=false,ownerCrmA
     }
   }
   openThreadRef.current=openThread
+  // Parent refresh reloads in place; leave unsent text and media intact.
+  useEffect(()=>{
+    if(!accountId||signedOut||busy||recording||parentRefreshSeen.current===refreshNonce)return
+    parentRefreshSeen.current=refreshNonce
+    let disposed=false
+    const generation=readGeneration.current
+    void getThreads().then(next=>{
+      if(!disposed&&next.accountId===accountId&&activeId&&
+        generation===readGeneration.current&&!shellRef.current?.closest('[hidden]'))
+        return openThreadRef.current?.(activeId)
+    }).catch(e=>{if(!disposed)setError(e.message)})
+    return ()=>{disposed=true}
+  },[refreshNonce,accountId,activeId,busy,recording,signedOut,getThreads])
   // Recover new replies when the phone app returns to foreground.
   // Never fetch while hidden/offline; never store private history offline.
   useEffect(()=>{

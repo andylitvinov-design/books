@@ -45,7 +45,7 @@ export async function generateKlingSceneAction(input) {
     if (process.env.HH_KLING_PREMIUM_RENDER_ENABLED !== 'true' &&
         (scene.duration !== budgetDuration || scene.resolution !== '720p'))
       return { ok: false, error: 'low_cost_only' };
-    return { ok: true, result: await submitKlingScene(scene, { apiKey }) };
+    return { ok: true, result: await submitKlingScene({ ...scene, publicImageApproved: scene.mode === 'image' && request.publicImageApproved === true }, { apiKey }) };
   } catch (error) {
     // A timed-out provider request might have been accepted; preserve caller's
     // ID for readback instead of silently issuing a second paid request.

@@ -56,3 +56,22 @@ test('screen rejects regressions, missing coverage and zero baseline denominator
  assert.throws(()=>speechBenchmarkAcceptance(fixture,baseline,{...candidate,results:candidate.results.map((row,i)=>i===0?{...row,audioId:'invalid'}:row)}),/AUDIO_SHA256_REQUIRED/)
  assert.throws(()=>speechBenchmarkAcceptance(fixture,baseline,{...candidate,name:baseline.name}),/DISTINCT_MODEL_LABELS_REQUIRED/)
 })
+
+test('reused identical audio bytes cannot count as independent acceptance samples',()=>{
+ const {fixture,baseline,candidate}=acceptanceFixture()
+ const duplicate='a'.repeat(64)
+ const reuse=model=>({...model,results:model.results.map((r,i)=>i<2?{...r,audioId:i===0?duplicate:duplicate.toUpperCase()}:r)})
+ assert.throws(()=>speechBenchmarkAcceptance(fixture,reuse(baseline),reuse(candidate)),/DUPLICATE_AUDIO_SAMPLE/)
+})
+test('timed failures cannot satisfy the hosted background response target',()=>{
+ const {fixture,baseline,candidate}=acceptanceFixture()
+ const missing={...candidate,results:candidate.results.map((r,i)=>i===0?{...r,text:null,latencyMs:1}:r)}
+ const result=speechBenchmarkAcceptance(fixture,baseline,missing,{latencyKind:'hosted_background'})
+ assert.equal(result.backgroundLatencyTarget.status,'not_measured')
+ assert.equal(result.backgroundLatencyTarget.p95Ms,null)
+})
+test('punctuation-only transcript is unmeasured even with a fast response receipt',()=>{
+ const {fixture,baseline,candidate}=acceptanceFixture()
+ const missing={...candidate,results:candidate.results.map((r,i)=>i===37?{...r,text:'...',latencyMs:1}:r)}
+ assert.equal(speechBenchmarkAcceptance(fixture,baseline,missing,{latencyKind:'hosted_background'}).backgroundLatencyTarget.status,'not_measured')
+})

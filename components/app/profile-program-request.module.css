@@ -13,3 +13,11 @@
 .root .options [data-messenger-only-channel=telegram]{background:#1575a5!important}
 .root .options .note{margin:5px 0 0!important;color:#365440!important;font:500 11px/1.25 system-ui,sans-serif!important;text-align:left}
 .root :focus-visible{outline:3px solid #e8b84b;outline-offset:2px}
+
+/* Public personal-goal hero: small print brochure beside the yellow action. */
+.root[data-personal-goal-pdf=true]{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:7px}
+.root[data-personal-goal-pdf=true] button.trigger{min-height:48px;padding:7px 6px;gap:5px;font-size:clamp(14px,4vw,19px)!important}
+.root[data-personal-goal-pdf=true] .brochure{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:48px;padding:7px 5px;box-sizing:border-box;border:1px solid #ebd5a4;border-radius:999px;background:#fff7df;color:#153e32!important;text-decoration:none;text-align:center;font:700 clamp(12px,3.5vw,16px)/1.15 Georgia,serif!important;white-space:normal}
+.root[data-personal-goal-pdf=true] .brochure svg{flex:none}
+.root[data-personal-goal-pdf=true] .options{grid-column:1/-1}
+@media(max-width:374px){.root[data-personal-goal-pdf=true] button.trigger svg{display:none}.root[data-personal-goal-pdf=true] .brochure{gap:3px}.root[data-personal-goal-pdf=true] .brochure svg{width:14px;height:14px}}

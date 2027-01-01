@@ -1,10 +1,12 @@
 "use client";
 
+import { PersonalityProfilesBuilder, type PublicTest } from "@/components/personality-profiles-builder";
+
 import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight, BookOpen, CheckCircle2, Coins, Compass,
-  Heart, HeartPulse, ListChecks, Sparkles,
+  Heart, HeartPulse, ListChecks, Sparkles, Wind,
 } from "lucide-react";
 
 import type { GoalSector, GoalSectorSnapshot } from "@/components/holistic-support-goal-filter";
@@ -12,13 +14,16 @@ import type { PublicLocale } from "@/lib/public-locales";
 import type { SupportMobileCourse } from "@/components/holistic-support-mobile";
 import styles from "./holistic-support-course-profiles.module.css";
 
-export type CourseProfileSector = Extract<GoalSector, "energy" | "money" | "love" | "meaning">;
+export type CourseProfileSector = GoalSector;
+
+const profileFocusMap = { energy: "wellbeing", money: "work", love: "relationships", meaning: "identity", stress: "wellbeing" } as const;
 
 const profiles = [
   { id: "energy", Icon: HeartPulse },
   { id: "money", Icon: Coins },
   { id: "love", Icon: Heart },
   { id: "meaning", Icon: Compass },
+  { id: "stress", Icon: Wind },
 ] as const;
 
 const content = {
@@ -33,11 +38,13 @@ const content = {
         title: "Отношения и близость", description: "Исследуй качество контакта, доверие и то, какой поддержки тебе сейчас не хватает." },
       meaning: { label: "Профиль уверенности", short: "Уверенность", hint: "Стресс, опора и цели",
         title: "Уверенность и гармония", description: "Исследуй стресс, уверенность, внутреннюю устойчивость, смыслы, цели и самореализацию." },
+      stress: { label: "Антистресс", short: "Антистресс", hint: "Спокойствие и опора",
+        title: "Мягкое восстановление и спокойствие", description: "Отметь напряжение и выбери посильную цель. При желании продолжи курс «ОПОРА»." },
     },
     takeTest: "Пройти тест", fill: "Заполнить профиль", recommend: "Получить рекомендации",
     saved: "Принято", local: "Профиль на этом экране сохраняется только до закрытия страницы.",
     guidance: "Рекомендации строятся на твоих ответах, а не на диагнозе. Для персонального подбора сначала заполни профиль.",
-    academy: "Курсы Академии", reiki: "Бесплатный курс Рейки",
+    academy: "Курсы Академии", reiki: "Бесплатный курс Рейки", opora: "Курс «ОПОРА» · антистресс",
     others: "Другие обучающие программы", open: "Открыть курс", videos: "видео",
   },
   en: {
@@ -51,11 +58,13 @@ const content = {
         title: "Relationships and connection", description: "Reflect on trust, communication and the kind of support you need." },
       meaning: { label: "Confidence profile", short: "Confidence", hint: "Stress, stability and goals",
         title: "Confidence & harmony", description: "Explore calm, self-confidence, inner stability, purpose, goals and self-realization." },
+      stress: { label: "Anti-stress profile", short: "Anti-stress", hint: "Calm & recovery",
+        title: "A gentler path to calm", description: "Reflect on stress, choose a manageable goal and explore the existing OPORA course at your own pace." },
     },
     takeTest: "Take a test", fill: "Fill in profile", recommend: "Get recommendations",
     saved: "Accepted", local: "This page keeps profile answers only until you leave.",
     guidance: "Suggestions reflect your answers, not a medical diagnosis. Fill in your profile before requesting personal recommendations.",
-    academy: "Academy courses", reiki: "Free Reiki course",
+    academy: "Academy courses", reiki: "Free Reiki course", opora: "OPORA · anti-stress course",
     others: "Other learning programmes", open: "Open course", videos: "videos",
   },
   es: {
@@ -69,20 +78,24 @@ const content = {
         title: "Relaciones y conexión", description: "Explora la confianza, la comunicación y el apoyo que necesitas." },
       meaning: { label: "Perfil de confianza", short: "Confianza", hint: "Estrés, estabilidad y metas",
         title: "Confianza y armonía", description: "Explora la calma, la seguridad interior, el sentido, las metas y la autorrealización." },
+      stress: { label: "Perfil antiestrés", short: "Antiestrés", hint: "Calma y recuperación",
+        title: "Un camino amable hacia la calma", description: "Reflexiona sobre la tensión, elige un objetivo alcanzable y explora el curso existente OPORA." },
     },
     takeTest: "Hacer un test", fill: "Completar perfil", recommend: "Ver recomendaciones",
     saved: "Aceptado", local: "Las respuestas de esta pantalla duran solo hasta salir de la página.",
     guidance: "Las sugerencias se basan en tus respuestas, no en un diagnóstico. Completa tu perfil para recibir recomendaciones.",
-    academy: "Cursos de la Academia", reiki: "Curso de Reiki gratuito",
+    academy: "Cursos de la Academia", reiki: "Curso de Reiki gratuito", opora: "OPORA · curso antiestrés",
     others: "Otros programas de aprendizaje", open: "Abrir curso", videos: "vídeos",
   },
 } as const;
 
 export function HolisticSupportCourseProfiles({
-  locale, courses, savedSectors, active, onSelect, onTests, onFillProfile, onRecommendations,
+  locale, courses, profileTests, testSector, savedSectors, active, onSelect, onTests, onFillProfile, onRecommendations,
 }: {
   locale: PublicLocale;
   courses: SupportMobileCourse[];
+  profileTests: PublicTest[];
+  testSector: CourseProfileSector | null;
   savedSectors: Partial<Record<GoalSector, GoalSectorSnapshot>>;
   active: CourseProfileSector;
   onSelect: (sector: CourseProfileSector) => void;
@@ -118,7 +131,7 @@ export function HolisticSupportCourseProfiles({
         <p>{current.description}</p>
         <div className={styles.actions}>
           <button type="button" className={styles.primary} data-support-profile-test
-            onClick={onTests}><ListChecks size={19} aria-hidden="true" />{t.takeTest}<ArrowRight size={17} aria-hidden="true" /></button>
+            onClick={onTests} aria-controls="support-profile-inline-tests" aria-expanded={testSector === active}><ListChecks size={19} aria-hidden="true" />{t.takeTest}<ArrowRight size={17} aria-hidden="true" /></button>
           <button type="button" data-support-profile-fill
             onClick={() => onFillProfile(active)}><BookOpen size={19} aria-hidden="true" />{t.fill}<ArrowRight size={17} aria-hidden="true" /></button>
           <button type="button" data-support-profile-recommend
@@ -127,9 +140,18 @@ export function HolisticSupportCourseProfiles({
         <p className={styles.hint}>{t.guidance}</p>
       </div>
     </div>
+    {testSector ? <section className={styles.inlineTests} id="support-profile-inline-tests"
+      data-support-profile-inline-tests data-sector={testSector} aria-label={t.profile[testSector].label}>
+      <div className={styles.inlineTestsHeading}>
+        <ListChecks size={19} aria-hidden="true" /><strong>{t.profile[testSector].label} · {t.takeTest}</strong>
+      </div>
+      <PersonalityProfilesBuilder key={testSector} locale={locale} tests={profileTests}
+        inline initialFocus={profileFocusMap[testSector]} />
+    </section> : null}
     <div className={styles.extras} data-support-courses-panel>
       <p className={styles.localNote}><CheckCircle2 size={16} aria-hidden="true" />{t.local}</p>
       <nav className={styles.courseLinks} aria-label={t.academy}>
+        {active === "stress" ? <Link href={`/${locale}/courses/antistress`} prefetch={false} data-support-stress-course><BookOpen size={18} aria-hidden="true" />{t.opora}<ArrowRight size={17} aria-hidden="true" /></Link> : null}
         <Link href={`/${locale}/academy`} prefetch={false}><BookOpen size={18} aria-hidden="true" />{t.academy}<ArrowRight size={17} aria-hidden="true" /></Link>
         <Link href={`/${locale}/academy/reiki/tantra-reiki/discover`} prefetch={false}><Sparkles size={18} aria-hidden="true" />{t.reiki}<ArrowRight size={17} aria-hidden="true" /></Link>
       </nav>

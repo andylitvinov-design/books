@@ -8,6 +8,8 @@ import {authoredFollowupFor} from '../lib/personal-coaching/offline-intelligence
 import {isCoachingSafetyConcern} from '../lib/personal-coaching/model-matcher.js'
 import {normalizeClientCoachingContext} from '../lib/personal-coaching/client-context.mjs'
 import {isGrowClarityQuestion,normalizeGrowPlanExtras} from '../lib/personal-coaching/grow-20.mjs'
+import {resolveCoachSkills} from '../lib/coaching/coach-dialogue-skills.mjs'
+import {nextCoachPreferenceEnvelope,readCoachPreferenceEnvelope} from '../lib/personal-coaching/coach-preference-envelope.mjs'
 
 const source=readFileSync(new URL('../lib/app/personal-coaching.js',import.meta.url),'utf8')
 const server=source
@@ -68,6 +70,53 @@ function fixture({secure=false}={}){
  return {api:factory(deps),store}
 }
 const start={action:'start',revision:0,schemeKey:'grow_quick_v1',clientQuestion:'How can I plan my new project?'}
+
+test('deleting GROW notes preserves independent encrypted data even before the first acquaintance',async()=>{
+ const {api,store}=fixture({secure:true})
+ const config={encryptionKey:randomBytes(32),encryptionKeyId:'test-v1'}
+ const context={accountId:a.id,recordId:a.id,field:'personal.coaching'}
+ const preset={action:'save',confirmed:true,expectedVersion:null,personaId:'mira',mode:'balanced',
+  settings:resolveCoachSkills('mira','balanced',{empathy:3}),characteristics:{style:'max'},voicePreferences:{pace:8}}
+ const version='11111111-1111-4111-8111-111111111111'
+ const settings=nextCoachPreferenceEnvelope({},preset,version)
+ const saved=await api.savePersonalCoaching(config,a,start)
+ const other=await api.savePersonalCoaching(config,b,start)
+ const row=store.get(a.id),notes=actualOpenSealed(row.payload_ciphertext,context,config)
+ row.payload_ciphertext=actualSeal({...notes,...settings,history:[notes.current]},context,config)
+ const request={action:'delete',confirmed:true,revision:saved.revision}
+ const result=await api.savePersonalCoaching(config,a,request)
+ assert.equal(result.course,null)
+ assert.equal(result.revision,saved.revision+1)
+ assert.equal((await api.readPersonalCoaching(config,a)).course,null)
+ assert.equal((await api.readPersonalCoaching(config,b)).course.current.id,other.course.current.id)
+ const after=actualOpenSealed(store.get(a.id).payload_ciphertext,context,config)
+ assert.deepEqual(after.current,{status:'not_started',answers:{}})
+ assert.deepEqual(after.history,[])
+ assert.ok(!JSON.stringify(after).includes(start.clientQuestion))
+ for(const mode of ['balanced','relax','money']){
+  assert.deepEqual(readCoachPreferenceEnvelope(after,'mira',mode),
+   {version,settings:preset.settings,characteristics:preset.characteristics,voicePreferences:preset.voicePreferences})
+ }
+ await assert.rejects(()=>api.savePersonalCoaching(config,a,request),e=>e.code==='PERSONAL_COACH_REVISION_CONFLICT')
+ const again=await api.savePersonalCoaching(config,a,{...start,revision:result.revision})
+ assert.deepEqual(readCoachPreferenceEnvelope(again.course,'mira','money').voicePreferences,preset.voicePreferences)
+})
+
+test('GROW removal never discards pending archives or sibling records and still removes a standalone course',async()=>{
+ for(const independent of [{myCoachProtocols:[{id:'legacy'}]},{myCoachProtocols:[{id:'legacy'}],myCoachAcquaintanceCiphertext:'sealed'},
+  {myCoachPreferredName:{name:'Test'}},{myCoachChatPersonalization:{version:1}},{myCoachMiniCiphertexts:{one:'sealed'}},
+  {'myCoachModule:example:preferences':{}},{myCoachCommunicationStyle:{}},{}]){
+  const {api,store}=fixture()
+  const {revision}=await api.savePersonalCoaching({},a,start)
+  const row=store.get(a.id)
+  row.payload_ciphertext=JSON.stringify({...JSON.parse(row.payload_ciphertext),...independent})
+  await api.savePersonalCoaching({},a,{action:'delete',confirmed:true,revision})
+  if(!Object.keys(independent).length){assert.ok(!store.has(a.id));continue}
+  const after=JSON.parse(store.get(a.id).payload_ciphertext)
+  for(const [key,value] of Object.entries(independent))assert.deepEqual(after[key],value)
+  assert.equal(after.current.status,'not_started')
+ }
+})
 
 test('tampered ciphertext and cross-account ciphertext fail closed without replacing data',async()=>{
  const {api,store}=fixture({secure:true})

@@ -18,20 +18,23 @@ export default function PersonalActionPlan({run,accountId,locale,onSessionLost,o
   const c=new AbortController()
   setState(null)
   async function load(){
-   const snapshots=[]
-   for(const day of run.days){
+   // Exactly three owner-bound reads; run them together so reviewing a plan
+   // does not wait for three successive network round trips. Keep the final
+   // projection atomic, and abort every sibling on account/authorization loss.
+   const snapshots=await Promise.all(run.days.map(async day=>{
+    if(c.signal.aborted)return null
     try{
      const query=new URLSearchParams({id:run.id,day:String(day.day),locale})
      const data=await appFetch('clarity-course/runs?'+query,undefined,'GET',{accountId,signal:c.signal})
-     if(c.signal.aborted)return
+     if(c.signal.aborted)return null
      if(data?.day!==day.day)throw Error('INVALID_PLAN_DAY')
-     snapshots.push(data)
+     return data
     }catch(e){
-     if(c.signal.aborted)return
-     if(e.status===401||e.status===403||e.code==='ACCOUNT_CHANGED'){lost.current();return}
-     snapshots.push({day:day.day,error:true})
+     if(c.signal.aborted)return null
+     if(e.status===401||e.status===403||e.code==='ACCOUNT_CHANGED'){c.abort();lost.current();return null}
+     return {day:day.day,error:true}
     }
-   }
+   }))
    if(!c.signal.aborted)setState({scope,plan:projectClarityActionPlan(run,snapshots)})
   }
   void load()

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {projectProgress} from '../lib/project-management/plans.mjs';
 import {buildExecutiveBrief} from '../lib/command-center/contracts.mjs';
+import {readProjectManagement} from '../lib/project-management/store.mjs';
+import {currentAuditReceipt} from '../lib/command-center/store.mjs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 
 test('progress counts verified receipts, never an unsupported completed state',()=>{
@@ -18,7 +20,11 @@ test('progress counts verified receipts, never an unsupported completed state',(
 test('Command Center snapshot proves receipts rather than taking raw user-edited status as proof',()=>{
  const store=read('lib/command-center/store.mjs');
  assert.match(store,/readCommandSnapshot\(db,\{limit=100\}/);
- assert.match(store,/FROM \$\{EVIDENCE\} e WHERE e\.task_id=t\.id AND e\.verifier='github_api'/);
+ assert.match(store,/function currentAuditReceipt\(alias\)/);
+ assert.match(store,/e\.run_id=\$\{alias\}\.current_run_id/);
+ assert.match(store,/r\.generation=\$\{alias\}\.generation/);
+ assert.match(store,/e\.verifier='github_api'/);
+ assert.match(store,/\$\{currentAuditReceipt\('t'\)\} AS has_evidence/);
  assert.match(store,/AS has_evidence/);
  assert.match(store,/AS missing_proof/);
  assert.match(store,/missingProof:counts\.rows\[0\]\.missing_proof/);
@@ -28,7 +34,8 @@ test('Command Center snapshot proves receipts rather than taking raw user-edited
 test('Project Management reads independent evidence without overwriting existing execution gateway',()=>{
  const store=read('lib/project-management/store.mjs');
  const client=read('app/admin/project-management/project-management-client.jsx');
- assert.match(store,/app_private\.cc_evidence e/);
+ assert.match(store,/import \{currentAuditReceipt\} from '\.\.\/command-center\/store\.mjs'/);
+ assert.match(store,/\$\{currentAuditReceipt\('t'\)\} AS has_evidence/);
  assert.match(store,/AS has_evidence/);
  assert.match(store,/reservePmExecution/);
  assert.match(client,/projectProgress\(tasks\)\.verified/);
@@ -50,4 +57,12 @@ test('Mobile status never turns absent evidence into green agent completion',()=
  assert.match(ui,/snapshot\?\.brief\?\.missingProof>0/);
  assert.match(css,/\.auditGap\{/);
  assert.doesNotMatch(ui,/markProductionLive|mockRuns/);
+});
+
+test('Project Management reads the identical current-receipt predicate, not historical evidence',async()=>{
+ const calls=[];
+ await readProjectManagement({query:async sql=>{calls.push(sql);return {rows:[]}}});
+ const query=calls.find(sql=>sql.includes('AS has_evidence'));
+ assert.ok(query.includes(currentAuditReceipt('t')));
+ assert.throws(()=>currentAuditReceipt('untrusted alias'),/CC_INVALID_RECEIPT_ALIAS/);
 });

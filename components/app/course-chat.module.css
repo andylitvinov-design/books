@@ -1,0 +1,19 @@
+.directory,.thread{display:grid;gap:8px;min-width:0;border:1px solid #cba86a;border-radius:17px;padding:8px;background:radial-gradient(ellipse at top,#53602c 0,#352314 48%,#26180e 100%);color:#fff5df}
+.directory *,.thread *{box-sizing:border-box;min-width:0}
+.row,.header{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:10px;border-radius:13px;border:1px solid #e2bd7c;padding:7px;background:linear-gradient(145deg,#fff9eb,#f7e5bf);color:#392313;text-align:left}
+.row{width:100%;cursor:pointer}
+.row>span,.header>div{display:grid;gap:4px}
+.row strong,.header strong,.bubble strong{font:700 clamp(16px,4.7vw,21px)/1.18 Georgia,serif;overflow-wrap:anywhere}
+.row small,.header small{font:600 12px/1.25 system-ui,sans-serif;color:#5b452c;overflow-wrap:anywhere}
+.row>svg{color:#075238;flex:none}
+.photo{display:block;width:64px;height:54px;border-radius:9px;object-fit:cover;background:#61704a}
+.thread .back{display:inline-flex;align-items:center;justify-self:start;gap:6px;min-height:44px;padding:4px 8px;border:0;background:transparent;color:#fff3d5;text-decoration:none;cursor:pointer;font:650 14px/1.2 system-ui,sans-serif}
+.bubble{border:1px solid #e2bd7c;border-radius:6px 16px 16px 16px;padding:10px 12px;background:linear-gradient(145deg,#fff9eb,#f7e5bf);color:#392313}
+.bubble p{margin:0 0 4px;color:#392313;font:600 14px/1.38 system-ui,sans-serif}
+.bubble .back{color:#075238}
+.primary,.form button{display:flex;justify-content:center;align-items:center;gap:6px;min-height:44px;padding:7px 10px;border:1px solid #e8c47c;border-radius:14px;background:linear-gradient(140deg,#08734d,#004832);color:#fff8e7;text-decoration:none;font:750 14px/1.2 system-ui,sans-serif;cursor:pointer}
+.form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:0}
+.form input{width:100%;min-height:44px;max-width:none;border:1px solid #debb80;border-radius:12px;padding:7px 9px;background:#fff8e9;color:#392313;font:500 16px/1.25 system-ui,sans-serif}
+.form button:disabled{opacity:.62;cursor:default}
+.hint{margin:0;font-size:13px;color:#fff5df}
+.directory :is(button,a):focus-visible,.thread :is(button,a,input):focus-visible{outline:2px solid #ffdc8b;outline-offset:2px}

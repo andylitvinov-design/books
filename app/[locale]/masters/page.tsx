@@ -7,6 +7,7 @@ import { getAppConfig } from "@/lib/app/config";
 import { createPractitionerRepository } from "@/lib/practitioners/repository";
 import { createServiceReviewRepository } from "@/lib/practitioners/reviews";
 import { createArticleRepository } from "@/lib/practitioners/article-repository";
+import { createArticleSocialRepository } from "@/lib/practitioners/article-social-repository";
 import { createPractitionerCourseRepository } from "@/lib/practitioners/course-repository";
 import type { PublicMentorCourse, PublicPractitioner } from "@/lib/practitioners/public-types";
 import { MarketplaceMasterFinder } from "@/components/master-network-explorer";
@@ -33,6 +34,8 @@ type PublicArticle = {
     excerpt: string;
     coverPath?: string;
     tags?: string[];
+    kind?: "note" | "article";
+    locale?: "en" | "ru" | "es";
   };
 };
 
@@ -82,7 +85,7 @@ export default async function MastersPage({ params, searchParams }: PageProps) {
   if (config) {
     const [mastersResult, articlesResult, coursesResult] = await Promise.allSettled([
       createPractitionerRepository(config).listPublicPractitioners(locale),
-      createArticleRepository(config).publicList(locale),
+      createArticleRepository(config).publicFeed(),
       createPractitionerCourseRepository(config).catalog(),
     ]);
     if (mastersResult.status === "fulfilled") practitioners = mastersResult.value as PublicPractitioner[];
@@ -129,6 +132,17 @@ export default async function MastersPage({ params, searchParams }: PageProps) {
   // The existing repository returns approved public service snapshots for these practitioners.
   const services = practitioners.flatMap((practitioner) => practitioner.services || []);
 
+  let social: Record<string, { likes: number; comments: number }> = {};
+  let socialAvailable = false;
+  if (config && articles.length) {
+    try {
+      social = await createArticleSocialRepository(config).publicStats(articles.map(article => article.id));
+      socialAvailable = true;
+    } catch {
+      // Keep the public feed available when the reactions store is unavailable.
+    }
+  }
+
   return (
     <main className={`services-shell services-shell--studio ${masterStyles.directory}`} lang={locale} data-master-directory>
       <PublicSiteHeader locale={locale} showAssessmentStrip={false} />
@@ -139,7 +153,7 @@ export default async function MastersPage({ params, searchParams }: PageProps) {
         mentors={<MarketplaceMasterFinder practitioners={practitioners} courses={courses} coursesUnavailable={coursesUnavailable} locale={locale} />}
         articles={<>
           <CommunityServiceHighlights locale={locale} services={services} articlesAvailable={articles.length > 0 || articlesUnavailable} />
-          {articles.length > 0 && <ArticleDirectory locale={locale} preview articles={articles.map((a) => ({
+          {articles.length > 0 && <ArticleDirectory locale={locale} preview social={social} socialAvailable={socialAvailable} articles={articles.map((a) => ({
           id: a.id,
           slug: a.slug,
           practitionerName: a.practitionerName,
@@ -149,6 +163,8 @@ export default async function MastersPage({ params, searchParams }: PageProps) {
           excerpt: a.published.excerpt,
           coverPath: a.published.coverPath || "",
           tags: Array.isArray(a.published.tags) ? a.published.tags : [],
+          kind: a.published.kind === "note" ? "note" : "article",
+          language: a.published.locale || locale,
         }))} />}
           
         </>}

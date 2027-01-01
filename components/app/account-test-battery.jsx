@@ -18,6 +18,7 @@ import { PENDING_TEST_SELECTION_KEY, readTestSelectionIntent, validTestKeys } fr
 import { courseTestKeys, coursePendingKeys, groupCourseTestRows, isCourseTest, startOrResumeCourseTest } from '@/lib/app/course-test-flow'
 import styles from './account-test-battery.module.css'
 import {discoveryNavigation} from '@/lib/app/self-discovery-themes.mjs'
+import {exactRussianCbiAccountEntry,russianCbiAccountPin,isExactRussianCbiRun} from '@/lib/app/business-effectiveness-instruments.mjs'
 
 const COPY = {
   en: {
@@ -115,6 +116,33 @@ function planRows(plan, data, locale) {
     }
   }).filter(Boolean)
 }
+export function BusinessCbiAccountEntry({data,locale,testKey}) {
+  const router = useRouter(), mounted = useRef(false), lock = useRef(false), operation = useRef(null)
+  const [busy,setBusy]=useState(false), [error,setError]=useState(false)
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[])
+  const accountId=data.account?.id
+  const pin=russianCbiAccountPin(testKey,locale)
+  const entries=useMemo(()=>buildExplorerEntries({locale,audience:'account',localizedAssessmentIds:data.localizedAssessmentIds}),[locale,data.localizedAssessmentIds])
+  const entry=accountId?exactRussianCbiAccountEntry(testKey,locale,entries,data.localizedAssessmentIds):null
+  async function start(){
+    if(!entry||lock.current||!mounted.current)return
+    lock.current=true;setBusy(true);setError(false)
+    operation.current ||= crypto.randomUUID()
+    try {
+      const definition=entry.definition
+      const run=await request('runs',{definitionKey:definition.key,definitionVersion:definition.version,instrumentLocale:definition.instrumentLocale,operationId:operation.current},{accountId})
+      if(!mounted.current)return
+      if(!isExactRussianCbiRun(run,entry,accountId))throw Error('RUN_UNVERIFIED')
+      router.push('/ru/app/runs/'+encodeURIComponent(run.id))
+    } catch {lock.current=false;if(mounted.current){setError(true);setBusy(false)}}
+  }
+  return <section className="hh-panel" data-be-cbi-exact-account={pin?.key||'unavailable'}>
+    <h1>{pin?.title||'Тест недоступен'}</h1>
+    {entry?<><p>{pin.items} вопросов. Русская редакция Holistic House, перевод не валидирован независимо. Результат сохраняется только в вашем личном кабинете.</p><button type="button" disabled={busy} className="hh-design-primary-action" onClick={start}>{busy?'Открываем…':'Начать или продолжить тест'}</button></>:<p role="status">Точная русская редакция не допущена в вашем кабинете. Английская версия не будет открыта автоматически.</p>}
+    {error&&<p role="alert">Не удалось открыть подтверждённую русскую редакцию. Попробуйте ещё раз.</p>}
+    <p><Link href={'/'+locale+'/app/tests'} prefetch={false}>Все личные тесты</Link></p>
+  </section>
+}
 export function AccountTestBattery({ data, locale, requestedPlanId, recommendedKey = null, initialStatusFilter = null, reload }) {
   const c = COPY[locale] || COPY.en
   const router = useRouter()
@@ -207,7 +235,7 @@ export function AccountTestBattery({ data, locale, requestedPlanId, recommendedK
   const [conflict, setConflict] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const entries = useMemo(() => buildExplorerEntries({ locale, audience: 'account' }), [locale])
+  const entries = useMemo(() => buildExplorerEntries({ locale, audience: 'account', localizedAssessmentIds:data.localizedAssessmentIds }), [locale,data.localizedAssessmentIds])
   // A cancelled plan is historical data, not a selection to render as active.
   const currentPlan = plan === null
     ? (data.activeTestPlan || (data.latestTestPlan?.status === 'cancelled' ? null : data.latestTestPlan) || null)
@@ -233,7 +261,7 @@ export function AccountTestBattery({ data, locale, requestedPlanId, recommendedK
     const selected = new Set(regular.map(row => row.key))
     // A course is a named subset in My Tests even if another account plan
     // was opened later. It must not change or replace the saved battery.
-    const catalogue = buildExplorerEntries({ locale, audience: 'account' })
+    const catalogue = buildExplorerEntries({ locale, audience: 'account', localizedAssessmentIds:data.localizedAssessmentIds })
     const missingIds = courseTestKeys(courseState).filter(key => !selected.has(key))
       .map(key => catalogue.find(entry => entry.key === key && entry.selectable)?.definition?.id)
       .filter(Boolean)
@@ -611,7 +639,7 @@ export function AccountTestBattery({ data, locale, requestedPlanId, recommendedK
           </div>
         </aside>}
         <TestExplorer key={[data.account?.id || 'anonymous', currentPlan?.id || 'new', openFromInsights ? insightsCategory || 'all' : 'saved', portraitAxis || '', fromCourse ? 'course' : 'account', requestedCourseId || '', recommendedKey || '', explorerRevision].join(':')} locale={locale}
-          audience="account" onStart={choose} onStartSingle={!fromCourse ? chooseAndStart : null} explicitSelectionOnly={fromCourse} initialPreferences={explorerPreferences}
+          audience="account" localizedAssessmentIds={data.localizedAssessmentIds} onStart={choose} onStartSingle={!fromCourse ? chooseAndStart : null} explicitSelectionOnly={fromCourse} initialPreferences={explorerPreferences}
           simpleMode={!fromCourse && !recommendedKey && !openFromInsights} initialBrowseFull={openFromInsights} preserveScaleFilters authenticated
           openFiltersInitially={openFromInsights} initialFilterGroup={initialFilterGroup} initialAxis={portraitAxis}
           pastResults={data.results} draftRuns={data.runs} profileSnapshot={data.snapshot}

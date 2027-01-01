@@ -15,7 +15,7 @@ const copy={
   stage_in_progress:'PR в доработке',stage_ci_running:'CI выполняется',
   stage_needs_fix:'Требует исправления CI',stage_ready_for_merge:'CI зелёный · ожидается merge',
   stage_closed_without_merge:'Закрыт без слияния',stage_merged_waiting_live:'Смержен · ожидает LIVE',
-  stage_merged_control:'Смержен в управляющую ветку',stage_on_live_unverified:'Код на LIVE · нужна проверка функции',
+  stage_merged_control:'Смержен в управляющую ветку',stage_on_live_unverified:'Публикация на доменах не подтверждена',
   assigned:'Наблюдение назначено',paused:'Наблюдение остановлено',status_changed:'Обновился статус PR',
   never:'Ещё не проводилась',proof:'Данные GitHub подтверждены',unavailable:'Мониторинг пока не подключён к серверу',
   noTasks:'Нет задач, связанных с PR',source:'Открыть PR',off:'Приостановлено',monitored:'Активно',
@@ -34,7 +34,7 @@ const copy={
   stage_in_progress:'PR being refined',stage_ci_running:'CI running',
   stage_needs_fix:'CI needs repair',stage_ready_for_merge:'CI green · awaiting merge',
   stage_closed_without_merge:'Closed without merge',stage_merged_waiting_live:'Merged · awaiting LIVE',
-  stage_merged_control:'Merged to control branch',stage_on_live_unverified:'Code served · functional acceptance pending',
+  stage_merged_control:'Merged to control branch',stage_on_live_unverified:'Public domains not verified',
   assigned:'Monitoring assigned',paused:'Monitoring paused',status_changed:'PR status changed',
   never:'Never checked',proof:'GitHub evidence available',unavailable:'Monitoring service not yet available',
   noTasks:'No tasks with linked PRs',source:'Open PR',off:'Paused',monitored:'Active',
@@ -53,7 +53,7 @@ const copy={
   stage_in_progress:'PR en corrección',stage_ci_running:'CI en curso',
   stage_needs_fix:'CI requiere corrección',stage_ready_for_merge:'CI correcto · pendiente de integrar',
   stage_closed_without_merge:'Cerrado sin integrar',stage_merged_waiting_live:'Integrado · espera LIVE',
-  stage_merged_control:'Integrado en rama de control',stage_on_live_unverified:'Código en LIVE · prueba funcional pendiente',
+  stage_merged_control:'Integrado en rama de control',stage_on_live_unverified:'Dominios públicos sin verificar',
   assigned:'Seguimiento asignado',paused:'Seguimiento detenido',status_changed:'Cambio de estado',
   never:'Sin revisar',proof:'Evidencia GitHub disponible',unavailable:'Servicio de seguimiento no disponible',
   noTasks:'No hay tareas con PR',source:'Abrir PR',off:'Pausado',monitored:'Activo',
@@ -105,7 +105,7 @@ export default function CommandCenterPrWatch({lang='ru',tasks=[],watch,busy=fals
     return <article key={w.task_id} className={styles.prWatchRow}>
      <div className={styles.prWatchLine}><strong>{task?.title||w.title||'#'+w.pr_number}</strong>
       <span className={w.enabled?styles.prWatchEnabled:styles.prWatchDisabled}>{w.enabled?t.monitored:t.off}</span></div>
-     <div className={styles.prWatchLine}><span className={w.stage==='needs_fix'||w.stage==='closed_without_merge'?styles.bad:w.stage==='on_live_unverified'?styles.good:styles.purple}>
+     <div className={styles.prWatchLine}><span className={w.stage==='needs_fix'||w.stage==='closed_without_merge'?styles.bad:styles.purple}>
       {text}</span><a href={'https://github.com/andylitvinov-design/books/pull/'+w.pr_number} target="_blank" rel="noopener noreferrer">PR #{w.pr_number}</a></div>
      <p className={styles.prWatchTiming}>{t.last}: {w.last_checked_at?formatDate(w.last_checked_at,lang):t.never}
       {w.enabled&&w.next_check_at?' · '+t.next+': '+formatDate(w.next_check_at,lang):''}</p>

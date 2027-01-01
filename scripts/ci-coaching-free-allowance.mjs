@@ -39,12 +39,12 @@ const CAESAR_SOURCES=Object.freeze([
  {
   "key": "foundation",
   "path": "../supabase/migrations/20261130165814_hh_simli_video_reservations.sql",
-  "sha256": "58701d9f28c74665264a9e8e7d094fb16824fad3cd5eb5d7be1684bb3eec66de"
+  "sha256": "b93d98ed7acbc46b267068b6939ae2700167815dcaa8a6fc1d38df0a7386d588"
  },
  {
   "key": "reconcile",
   "path": "../supabase/migrations/20261130170343_hh_reconcile_expired_caesar_video.sql",
-  "sha256": "bc7586f631b71b4dcfd1001d260e160413d296da1218d5b0073892f0cd8939a3"
+  "sha256": "d179caa0dc5ac0dc402c1dae05ece4e1396fedcac93d43244ee59d00a8c8ff4c"
  },
  {
   "key": "reconcileFixture",
@@ -54,7 +54,7 @@ const CAESAR_SOURCES=Object.freeze([
  {
   "key": "paired",
   "path": "../supabase/migrations/20261130173116_hh_caesar_paired_voice_window.sql",
-  "sha256": "93a4ca0329bb37d6f44b5a995727b91756623a73b908207b181a2dc0eec30e06"
+  "sha256": "8b87f16a49abedd3d60a0b40aff85a1e24b881e45c81ff208aa7aa8a5c7ed64b"
  },
  {
   "key": "pairedFixture",

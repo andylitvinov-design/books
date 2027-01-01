@@ -19,10 +19,10 @@ test('server entrypoint pins role and consent; browser cannot choose face, durat
   assert.equal(parseLukasVideoAction(body),null)
   for(const x of [{...body,privacyConsentVersion:'lukas-video-v1'},{...body,nonSensitiveConsent:false},{...body,target:'coach'},{...body,faceId:SIMLI_LUKAS_FACE},{...body,maxVideoSeconds:300}])assert.equal(parseCaesarVideoAction(x),null)
 })
-test('Caesar face and aggregator are pinned; no reservation above 300 seconds',()=>{
+test('Caesar face and aggregator are pinned; reject grants above the relay lifetime',()=>{
   const r=simliTokenRequest({...reservation,faceId:SIMLI_LUKAS_FACE},'coach')
   assert.equal(r.faceId,SIMLI_CAESAR_FACE);assert.equal(r.sessionAggregator,'hh-caesar-'+id);assert.equal(r.maxSessionLength,300)
-  assert.throws(()=>simliTokenRequest({...reservation,videoSeconds:301},'coach'),/INVALID_RESERVATION/)
+  assert.throws(()=>simliTokenRequest({...reservation,videoSeconds:1751,providerReserved:1756},'coach'),/INVALID_RESERVATION/)
   assert.throws(()=>simliTokenRequest(reservation,'unknown'),/INVALID_RESERVATION/)
 })
 test('missing independent Caesar audio approval blocks before any reserve or mint',async()=>{
@@ -45,7 +45,7 @@ test('mock provider receives only fixed Caesar configuration and duration, never
   const calls=[]
   const result=await mintReservedSimliToken({reservation,contract,target:'coach',nowSeconds:1000,apiKey:'synthetic',cycleEndSeconds:5000,monthEndSeconds:5000,issueDeadlineSeconds:1030,fetcher:async(url,init)=>{calls.push({url,init});return {ok:true,json:async()=>url.endsWith('/ratelimiter/sessions')?{currentUsage:0}:{session_token:'synthetic-token'}}}})
   assert.equal(result.target,'coach');assert.equal(result.maxVideoSeconds,300);assert.equal(calls.length,2)
-  assert.deepEqual(JSON.parse(calls[1].init.body),{faceId:SIMLI_CAESAR_FACE,apiVersion:'v2',sessionAggregator:'hh-caesar-'+id,maxSessionLength:300,maxIdleTime:30,handleSilence:true,audioInputFormat:'pcm16'})
+  assert.deepEqual(JSON.parse(calls[1].init.body),{faceId:SIMLI_CAESAR_FACE,apiVersion:'v2',sessionAggregator:'hh-caesar-'+id,maxSessionLength:300,maxIdleTime:300,handleSilence:true,audioInputFormat:'pcm16'})
 })
 test('settlement requires actual Caesar history, not Lukas or duplicate cross-role evidence',async()=>{
   const proof={reservation,contract,nowSeconds:1800,rows:[row],activeCount:0,target:'coach'}
@@ -89,4 +89,17 @@ test('Caesar denies reusable or unknown provider tokens and unverified opt-out e
     assert.equal(called,0)
     assert.equal(providerSettlementEvidence({reservation,contract:rejected,nowSeconds:1800,rows:[row],activeCount:0,target:'coach'}),null)
   }
+})
+
+test('an active long scenario supports silent reflection; client-supplied limits still fail',async()=>{
+ const long={...reservation,videoSeconds:1200,providerReserved:1205}
+ const body=simliTokenRequest(long,'coach')
+ assert.equal(body.maxIdleTime,1200)
+ assert.equal(body.maxSessionLength,1200)
+ assert.equal(simliTokenRequest(long,'chatbot').maxIdleTime,30)
+ for(const voiceWindowSeconds of [0,-1,1751,Infinity,'1200']){
+  const f=ctx({providerState:{...state,voiceWindowSeconds}})
+  assert.equal((await startCaesarVideoSession(f)).code,'UNAVAILABLE')
+  assert.deepEqual(f.calls,['rate'])
+ }
 })

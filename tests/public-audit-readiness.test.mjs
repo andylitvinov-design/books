@@ -7,20 +7,27 @@ import { decodeReadyPoster, openPosterDisclosures } from '../scripts/public-post
 const source = readFileSync(new URL('../scripts/verify-release-reaudit.mjs', import.meta.url), 'utf8');
 function fixture(change = {}) {
   const document = { visibilityState: 'visible', baseURI: 'http://127.0.0.1:3123/' };
-  let decoded = 0; let disposed = false; let ticks = 0;
+  let decoded = 0; let disposals = 0; let ticks = 0;
   const attrs = { src: '/poster.webp?secret=private#fragment', srcset: null };
   const el = { isConnected: true, ownerDocument: document, complete: true, naturalWidth: 100, naturalHeight: 50,
     currentSrc: 'http://127.0.0.1:3123/poster.webp?secret=private#fragment', getAttribute: name => attrs[name],
     decode: async () => { decoded++; }, ...change };
-  const handle = { evaluateHandle: async () => ({ asElement: () => null, dispose: async () => {} }), scrollIntoViewIfNeeded: async () => {}, evaluate: (fn, arg) => Promise.resolve().then(() => runInNewContext(`(${fn})(el,arg)`, { el, arg, document, URL })), dispose: async () => { disposed = true; } };
+  const active = () => { assert.equal(disposals, 0, 'Disposed ElementHandle cannot be used'); };
+  const handle = {
+    evaluateHandle: async () => { active(); return { asElement: () => null, dispose: async () => {} }; },
+    isVisible: async () => { active(); return true; },
+    scrollIntoViewIfNeeded: async () => { active(); },
+    evaluate: (fn, arg) => Promise.resolve().then(() => { active(); return runInNewContext(`(${fn})(el,arg)`, { el, arg, document, URL, setTimeout, clearTimeout }); }),
+    dispose: async () => { disposals++; },
+  };
   const expect = { poll: (fn, options) => ({ toBe: async value => {
     assert.equal(options.timeout, 7000);
     for (let i = 0; i < 4; i++) { ticks++; fixtureTick?.(el, attrs, ticks); if (await fn() === value) { afterReady?.(el); return; } }
     throw new Error('Readiness timeout');
   } }) };
   let fixtureTick; let afterReady;
-  return { el, attrs, document, run: () => decodeReadyPoster(handle, expect),
-    onTick: fn => { fixtureTick = fn; }, afterReady: fn => { afterReady = fn; }, decoded: () => decoded, disposed: () => disposed };
+  return { el, attrs, document, handle, expect, run: () => decodeReadyPoster(handle, expect),
+    onTick: fn => { fixtureTick = fn; }, afterReady: fn => { afterReady = fn; }, decoded: () => decoded, disposed: () => disposals > 0, disposals: () => disposals };
 }
 test('opens nested poster disclosures through their summary before decoding', async () => {
   const pending = ['outer', 'inner']; const clicked = [];
@@ -28,7 +35,7 @@ test('opens nested poster disclosures through their summary before decoding', as
     const name = pending[0];
     return {asElement: () => name ? {$: async selector => {
       assert.equal(selector, ':scope > summary');
-      return {click: async () => {clicked.push(pending.shift());}, dispose: async () => {}};
+      return {isVisible: async () => true, click: async () => {clicked.push(pending.shift());}, dispose: async () => {}};
     }, evaluate: async () => !pending.includes(name)} : null, dispose: async () => {}};
   }};
   await openPosterDisclosures(image);
@@ -41,8 +48,41 @@ test('a poster disclosure without a real summary fails closed', async () => {
 test('waits for lazy load on the same element before strict decoding', async () => {
   const f = fixture({ complete: false, naturalWidth: 0 });
   f.onTick((el, _, tick) => { assert.equal(f.decoded(), 0); if (tick === 2) { el.complete = true; el.naturalWidth = 100; } });
-  await f.run(); assert.equal(f.decoded(), 1); assert.equal(f.disposed(), true);
+  assert.equal(await f.run(), f.el.currentSrc);
+  assert.equal(f.decoded(), 1); assert.equal(f.disposals(), 1);
 });
+
+async function verifyActualHomePortrait(currentSrc, decodeFailure) {
+  const origin = 'http://127.0.0.1:3123';
+  const f = fixture({ currentSrc });
+  f.attrs.src = new URL(currentSrc).pathname;
+  if (decodeFailure) f.el.decode = async () => { throw decodeFailure; };
+  const portrait = { elementHandle: async () => f.handle };
+  const home = { locator: selector => { assert.equal(selector, '[data-my-coach-human-card="andrey-litvinov"] img'); return portrait; } };
+  const expect = actual => ({ toHaveCount: async count => { assert.equal(actual, portrait); assert.equal(count, 1); } });
+  expect.poll = f.expect.poll;
+  let reset = false;
+  const page = { evaluate: async callback => runInNewContext(`(${callback})()`, { scrollTo: (x, y) => { assert.equal(x, 0); assert.equal(y, 0); reset = true; } }) };
+  const begin = source.indexOf('          const home = await verifyMyCoachHome(page, locale);');
+  const end = source.indexOf("\n        }\n        if (path.endsWith('/services'))", begin);
+  assert.ok(begin > 0 && end > begin, 'Execute the actual public-home acceptance block');
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const verify = new AsyncFunction('assert', 'verifyMyCoachHome', 'page', 'locale', 'expect', 'decodeReadyPoster', 'origin', source.slice(begin, end));
+  try {
+    await verify(assert, async () => home, page, 'en', expect, decodeReadyPoster, origin);
+    assert.equal(f.decoded(), 1);
+    assert.equal(reset, true);
+  } finally { assert.equal(f.disposals(), 1, 'The decoder owns the single handle release'); }
+}
+
+test('real home verifier validates decoded local source without using its disposed handle', () =>
+  verifyActualHomePortrait('http://127.0.0.1:3123/images/holistic-house/portrait-static/andy-192-123abc.webp'));
+test('real home verifier rejects a decoded foreign source and a runtime optimizer source', async () => {
+  await assert.rejects(verifyActualHomePortrait('https://foreign.invalid/images/holistic-house/portrait-static/andy-192-123abc.webp'), /public local asset/);
+  await assert.rejects(verifyActualHomePortrait('http://127.0.0.1:3123/_next/image?url=%2Fimages%2Fandy.png'), /runtime image transform/);
+});
+test('real home verifier cannot accept a correctly named image whose decoder fails', () =>
+  assert.rejects(verifyActualHomePortrait('http://127.0.0.1:3123/images/holistic-house/portrait-static/andy-192-123abc.webp', new Error('EncodingError')), /EncodingError/));
 for (const [name, change] of [['broken image', { naturalWidth: 0 }], ['zero height', { naturalHeight: 0 }], ['missing current source', { currentSrc: '' }], ['detached element', { isConnected: false }]]) {
   test(`rejects ${name} and reports sanitized identity`, async () => {
     const f = fixture(change);

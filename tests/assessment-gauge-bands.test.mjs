@@ -261,3 +261,45 @@ test('rejected trait results cannot retain optional personal meanings or type hy
     }
   }
 })
+
+
+test('verified legacy symptom sums have zero at the green right end without changing score or thresholds', () => {
+  for (const [key, edition, value, max] of [
+    ['phq-9','en',8,27], ['phq-9','ru',8,27], ['gad-7','en',12,21], ['gad-7','ru',12,21],
+    ['phq-2','en',2,6], ['gad-2','en',2,6], ['phq-4','en',4,12], ['k6','en',8,24], ['k10','en',12,40],
+  ]) {
+    const original = scored(key, edition)
+    for (const locale of ['en','ru','es']) {
+      const result = valueAt(original,value), dimension = result.dimensions[0]
+      const model = gaugeModel(dimension,result,locale)
+      assert.equal(model.orientation,'difficulty',key+'/'+edition)
+      assert.equal(model.fraction,1-value/max)
+      assert.equal(dimension.value,value)
+      const zero=valueAt(original,0), upper=valueAt(original,max)
+      assert.equal(gaugeModel(zero.dimensions[0],zero,locale).fraction,1)
+      assert.equal(gaugeModel(upper.dimensions[0],upper,locale).fraction,0)
+      const rendered=nodes(gauges.ScoreGauge({dimension,result,locale,compact:true,showLegend:false}))
+      const endpoints=rendered.find(node=>node.props?.className==='endpoints')
+      assert.equal(text(endpoints),max+' 0')
+      if(model.continuous){
+        assert.equal(model.bands.length,0)
+        assert.equal(rendered.filter(node=>node.type==='linearGradient').length,1)
+        assert.deepEqual(rendered.filter(node=>node.type==='stop').map(node=>node.props.stopColor),['#c23d36','#e1b427','#21834b'])
+      } else {
+        assert.ok(model.bands[0].startFraction>model.bands.at(-1).startFraction)
+        const sectors=rendered.filter(node=>node.props['data-band-code'])
+        assert.equal(sectors[0].props.stroke,'#21834b')
+        assert.equal(sectors.at(-1).props.stroke,'#c23d36')
+      }
+    }
+  }
+  const ru=valueAt(scored('gad-7','ru'),12)
+  const raw=ru.dimensions[0]
+  assert.equal(gaugeModel(raw).orientation,'neutral','unverified legacy score cannot inherit polarity')
+  assert.equal(gaugeModel(raw,ru).rangeReading.trait,false)
+  assert.match(gaugeModel(raw,ru,'en').rangeReading.directionNote,/more reported difficulties/)
+  const resource={key:'who-5',min:0,max:100,value:80,direction:'higher-reported-resource'}
+  assert.equal(gaugeModel(resource).fraction,.8)
+  const rendered=nodes(gauges.ScoreGauge({dimension:resource,locale:'ru',compact:true}))
+  assert.equal(text(rendered.find(node=>node.props?.className==='endpoints')),'0 100')
+})

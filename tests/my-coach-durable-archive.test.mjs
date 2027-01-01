@@ -166,3 +166,39 @@ test('archive deletion uses the same draft lock and retains an erasure tombstone
  assert.match(section,/await lockCoachDraft\(db,actor,input\.id\)/)
  assert.match(section,/await finalizeCoachDraft\(db,actor,input\.id,draft\)/)
 })
+
+test('encrypted draft round trip preserves original metadata without copying final-only changes into the source',async()=>{
+ const {openSealed,seal}=await import('../lib/app/crypto.js')
+ const {archiveDraftSnapshot,bindArchivedDraft,readArchivedDraft,verifyArchivedDraft}=await import('../lib/app/coach-archived-draft.mjs')
+ const {readSessionProtocol}=await import('../lib/coaching/session-protocol-history.mjs')
+ const actor={id:'22222222-2222-4222-8222-222222222222'},other={id:'33333333-3333-4333-8333-333333333333'}
+ const config={encryptionKey:Buffer.alloc(32,5),encryptionKeyId:'test'}
+ const ctx={accountId:actor.id,recordId:protocolId,field:'my_coach.protocol'}
+ for(const locale of ['ru','en','es']){
+  const original={id:protocolId,personaId:'mira',locale,provenance:'client_autosaved_unreviewed_draft',
+   turns:[{role:'user',content:'Private synthetic answer',unanswered:true}]}
+  const protocol={...original,provenance:'client_reviewed_dialogue',clientSummary:'Approved summary',
+   turns:[{role:'user',content:'Private synthetic answer'},{role:'assistant',content:'Acknowledged'}]}
+  const before={id:protocolId,revision:3,updatedAt:date,courseSessionId:'introductory',protocol:original}
+  const snapshot=archiveDraftSnapshot({...before,receipts:['never return'],courseGate:{}})
+  assert.deepEqual(snapshot,before)
+  const legacy=seal(protocol,ctx,config)
+  assert.equal(readArchivedDraft(legacy,protocol,actor,config),null)
+  assert.equal(bindArchivedDraft(legacy,protocol,null,actor,config),legacy)
+  const stored=bindArchivedDraft(legacy,protocol,snapshot,actor,config)
+  assert.doesNotMatch(stored,/synthetic answer|Approved summary|unanswered|never return/)
+  assert.deepEqual(openSealed(stored,ctx,config),protocol)
+  verifyArchivedDraft(stored,protocol,snapshot,actor,config)
+  assert.throws(()=>verifyArchivedDraft(legacy,protocol,snapshot,actor,config))
+  assert.throws(()=>readArchivedDraft(stored,protocol,other,config))
+  const swapped={...JSON.parse(seal(protocol,ctx,config)),sourceDraft:JSON.parse(stored).sourceDraft}
+  assert.throws(()=>readArchivedDraft(JSON.stringify(swapped),protocol,actor,config))
+  const sourceDraft=readArchivedDraft(stored,protocol,actor,config)
+  assert.deepEqual(sourceDraft,before)
+  const load=draft=>readSessionProtocol({accountId:actor.id,card:{id:protocolId,at:date,state:'reviewed'},
+    fetcher:async()=>({kind:'saved',protocol:{...protocol,savedAt:date},sourceDraft:draft})})
+  assert.deepEqual((await load(sourceDraft)).sourceDraft,before)
+  await assert.rejects(load({...before,id:other.id}))
+  await assert.rejects(load({...before,protocol:{...original,turns:[{role:'user',content:'Changed'}]}}))
+ }
+})

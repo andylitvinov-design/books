@@ -20,12 +20,12 @@ try{
  // Compile it here, before any hydrated page subscribes to dev Fast Refresh.
  const warmup=await browser.newContext()
  try{
-  for(const [path,status] of [['/api/app/bootstrap',401],['/api/app/guest/bootstrap',401],['/api/test-catalog/stats',200],['/en/app',200],['/ru/app',200],['/en/client',200],['/ru/client',200],['/es/client/tests',200],['/icon.svg',200]]){
+  for(const [path,status] of [['/api/app/bootstrap',401],['/api/app/guest/bootstrap',401],['/api/test-catalog/stats',200],['/en/app',200],['/ru/app',200],['/en/app/portrait',200],['/ru/app/portrait',200],['/en/client',200],['/ru/client',200],['/es/client/tests',200],['/icon.svg',200]]){
    const response=await warmup.request.get(origin+path)
    assert.equal(response.status(),status,'isolated route must compile before browser acceptance: '+path)
   }
  }finally{await warmup.close()}
- for(const locale of ['en','ru'])for(const route of ['app','client']){
+ for(const locale of ['en','ru'])for(const route of ['app/portrait','client']){
   const page=await browser.newPage(),path='/'+locale+'/'+route
   const documents=[]
   page.on('response',response=>{
@@ -42,10 +42,11 @@ try{
    if(message.type()==='error'&&/hydrat(?:e|ed|ion)|server rendered HTML/i.test(message.text()))errors.push({path,message:message.text()})
   })
   await page.goto(origin+path)
-  if(route==='app'){
-    // The public /app entry now uses the dedicated Cabinet guest landing.
-    // Pin the real Google handoff, not the retired legacy sign-in copy.
-    await expect(page.locator('[data-cabinet-guest-overview="true"]')).toBeVisible()
+  if(route==='app/portrait'){
+    // Measure the Cabinet document itself after the public /app redirect.
+    // The Google handoff must render in the document whose nonce is checked.
+    await expect(page).toHaveURL(origin + '/' + locale + '/app/portrait', {timeout:30000})
+    await expect(page.locator('[data-cabinet-guest-overview="true"]')).toBeVisible({timeout:15000})
     await expect(page.getByRole('button',{name:locale==='ru'?'Открыть мой кабинет через Google':'Open my Cabinet with Google',exact:true})).toBeVisible()
    }
   else await expect(page.locator('[data-prelogin-test-picker]')).toBeVisible()
@@ -79,6 +80,15 @@ try{
   assert.equal(websites[0].name,'Holistic House')
   assert.deepEqual(websites[0].inLanguage,['en','ru','es'])
   assert.equal(await page.locator('html').getAttribute('lang'),locale)
+  if(route==='app/portrait'){
+   const search=page.locator('[data-profile-chrome-navigation] [data-site-search-trigger]').first()
+   await expect(search).not.toHaveAttribute('aria-controls',/./)
+   await search.click()
+   const panelId=await search.getAttribute('aria-controls')
+   assert.ok(panelId,'Open search references its mounted panel')
+   await expect(page.locator('[data-site-search-panel]')).toHaveAttribute('id',panelId)
+   await page.keyboard.press('Escape')
+  }
   assert.equal(documents.at(-1),document,'document must remain stable during its assertions')
   console.log('DOCUMENT_HYDRATION_NAVIGATIONS',path,documents.length)
   await page.close()

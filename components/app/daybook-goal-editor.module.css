@@ -3,3 +3,5 @@
 .workspace{color:var(--hh-light-ink,#143d3a);font-size:17px;line-height:1.6;overflow-wrap:anywhere;min-width:0}.workspace button{font:inherit;box-sizing:border-box;max-width:calc(100% - 8px);min-height:48px;padding:10px;margin:4px;border:1px solid var(--hh-light-border,#e9dfd1);border-radius:16px;color:inherit;background:var(--hh-light-surface-soft,#f5ecdc);cursor:pointer;white-space:normal}.workspace button:focus-visible{outline:3px solid var(--hh-light-focus,#176e6e);outline-offset:3px}.workspace button:disabled{opacity:.65}.workspace>article{margin-top:16px;padding:16px;border:1px solid var(--hh-light-border,#e9dfd1);border-radius:22px;background:var(--hh-light-surface,#fffcf7)}.workspace ul{padding-inline-start:24px}.workspace li{margin:12px 0}
 
 .editor summary{min-height:48px;display:list-item;cursor:pointer;padding:8px 0;box-sizing:border-box}
+
+.goalMap{border:1px solid var(--hh-light-border,#e9dfd1);border-radius:16px;padding:12px;margin:16px 0;min-width:0}.goalMap fieldset{padding:12px;min-width:0}.goalMap summary{font-weight:650}.goalMap label{margin:8px 0}.goalMap legend{padding:0 4px}.goalMap p{font-size:15px}

@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {isNativeHolisticHouse} from '@/lib/native/client'
-import {rememberPageAuthAction,takePageAuthAction} from '@/lib/app/page-auth-continuation.mjs'
+import {rememberPageAuthAction,takePageAuthAction,coachOnboardingPath} from '@/lib/app/page-auth-continuation.mjs'
 
 export function useGooglePageAction({locale,continuation,kind,check='auth/status',reikiRegistration,onAuthorized}){
  const [busy,setBusy]=useState(false),[error,setError]=useState(false),[open,setOpen]=useState(false)
@@ -15,16 +15,27 @@ export function useGooglePageAction({locale,continuation,kind,check='auth/status
   pending.current=true;setBusy(true);setError(false)
   try{
    let verified
-   try{verified=await appFetch(check)}
+   const coachCheck=continuation==='my-coach-action'&&check==='auth/status'
+   try{verified=await appFetch(coachCheck?'auth/status?view=my-coach':check)}
    catch(failure){
     if(failure?.status!==401||resumed)throw failure
     if(live.current){actionRef.current=action;setOpen(true)}
     return
    }
-   if(live.current){setOpen(false);await callback.current(action,verified,resumed)}
+   if(!live.current)return
+   if(coachCheck&&verified?.onboardingState!=='active'){
+    if(verified?.onboardingState!=='new')throw Error('ACCOUNT_UNAVAILABLE')
+    // The user may be signed in already but have left before completing setup.
+    const path=rememberPageAuthAction({continuation,locale,kind,action})
+    const setup=coachOnboardingPath(path,locale,true)
+    if(!setup)throw Error('INVALID_PAGE_AUTH_ACTION')
+    window.location.assign(setup)
+    return
+   }
+   setOpen(false);await callback.current(action,verified,resumed)
   }catch{if(live.current)setError(true)}
   finally{pending.current=false;if(live.current)setBusy(false)}
- },[check])
+ },[check,continuation,locale,kind])
  useEffect(()=>{
   const action=takePageAuthAction({continuation,locale,kind})
   if(action!==null)void begin(action,true)

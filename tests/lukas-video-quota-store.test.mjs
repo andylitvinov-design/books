@@ -69,3 +69,20 @@ test('verified Simli settlement never settles Gemini Free while ambiguous outcom
  assert.equal((await reconcileLukasVideo({actor,sessionId,transaction:settled.transaction,receipt,sharedAllowance:true})).state,'settled')
  assert.equal(settled.calls.length,2)
 })
+
+test('a full eight-minute customer voice window fits only with sufficient shared provider budget',async()=>{
+ const scoped={...input,target:'coach',issueDeadlineSeconds:1030,availableWindow:485,voiceWindowSeconds:480}
+ for(const opts of [{},{customerUsed:2200,totalUsed:2200},{busy:true}]){
+  const f=fake(opts)
+  const result=await reserveLukasVideo({...scoped,transaction:f.transaction})
+  if(opts.busy||opts.customerUsed){
+   assert.equal(result.allowed,false)
+   assert.equal(f.calls.some(c=>c.sql.startsWith('insert')),false)
+  }else{
+   assert.equal(result.videoSeconds,480)
+   assert.equal(result.providerReserved,485)
+  }
+ }
+ const other=fake()
+ assert.equal((await reserveLukasVideo({...scoped,target:'chatbot',transaction:other.transaction})).videoSeconds,220)
+})

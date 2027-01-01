@@ -3,11 +3,12 @@
 import { useId, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { CheckCircle2, PlusCircle } from 'lucide-react'
 import { TEST_EXPLORER_AXES, TEST_EXPLORER_AXIS_LABELS } from '@/lib/assessments/test-explorer'
 import { layoutPortraitRayLabels } from '@/lib/assessments/portrait-ray-labels'
 import {
   PORTRAIT_SECTORS, PORTRAIT_AXIS_ORDER,
-  portraitAxesForSectors, portraitFullCircleAngleForAxis, portraitSectorReadouts, portraitSectorMidAngle,
+  portraitAxesForSectors, portraitFullCircleAngleForAxis, portraitSectorReadouts, portraitSectorMidAngle, portraitLifeAreaProgress,
 } from '@/lib/assessments/portrait-sectors'
 import { GoalProfilePanel } from './goal-profile-panel'
 import styles from './test-explorer.module.css'
@@ -76,6 +77,8 @@ export function TestExplorerVisual({ locale, coverage, mode = 'topics', topicCou
       value: project(108),
     }
   }) : []
+  const lifeAreas = portrait ? portraitLifeAreaProgress(portrait) : []
+  const startedLifeAreas = lifeAreas.filter(area => area.hasResults).length
   const overviewLabels = portrait && allSectors ? layoutPortraitRayLabels(overviewRays.map((ray) => ({
     axis: ray.key, label: ray.displayLabel, ideal: ray.ideal,
     end: null, measured: Boolean(ray.axis),
@@ -149,6 +152,15 @@ export function TestExplorerVisual({ locale, coverage, mode = 'topics', topicCou
         ? (ru ? 'Цветные точки показывают оси, которые охватывают отмеченные тесты.' : es ? 'Los puntos muestran los ejes cubiertos por las pruebas elegidas.' : 'Highlighted points show axes covered by the tests you selected.')
         : (ru ? 'Выберите темы слева: соответствующие оси подсветятся. Это предварительный просмотр, не результат.' : es ? 'Elige temas a la izquierda para destacar ejes; es una vista previa, no un resultado.' : 'Choose topics on the left to highlight axes. This is a preview, not a test result.')}</span>
     </div>}
+    {portrait && !compact && <div className={styles.portraitAreaStatusLine}>
+        <span>{ru ? 'Есть результаты' : es ? 'Con resultados' : 'Areas with results'}: <strong>{startedLifeAreas}/4</strong></span>
+        <Link href={'/' + locale + '/personality-profiles'} prefetch={false} data-profile-add-area>
+          <PlusCircle size={14} aria-hidden="true" />
+          {ru ? (startedLifeAreas === 4 ? 'Дополнить профиль' : 'Создать профиль') :
+            es ? (startedLifeAreas === 4 ? 'Ampliar mi perfil' : 'Crear perfil') :
+              (startedLifeAreas === 4 ? 'Expand my profile' : 'Create a profile')}
+        </Link>
+    </div>}
     {portrait && !compact && <div className={styles.portraitSectorPicker} data-portrait-sectors
       role="group" aria-label={ru ? 'Обзор и пять профилей' : es ? 'Resumen y cinco perfiles' : 'Overview and five life profiles'}>
       <div className={styles.portraitSectorGrid}>
@@ -157,14 +169,21 @@ export function TestExplorerVisual({ locale, coverage, mode = 'topics', topicCou
           aria-pressed={allSectors} onClick={() => setSelectedSector('all')}>
           <span>{ru ? 'Все' : es ? 'Todo' : 'All'}</span>
         </button>
-        {PORTRAIT_PICKER_SECTORS.map((sector) => <button type="button" key={sector.key}
-          className={styles.portraitSectorChip} data-portrait-sector={sector.key}
-          data-selected={selectedSector === sector.key}
-          aria-label={sector.label[locale] || sector.label.en}
-          aria-pressed={selectedSector === sector.key} onClick={() => setSelectedSector(sector.key)}>
-          <span className={styles.portraitSectorLong}>{sector.label[locale] || sector.label.en}</span>
-          <span className={styles.portraitSectorShort} aria-hidden="true">{sector.shortLabel[locale] || sector.shortLabel.en}</span>
-        </button>)}
+        {PORTRAIT_PICKER_SECTORS.map((sector) => {
+          const hasResults = lifeAreas.find(area => area.key === sector.key)?.hasResults || false
+          return <button type="button" key={sector.key}
+            className={styles.portraitSectorChip} data-portrait-sector={sector.key}
+            data-has-results={hasResults} data-selected={selectedSector === sector.key}
+            aria-label={(sector.label[locale] || sector.label.en) + ' · ' +
+              (hasResults ? (ru ? 'есть результаты' : es ? 'con resultados' : 'has results') :
+                (ru ? 'не исследовано' : es ? 'sin resultados' : 'not explored'))}
+            aria-pressed={selectedSector === sector.key} onClick={() => setSelectedSector(sector.key)}>
+            {hasResults ? <CheckCircle2 size={13} className={styles.portraitSectorFlag} aria-hidden="true" /> :
+              <PlusCircle size={13} className={styles.portraitSectorFlag} aria-hidden="true" />}
+            <span className={styles.portraitSectorLong}>{sector.label[locale] || sector.label.en}</span>
+            <span className={styles.portraitSectorShort} aria-hidden="true">{sector.shortLabel[locale] || sector.shortLabel.en}</span>
+          </button>
+        })}
         <button type="button" className={styles.portraitSectorChip} data-portrait-sector="goal"
           data-selected={selectedSector === 'goal'}
           aria-label={ru ? 'Профиль цели' : es ? 'Perfil de la meta' : 'Goal Profile'}

@@ -91,7 +91,7 @@ create function app_private.claim_caesar_paired_voice_window(p_actor uuid,p_sess
 
   now_ms := floor(extract(epoch from clock_timestamp())*1000);
   end_ms := floor(extract(epoch from (hold.simli_token_issued_at+make_interval(secs=>hold.video_reserved)))*1000);
-  if end_ms<=now_ms or end_ms-now_ms>300000 then return; end if;
+  if end_ms<=now_ms or end_ms-now_ms>1750000 then return; end if;
   if exists(select 1 from app_private.clarity_live_credential_windows relay
     where relay.account_id=p_actor and
       least(relay.possible_expires_at_ms,coalesce(relay.provider_closed_at_ms,relay.possible_expires_at_ms))>now_ms) then return; end if;

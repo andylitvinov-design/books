@@ -49,7 +49,7 @@ test('pre-start journey is wired to the approved coach Play screen and native Ge
  assert.match(page,/const showCoachProfile=!greetingAccepted&&!sessionHasStarted/)
  assert.match(page,/courseSessionId=\{selectedCourseId\}/)
  assert.match(client,/courseSessionId:r\.courseSessionId/)
- assert.match(server,/coachCourseLiveInstruction\(courseSessionId,locale,courseScenarioVersion,value\.dialogueRelease\)/)
+ assert.match(server,/coachCourseLiveInstruction\(courseSessionId,locale,courseScenarioVersion,value\.dialogueRelease,value\.courseTemplate\|\|value\.protocolTemplate,value\.decidedFieldIds\)/)
  assert.match(server,/normalizeCoachCourseSessionId\(body\.courseSessionId\)/)
  assert.match(view,/aria-pressed=\{entry\.id===item\.id\}/)
  assert.match(view,/data-coach-course-journey/)

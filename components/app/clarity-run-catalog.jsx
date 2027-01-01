@@ -1,6 +1,6 @@
 'use client'
 import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useMemo,useRef,useState} from 'react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {validClarityRunSummary} from '@/lib/coaching/clarity-resume-scope.mjs'
 import {clarityRunNotes} from '@/lib/coaching/clarity-course-runs.mjs'
@@ -65,8 +65,12 @@ function SessionData({run,day,accountId,locale,entries,hasMore,loadingAll,loadEr
  </div>
 }
 function RunDetail({run,accountId,locale,entries,hasMore,loadingAll,loadError,onLoadAll,onSaved,onSessionLost,renderReflection,t,onBack,initialDay=null}){
- const scoped=clarityRunNotes(entries,run.id)
+ const scoped=useMemo(()=>clarityRunNotes(entries,run.id),[entries,run.id])
  const [open,setOpen]=useState(initialDay),[gameDay,setGameDay]=useState(null)
+ const openDayData=useMemo(()=>{
+  if(!run.days.some(day=>day.day===open))return null
+  return {notes:clarityDayNotes(scoped,open),progress:gameProgress(scoped,open,run.id)}
+ },[scoped,open,run.id,run.days])
  if(gameDay)return <DaybookGames key={run.id+':'+gameDay} courseRunId={run.id} day={gameDay} accountId={accountId} locale={locale} entries={entries} hasMore={hasMore} loadingAll={loadingAll} loadError={loadError} onLoadAll={onLoadAll} onSaved={onSaved} onSessionLost={onSessionLost} onClose={()=>setGameDay(null)} onNextDay={()=>setGameDay(n=>Math.min(n+1,3))}/>
  return <section data-clarity-run={run.id} className={css.practiceBody}>
   <button type="button" onClick={onBack}>{t.back}</button>
@@ -75,14 +79,14 @@ function RunDetail({run,accountId,locale,entries,hasMore,loadingAll,loadError,on
   <PersonalActionPlan run={run} accountId={accountId} locale={locale} onSessionLost={onSessionLost} onOpenDay={day=>setOpen(day)}/>
   <h3>{t.protocol}</h3>
   {run.days.map(day=>{
-   const notes=clarityDayNotes(scoped,day.day),progress=gameProgress(entries,day.day,run.id)
+   const active=open===day.day?openDayData:null
    return <article key={day.day} className={css.practice}>
     <button type="button" aria-expanded={open===day.day} onClick={()=>setOpen(n=>n===day.day?null:day.day)}><strong>{t.session} {day.day} · {CLARITY_SYLLABUS[locale][day.day-1][0]}</strong></button>
     <p>{minutes(day.elapsedMs)}/20 {t.minutes} · {t[day.status]}</p><progress value={day.elapsedMs} max={1200000} aria-label={t.session+' '+day.day}/>
-    {open===day.day&&<>
+    {active&&<>
      <SessionData key={run.id+':'+day.day} run={run} day={day} accountId={accountId} locale={locale} entries={scoped} hasMore={hasMore} loadingAll={loadingAll} loadError={loadError} onLoadAll={onLoadAll} onSessionLost={onSessionLost} renderReflection={renderReflection} t={t}/>
-     <details><summary>{t.notes}</summary>{hasMore?<button type="button" disabled={loadingAll} onClick={onLoadAll}>{t.load}</button>:notes.length>1?<p role="alert">{t.duplicate}</p>:renderReflection({key:notes[0]?.id||run.id+':'+day.day,courseRunId:run.id,day:day.day,entry:notes[0]})}</details>
-     <button type="button" onClick={()=>setGameDay(day.day)}>{t.practices} · {progress.done}/{progress.total}</button>
+     <details><summary>{t.notes}</summary>{hasMore?<button type="button" disabled={loadingAll} onClick={onLoadAll}>{t.load}</button>:active.notes.length>1?<p role="alert">{t.duplicate}</p>:renderReflection({key:active.notes[0]?.id||run.id+':'+day.day,courseRunId:run.id,day:day.day,entry:active.notes[0]})}</details>
+     <button type="button" onClick={()=>setGameDay(day.day)}>{t.practices} · {active.progress.done}/{active.progress.total}</button>
     </>}
    </article>
   })}
@@ -92,7 +96,7 @@ function RunDetail({run,accountId,locale,entries,hasMore,loadingAll,loadError,on
 export default function ClarityRunCatalog({initialCatalog,accountId,locale,onLegacy,onSessionLost,initialRunId=null,initialDay=null,...props}){
  const t=COPY[locale]||COPY.en
  const [page,setPage]=useState(initialCatalog),[selected,setSelected]=useState(initialRunId),[busy,setBusy]=useState(false),[failed,setFailed]=useState(false)
- const controller=useRef(null),lost=useRef(onSessionLost);lost.current=onSessionLost
+ const controller=useRef(null),pageRef=useRef(initialCatalog),lost=useRef(onSessionLost);lost.current=onSessionLost
  const [detail,setDetail]=useState({phase:'idle'}),[detailRetry,setDetailRetry]=useState(0)
  useEffect(()=>()=>controller.current?.abort(),[])
  useEffect(()=>{
@@ -111,15 +115,26 @@ export default function ClarityRunCatalog({initialCatalog,accountId,locale,onLeg
   return()=>abort.abort()
  },[accountId,selected,detailRetry])
  async function more(){
-  if(busy||!page.hasMore)return
+  // The state update/disabled button is not a synchronous lock under rapid taps.
+  // A retained action from an already consumed cursor must also be inert.
+  if(busy||controller.current||pageRef.current!==page||!page.hasMore)return
   const abort=new AbortController();controller.current=abort;setBusy(true);setFailed(false)
   try{
-   const data=await appFetch('clarity-course/runs?before='+page.nextCursor,undefined,'GET',{accountId,signal:abort.signal})
-   if(abort.signal.aborted)return
-   if(!Array.isArray(data?.runs)||data.runs.some(r=>page.runs.some(old=>old.id===r.id)))throw Error('INVALID_RUN_PAGE')
-   setPage(old=>({...data,runs:[...old.runs,...data.runs]}))
-  }catch(e){if(!abort.signal.aborted){if(e.status===401||e.status===403||e.code==='ACCOUNT_CHANGED')onSessionLost();else setFailed(true)}}
-  finally{if(!abort.signal.aborted)setBusy(false)}
+   if(!Number.isSafeInteger(page.nextCursor)||page.nextCursor<1)throw Error('INVALID_RUN_PAGE')
+   const data=await appFetch('clarity-course/runs?before='+encodeURIComponent(page.nextCursor),undefined,'GET',{accountId,signal:abort.signal})
+   if(abort.signal.aborted||controller.current!==abort||pageRef.current!==page)return
+   if(!Array.isArray(data?.runs)||typeof data.hasMore!=='boolean')throw Error('INVALID_RUN_PAGE')
+   const seen=new Set(page.runs.map(old=>old.id))
+   let previous=page.nextCursor
+   for(const r of data.runs){
+    if(!validClarityRunSummary(r,r?.id)||seen.has(r.id)||r.ordinal>=previous)throw Error('INVALID_RUN_PAGE')
+    seen.add(r.id);previous=r.ordinal
+   }
+   if(data.hasMore?(!data.runs.length||data.nextCursor!==previous):data.nextCursor!==null)throw Error('INVALID_RUN_PAGE')
+   const next={...data,runs:[...page.runs,...data.runs]}
+   pageRef.current=next;setPage(next)
+  }catch(e){if(!abort.signal.aborted&&controller.current===abort){if(e.status===401||e.status===403||e.code==='ACCOUNT_CHANGED')onSessionLost();else setFailed(true)}}
+  finally{if(controller.current===abort){controller.current=null;if(!abort.signal.aborted)setBusy(false)}}
  }
  const run=selected&&detail.id===selected&&detail.phase==='ready'?detail.run:null
  return <div data-clarity-run-catalog style={{height:'100dvh',overflowY:'auto',padding:'16px'}}>

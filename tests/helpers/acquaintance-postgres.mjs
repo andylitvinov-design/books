@@ -232,9 +232,15 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
         assert.equal(repeated.draft.courseGateStep.acceptedCount,1)
       }else{
         const pending=result.draft.profileStep.pending
-        const answered=await step(config,owner,{action:'profile-answer',id,revision:2,consent:true,
-          questionId:pending.id,questionTurnId:pending.turnId,content:'5'},{headers})
+        const answer={action:'profile-answer',id,revision:2,consent:true,requestId:randomUUID(),
+          questionId:pending.id,questionTurnId:pending.turnId,content:'5'}
+        const answered=await step(config,owner,answer,{headers})
+        assert.equal(answered.requestId,answer.requestId)
+        assert.deepEqual(await step(config,owner,answer),answered,'lost response is an owner readback without another profile step')
+        await assert.rejects(step(config,owner,{...answer,content:'9'},{headers}),{code:'MY_COACH_DRAFT_CONFLICT'})
+        await assert.rejects(step(config,{...second,claims:{...second.claims,session_id:randomUUID()}},answer,{headers}),{code:'MY_COACH_DRAFT_CONFLICT'})
         assert.ok(answered.draft.protocol.lifeBalanceCheckin?.receipt)
+        assert.equal(answered.draft.profileDraftReceipts,undefined)
         const choice={action:'prepare-resume',id,revision:3,coachId:personaId}
         const prepared=await resumeCoachDraft(config,owner,choice)
         const selected={...choice,action:'resume',confirmed:true,recoveryMode:'restart',recoveryProof:prepared.recovery.proof}
@@ -246,10 +252,17 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
         assert.equal(restarted.draft.traversal.reopenedProfileFields.length,17)
         assert.deepEqual(restarted.draft.protocol.turns,answered.draft.protocol.turns)
         assert.equal((await resumeCoachDraft(config,owner,selected)).draft.revision,4)
+        const oldAction=await step(config,owner,answer)
+        assert.equal(oldAction.requestId,answer.requestId)
+        assert.equal(oldAction.draft.revision,4)
+        assert.equal(oldAction.draft.profileStep,undefined,'an old receipt cannot restart an earlier Director')
+        assert.deepEqual(oldAction.draft.protocol.turns,answered.draft.protocol.turns)
         const {openSealed}=await import('../../lib/app/crypto.js')
         const {verifyCoachProfileArchiveProof}=await import('../../lib/app/my-coach-profile-proof.js')
         const encrypted=(await admin.query('select payload_ciphertext from app_private.my_coach_protocol_drafts where account_id=$1 and protocol_id=$2',[owner.id,id])).rows[0]
         const stored=openSealed(encrypted.payload_ciphertext,{accountId:owner.id,recordId:id,field:'my_coach.draft'},config)
+        assert.equal(stored.profileDraftReceipts.length,1)
+        assert.equal(stored.profileDraftReceipts[0].id,answer.requestId)
         assert.deepEqual(stored.traversalHistory[0].lifeBalanceCheckin,answered.draft.protocol.lifeBalanceCheckin)
         assert.equal(verifyCoachProfileArchiveProof(config,owner,stored.protocol,stored.traversalHistory[0].lifeBalanceCheckin),true)
         const recoveryScope={personaId,courseSessionId,protocolId:id,draftId:id,mode:'restart'}
@@ -262,6 +275,7 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
         assert.equal(reopened.draft.profileStep.pending.axis,pending.axis)
         assert.equal(reopened.draft.profileStep.pending.slot,'current')
         assert.equal(reopened.draft.protocol.lifeBalanceCheckin,undefined)
+        assert.equal((await step(config,owner,answer)).draft.revision,6,'receipt survives an ordinary checkpoint and a later legacy step')
         const legacyId=randomUUID()
         await saveCoachDraft(config,owner,{...draft,value:{...draft.value,protocol:{...protocol,id:legacyId}}})
         await assert.rejects(step(config,owner,{...start,id:legacyId},

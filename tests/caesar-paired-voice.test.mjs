@@ -19,7 +19,7 @@ test('paired voice uses the authenticated actor and exactly the database deadlin
 })
 
 test('missing or invalid paired voice proof fails without silently allocating separate voice time',async()=>{
- for(const row of [null,{reserved_at_ms:at,expires_at_ms:at},{reserved_at_ms:at,expires_at_ms:at+300001}]){
+ for(const row of [null,{reserved_at_ms:at,expires_at_ms:at},{reserved_at_ms:at,expires_at_ms:at+1750001}]){
   const f=fixture(row)
   await assert.rejects(claimCaesarVoiceWindow(f.db,actor,{sessionId,protocolId}),{code:'CAESAR_VOICE_WINDOW_UNAVAILABLE'})
  }

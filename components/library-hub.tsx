@@ -15,8 +15,10 @@ import { englishGuidedMeditations } from "@/data/academy/english-guided-meditati
 import { academyDisplayTitle, mediaForRecord, preferredAcademyRecords, youtubeIdFromUrl } from "@/data/academy/catalog";
 import { VideoDiscovery } from "@/components/video-discovery";
 import { buildPublishedVideoIndex } from "@/lib/video-discovery/catalog.mjs";
+import { publicAataPractices } from "@/lib/video-discovery/aata-practices.mjs";
 import { classifyMyTubeFormat } from "@/lib/video-discovery/mytube-duration.mjs";
 import { originalPsiMasterPracticeMetadata } from "@/lib/video-discovery/mytube-practice-collections.mjs";
+import { getMyVideoCategoryTags } from "@/lib/video-discovery/myvideo-category-tags.mjs";
 import { rankPublicMyTubeVideo } from "@/lib/mandala/mytube-video-tagging.mjs";
 import {listApprovedLocalFilmScenes} from "@/lib/video-discovery/approved-local-scenes.mjs";
 import { listMyTubeCategories } from "@/lib/mandala/mytube-content-taxonomy.mjs";
@@ -243,7 +245,7 @@ const discoveryTags: Record<string,string[]>={
 };
 function approvedAcademyDiscoveryVideos():LibraryFeedItem[]{
   const english:LibraryFeedItem[]=englishGuidedMeditations.flatMap(video=>{
-    // Do not promote Sun Flight until the original recorded playback is verified.
+    // Sun Flight is approved for the Academy practice selection only.
     if(video.key==="flight-to-sun" || !video.youtubeId || !/^[A-Za-z0-9_-]{11}$/.test(video.youtubeId))return [];
     return [{
       id:"academy-en-"+video.key,kind:"video" as const,title:video.title,
@@ -400,6 +402,7 @@ export function buildPublicVideoDiscoveryItems(
   locale: PublicLocale,
   publishedVideos: LibraryPublicVideo[] = [],
   approvedMeditations: LibraryFeedItem[] = [],
+  scope: "library" | "academy" = "library",
 ): LibraryFeedItem[] {
   const {feedItems}=buildLibraryFeedItems(locale,publishedVideos,[]);
   // Existing owner-approved site introductions are displayed in their ORIGINAL
@@ -472,10 +475,26 @@ export function buildPublicVideoDiscoveryItems(
     contentType:video.id==="ZYGjw0PtvdM"?"energy_boost_practice":"soft_meditation",
     topicTags:originalPsiMasterPracticeMetadata(video.id).topicTags,
   }));
+  // Explicit additional owner-approved original practice links, dated in the existing
+  // approval manifest. No fabricated duration or independent playback verification.
+  const additionalOwnerPractices:LibraryFeedItem[]=psimasterOwnerApproval.additionalPractices
+    .filter(video=>/^[A-Za-z0-9_-]{11}$/.test(video.youtubeId)&&Boolean(video.ownerApprovedAt))
+    .map(video=>({
+      id:"psimaster-practice-"+video.youtubeId,kind:"video",title:video.title,
+      description:video.description,youtubeId:video.youtubeId,
+      href:"https://www.youtube.com/watch?v="+video.youtubeId,
+      audioLanguage:video.audioLanguage==="ru"||video.audioLanguage==="en"||video.audioLanguage==="es"?video.audioLanguage:undefined,curation:"verified",sourceApproved:true,
+      sourceLabel:"PsiMaster · архив",sourceGroup:"psimaster-original-meditations",
+      contentType:"soft_meditation",topicTags:originalPsiMasterPracticeMetadata(video.youtubeId).topicTags,
+      categoryTags:video.categoryTags,lifeAreas:video.lifeAreas,directions:video.directions,traditions:video.traditions,
+    }));
   // One canonical public index, de-duplicated by YouTube ID. Unknown, private,
   // draft and unapproved clips never gain publication rights from this merge.
   const indexedVideos = buildPublishedVideoIndex([
+    ...additionalOwnerPractices,
     ...originalPsiMasterPractices,
+    // Use the owner-selected practice metadata before deduplicating course copies.
+    ...(scope==="academy" ? publicAataPractices() : []),
     ...siteIntroductions,
     ...seriesItems,
     ...approvedAcademyDiscoveryVideos(),
@@ -491,7 +510,7 @@ export function buildPublicVideoDiscoveryItems(
       ?{mytubeSection:"masters" as const,author:"Andy",
          aiAssisted:approvedAiMasterIds.has(video.youtubeId)}:{}),
   }));
-  return [...indexedVideos, ...listApprovedLocalFilmScenes(locale)];
+  return [...indexedVideos, ...listApprovedLocalFilmScenes(locale)].map(video=>({...video,categoryTags:getMyVideoCategoryTags(video)}));
 }
 export function LibraryHub({ locale, view = "latest", publishedVideos = [], articles = [], approvedMeditations = [] }: {
   locale: PublicLocale;

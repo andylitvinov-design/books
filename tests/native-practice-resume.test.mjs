@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {canResumeNativePractice,nativeGoAwayReady,canRetryNativeStartup,nativeRetryableProviderError} from '../lib/coaching/native-practice-resume.mjs'
+import {canResumeNativePractice,nativeGoAwayReady,canRetryNativeStartup,nativeRetryableProviderError,updateNativeResumeCheckpoint,canRetryDirectResume,createNativeRecoveryFence,nativeInterruptedContinueDecision} from '../lib/coaching/native-practice-resume.mjs'
 const fixture={canResume:true,started:true,token:{token:'fixture'},resumeHandle:'fixture-handle',expiresAtMs:20000,reconnects:0}
 test('bounded recovery requires original valid handle and lease',()=>{
  assert.equal(canResumeNativePractice(fixture,1000),true)
@@ -61,11 +61,14 @@ test('completed Mini cannot reconnect or greet, while valid open windows retain 
   const lines=source.split('\n')
   const start=lines.findIndex(line=>line.trim().startsWith('function '+name+'('))
   assert.ok(start>=0)
-  const prefix=lines.slice(start+1,start+(name==='reconnect'?3:2))
-  if(name==='reconnect')assert.equal(prefix[0].trim(),'r.duplex?.reset();r.bargeFence?.reset();r.player?.setVolume?.(1)')
+  const prefix=lines.slice(start+1,start+(name==='reconnect'?4:2))
+  if(name==='reconnect'){
+   assert.equal(prefix[0].trim(),'preserveFinalNativeInput(r)')
+   assert.equal(prefix[1].trim(),'r.duplex?.reset();r.bargeFence?.reset();r.player?.setVolume?.(1)')
+  }
   const line=prefix.at(-1)
   assert.ok(line?.trim().startsWith('if(')&&line.trim().endsWith('return'))
-  return new Function(...params,prefix.join('\n')+'\nreturn true')
+  return new Function('preserveFinalNativeInput',...params,prefix.join('\n')+'\nreturn true').bind(null,r=>r.drain?.())
  }
  const connect=gate('connect',['r','nativeWindow'])
  const greet=gate('greet',['r'])
@@ -83,8 +86,8 @@ test('completed Mini cannot reconnect or greet, while valid open windows retain 
   assert.equal(greet({...valid,...patch}),undefined)
  }
  const cleanup=[]
- assert.equal(reconnect({...valid,earlyCompleted:true,duplex:{reset:()=>cleanup.push('duplex')},bargeFence:{reset:()=>cleanup.push('fence')},player:{setVolume:value=>cleanup.push(value)}}),undefined)
- assert.deepEqual(cleanup,['duplex','fence',1])
+ assert.equal(reconnect({...valid,earlyCompleted:true,drain:()=>cleanup.push('final-input'),duplex:{reset:()=>cleanup.push('duplex')},bargeFence:{reset:()=>cleanup.push('fence')},player:{setVolume:value=>cleanup.push(value)}}),undefined)
+ assert.deepEqual(cleanup,['final-input','duplex','fence',1])
 })
 
 test('initial closed socket can retry once with the exact original credential only',()=>{
@@ -127,4 +130,118 @@ test('GoAway waits for a quiet resumable checkpoint',()=>{
  assert.match(source,/r\.goAwayPending=true/)
  assert.match(source,/if\(nativeGoAwayReady\(r\)\)reconnect\(r\)/)
  assert.match(source,/if\(current\(\)&&!r.ready\)\{if\(resume&&canResumeNativePractice\(r\)\)reconnect\(r\)/)
+})
+
+test('temporary nonresumable turn preserves the last valid handle but cannot trigger planned handoff',()=>{
+ const r={...fixture,ready:true,goAwayPending:true}
+ updateNativeResumeCheckpoint(r,{resumable:true,resumeHandle:'previous'})
+ assert.equal(r.resumeHandle,'previous')
+ assert.equal(r.checkpointCurrent,true)
+ updateNativeResumeCheckpoint(r,{resumable:false,resumeHandle:null})
+ assert.equal(r.resumeHandle,'previous')
+ assert.equal(r.checkpointCurrent,false)
+ assert.equal(canResumeNativePractice(r,1000),true)
+ assert.equal(nativeGoAwayReady(r,1000),false)
+ updateNativeResumeCheckpoint(r,{resumable:null,resumeHandle:null})
+ assert.equal(r.checkpointCurrent,false)
+ updateNativeResumeCheckpoint(r,{resumable:true,resumeHandle:'fresh'})
+ assert.equal(r.resumeHandle,'fresh')
+ assert.equal(nativeGoAwayReady(r,1000),true)
+ updateNativeResumeCheckpoint(r,{resumable:true,resumeHandle:'x'.repeat(8193)})
+ assert.equal(r.resumeHandle,'fresh')
+ assert.equal(r.checkpointCurrent,false)
+})
+test('ordinary direct handshake recovery is bounded and cannot reopen other transports',()=>{
+ const r={resumeHandle:'handle',reconnects:1,liveToken:{expiresAt:new Date(30000).toISOString()},stream:{active:true}}
+ assert.equal(canRetryDirectResume(r,{now:1000}),true)
+ for(const patch of [{ended:true},{paused:true},{expressIntro:true},{claritySelection:true},{nativeAcquaintance:true},{resumeHandle:null},{resumeHandle:'x'.repeat(8193)},{reconnects:3},{stream:{active:false}},{liveToken:null}])assert.equal(canRetryDirectResume({...r,...patch},{now:1000}),false)
+ assert.equal(canRetryDirectResume(r,{now:25001}),false)
+ assert.equal(canRetryDirectResume(r,{now:1000,denied:true}),false)
+ assert.equal(canRetryDirectResume(r,{now:1000,online:false}),false)
+})
+test('all retry paths reuse their original token and avoid counting offline time',()=>{
+ const native=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const ordinary=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ assert.match(native,/updateNativeResumeCheckpoint\(r,packet\)/)
+ assert.match(native,/if\(navigator\.onLine===false\)\{r\.reconnectTimer=setTimeout\(attempt,1000\);return\}\s*r\.reconnects\+\+;connect\(r,true\)/)
+ assert.match(native,/const resumedEarlier=resume&&r\.checkpointCurrent===false/)
+ const helper=ordinary.slice(ordinary.indexOf('  function retryDirectHandshake('),ordinary.indexOf('  function connect(r,token'))
+ assert.match(helper,/canRetryDirectResume/)
+ assert.match(helper,/r\.ready=false;r\.socket=null/)
+ assert.match(helper,/scheduleReconnect\(r\)/)
+ assert.doesNotMatch(helper,/getToken\(|fetch\(|getUserMedia/)
+ assert.match(ordinary,/else if\(resume\)retryDirectHandshake\(r,socket\)/)
+})
+
+
+test('trusted native pause continuation emits exactly one coach turn, even after setup reconnect',()=>{
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const from=source.indexOf(' function continueConnection(r){'),to=source.indexOf(' function stopForNativeDraftLimit(',from)
+ assert.ok(from>=0&&to>from)
+ const calls=[],cue={clientContent:{turns:[{role:'user',parts:[{text:'APPLICATION CONTINUATION EVENT'}]}],turnComplete:true}}
+ const run=new Function('greet','nativePendingChoiceAction','navigationChoiceNotice','geminiLiveContinueMessage','publish','interruptTransport',source.slice(from,to)+'\nreturn continueConnection').call(null,()=>calls.push('greet'),()=> 'wait',()=>calls.push('choice'),()=>cue,(_r,value)=>calls.push(value.phase),()=>calls.push('error'))
+ const make=patch=>({started:true,entryReady:true,ready:true,parked:false,pauseGeneration:3,pendingParkedContinuation:3,inputGate:{beginCoachTurn:()=>calls.push('coach-turn')},socket:{readyState:1,send:raw=>calls.push(JSON.parse(raw))},...patch})
+ const r=make({ready:false,socket:null})
+ run(r);assert.deepEqual(calls,[]);assert.equal(r.pendingParkedContinuation,3)
+ r.ready=true;r.socket=make().socket;run(r);run(r)
+ assert.deepEqual(calls,['coach-turn',cue,'thinking']);assert.equal(r.pendingParkedContinuation,null)
+ for(const patch of [{parked:true},{closed:true},{earlyCompleted:true},{pendingParkedContinuation:null},{pauseGeneration:4},{pendingParkedContinuation:undefined,pauseGeneration:undefined},{pendingRecovery:{}}]){
+  calls.length=0;run(make(patch));assert.deepEqual(calls,[])
+ }
+ const resume=source.slice(source.indexOf(' async function resumeParked('),source.indexOf(' function toggleReview('))
+ assert.match(resume,/if\(trusted!==true/)
+ assert.match(resume,/if\(!restoredPractice&&r\.entryReady&&!r\.pendingRecovery\)r\.pendingParkedContinuation=generation/)
+ assert.ok(resume.indexOf('await bounded(audioReady)')>=0&&resume.indexOf('await bounded(audioReady)')<resume.indexOf('r.pendingParkedContinuation=generation'))
+ assert.match(source,/r\.pauseGeneration=\(r\.pauseGeneration\|\|0\)\+1;r\.pendingParkedContinuation=null/)
+})
+
+test('ordinary paused Live sends the existing continuation cue once and never talks over a real turn',()=>{
+ const source=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ const from=source.indexOf('  function sendParkedWelcome(r){'),to=source.indexOf('  function interrupt(){',from)
+ assert.ok(from>=0&&to>from)
+ const calls=[],cue={clientContent:{turns:[{role:'user',parts:[{text:'APPLICATION CONTINUATION EVENT'}]}],turnComplete:true}}
+ const run=new Function('sendSocket','geminiLiveContinueMessage','failPausedResume','phaseChange',source.slice(from,to)+'\nreturn sendParkedWelcome').call(null,(_r,p)=>{calls.push(p);return true},()=>cue,()=>calls.push('error'),phase=>calls.push(phase))
+ const make=patch=>({parkedWelcomePending:true,ready:true,introSent:true,paused:false,socket:{readyState:1},replyWatch:{touch:()=>calls.push('watch')},...patch})
+ const r=make({ready:false,socket:null})
+ assert.equal(run(r),false);assert.equal(r.parkedWelcomePending,true)
+ r.ready=true;r.socket={readyState:1};assert.equal(run(r),true);assert.equal(run(r),false)
+ assert.deepEqual(calls,[cue,'thinking','watch']);assert.equal(r.lastAssistantTurnFinished,false)
+ for(const patch of [{paused:true},{ended:true},{introSent:false},{resumePending:true},{resumeAfterDrain:true},{reconnectTimer:1},{parkedWelcomePending:false},{humanTurnPending:true},{speaking:true},{player:{playing:true}},{pendingAudio:['pcm']},{awaitingBargeReply:true}]){
+  calls.length=0;assert.equal(run(make(patch)),false);assert.deepEqual(calls,[])
+ }
+ assert.match(source,/r\.parkedWelcomePending=r\.introSent===true&&!r\.humanTurnPending/)
+ assert.match(source,/if\(r\.parkedWelcomePending\)sendParkedWelcome\(r\)/)
+ assert.match(source,/r\.pauseEpoch=\(r\.pauseEpoch\|\|0\)\+1\s*r\.parkedWelcomePending=false/)
+})
+
+test('explicit interruption Continue requires exact retained attempt, never restarts or chooses another protocol',()=>{
+ const fence=createNativeRecoveryFence(),scope={accountId:'owner',personaId:'harry',locale:'ru',program:'anti-stress',courseSessionId:'mini',captureSpec:{version:'v1',releaseId:'r1'}}
+ fence.setAccount('owner');fence.remember(scope,'attempt-a')
+ const recovery={kind:'resume',entry:{id:'attempt-a',revision:3},cursor:'f2',releaseId:'r1',scenarioReleaseId:'s1',remaining:180}
+ assert.equal(fence.expected(scope),'attempt-a')
+ assert.equal(fence.expected({...scope,accountId:'other'}),null)
+ assert.equal(fence.expected({...scope,personaId:'mira'}),null)
+ assert.deepEqual(nativeInterruptedContinueDecision(recovery,[fence.expected(scope)]),{action:'continue',id:'attempt-a',revision:3,cursor:'f2',releaseId:'r1',scenarioReleaseId:'s1',remaining:180})
+ for(const ids of [[],[null],['attempt-b'],['attempt-a','attempt-b']])assert.equal(nativeInterruptedContinueDecision(recovery,ids),null)
+ for(const patch of [{kind:'closed'},{kind:'new'},{entry:{id:'attempt-b'}},{remaining:0},{remaining:null}])assert.equal(nativeInterruptedContinueDecision({...recovery,...patch},['attempt-a']),null)
+ fence.setAccount('other');assert.equal(fence.expected(scope),null)
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.match(source,/onResume=\{e=>void start\(e\.nativeEvent\.isTrusted,topic,null,false,true\)\}/)
+ const lookup=source.indexOf('if(continueInterrupted){'),navigation=source.indexOf("if(recovery.kind==='resume'&&!decision)",lookup)
+ assert.ok(lookup>=0&&navigation>lookup)
+ assert.match(source.slice(lookup,navigation),/decision=nativeInterruptedContinueDecision\(recovery,expectedIds\)/)
+ assert.match(source.slice(lookup,navigation),/!decision\|\|!matchesRecoveryFence\(recovery\)/)
+ assert.match(source,/confirmedOnScreen:r\.interruptedContinue===true/)
+ const modal=readFileSync(new URL('../components/my-coach-early-exit.jsx',import.meta.url),'utf8')
+ assert.match(modal,/canContinue&&voiceNotice/)
+})
+test('warm resume cue can return to exactly one known unresolved question without exporting its text',async()=>{
+ const {geminiLiveContinueMessage}=await import('../lib/coaching/gemini-live-transport.mjs')
+ const msg=opts=>geminiLiveContinueMessage(opts).clientContent.turns[0].parts[0].text
+ assert.match(msg({sameConversation:true,repeatPendingQuestion:true}),/last unanswered substantive question/)
+ assert.match(msg({sameConversation:true,repeatPendingQuestion:true}),/Do not invent an earlier question/)
+ assert.doesNotMatch(msg({sameConversation:false,repeatPendingQuestion:true}),/last unanswered substantive question/)
+ assert.doesNotMatch(msg({sameConversation:true,repeatPendingQuestion:false}),/last unanswered substantive question/)
+ assert.match(msg(),/PHASE_ZERO_CLOSED=1/)
+ assert.match(msg(),/still-required work or practice permission/)
 })

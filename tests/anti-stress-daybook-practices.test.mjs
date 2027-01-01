@@ -60,5 +60,5 @@ test('existing journal saver, signed-in guard and exact course links; no coach r
  assert.match(journal,/antiStressMode/)
  assert.match(journal,/phase==='ready'&&account\?<AntiStressDaybook/)
  assert.match(myPage,/\/app\/daybook\?program=anti-stress/)
- assert.match(route,/\['clarity','anti-stress'\]/)
+ assert.match(route,/initialProgram=\{\['clarity','anti-stress','express-relax','inner-power'\]\.includes\(query\?\.program\)\?query\.program:null\}/)
 })

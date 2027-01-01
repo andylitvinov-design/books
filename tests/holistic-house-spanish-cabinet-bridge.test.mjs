@@ -44,7 +44,8 @@ test('ES saved-document link keeps the verified account and UUID authorization g
 test('Spanish messenger stays in Spanish; no duplicate install or private service worker cache', () => {
   const manifest=JSON.parse(read('public/holistic-house-app-es.webmanifest'))
   assert.equal(manifest.id,'/en/app')
-  assert.equal(manifest.start_url,'/es/app/messages')
+  assert.equal(manifest.start_url,'/es')
+  assert.ok(manifest.shortcuts.some(s=>s.url==='/es/app/messages'))
   assert.ok(manifest.shortcuts.some(s=>s.url==='/es/app/tests'))
   assert.ok(manifest.shortcuts.some(s=>s.url==='/es/app/course'))
   const messages=read('app/[locale]/app/messages/page.tsx')
@@ -64,4 +65,24 @@ test('Spanish route bridge rejects invalid EN targets without weakening authenti
   assert.equal(englishCabinetTarget(['documents',id]), '/en/app/documents/' + id)
   assert.equal(englishCabinetTarget(['coaching','egyptian']), '/en/app/coaching/egyptian')
   assert.equal(englishCabinetTarget(['coaching','greek']), '/en/app/coaching/greek')
+})
+
+test('Spanish My Coach first-login consent is translated without changing the EN/RU account locale contract',()=>{
+ const source=read('components/app/app-workspace.jsx')
+ assert.match(source,/searchParams\.get\('coachLocale'\)==='es'&&coachOnboardingReturn\(searchParams\)/)
+ assert.match(source,/onboarding&&presentationLocale==='es'\?SPANISH_COACH_ONBOARDING:COPY\[locale\]/)
+ assert.match(source,/uiLocale: locale,/)
+ const copy=read('lib/app/spanish-coach-onboarding.mjs')
+ for(const phrase of ['Crear mi espacio privado','Tengo 18 años o más','Acepto el tratamiento privado','autorizas expresamente'])assert.ok(copy.includes(phrase))
+})
+
+test('Spanish bridge mirrors every supported protected EN/RU catch-all root including wallet',()=>{
+  const route=read('app/[locale]/app/[[...path]]/page.jsx')
+  const match=route.match(/!\[(.*?)\]\.includes\(path\[0\]\)/)
+  assert.ok(match,'canonical route allowlist must be discoverable')
+  const roots=[...match[1].matchAll(/'([a-z-]+)'/g)].map(x=>x[1])
+  assert.ok(roots.includes('wallet')&&roots.includes('portrait'))
+  for(const root of roots)assert.equal(englishCabinetTarget([root]),'/en/app/'+root)
+  assert.equal(englishCabinetTarget(['wallet'],{section:'history'}),'/en/app/wallet?section=history')
+  assert.equal(englishCabinetTarget(['billing-admin']),null)
 })

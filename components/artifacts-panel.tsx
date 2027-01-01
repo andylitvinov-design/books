@@ -35,8 +35,10 @@ const copy = {
  es: { title:"Artefactos", lead:"Artefactos sagrados, talismanes y mandalas para apoyo simbólico y trabajo con la intención.", heading:"Elige tu dirección", question:"Busca un artefacto o pide una sugerencia…", submit:"Recibir sugerencia", hint:"Una pregunta para reflexionar", cta:"Solicitar recomendación personal", details:"Explora cada dirección", focus:"Temas de práctica", materials:"Más en nuestro sitio", top:"Volver a las direcciones", notice:"Son prácticas espirituales y simbólicas, sin resultados garantizados. Confirma el formato y la disponibilidad del artefacto con un maestro. La sugerencia se genera en tu dispositivo." }
 } as const;
 
-export function ArtifactsPanel({locale}:{locale:PublicLocale}) {
+export function ArtifactsPanel({locale,tradition="all"}:{locale:PublicLocale;tradition?:"all"|"egyptian"|"taoist"}) {
  const t=copy[locale];
+ const shownDirections=directions.filter(direction=>tradition==="all"||(tradition==="egyptian"?direction.id==="god-channels":direction.id==="daoist-scrolls"));
+ const title=tradition==="egyptian"?({en:"Egyptian Artifacts",ru:"Египетские артефакты",es:"Artefactos egipcios"}[locale]):tradition==="taoist"?({en:"Taoist Artifacts",ru:"Даосские артефакты",es:"Artefactos taoístas"}[locale]):t.title;
  const [question,setQuestion]=useState("");
  const [answer,setAnswer]=useState("");
  function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();if(question.trim())setAnswer(getShamanicServiceHint("rituals",locale,question.trim()));}
@@ -44,9 +46,9 @@ export function ArtifactsPanel({locale}:{locale:PublicLocale}) {
  return <section className={styles.panel} data-reiki-service-panel="artifacts" data-artifacts-panel aria-labelledby="reiki-service-title">
   <header className={styles.hero}>
    <Image src={art+"hero-olive-incense.webp"} alt="" fill sizes="(max-width:820px) 100vw,820px" />
-   <div className={styles.heroCopy}><h1 id="reiki-service-title"><Gem aria-hidden="true"/>{t.title}</h1><p>{t.lead}</p></div>
+   <div className={styles.heroCopy}><h1 id="reiki-service-title"><Gem aria-hidden="true"/>{title}</h1><p>{t.lead}</p></div>
   </header>
-  <nav className={extra.shortcuts} aria-label={t.heading}>{directions.map(({id,Icon,...d})=><a key={id} href={"#artifact-"+id}><Icon aria-hidden="true"/><strong>{d[locale][0]}</strong></a>)}</nav>
+  <nav className={extra.shortcuts} aria-label={t.heading}>{shownDirections.map(({id,Icon,...d})=><a key={id} href={"#artifact-"+id}><Icon aria-hidden="true"/><strong>{d[locale][0]}</strong></a>)}</nav>
   <form className={styles.question+" "+extra.question} onSubmit={submit}>
    <Sparkles className={styles.questionMark} aria-hidden="true"/>
    <input aria-label={t.question} placeholder={t.question} value={question} maxLength={500} onChange={e=>edit(e.target.value)}/>
@@ -55,17 +57,17 @@ export function ArtifactsPanel({locale}:{locale:PublicLocale}) {
   </form>
   {answer&&<div role="status" className={styles.answer}><strong>{t.hint}</strong><p>{answer}</p></div>}
   <h2 id="artifact-directions" className={styles.heading}>{t.heading}</h2>
-  <div className={styles.cards}>{directions.map(({id,Icon,image,...d})=><a key={id} className={styles.card} href={"#artifact-"+id} data-reiki-service-option data-artifact-option={id}>
+  <div className={styles.cards} data-artifacts-grid>{shownDirections.map(({id,Icon,image,...d})=><a key={id} className={styles.card} href={"#artifact-"+id} data-reiki-service-option data-artifact-option={id}>
    <span className={styles.photo}><Image src={image} alt="" fill sizes="(max-width:600px) 33vw,220px" loading="lazy"/></span>
    <span className={styles.cardCopy}><span className={styles.eyebrow}><Icon size={17} aria-hidden="true"/>{d[locale][0]}</span><strong>{d[locale][1]}</strong><span className={styles.lead}>{d[locale][2]}</span></span>
    <span className={styles.arrow}><ArrowRight size={19} aria-hidden="true"/></span>
   </a>)}</div>
   <Link className={styles.cta} href={"/"+locale+"/services/remote-energy-support"} prefetch={false}><Sparkles size={21}/>{t.cta}<ArrowRight size={21}/></Link>
   <h2 className={styles.heading}>{t.details}</h2>
-  <div className={extra.details}>{directions.map(({id,Icon,image,path,material,...d},index)=>{
+  <div className={extra.details}>{shownDirections.map(({id,Icon,image,path,material,...d},index)=>{
    const a=d[locale];
    return <section id={"artifact-"+id} key={id} className={extra.detail} data-artifact-detail={id} aria-labelledby={"artifact-title-"+id}>
-    <div className={extra.detailPhoto}><Image src={image} alt="" fill sizes="(max-width:820px) 100vw,820px" loading="lazy"/><span>{String(index+1).padStart(2,"0")} / 04</span></div>
+    <div className={extra.detailPhoto}><Image src={image} alt="" fill sizes="(max-width:820px) 100vw,820px" loading="lazy"/><span>{String(index+1).padStart(2,"0")} / {String(shownDirections.length).padStart(2,"0")}</span></div>
     <div className={extra.detailCopy}><p className={styles.eyebrow}><Icon size={20} aria-hidden="true"/>{a[0]}</p><h3 id={"artifact-title-"+id}>{a[1]}</h3><p>{a[3]}</p>
     <h4>{t.focus}</h4><ul>{a.slice(4,7).map(theme=><li key={theme}><Sparkles size={17} aria-hidden="true"/>{theme}</li>)}</ul>
     <Link className={styles.cta} href={"/"+locale+path} prefetch={false}>{a[7]}<ArrowRight size={19}/></Link>

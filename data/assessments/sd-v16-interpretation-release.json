@@ -1,0 +1,29 @@
+{
+  "schema": "hh-sd-v16-canonical-release.v1",
+  "status": "registered",
+  "artifactId": 16488550602,
+  "workflowRunId": 48715060544,
+  "zipSha256": "sha256:c47ad0f41364e920184de40d87eee4f4839c10304691ff5af03bd8f59cc18962",
+  "gzipSha256": "sha256:2fa613832ec4dd321d1c474d462c38726e65b2c7bcbe25df1589933b46deb515",
+  "rawSha256": "sha256:f2d88af96fd4593e952a87b2c34a009eea88bccbbc26cda838e549f14b5c5cf2",
+  "base64Sha256": "sha256:0c8001e7aab21ff1d8e4f5e33bf483dfe765ede247058aaa4855d1e852c47ab3",
+  "manifestSha256": "sha256:d337beec37f1f464044d3070d8c1a47328c3bd81ee23adc6e16868a4f300173e",
+  "aggregateSha256": "sha256:d9cc5cf7ff0be1e071e0b87793cf3f1365f6e69a96a6b8fd535f3ee46aec36aa",
+  "sourceCommit": "3733a6aa7ebec06e890cc51eaecf51365a17637f",
+  "interpretationVersion": "2026-10-17.v3",
+  "rulesEngineVersion": "2026-10-17.v13",
+  "recordCount": 118,
+  "definitionCount": 59,
+  "parityChecks": 4440,
+  "gzipBytes": 736487,
+  "rawBytes": 4915539,
+  "seedPath": "supabase/seeds/sd-v16-verified-export-20261211.b64",
+  "productionReadback": {
+    "registered": 118,
+    "exact": 118,
+    "scopeCoverage": 220,
+    "historicalRegistryRows": 1380,
+    "totalRegistryRows": 1498,
+    "transaction": "atomic-insert-only-after-native-rollback-trial"
+  }
+}

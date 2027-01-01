@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createCaesarVideoSession} from '../lib/coaching/caesar-video-session-client.mjs'
 const id='22222222-2222-4222-8222-222222222222'
-const grant={allowed:true,provider:'simli',target:'coach',sessionId:id,sessionToken:'synthetic',maxVideoSeconds:300}
+const grant={allowed:true,provider:'simli',target:'coach',sessionId:id,transport:'relay',maxVideoSeconds:300}
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve}}
 function fixture({getGrant=async()=>grant,end=async()=>({allowed:true,state:'settled'}),ready=Promise.resolve(),live=()=>true,onState=()=>{},onAllowance=()=>{}}={}){
   const events=[],timers=new Map(),states=[];let clock=0,serial=0,disconnect,frameFailure
@@ -10,7 +10,7 @@ function fixture({getGrant=async()=>grant,end=async()=>({allowed:true,state:'set
   const video=media(),audio=media()
   const session=createCaesarVideoSession({video,audio,now:()=>clock,setTimer:(fn,delay)=>{timers.set(++serial,{fn,deadline:clock+delay});return serial},clearTimer:key=>timers.delete(key),
     onAllowance,onState:s=>{states.push(s);onState(s)},requestStart:async body=>{events.push(['start',body]);return getGrant()},requestEnd:async body=>{events.push(['end',body]);return end()},
-    connect:async options=>{events.push(['connect',options.sessionToken]);disconnect=options.onDisconnect;return {stop:async()=>events.push('renderer-stop')}},
+    connect:async options=>{assert.equal(options.silentOutput,true);events.push(['connect',options.sessionId]);disconnect=options.onDisconnect;return {stop:async()=>events.push('renderer-stop')}},
     watch:(_video,{onFailure})=>{frameFailure=onFailure;return {ready,isLive:live,stop:()=>events.push('watch-stop')}},
     createRelay:()=>({schedule:()=>events.push('pcm'),clear:()=>events.push('clear'),close:()=>events.push('relay-close')})})
   function advance(ms){clock+=ms;for(const [key,t] of [...timers])if(t.deadline<=clock){timers.delete(key);t.fn()}}
@@ -21,7 +21,7 @@ test('explicit separate consent; no automatic allocation on creation',async()=>{
   const f=fixture();assert.deepEqual(f.events,[]);assert.equal(await f.session.start(),false);assert.deepEqual(f.events,[])
 })
 test('provider must grant Caesar; wrong role, excessive duration and missing ID cannot open media',async()=>{
-  for(const g of [{...grant,target:'chatbot'},{...grant,maxVideoSeconds:301},{...grant,sessionId:'bad'}]){
+  for(const g of [{...grant,sessionToken:'forbidden'},{...grant,target:'chatbot'},{...grant,maxVideoSeconds:1751},{...grant,sessionId:'bad'}]){
     const f=fixture({getGrant:async()=>g});assert.equal(await f.session.start({consent:true}),false);await flush()
     assert.ok(!f.events.some(x=>x[0]==='connect'));assert.notEqual(f.session.getState(),'playing')
   }
@@ -63,6 +63,16 @@ test('close and disposal are idempotent, and disposed adapter cannot start',asyn
 test('reentrant cancellation before request or during stopping cannot allocate a late grant',async()=>{
   let f;f=fixture({onState:state=>{if(state==='connecting'||state==='stopping')void f.session.stop()}})
   assert.equal(await f.session.start({consent:true}),false);await flush();assert.equal(f.session.getState(),'ended');assert.ok(!f.events.some(x=>x[0]==='start'))
+})
+test('a failing video probe never throws into the primary course audio callback',async()=>{
+ let broken=false
+ const f=fixture({live:()=>{if(broken)throw Error('track lost');return true}})
+ assert.equal(await f.session.start({consent:true}),true)
+ broken=true
+ assert.equal(f.session.schedule(new Float32Array(480),0,{}),false)
+ await flush()
+ assert.equal(f.session.getState(),'failed')
+ assert.equal(f.events.includes('pcm'),false)
 })
 
 test('Simli uses its own full five-minute cap regardless of stale Gemini Free balance fields',async()=>{
@@ -110,4 +120,18 @@ test('stale Google-only fields are never read while reviewed assistant PCM and s
  assert.equal(await f.session.start({consent:true}),false)
  assert.equal(f.events.filter(x=>x[0]==='start').length,1)
  assert.equal(f.session.activeSessionId(),null)
+})
+
+test('the existing twenty-minute scenario stays live for its complete authorized window, with no re-mint',async()=>{
+ const f=fixture({getGrant:async()=>({...grant,maxVideoSeconds:1200})})
+ assert.equal(await f.session.start({consent:true}),true)
+ for(let minute=1;minute<20;minute++){
+  f.advance(60000)
+  assert.equal(f.session.getState(),'playing')
+  assert.equal(f.session.remainingSeconds(),1200-60*minute)
+  assert.equal(f.session.schedule(new Float32Array(480),0,{},()=>true),true)
+ }
+ f.advance(60000);await flush()
+ assert.equal(f.session.getState(),'ended')
+ assert.deepEqual(f.events.filter(e=>e[0]==='start'||e[0]==='end').map(e=>e[0]),['start','end'])
 })

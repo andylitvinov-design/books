@@ -1,0 +1,23 @@
+{
+  "status": "approved",
+  "sourceCommit": "90b961f4c72ecabb3bed0969ade0cd76ae3eaa10",
+  "interpretationVersion": "2026-10-17.v3",
+  "rulesEngineVersion": "2026-10-17.v13",
+  "recordCount": 50,
+  "scopeCount": 25,
+  "parityChecks": 16174,
+  "seedPath": "data/assessments/course-completion-interpretations.json.gz.b64",
+  "scopePath": "docs/assessments/course-completion-interpretation-scope-20261214.json",
+  "base64Sha256": "sha256:82a2f78f14e3bbceb83ef75d419ad1e86c010fb537c58df183780aba3bf24a23",
+  "gzipSha256": "sha256:ad444a04dd2a00f6967f33f1ca032c0428c38dd078f07b6b4660e3ab5c1fc6fe",
+  "gzipBytes": 589334,
+  "rawSha256": "sha256:54e97a4db5e914d740bacd8f9d8d4e7c7e035e1298bb61edb30fbbe74e076ec3",
+  "rawBytes": 3491106,
+  "manifestSha256": "sha256:ec1e0cc3516f3eba1a3d76bec5accb04121baed8c0361ebe3e3f7f22119b46bb",
+  "aggregateSha256": "sha256:da8b981def8141de3c9c589681c97c1652f58b56be14d131216d3d641ea8c99f",
+  "sqlSeedPath": "supabase/seeds/course-completion-interpretations-20261214.sql",
+  "sqlSeedSha256": "sha256:49b1a82bd4ee9fe0e36f4b7e74892f18a054a154a0d4b1636ef5577a6fef32f6",
+  "productionReadbackPath": "docs/assessments/course-completion-production-readback-20261214.json",
+  "productionReadbackSha256": "sha256:1d711ecf3180b5185d5291a64376058a6dd15f3d1b3ee0205f79a61de6d6c41f",
+  "approvedAfterProductionReadback": true
+}

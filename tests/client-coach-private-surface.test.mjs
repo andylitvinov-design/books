@@ -1,0 +1,32 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
+test('client authoring is gated and explicitly private; no secondary voice/provider request',()=>{
+ const route=read('app/api/app/my-coach/client-coaches/route.js')
+ const page=read('app/[locale]/app/client-coaches/page.jsx')
+ const editor=read('components/app/client-coach-workspace.jsx')
+ const catalog=read('components/my-coach-catalog.jsx')
+ assert.match(route,/requireSameOrigin\(request,config\)/)
+ assert.match(route,/await auth\.verified\(\)/)
+ assert.match(route,/x-hh-account-id'\)!==actor\.id/)
+ assert.match(route,/HH_CLIENT_COACH_DRAFTS_ENABLED!=='true'/)
+ assert.match(page,/HH_CLIENT_COACH_DRAFTS_ENABLED!=='true'/)
+ assert.match(page,/index:false,follow:false/)
+ assert.match(editor,/dirty\|\|!selectedVoice/)
+ assert.match(editor,/epoch!==g\.epoch/)
+ assert.match(editor,/controller\?\.abort/)
+ assert.match(editor,/Audio preview is not connected yet/)
+ assert.doesNotMatch(editor,/localStorage|sessionStorage|voice\/synthesize|native-live-token|generateContent/)
+ assert.match(catalog,/clientCoachEnabled&&\['ru','en'\]\.includes\(lang\)/)
+ assert.match(catalog,/data-my-coach-create-private/)
+})
+test('private migration uses owner-only RLS, no public grants or residual photo content after discard',()=>{
+ const sql=read('supabase/migrations/20261226134229_hh_private_client_coach_drafts.sql')
+ assert.match(sql,/force row level security/)
+ assert.match(sql,/revoke all .* from public,anon,authenticated/)
+ assert.match(sql,/using \(account_id=\(select auth\.uid\(\)\) and \(select app_private\.account_active\(\)\)\)/)
+ assert.match(sql,/with check \(account_id=\(select auth\.uid\(\)\) and \(select app_private\.account_active\(\)\)\)/)
+ assert.match(sql,/state='discarded' and payload_ciphertext is null/)
+ assert.doesNotMatch(sql,/security definer/i)
+})

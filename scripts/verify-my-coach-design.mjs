@@ -4,7 +4,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { verifyMyCoachGreetingJourney } from './verify-my-coach-greeting-journey.mjs'
+import { observeMobilePage, readMobilePage } from './helpers/coach-mobile-signals.mjs'
 import { verifyMyCoachHome } from './verify-my-coach-home-entry.mjs'
+import { getScenarioModule } from '../lib/coaching/scenario-module-catalog.mjs'
 
 const { chromium } = createRequire(import.meta.url)(process.env.HH_PLAYWRIGHT_PACKAGE || 'playwright')
 const baselines = new URL('../docs/design/my-coach/', import.meta.url)
@@ -50,12 +52,13 @@ try {
   }
   for (const locale of ['en', 'ru', 'es']) {
     const viewports = [{ width: 390, height: 844 }, { width: 1440, height: 1000 }]
-    if (!capture) viewports.push({ width: 390, height: 680 }, { width: 430, height: 740 })
+    if (!capture) viewports.push({ width: 320, height: 568 }, { width: 354, height: 655 },
+      { width: 390, height: 680 }, { width: 430, height: 740 })
     for (const viewport of viewports) {
       const compact = viewport.height < 781
       const mobile = viewport.width <= 540
       const context = await browser.newContext({
-        viewport, deviceScaleFactor: 1, isMobile: mobile,
+        viewport, deviceScaleFactor: mobile && compact ? 3 : 1, isMobile: mobile,
         hasTouch: mobile, reducedMotion: 'reduce', serviceWorkers: 'block',
       })
       try {
@@ -71,6 +74,8 @@ try {
           return route.continue()
         })
         const page = await context.newPage()
+        const measure = mobile && origin !== live && !capture && (viewport.width !== 390 || !compact)
+        if (measure) await observeMobilePage(page, origin)
         const response = await page.goto(origin + '/' + locale + '/my-coach', { waitUntil: 'domcontentloaded', timeout: 90000 })
         assert.ok(response?.ok(), 'My Coach HTTP response')
         const root = await verifyMyCoachHome(page, locale)
@@ -79,6 +84,21 @@ try {
         const rail = root.locator('[data-my-coach-rail]')
         const modes = root.locator('[data-my-coach-landing-kind-switch]')
         await page.evaluate(() => document.fonts.ready)
+        if (mobile) {
+          await page.waitForFunction(() => parseFloat(document.body.style.getPropertyValue('--hh-unified-nav-height')) > 0)
+          const profile = root.locator('header [data-hh-credit-profile]')
+          const trigger = profile.locator('summary')
+          const box = await trigger.boundingBox()
+          assert.ok(box && box.width >= 44 && box.height >= 44, 'Mobile account control remains visible and tappable')
+          assert.equal(await profile.locator('details').getAttribute('open'), null, 'Profile menu starts closed')
+          await trigger.click()
+          assert.ok(await profile.locator('[data-hh-credit-details]').isVisible(), 'Credit balance stays available from the compact profile')
+          assert.match(await profile.locator('[data-hh-credit-details] a').getAttribute('href'), /^\/(?:en|ru)\/app\/portrait$/)
+          await page.keyboard.press('Escape')
+          assert.equal(await profile.locator('details').getAttribute('open'), null, 'Profile menu closes with Escape')
+          await trigger.blur()
+        }
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
         const portraits = rail.locator('img:not([src$="/genie-natural-opening-v2.webp"])')
         await portraits.evaluateAll(async images => {
           // Decode the static portraits without scrolling the rail or the page.
@@ -97,9 +117,16 @@ try {
             'Primary control must support visible keyboard focus')
           await control.blur()
         }
-        await page.evaluate(() => window.scrollTo(0, 0))
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
 
         const id = locale + '-' + viewport.width + (compact ? 'x' + viewport.height : '')
+        if (measure) {
+          const signals = await readMobilePage(page, origin)
+          await writeFile(resolve(output, id + '-signals.json'), JSON.stringify(signals, null, 2) + '\n')
+          assert.deepEqual(signals.violations.filter(v => ['button-name', 'color-contrast'].includes(v.rule)), [],
+            'Mobile buttons need accessible names and text needs sufficient contrast')
+          assert.equal(signals.mediaBytes, 0, 'No initial media before voice intent')
+        }
         const actual = resolve(output, id + '.png')
         // The production-only Samir poster is generated from a provider video.
         // Keep its slot and mask its pixels, as with the moving hero video.
@@ -108,16 +135,20 @@ try {
           animations: 'disabled', caret: 'hide', path, style: mask + extraStyle,
         })
         await screenshot(actual)
-        // Keep unnormalized screenshots of both real menu states for review.
-        try {
-          await verifyCourseDirections(page, root, locale, () => screenshot(resolve(output, id + '-money.png')))
-        } catch (error) {
-          recordFailure(id + ' course selector', error)
+        const verifyDirections = async () => {
+          try {
+            await verifyCourseDirections(page, root, locale, () => screenshot(resolve(output, id + '-money.png')))
+          } catch (error) {
+            recordFailure(id + ' course selector', error)
+          }
         }
         if (compact) {
           await verifyCompactPortrait(page, root, id)
+          await verifyHarryFullWidth(page, root, id)
           console.log(id + ' compact portrait geometry PASS')
+          await verifyDirections()
           await verifyEditorialShortcuts(root)
+          if(!capture)await verifyNewsFeed(page,root,locale)
           continue
         }
         const style = await root.evaluate(node => {
@@ -157,7 +188,13 @@ try {
             await assert.rejects(compare(page, reference, regression, id), /visual difference/)
           }
         }
+        // Use a fresh page with the site fonts for the interactive screenshots.
+        await page.reload({waitUntil:'load', timeout:90000})
+        await verifyMyCoachHome(page, locale)
+        if (mobile) await page.waitForFunction(() => parseFloat(document.body.style.getPropertyValue('--hh-unified-nav-height')) > 0)
+        await verifyDirections()
         if (!capture) await verifyEditorialShortcuts(root)
+        if (!capture && mobile) await verifyNewsFeed(page,root,locale)
         console.log(id + ' PASS')
       } catch (error) {
         recordFailure(locale + '-' + viewport.width + 'x' + viewport.height, error)
@@ -174,25 +211,95 @@ assert.equal(failures.length, 0, 'My Coach Design Guard: ' + failures.join(' | '
 async function verifyCourseDirections(page, root, locale, screenshot) {
   const hero = root.locator('[data-my-coach-hero]')
   const links = root.locator('[data-my-coach-course-link]')
+  const magic = root.locator('[data-my-coach-landing-mode="magic"]')
+  assert.deepEqual(await root.locator('[data-my-coach-landing-mode]').evaluateAll(nodes=>nodes.map(n=>n.dataset.myCoachLandingMode)),['relax','business','love','magic'])
+  assert.equal(await root.locator('[data-my-coach-landing-mode="all"]').count(),0)
   const relax = root.locator('[data-my-coach-landing-mode="relax"]')
-  const money = root.locator('[data-my-coach-landing-mode="money"]')
+  const business = root.locator('[data-my-coach-landing-mode="business"]')
+  const love = root.locator('[data-my-coach-landing-mode="love"]')
+  const railIds=()=>root.locator('[data-my-coach-rail] button [data-persona]').evaluateAll(nodes=>nodes.map(n=>n.dataset.persona))
+  const allCoachIds=await railIds()
+  assert.equal(await love.innerText(),({en:'Love',ru:'Любовь',es:'Amor'})[locale])
   const before = await hero.boundingBox()
   assert.ok(before, 'Visible portrait')
-  for (const [button, ids] of [[relax,['express-relax','advanced-anti-stress']],[money,['basic-coaching','dreams-coaching']]]) {
+  for (const [button, ids] of [[relax,['express-relax','advanced-anti-stress']],[business,['basic-coaching','dreams-coaching']],[love,['express-relax','erotic-fantasies']]]) {
     await button.click()
     assert.equal(await button.getAttribute('aria-pressed'),'true')
     assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(n=>n.dataset.myCoachCourseLink)),ids)
     for (const id of ids) {
       const link = root.locator('[data-my-coach-course-link="'+id+'"]')
-      assert.equal(await link.getAttribute('href'),'/'+locale+'/my-coach/programs/'+id)
+      const courseHref=new URL(await link.getAttribute('href'),'https://example.invalid')
+      assert.equal(courseHref.pathname,id==='express-coaching'?'/'+locale+'/coaching/intake':'/'+locale+'/my-coach/programs/'+id)
+      if(id==='express-coaching'){
+        assert.equal(courseHref.searchParams.get('express'),'1')
+        assert.equal(courseHref.searchParams.get('coach'),await hero.getAttribute('data-my-coach-hero'))
+      }
       const box = await link.boundingBox()
-      assert.ok(box && box.height>=44 && box.y+box.height<=before.y+12, 'Compact accessible course link above portrait')
+      const currentHero = await hero.boundingBox()
+      assert.ok(box && currentHero && box.height>=44 && box.y>=currentHero.y+currentHero.height-2, 'Compact accessible course link below portrait')
     }
-    if (button === money) await screenshot()
+    if(button===relax){
+      const meditation=root.locator('[data-my-coach-featured-course="new-year-dream-session"]')
+      const guided=getScenarioModule('new-year-dream-session')
+      const selectedCoach=await hero.getAttribute('data-my-coach-hero')
+      assert.equal(guided?.access,'free','New Year remains free')
+      assert.equal(guided.execution,'local-authored-guidance','New Year opens the guided player')
+      assert.equal(await meditation.locator('[data-my-coach-featured-unavailable]').count(),0)
+      assert.equal(await meditation.locator('[data-my-coach-featured-direct="new-year-dream-session"]').getAttribute('href'),
+        guided.href(locale,selectedCoach),'New Year starts with the selected coach')
+    }
+    if(button===business)assert.ok(await root.locator('[data-my-coach-featured-direct="express-coaching"]').count())
+    if (button === business) await screenshot()
+    if (button === love) {
+      assert.deepEqual(await railIds(),allCoachIds,'Love must not filter out any public coach')
+      // Owner 2026-12-25: Love uses the same yellow coach presentation CTA.
+      // The separate, already verified compact course card retains its landing.
+      const cta=hero.locator('[data-my-coach-hero-start]')
+      const href=new URL(await cta.getAttribute('href'),'https://example.invalid')
+      const selected=await hero.getAttribute('data-my-coach-hero')
+      assert.equal(href.pathname,'/'+locale+'/coaching/sessions')
+      assert.equal(href.searchParams.get('coach'),selected)
+      assert.equal(href.searchParams.get('coachFormat'),'erotic-fantasies')
+      assert.equal(await cta.getAttribute('data-my-coach-hero-start'),selected)
+      assert.match(await cta.innerText(),({en:/Talk now with/i,ru:/Поговорить с/iu,es:/Hablar(?: ahora)? con/iu})[locale])
+      assert.ok(await cta.isVisible())
+      const actionBox=await cta.boundingBox()
+      assert.ok(actionBox&&actionBox.height>=44,'Love coach CTA remains tappable')
+    }
+  }
+  await magic.click()
+  assert.equal(await magic.getAttribute('aria-pressed'),'true')
+  assert.equal(await magic.innerText(),({en:'Magic',ru:'Магия',es:'Magia'})[locale])
+  const magicRow=root.locator('[data-my-coach-course-direction="magic"]')
+  assert.equal(await magicRow.locator('[data-my-coach-course-link], [data-my-coach-course-unavailable]').count(),2)
+  const tarot=magicRow.locator('[data-my-coach-course-link="module_tarot_session_v1"]')
+  const tarotHref=new URL(await tarot.getAttribute('href'),'https://example.invalid')
+  assert.equal(tarotHref.pathname,'/'+locale+'/coaching/sessions')
+  assert.equal(tarotHref.searchParams.get('goalCourse'),'module_tarot_session_v1')
+  assert.equal(tarotHref.searchParams.get('coach'),await hero.getAttribute('data-my-coach-hero'))
+  const held=magicRow.locator('[data-my-coach-course-unavailable="egyptian-magic"]')
+  if(await held.count())assert.equal(await held.getAttribute('aria-disabled'),'true')
+  const practice=magicRow.locator('[data-my-coach-course-link="egyptian-magic"]')
+  if(await practice.count()){
+    const href=new URL(await practice.getAttribute('href'),'https://example.invalid')
+    assert.equal(href.pathname,'/'+locale+'/my-coach/profile/cleopatra')
+    assert.equal(href.hash,'#coach-profile-meditations')
   }
   await relax.click()
   await relax.blur()
-  await page.evaluate(()=>window.scrollTo(0,0))
+  const mira=root.locator('[data-my-coach-rail] button:has([data-persona="mira"])')
+  if(await mira.count())await mira.click()
+  const railStart = await root.locator('[data-my-coach-rail]').evaluate(node => ({
+    scroll: node.scrollLeft,
+    padding: parseFloat(getComputedStyle(node).paddingLeft) || 0,
+    left: node.getBoundingClientRect().left,
+    first: node.querySelector('button').getBoundingClientRect().left,
+  }))
+  // A natural snap can consume the rail's 1px mobile / 3px desktop padding.
+  // Reject an actual clipped portrait, while preserving that valid snap point.
+  assert.ok(Math.abs(railStart.scroll) <= railStart.padding + 1 && railStart.first >= railStart.left - 1,
+    'Returning to Relax restores the beginning of the coach rail without a clipped first portrait')
+  await page.evaluate(()=>window.scrollTo({ top: 0, behavior: 'instant' }))
   const after = await hero.boundingBox()
   assert.ok(after && ['x','y','width','height'].every(key=>Math.abs(before[key]-after[key])<2),'Returning to Relax restores portrait geometry')
 }
@@ -247,11 +354,11 @@ async function verifyCompactPortrait(page, root, id) {
     const action = hero.querySelector('[data-my-coach-hero-start]')
     const program = node.querySelector('[data-my-coach-program-panel]')
     const dock = document.querySelector('[data-hh-unified-dock]')
-    const ai = dock?.querySelector('[data-unified-dock-item="ai"] svg')
+    const raisedChat = dock?.querySelector('[data-unified-dock-item="chats"] svg')
     const vv = window.visualViewport
     const bottom = Math.min((vv?.offsetTop ?? 0) + (vv?.height ?? innerHeight),
       dock?.getBoundingClientRect().top ?? innerHeight,
-      ai?.getBoundingClientRect().top ?? innerHeight)
+      raisedChat?.getBoundingClientRect().top ?? innerHeight)
     const firstSix = [...rail.querySelectorAll('button')].slice(0, 6)
     const rect = element => {
       const r = element.getBoundingClientRect()
@@ -284,8 +391,10 @@ async function verifyCompactPortrait(page, root, id) {
   assert.ok(fits(actual), id + ' six full, tappable portraits and names before scroll, above the dock: ' + JSON.stringify(actual))
   assert.ok(actual.action.y >= actual.hero.y && actual.action.bottom <= actual.hero.bottom + 1,
     id + ' conversation CTA must fit within the portrait')
-  assert.ok(actual.program.bottom <= actual.hero.y + 1 && actual.rail.y >= actual.hero.bottom - 1,
-    id + ' course selector, portrait and coach rail stay in order')
+  assert.ok(actual.program.y >= actual.hero.bottom - 1 && actual.rail.y >= actual.program.bottom - 1,
+    id + ' portrait, course selector and coach rail stay in order')
+  const face=await root.locator('[data-my-coach-hero] [data-coach-motion-context="hero"]').boundingBox()
+  assert.ok(face && face.y+face.height <= actual.action.y+2,id+' CTA must not overlap the portrait media')
   assert.ok(actual.mediaFit.length > 0 && actual.mediaFit.every(fit => fit === 'cover'),
     id + ' portrait media retains natural aspect ratio')
   // The superseded fixed tall portrait must fail first-fold visibility.
@@ -304,8 +413,71 @@ async function verifyCompactPortrait(page, root, id) {
   }
 }
 
+// Exercise actual coach selection on compact Retina screens without changing the approved default-Mira baseline.
+async function verifyHarryFullWidth(page, root, id) {
+  const rail = root.locator('[data-my-coach-rail]')
+  const previous = await rail.locator('button[aria-pressed="true"] [data-persona]').getAttribute('data-persona')
+  const choose = persona => rail.locator('button:has([data-persona="' + persona + '"])')
+  try {
+    await choose('harry').click()
+    const hero = root.locator('[data-my-coach-hero="harry"]')
+    await hero.waitFor({ state: 'visible' })
+    await hero.locator('[data-coach-motion-context="hero"] img').first().evaluate(img => img.decode())
+    await page.evaluate(async () => {
+      window.scrollTo({ top: 0, behavior: 'instant' })
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    })
+    const measure = () => hero.evaluate(node => {
+      const panel = node.querySelector('[data-persona="harry"]')
+      const media = panel.querySelector('[data-coach-motion-context="hero"]')
+      const action = node.querySelector('[data-my-coach-hero-start]')
+      const h = node.getBoundingClientRect(), p = panel.getBoundingClientRect(), m = media.getBoundingClientRect(), a = action.getBoundingClientRect()
+      return {
+        dpr: devicePixelRatio, width: h.width, left: p.left - h.left, right: h.right - p.right,
+        mediaLeft: m.left - p.left, mediaRight: p.right - m.right,
+        mediaBottom: m.bottom, actionTop: a.top, actionHeight: a.height,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        backgroundFit: getComputedStyle(panel).backgroundSize,
+        backgroundPosition: getComputedStyle(panel).backgroundPosition,
+        sources: [...media.querySelectorAll('img,video')].map(el => {
+          const b = el.getBoundingClientRect(), css = getComputedStyle(el)
+          return { tag: el.tagName, display: css.display, fit: css.objectFit, position: css.objectPosition,
+            left: b.left - m.left, right: m.right - b.right, width: b.width, height: b.height,
+            decoded: el.tagName !== 'IMG' || el.naturalWidth > 0 }
+        })
+      }
+    })
+    const fits = m => m.dpr >= 3 && m.left >= -1 && m.left <= 3 && m.right >= -1 && m.right <= 3 &&
+      Math.abs(m.mediaLeft) <= 1 && Math.abs(m.mediaRight) <= 1 && m.mediaBottom <= m.actionTop + 2 &&
+      m.actionHeight >= 44 && m.overflow <= 1 && m.backgroundFit === 'cover' &&
+      ['50% 12%', '50% 20%'].includes(m.backgroundPosition) &&
+      m.sources.some(s => s.tag === 'IMG' && s.decoded && s.width > 0 && s.height > 0) &&
+      m.sources.every(s => s.fit === 'cover' && s.position === m.backgroundPosition &&
+        (s.display === 'none' || (s.width > 0 && s.height > 0 && Math.abs(s.left) <= 1 && Math.abs(s.right) <= 1)))
+    const actual = await measure()
+    assert.ok(fits(actual), id + ' Harry photo/video fill both card edges with a centered, aspect-preserving crop: ' + JSON.stringify(actual))
+    const cap = await hero.locator('[data-persona="harry"]').evaluate(el => {
+      const saved = el.style.cssText
+      el.style.setProperty('width', 'min(100%,256px)', 'important')
+      el.style.setProperty('max-width', '256px', 'important')
+      return saved
+    })
+    try {
+      assert.ok(!fits(await measure()), id + ' old 256px cap must fail the Harry full-width contract')
+    } finally {
+      await hero.locator('[data-persona="harry"]').evaluate((el, saved) => { el.style.cssText = saved }, cap)
+    }
+    console.log(id + ' Harry full-width Retina geometry PASS')
+  } finally {
+    if (previous && previous !== 'harry') await choose(previous).click()
+    await rail.evaluate(el => { el.scrollLeft = 0 })
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  }
+}
+
 // Test the new navigation after the existing unmodified visual and geometry gates.
 async function verifyEditorialShortcuts(root) {
+ await root.locator('[data-my-coach-landing-mode="love"]').click()
  const rail=root.locator('[data-my-coach-rail]')
  const selected=rail.locator('button[aria-pressed=true]')
  const previous=await selected.innerText()
@@ -321,4 +493,42 @@ async function verifyEditorialShortcuts(root) {
   assert.equal(await selected.innerText(),previous,'Introduction must not switch the active session persona')
   assert.equal(await card.locator('[data-my-coach-start], [data-my-coach-hero-start]').count(),0)
  }
+}
+
+async function verifyNewsFeed(page,root,locale){
+ await root.locator('[data-my-coach-landing-mode="relax"]').click()
+ await root.locator('[data-my-coach-open-feed]').click()
+ const feed=root.locator('[data-my-coach-news-feed]')
+ await feed.waitFor({state:'visible',timeout:30000})
+ assert.equal(await root.locator('[data-my-coach-view="feed"]').getAttribute('aria-pressed'),'true')
+ assert.deepEqual(await feed.locator('[data-my-coach-feed-direction]').evaluateAll(nodes=>nodes.map(node=>node.dataset.myCoachFeedDirection)),['relax','business','love','magic'])
+ assert.equal(await feed.locator('video').count(),0,'No feed MP4 before explicit play')
+ assert.ok(await feed.locator('[data-my-coach-feed-post]').count()>=4)
+ await feed.locator('[data-my-coach-feed-coach]').selectOption('mira')
+ await feed.locator('[data-my-coach-feed-filter]').click()
+ await feed.locator('[data-my-coach-feed-kind]').selectOption('parable')
+ const story=feed.locator('[data-my-coach-feed-script="mira:parable-01"]')
+ await story.waitFor({state:'visible'})
+ assert.equal(await feed.locator('[data-my-coach-feed-post]').count(),1)
+ const post=feed.locator('[data-my-coach-feed-post]')
+ const presentation=post.locator(`a[href^="/${locale}/coaching/sessions?"]`)
+ const href=await presentation.getAttribute('href')
+ const u=new URL(href,'https://example.invalid');assert.equal(u.pathname,'/'+locale+'/coaching/sessions');assert.equal(u.searchParams.get('coach'),'mira');assert.equal(u.hash,'#coach-feed')
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'News feed must fit the phone')
+ // One actual presentation roundtrip per locale; the compact-width checks stay unchanged.
+ if(page.viewportSize()?.width===390&&page.viewportSize()?.height===844){
+   await presentation.click()
+   await page.locator('[data-coach-profile-v2="true"]').waitFor({state:'visible',timeout:30000})
+   const back=page.locator('[data-coach-feed-back="true"]')
+   await back.waitFor({state:'visible',timeout:30000})
+   assert.equal(await back.getAttribute('href'),'/'+locale+'/my-coach#all-coaches')
+   await back.click()
+   await page.waitForURL(url=>url.pathname==='/'+locale+'/my-coach'&&url.hash==='#all-coaches',{timeout:30000})
+   await feed.waitFor({state:'visible',timeout:30000})
+   assert.equal(await root.locator('[data-my-coach-view="feed"]').getAttribute('aria-pressed'),'true')
+ }
+ await root.locator('[data-my-coach-view="list"]').click()
+ await root.locator('[data-my-coach-card="mira"]').waitFor({state:'visible'})
+ assert.equal(await feed.count(),0)
+ assert.equal(await root.locator('[data-my-coach-view="list"]').getAttribute('aria-pressed'),'true')
 }

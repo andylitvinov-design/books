@@ -485,3 +485,36 @@ test('native voice relay returns attributed knowledge and keeps streaming audio'
   assert.deepEqual(packets.at(-1),{type:'hh_anti_stress_native_audio',data:audio.toString('base64')})
  }finally{controller.close()}
 })
+
+test('a completed earlier input segment cannot finalize a turn while a newer segment is explicitly pending',async()=>{
+  const {session,emit}=harness()
+  const live=await session
+  try {
+    const reply=live.speak({pcm});
+    let settled=false;
+    reply.then(()=>{settled=true},()=>{settled=true});
+    emit({serverContent:{inputTranscription:{text:'Learning',finished:true}}});
+    emit({serverContent:{inputTranscription:{text:'languages',finished:false},...spoken(),turnComplete:true}});
+    await Promise.resolve();
+    assert.equal(settled,false,'unfinished newer input must not be reported as complete');
+    emit({serverContent:{inputTranscription:{text:'languages.',finished:true}}});
+    assert.equal((await reply).inputTranscript,'Learning languages.');
+  } finally { live.close() }
+});
+
+test('explicit unfinished input remains pending through unmarked frames until provider finalization',async()=>{
+  const {session,emit}=harness()
+  const live=await session
+  try {
+    const reply=live.speak({pcm});
+    let settled=false;
+    reply.then(()=>{settled=true},()=>{settled=true});
+    emit({serverContent:{inputTranscription:{text:'Learning',finished:true}}});
+    emit({serverContent:{inputTranscription:{text:'languages',finished:false},...spoken(),turnComplete:true}});
+    emit({serverContent:{inputTranscription:{text:'wrong hypothesis'}}});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(settled,false);
+    emit({serverContent:{inputTranscription:{text:'languages.',finished:true}}});
+    assert.equal((await reply).inputTranscript,'Learning languages.');
+  } finally { live.close() }
+});

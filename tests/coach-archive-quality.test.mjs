@@ -94,7 +94,7 @@ test('the local audit uses the archived scenario version before the first field 
  }
 })
 
-test('private recall and greeting cannot be reused in archived or live supervisor evidence',()=>{
+test('non-final, uncertain, interrupted or private turns cannot be reused in archived or live supervisor evidence',()=>{
  for(const locale of ['ru','en','es']){
   const p=fixture(locale),q=p.turns[0].content,a=p.turns[1].content,e=p.turns[2].content
   const state={protocol:{...p,provenance:'client_autosaved_unreviewed_draft',turns:p.turns.slice(0,3)},revision:5,courseSessionId:p.courseSessionId,courseGate:{paused:false,prompt:{kind:'confirm',fieldId:'goal',questionId:'q:1',text:e,turnIndex:2},gate:{sessionId:id,courseSessionId:p.courseSessionId,pending:{phase:'awaiting_echo',fieldId:'goal',questionId:'q:1',deliveryId:'display:0',candidate:{sourceId:'t:1',quote:a}},history:[{type:'issue',fieldId:'goal',questionId:'q:1'},{type:'delivery',fieldId:'goal',questionId:'q:1',deliveryId:'display:0',final:true},{type:'answer',fieldId:'goal',questionId:'q:1',deliveryId:'display:0',turnId:'t:1',text:a,final:true}]}}}
@@ -102,9 +102,9 @@ test('private recall and greeting cannot be reused in archived or live superviso
   const candidate=liveSupervisorCandidate(state,'review1');assert.ok(candidate)
   const review=validateSupervisorVerdict(prepareSupervisorCandidate(candidate),{reviewId:'review1',fieldId:'goal',verdict:'PARTIAL',informationType:'goal',reasonCode:'incomplete',evidence:[{turnId:'t:1',quote:a}]})
   assert.ok(liveSupervisorAdvisory(state,review))
-  for(const flag of ['requestedSavedContext','privateGreetingPrefix']){
+  for(const flag of ['requestedSavedContext','privateGreetingPrefix','interim','recognitionUncertain','interrupted','unanswered','rejected','final']){
    for(let i=0;i<4;i++){
-    const flagged={...p,turns:p.turns.map((turn,j)=>j===i?{...turn,[flag]:true}:turn)}
+    const flagged={...p,turns:p.turns.map((turn,j)=>j===i?{...turn,[flag]:flag!=='final'}:turn)}
     assert.equal(archivedSupervisorCandidate(flagged,'goal','review1'),null)
     const report=archiveQualityProjection(flagged,[{fieldId:'goal',state:'reviewed',verdict:'MATCH'}],true)
     assert.equal(report.semanticEligible,0);assert.equal(report.semanticReviewed,0)
@@ -155,7 +155,7 @@ test('private archive exposes bounded descriptive dialogue observations without 
   assert.doesNotMatch(JSON.stringify(report),/PRIVATE_SENTINEL/)
   assert.deepEqual(archiveQualityProjection(p).dialogueObservations,report)
   assert.equal(archiveDialogueObservations({...p,provenance:'client_autosaved_unreviewed_draft'}).status,'not_assessed')
-  for(const flag of ['interrupted','unanswered','requestedSavedContext','privateGreetingPrefix','rejected','final']){
+  for(const flag of ['interrupted','unanswered','requestedSavedContext','privateGreetingPrefix','rejected','final','interim','recognitionUncertain']){
    const restricted=turns.map(r=>({...r,[flag]:flag!=='final'}))
    assert.equal(archiveDialogueObservations({...p,turns:restricted}).eligiblePairs,0)
   }

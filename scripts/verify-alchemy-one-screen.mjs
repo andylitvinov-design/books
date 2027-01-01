@@ -10,7 +10,7 @@ const engine = process.env.HH_ALCHEMY_BROWSER === "webkit" ? "webkit" : "chromiu
 const origin = process.env.HH_PUBLIC_QA_ORIGIN || "http://127.0.0.1:3100";
 if (!/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(origin)) throw new Error("Alchemy QA requires an isolated loopback server");
 
-const chapters = ["featured-video", "hero", "situations", "method", "report", "video", "reviews", "formats", "faq", "request"];
+const chapters = ["hero", "situations", "method", "report", "formats", "featured-video", "video", "reviews", "faq", "request"];
 const chapterMedia = { "featured-video":"video", hero:"photo", situations:"photo", method:"photo", report:"photo", video:"video", reviews:"video", formats:"photo", faq:"photo", request:"photo" };
 const cases = [
   ...["en", "ru", "es"].flatMap(locale => [320, 375, 390, 430].map(width => ({ locale, width, height: 844 }))),
@@ -33,6 +33,7 @@ try {
       assert.equal(response?.status(), 200, key + ": route must return HTTP 200");
       const root = page.locator('main[data-core-service-detail="alchemy"]');
       await root.locator('h1').waitFor({state:"visible",timeout:30000});
+      assert.equal(await root.locator('[data-alchemy-panel="hero"] [data-alchemy-hero-outcomes]').isVisible(), true, key + ": client outcomes visible before video");
       const data = await root.evaluate((node) => {
         const viewport = innerWidth;
         const panels = Array.from(node.querySelectorAll("[data-alchemy-panel]"), section => {
@@ -115,15 +116,21 @@ try {
         issues.push("testimonial section has empty space (top " + data.reviews.topGap + ", bottom " + data.reviews.bottomGap + ")");
       if (await root.locator('[data-alchemy-panel="report"] [data-alchemy-report-example]').count() !== 1)
         issues.push("the authentic illustrated report example must remain visible");
-      if (await root.locator('[data-alchemy-panel="method"] [data-alchemy-method-sequence] > li').count() !== 4)
-        issues.push("all four published method stages must be visible without expanding details");
+      if (await root.locator('[data-alchemy-panel="method"] [data-alchemy-method-sequence] > li').count() !== 5)
+        issues.push("all five Inner Alchemy steps must be visible without expanding details");
       const reportLink = await root.locator('a[href="/' + locale + '/services/alchemy-of-soul/example-report"]').count();
       if (reportLink !== 1) issues.push("fictional sample report link missing");
 
       // Open, but never submit, the current user-invoked contact chooser.
       if (width === 390 && height === 844) {
         const hero = root.locator('[data-alchemy-panel="hero"]');
-        const booking = hero.locator("[data-session-booking-flow]");
+        const choose = hero.locator("[data-alchemy-choose-format]");
+        await choose.click();
+        assert.equal(new URL(page.url()).hash, "#alchemy-options-title", key + ": choose format before enquiry");
+        assert.equal(await hero.locator("[data-session-booking-flow]").count(), 0, key + ": no preset hero booking");
+        const formats = root.locator('[data-alchemy-panel="formats"]');
+        await formats.locator('[data-alchemy-format="60"]').click();
+        const booking = formats.locator("[data-session-booking-flow]");
         if (await booking.count() !== 1 ||
             await booking.getAttribute("data-booking-sku") !== "personal-session-60") {
           issues.push("canonical €100 personal booking flow missing");
@@ -157,6 +164,17 @@ try {
         console.error("ALCHEMY_GEOMETRY_FAIL "+key+" "+issues.join("; "));
       } else {
         console.log("PASS Alchemy "+engine+" "+key+" ten chapters and twelve original-audio reviews pass with no overflowing controls");
+      }
+      if (width === 390 && height === 844) {
+        const overviewResponse = await page.goto(origin + "/" + locale + "/services", {waitUntil:"domcontentloaded",timeout:45000});
+        assert.equal(overviewResponse?.status(), 200, key + ": overview");
+        const overview = page.locator("[data-alchemy-overview-format]");
+        await overview.waitFor({state:"visible"});
+        assert.equal(await overview.getAttribute("href"), "/" + locale + "/services/alchemy-of-soul#alchemy-options-title");
+        assert.equal(await page.locator('[data-author-approach="alchemy"] [data-alchemy-overview-method]').count(), 1);
+        await overview.click();
+        await page.waitForURL("**/services/alchemy-of-soul#alchemy-options-title");
+        await page.locator('[data-alchemy-booking-formats]').waitFor({state:"visible"});
       }
       const sampleResponse = await page.goto(origin + "/" + locale + "/services/alchemy-of-soul/example-report", {waitUntil:"domcontentloaded",timeout:45000});
       assert.equal(sampleResponse?.status(),200,key+": sample report");

@@ -66,6 +66,26 @@ test('Gemini interim or background output cannot finalize a voice turn; a commit
   assert.match(frames[1].clientContent.turns.at(-1).parts[0].text,/NOT HUMAN SPEECH/)
 })
 
+test('a profile check can take a reaction before its receipt without confirming a fact',async()=>{
+ const frames=[]
+ const result=await acquaintanceGeminiLiveTurn(privateAcquaintanceGeminiConfig(env),{...options,
+  checkpoint:{id:'focus',field:'focus'},signal:AbortSignal.timeout(2000),
+  connectGemini:()=>connection((frame,receive)=>{
+   frames.push(frame)
+   if(frame.realtimeInput?.text)queueMicrotask(()=>{
+    receive({serverContent:{outputTranscription:{text:'You want to make room for both projects.'}}})
+    receive({toolCall:{functionCalls:[{id:'check1',name:'check_acquaintance_answer',args:{status:'partial'}}]}})
+    receive({serverContent:{turnComplete:true}})
+   })
+  })})
+ const text=frames[0].setup.systemInstruction.parts[0].text
+ assert.doesNotMatch(text,/Wait for the tool response before speaking/)
+ assert.match(text,/reflect one concrete detail/)
+ assert.equal(result.outputText,'You want to make room for both projects.')
+ assert.equal(JSON.parse(result.text).answerCheck.status,'partial')
+ assert.deepEqual(frames.at(-1).toolResponse.functionResponses[0].response,{received:true,clientConfirmed:false})
+})
+
 test('consent revoked while handshaking prevents sending any history, audio or user input',async()=>{
   const frames=[]
   await assert.rejects(acquaintanceGeminiLiveTurn(privateAcquaintanceGeminiConfig(env),{...options,

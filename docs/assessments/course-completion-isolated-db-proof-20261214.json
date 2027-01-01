@@ -1,0 +1,94 @@
+{
+  "status": "passed",
+  "engine": "native PostgreSQL 17",
+  "sourceCommit": "584371be44e4eedc4c980a0bc483f0676402e2e9",
+  "interpretationVersion": "2026-10-17.v1",
+  "recordCount": 460,
+  "seedSha256": "sha256:b9b98a2193de288bb246f915281ec57a452291885a9618bf08847da54b8154f1",
+  "runtimeInterpretationVersion": "2026-10-17.v3",
+  "runtimeRulesVersion": "2026-10-17.v13",
+  "runtimeRegistryMode": "approved-v3-database",
+  "databaseParityForRuntimeVersion": true,
+  "checks": [
+    "Actual repository migration executes in PostgreSQL 17",
+    "Actual SHA-pinned approved 460-row seed executes as one transaction",
+    "Exact 230×2 source, locale, canonical-byte and approved-digest coverage",
+    "All eight English-questionnaire IPIP rows contain reviewed Russian report prose without categorical bands",
+    "Actual readback SQL reports exact coverage and zero integrity mismatches",
+    "Normal server loader reads every approved identity under hh_app_backend",
+    "Historical v1 receipts render explicitly; current v3 rejects stale prose and uses verified code for all 230 synthetic results",
+    "Actual optional-read failure is savepoint-contained and preserves the surrounding transaction",
+    "RLS is forced and only backend SELECT is granted",
+    "Conflicts, mismatched provenance, forged hashes and malformed variants fail in native SQL",
+    "UPDATE, DELETE and TRUNCATE are rejected even for native administrative SQL",
+    "Source metadata/constraints/ACL/RLS remain unchanged and exactly 460 interpretation rows remain"
+  ],
+  "schemaSha256": "sha256:22ad3a32b17658f887603e65365ee78f73be6efd60d324d27287c26145140b98",
+  "serverVersion": "PostgreSQL 17.11 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit",
+  "v2": {
+    "status": "passed",
+    "engine": "native PostgreSQL17",
+    "sourceCommit": "040b45e9a641f2c55b953e4cc6627f57f64f2caa",
+    "interpretationVersion": "2026-10-17.v2",
+    "rulesVersion": "2026-10-17.v12",
+    "recordCount": 460,
+    "totalHistoricalAndCurrentRecords": 920,
+    "checks": [
+      "exact SHA-pinned INSERT-only v2 seed extends460 to920 without changing historical bytes",
+      "exact230×2 v2 coverage, canonical bytes, v12 provenance and approved digests",
+      "historical v2 loader and explicit renderer cover33100 points; stale prose cannot reach current v3",
+      "current v3 result projection never substitutes historical v2 rows",
+      "v2 transport conflicts are atomic and bad provenance/hash/variants fail in native SQL",
+      "v2 preserves backend-only read access, administrative immutability and optional-read isolation",
+      "all920 rows and old460 receipts remain exact; technical definitions/security and empty client fixtures are unchanged"
+    ],
+    "seedSha256": "sha256:ff0c859ba1bc26de6f6f3c9349c25b290e5b4e11fff5bf1fafb7f2bc8de0f7d1",
+    "historicalFiniteDomainReadChecks": 33100,
+    "databaseParityForRuntimeVersion": false
+  },
+  "v3": {
+    "status": "passed",
+    "engine": "native PostgreSQL17",
+    "sourceCommit": "484a9a1c9d4b8f68639930ef6e6b19348889ffa8",
+    "interpretationVersion": "2026-10-17.v3",
+    "rulesVersion": "2026-10-17.v13",
+    "recordCount": 460,
+    "totalHistoricalAndCurrentRecords": 1380,
+    "checks": [
+      "exact SHA-pinned INSERT-only v3 seed extends920 to1380 without changing historical bytes",
+      "exact230×2 v3 coverage, canonical bytes, v13 provenance and approved digests",
+      "normal backend loader and stored renderer match current code at all33100 score/locale points",
+      "real response projection preserves both locales and32-read/512KiB caps for synthetic results and history",
+      "v3 transport conflicts are atomic and bad provenance/hash/variants fail in native SQL",
+      "v3 preserves backend-only read access, administrative immutability and optional-read isolation",
+      "all1380 rows and old920 receipts remain exact; technical definitions/security and empty client fixtures are unchanged"
+    ],
+    "seedSha256": "sha256:fc13ea38c6a117b5491d840ed464ce19e0f0357a1a5ffd155e8f7d3a9372cd81",
+    "finiteDomainParityChecks": 33100,
+    "projection": {
+      "syntheticResults": 460,
+      "codeFallbackDefinitions": 138,
+      "maxPairBytes": 333677,
+      "historyReads": 32,
+      "historyBytes": 516434
+    }
+  },
+  "sdV16": {
+    "status": "passed",
+    "recordCount": 118,
+    "parityChecks": 4440,
+    "totalRegistryRows": 1498,
+    "sourceCommit": "3733a6aa7ebec06e890cc51eaecf51365a17637f"
+  },
+  "courseCompletion": {
+    "status": "passed",
+    "recordCount": 50,
+    "scopeCount": 25,
+    "parityChecks": 16174,
+    "historicalRegistryRows": 1498,
+    "totalRegistryRows": 1548,
+    "maxPairBytes": 135999,
+    "sourceCommit": "90b961f4c72ecabb3bed0969ade0cd76ae3eaa10",
+    "sqlSeedSha256": "sha256:49b1a82bd4ee9fe0e36f4b7e74892f18a054a154a0d4b1636ef5577a6fef32f6"
+  }
+}

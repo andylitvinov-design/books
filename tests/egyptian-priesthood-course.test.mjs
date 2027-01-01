@@ -75,7 +75,7 @@ test("Egyptian course routes, discovery and source-links work without duplicated
   assert.match(route, /if \(key === "egyptian-priesthood"\) return <EgyptianPriesthoodLanding locale=\{locale\}/);
   assert.match(route, /if \(key === "egyptian-priesthood\/learn"\)/);
   assert.match(route, /<EgyptianPriesthoodLearner locale=\{locale\} initialDay=\{lesson\}/);
-  assert.match(route, /\["principles-of-energywork\/learn", "egyptian-priesthood\/learn"\]/);
+  assert.match(route, /\["principles-of-energywork\/learn", [^\]]*"egyptian-priesthood\/learn"\]\.includes\(routeKey\(slug\)\)/);
   assert.match(hub, /id: "academy-featured-egypt-priesthood"/);
   assert.match(hub, /courseHref: "\/" \+ locale \+ "\/academy\/egyptian-priesthood\/learn"/);
   assert.match(discovery, /"academy-featured-egypt-priesthood":/);

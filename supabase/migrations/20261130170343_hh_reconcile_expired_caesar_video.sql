@@ -1,6 +1,10 @@
 -- Older reservations without an explicit role remain operator-only.
 alter table app_private.lukas_video_reservations
-  add column target text check(target in ('coach','chatbot'));
+  add column target text check(target in ('coach','chatbot')),
+  drop constraint initial_video_limit;
+alter table app_private.lukas_video_reservations add constraint scoped_video_limit check (
+  case when target='coach' then video_reserved<=1750 else kind='owner' or video_reserved<=300 end
+);
 
 -- Reconcile one expired Caesar hold in the independent Simli ledger.
 -- The receipt comes only from the authenticated server's

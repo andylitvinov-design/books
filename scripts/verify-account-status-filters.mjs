@@ -1,4 +1,4 @@
-import { assertCabinetPortrait, openCabinetMyTests } from './helpers/cabinet-navigation-verifier.mjs'
+import { assertCabinetPortrait, finishCabinetAssessmentSignIn, openCabinetMyTests, startCabinetGoogleSignIn } from './helpers/cabinet-navigation-verifier.mjs'
 // Synthetic loopback-only native disclosure and keyboard regression.
 import { chromium, webkit, expect } from '@playwright/test'
 import assert from 'node:assert/strict'
@@ -18,14 +18,9 @@ await mkdir(output, { recursive: true })
 page.on('pageerror', error => pageErrors.push(error.message))
 const passed = name => { checks.push(name); console.log('PASS ' + name) }
 try {
-  await page.goto(origin + '/en/app')
-  await page.getByRole('button', { name: 'Continue with Google', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Create my private space', exact: true }).or(page.locator('[data-profile-domains]')).first()).toBeVisible({ timeout: 60000 })
-  if (await page.getByRole('heading', { name: 'Create my private space', exact: true }).isVisible()) {
-    await page.getByLabel('I am 18 or older.').check()
-    await page.getByLabel('I agree to private processing', { exact: false }).check()
-    await page.getByRole('button', { name: 'Create my private space', exact: true }).click()
-  }
+  await page.goto(origin + '/en/app/portrait')
+  await startCabinetGoogleSignIn(page, expect)
+  await finishCabinetAssessmentSignIn(page, expect)
   await assertCabinetPortrait(page, expect, { origin })
   await openCabinetMyTests(page, expect, { origin })
   await page.waitForLoadState('networkidle')

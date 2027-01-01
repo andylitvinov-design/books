@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {needsFullSiteVideoBrowser,classifyExactSiteVideo,exactCoreBuildIdentity,exactCoreIdentityLog,verifiedCompletedCoreBuild,waitForCompletedCoreBuild,verifiedEquivalentPriorCoreBuild,verifiedCorePrebuildOwner} from '../scripts/ci-site-video-scope.mjs';
+import {needsFullSiteVideoBrowser,classifyExactSiteVideo,exactCoreBuildIdentity,exactCoreIdentityLog,verifiedCompletedCoreBuild,matchesCoreCoachingRuntime,waitForCompletedCoreBuild,verifiedEquivalentPriorCoreBuild,verifiedCorePrebuildOwner} from '../scripts/ci-site-video-scope.mjs';
 
 const one=filename=>[{filename,status:'modified'}];
 test('reviewed public-display changes can defer repeated Chromium and Redis E2E',()=>{
@@ -110,6 +110,15 @@ test('exact CI routing-only edits retain source tests without unrelated runtime 
 });
 
 
+test('pure snapshot and Services contract maintenance leaves real Site Video runtime untouched',()=>{
+ const files=['.github/workflows/hh-public-performance-audit.yml','scripts/ci-public-services-plan.mjs',
+  'tests/ci-public-services-plan.test.mjs','scripts/ci-site-video-scope.mjs',
+  'tests/ci-site-video-scope.test.mjs','tests/ci-workflow-globs.test.mjs'
+ ].map(filename=>({filename,status:'modified'}));
+ assert.equal(needsFullSiteVideoBrowser(files),false);
+ assert.equal(needsFullSiteVideoBrowser([...files,{filename:'next.config.ts',status:'modified'}]),true);
+});
+
 test('mixed #6418 CI-only owners do not allocate an unrelated Site Video browser build',()=>{
  const rows=["scripts/ci-site-video-scope.mjs","tests/ci-site-video-scope.test.mjs",".github/workflows/ia-v2.yml",".github/workflows/release-reaudit.yml","tests/ci-workflow-globs.test.mjs"].map(filename=>({filename,status:'modified'}));
  assert.equal(needsFullSiteVideoBrowser(rows),false);
@@ -165,6 +174,19 @@ test('reuse completed real Core build without waiting for its specialist-depende
  assert.deepEqual(verifiedCompletedCoreBuild(coreIdentity,mockCoreRead()),{runId:101,attempt:2,jobId:201});
  assert.equal(exactCoreIdentityLog(coreLog,coreIdentity,coreRun),true);
 });
+test('coaching suite reuse checks the exact hosted image and setup-node versions',()=>{
+ const runtime={imageVersion:'20261129.29.1',nodeVersion:'22.23.5',npmVersion:'10.9.9'};
+ const log=[
+  '##[group]Runner Image','Image: ubuntu-24.04','Version: 20261129.29.1','##[endgroup]',
+  '##[group]Environment details','node: v22.23.5','npm: 10.9.9','##[endgroup]',
+ ].map(line=>'2026-12-09T05:54:47.6897343Z '+line).join('\n');
+ assert.equal(matchesCoreCoachingRuntime(log,runtime),true);
+ assert.equal(matchesCoreCoachingRuntime(log.replace('ubuntu-24.04','ubuntu-26.04'),runtime),false);
+ for(const mismatch of [{imageVersion:'20261129.29.2'},{nodeVersion:'22.23.6'},{npmVersion:''}])
+   assert.equal(matchesCoreCoachingRuntime(log,{...runtime,...mismatch}),false);
+ assert.equal(matchesCoreCoachingRuntime(log.replace('##[group]Environment details',''),runtime),false);
+});
+
 test('reuse fails closed for queued, failed, skipped, wrong attempt, incomplete or unavailable evidence',()=>{
  for(const job of [{...coreJob,status:'in_progress'},{...coreJob,conclusion:'failure'},
    {...coreJob,steps:[coreJob.steps[1]]},{...coreJob,steps:[{...coreJob.steps[0],conclusion:'skipped'},coreJob.steps[1]]},

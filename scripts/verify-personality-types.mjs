@@ -1,4 +1,4 @@
-import { assertCabinetPortrait, openCabinetMyTests } from './helpers/cabinet-navigation-verifier.mjs'
+import { assertCabinetPortrait, finishCabinetAssessmentSignIn, openCabinetMyTests, startCabinetGoogleSignIn } from './helpers/cabinet-navigation-verifier.mjs'
 import { readEveryAccountScale } from './helpers/account-scale-picker-verifier.mjs'
 import { assertAccountScaleJumpLayout } from './helpers/scale-jump-layout-verifier.mjs'
 import { scoreAssessment } from '../lib/assessments/scoring.js'
@@ -110,15 +110,9 @@ try{
  const account=await browser.newContext({viewport:{width:390,height:844}})
  page=await account.newPage()
  observePage(page,'account')
- await navigate(page,origin+'/en/app')
- await page.getByRole('button',{name: 'Open my Cabinet with Google', exact: true}).click()
- await expect(page.getByRole('heading',{name:'Create my private space',exact:true}).or(page.locator('[data-profile-domains]')).first()).toBeVisible({timeout:60000})
- // Works with a fresh isolated DB or after the main regression journey.
- if(await page.getByRole('heading',{name:'Create my private space',exact:true}).isVisible()){
-  await page.getByLabel('I am 18 or older.').check()
-  await page.getByLabel('I agree to private processing',{exact:false}).check()
-  await page.getByRole('button',{name:'Create my private space',exact:true}).click()
- }
+ await navigate(page,origin+'/en/app/portrait')
+ await startCabinetGoogleSignIn(page, expect)
+ await finishCabinetAssessmentSignIn(page, expect)
  await assertCabinetPortrait(page, expect, { origin })
  await openCabinetMyTests(page, expect, { origin })
  for(const [i,base] of defs.entries()){
@@ -173,7 +167,7 @@ try{
  passed('all four original instruments appear in bilingual Insights; compatible repeat appears in history')
  // The existing client-only PDF pipeline includes the same bilingual interpretation model.
  for(const locale of ['en','ru']){
-  await navigate(page,origin+'/'+locale+'/app')
+  await navigate(page,origin+'/'+locale+'/app/portrait')
   await assertCabinetPortrait(page, expect, { origin, locale })
   await openCabinetMyTests(page, expect, { origin, locale })
   const download=page.waitForEvent('download',{timeout:60000})

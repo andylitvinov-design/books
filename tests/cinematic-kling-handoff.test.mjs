@@ -125,6 +125,8 @@ test('existing site owner Kling studio consumes art packet and performs one expl
   assert.match(action,/requireAdminRequest\(\)/);
   assert.match(action,/input\?\.paidApproved !== true/);
   assert.match(action,/!enabled/);
-  assert.match(action,/submitKlingScene\(scene/);
+  assert.match(action,/const scene = normalizeKlingScene\(request\)/);
+  assert.equal((action.match(/submitKlingScene\(/g)||[]).length,1);
+  assert.match(action,/await submitKlingScene\(\{\s*\.\.\.scene,\s*publicImageApproved:\s*scene\.mode === 'image' && request\.publicImageApproved === true\s*\},\s*\{ apiKey \}\)/);
   assert.doesNotMatch(publicUi,/generateKlingSceneAction\(/);
 });

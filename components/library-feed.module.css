@@ -236,3 +236,13 @@
   .mytubeFeed .details h2,.mytubeFeed .playing .details h2{font-size:16px;line-height:1.3}
   .mytubeFeed .mytubeMeta{display:none}
 }
+
+/* Embedded MyVideo only: inherit the site's warm typography on the dark card. */
+.afterFirstVideo{grid-column:1/-1;min-width:0}
+:global([data-academy-video]) .mytubeFeed :is(.details h2,.titleButton,.details h2 a,.seriesHeading h3){color:#f2e8d5;font-family:var(--font-serif,Georgia,serif)}
+:global([data-academy-video]) .mytubeFeed :is(.meta,.channelIdentity,.seriesHeading span){color:#bdb19a}
+:global([data-academy-video]) .mytubeFeed .channelAvatar{background:#103b2e;color:#f4e3b8}
+:global([data-academy-video]) .mytubeFeed :is(.visual,.playing .visual){border-radius:11px}
+:global([data-academy-video]) .mytubeFeed :is(button,a,summary):focus-visible{outline:2px solid #efd49d;outline-offset:2px}
+:global([data-academy-video]) .mytubeFeed .mytubeActions:not([open]) .actions{display:none}
+:global([data-academy-video]) .mytubeFeed .mytubeActions[open] .actions{max-width:calc(100vw - 56px)}

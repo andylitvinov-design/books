@@ -5,7 +5,12 @@ import {coachPersonalityTurn,coachPersonalityTurnGuidance} from '../lib/coaching
 import {coachLivePersonalityGuidance} from '../lib/coaching/coach-personality-live.mjs'
 import {COACH_PERSONALITY_QA_SITUATIONS} from './fixtures/coach-personality-qa-situations.mjs'
 
-test('480 distinct persona x Director scenarios, 1440 locale checks; holdout kept outside runtime prompts',()=>{
+test('every registered public persona x Director scenario x locale; holdout kept outside runtime prompts',()=>{
+ const rosterSize=PUBLIC_COACH_PERSONA_IDS.length
+ assert.ok(rosterSize>=8)
+ assert.equal(new Set(PUBLIC_COACH_PERSONA_IDS).size,rosterSize)
+ assert.equal(COACH_PERSONALITY_QA_SITUATIONS.length,60)
+ assert.equal(COACH_PERSONALITY_QA_SITUATIONS.filter(f=>f.split==='holdout').length,12)
  let combinations=0,localized=0,holdout=0
  for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const f of COACH_PERSONALITY_QA_SITUATIONS){
   combinations++
@@ -28,7 +33,7 @@ test('480 distinct persona x Director scenarios, 1440 locale checks; holdout kep
    localized++
   }
  }
- assert.equal(combinations,480)
- assert.equal(localized,1440)
- assert.equal(holdout,96)
+ assert.equal(combinations,rosterSize*COACH_PERSONALITY_QA_SITUATIONS.length)
+ assert.equal(localized,combinations*3)
+ assert.equal(holdout,rosterSize*COACH_PERSONALITY_QA_SITUATIONS.filter(f=>f.split==='holdout').length)
 })

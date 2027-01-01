@@ -37,8 +37,8 @@ test('Mobile UI has five bottom destinations with one quick task action',()=>{
  assert.match(client,/task_ready/);
 });
 test('PR, testing and LIVE progress are never inferred from a merge',()=>{
- assert.match(client,/const merged=Boolean\(observed\?\.merged\)/);
- assert.match(client,/\{label:t\.tests,ok:false/);
+ assert.match(client,/const merged=selectedProof\?selectedProof\.prState==='merged':Boolean\(observed\?\.merged\)/);
+ assert.match(client,/\{label:t\.tests,ok:selectedProof\?\.ci==='passed'/);
  assert.match(client,/\{label:t\.live,ok:selectedTask\?\.state==='completed_live'/);
  assert.match(client,/t\.noLive/);
  assert.match(client,/prMatched&&latestEvidence\?t\.prOpened:t\.prWaiting/);

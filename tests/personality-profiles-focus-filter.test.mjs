@@ -30,7 +30,7 @@ test('slide two independently selects only source-backed research scales and cle
   assert.match(builder, /selectedResearchIds\.some\(id => id\.startsWith\(area \+ "::"\)\)/)
   assert.match(builder, /const selectedAxes = selectedProfileAxes\(scaleGroups, selectedScaleIds\) as string\[\]/)
   assert.match(builder, /if \(!visibleScaleGroups\.some\(group => group\.researchAxes\.some\(axis => axis\.id === id\)\)\) return;/)
-  const stepTwo = builder.split('{step === 1 && <section')[1]?.split('{step === 2 && <section')[0]
+  const stepTwo = builder.split('id={"profile-inline-stage-1"}')[1]?.split('id={"profile-inline-stage-2"}')[0]
   assert.ok(stepTwo, 'research scales screen must exist')
   assert.match(stepTwo, /visibleScaleGroups\.flatMap\(group =>/)
   assert.doesNotMatch(stepTwo, /allAreas\.map/)
@@ -71,7 +71,7 @@ test('research scales are separate; third screen contains topics and no full que
   assert.match(builder, /data-profile-topic-choice=\{axis\.id\}/)
   assert.match(builder, /toggleTopicAxis\(axis\.id\)/)
   assert.match(builder, /data-profile-confirm-scales/)
-  const topicStep = builder.split('{step === 2 && <section')[1]?.split('{step === 3 && <section')[0]
+  const topicStep = builder.split('id={"profile-inline-stage-2"}')[1]?.split('id={"profile-inline-stage-3"}')[0]
   assert.ok(topicStep)
   assert.doesNotMatch(topicStep, /scale\.testTitle|scale\.scaleQuestions|scale\.questions|scale\.minutes/)
   for (const stages of [

@@ -1,6 +1,12 @@
+import './coach-live-checkpoint-size.test.mjs'
+import './coach-live-reflection.test.mjs'
+import './coach-reflected-checkpoint.test.mjs'
+import './native-verified-reply-playback.test.mjs'
+import './coach-speech-style.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {COACH_PERSONAS} from '../lib/coaching/persona-registry.mjs'
+import {COACH_MODULE_REGISTRY} from '../lib/coaching/coach-module-admission.mjs'
 import {COACH_AUDIO_PROFILES,coachAudioDirection,coachAudioModeForCourse} from '../lib/coaching/coach-audio-profiles.mjs'
 import {approvedGeminiVoice,coachVocalDelivery,coachLiveVocalDelivery,MIRA_RU_LIVE_DELIVERY} from '../lib/coaching/gemini-voice-catalog.mjs'
 test('all twelve registered personas have distinct coaching and therapy audio profiles',()=>{
@@ -11,7 +17,23 @@ test('all twelve registered personas have distinct coaching and therapy audio pr
    const coaching=coachAudioDirection(p.id,locale,'coaching');const therapy=coachAudioDirection(p.id,locale,'therapy');
    assert.ok(coaching.includes(profile.identity));assert.ok(therapy.includes(profile.identity));assert.notEqual(coaching,therapy)
    assert.match(therapy,/permission before exercises/);assert.match(therapy,/not a licensed therapist/)
-   assert.ok(coachVocalDelivery(p.id,locale,approvedGeminiVoice(p.id,locale),'therapy').includes(therapy))
+   const voice=approvedGeminiVoice(p.id,locale)
+   const moduleRow=COACH_MODULE_REGISTRY.get(p.id)
+   if(moduleRow&&!COACH_MODULE_REGISTRY.voiceAllowed(p.id,locale)){
+    assert.equal(voice,null);assert.equal(coachVocalDelivery(p.id,locale,voice,'therapy'),'')
+    continue
+   }
+   assert.ok(coachVocalDelivery(p.id,locale,voice,'therapy').includes(therapy))
+   if(moduleRow){
+    assert.equal(coachVocalDelivery(p.id,locale,'UnknownVoice','therapy'),'')
+    const live=coachLiveVocalDelivery(p.id,locale,voice,'therapy')
+    assert.match(live,/THERAPEUTIC LIVE DELIVERY/);assert.match(live,/permission before exercises/)
+    assert.match(live,/VOICE DELIVERY PROFILE/)
+    const phases=live.split('PHASE-DEPENDENT LIVE VOICE MODE')
+    assert.equal(phases.length,2,'separate meditation mode remains present')
+    assert.equal((phases[0].match(/words per minute/g)||[]).length,1,'only the ordinary Live passport sets spoken WPM')
+    assert.equal((phases[1].match(/words per minute/g)||[]).length,1,'meditation has its own admitted pace')
+   }
   }
  }
  assert.equal(coachAudioDirection('__proto__','ru','therapy'),'')
@@ -34,7 +56,7 @@ test('live tokens preserve each approved base voice and select exact mode only i
   assert.ok(therapy.systemInstruction.parts[0].text.includes(coachLiveVocalDelivery(id,locale,voice,'therapy')))
   assert.ok(!therapy.systemInstruction.parts[0].text.includes(coachLiveVocalDelivery(id,locale,voice,'coaching')))
   if(id==='caesar'&&locale==='en')for(const setup of [ordinary,therapy]){
-   assert.match(setup.systemInstruction.parts[0].text,/75–85 words per minute/)
+   assert.match(setup.systemInstruction.parts[0].text,setup===ordinary?/75–85 words per minute/:/hh-coach-therapy-voice-20261212-v2/)
    assert.doesNotMatch(setup.systemInstruction.parts[0].text,/120 words per minute|95 words per minute/)
   }
   assert.equal(therapy.realtimeInputConfig.automaticActivityDetection.silenceDurationMs,1400)
@@ -86,7 +108,7 @@ test('exact outgoing provider JSON and browser socket agree for each approved RU
   if(mode==='coaching')assert.ok(!setup.systemInstruction.parts[0].text.includes(coachLiveVocalDelivery(id,locale,voice,'therapy')));
  }
  const ui=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
- assert.ok(ui.includes('geminiLiveSetupForToken(token,r)'));assert.ok(ui.includes('[personaId,lang,voiceName,courseSessionId,courseScenarioVersion,dialogueRelease,enabled,expressIntro,nativeSelected]'));assert.ok(ui.includes('data-coach-audio-profile-mode={runtime.current?.ready?'))
+ assert.ok(ui.includes('geminiLiveSetupForToken(token,r)'));assert.ok(ui.includes('[personaId,lang,voiceName,courseSessionId,courseScenarioVersion,dialogueRelease,enabled,expressIntro,analysisSelection?.sessionId,nativeSelected]'));assert.ok(ui.includes('r.analysisSelection?.sessionId!==analysisSelection?.sessionId'));assert.ok(ui.includes('data-coach-audio-profile-mode={runtime.current?.ready?'))
 })
 
 
@@ -124,7 +146,7 @@ test('native Express endpointer is faster without changing long-practice or ordi
  }
 })
 
-import {COACH_LIVE_VOICE_PROFILES,coachMeditationVoiceProfile,coachMeditationVoiceDirection,resolveCoachLiveVoice,coachVoiceNumericDirection,coachVoiceDeliveryReceipt} from '../lib/coaching/coach-live-voice-profiles.mjs'
+import {COACH_LIVE_VOICE_PROFILES,coachMeditationVoiceProfile,coachMeditationVoiceDirection,resolveCoachLiveVoice,coachVoiceNumericDirection,coachVoiceDeliveryReceipt,coachMeditationVoiceRecord,normalizeStoredCoachLiveVoice} from '../lib/coaching/coach-live-voice-profiles.mjs'
 
 test('third mode is slower than both base passports without modifying the locked identity',()=>{
  for(const profile of COACH_LIVE_VOICE_PROFILES){
@@ -162,4 +184,68 @@ test('unapproved and fallback voices stay unchanged; meditation guidance never g
  assert.match(fallback,/this mode does not authorize a new exercise/)
  assert.equal(coachLiveVocalDelivery('merlin','es','Algieba','therapy'),coachVocalDelivery('merlin','es','Algieba','therapy'))
  assert.equal(resolveCoachLiveVoice('merlin','es','Algieba'),null)
+})
+
+import {buildCoachAcquaintanceLiveSetup} from '../lib/coaching/coach-session-director.mjs'
+import {paceAndLevelCoachLivePcm16} from '../lib/coaching/coach-live-output.mjs'
+
+test('stored meditation profile is validated and exposed in every approved voice receipt',()=>{
+ for(const p of COACH_LIVE_VOICE_PROFILES.filter(p=>p.admission==='approved-live')){
+  const meditation=coachMeditationVoiceRecord(p)
+  const row={voice_profile_key:p.profileKey,provider_voice_ref:p.voiceName,editorial_status:'approved',profile:p,meditation}
+  const stored=normalizeStoredCoachLiveVoice(row,p.personaId,p.locale)
+  assert.equal(stored.meditationSource,'database-verified')
+  const receipt=coachVoiceDeliveryReceipt(p.personaId,p.locale,p.voiceName,'therapy',stored)
+  assert.deepEqual(receipt.meditation,{...meditation,source:'database-verified'})
+  const mismatch=normalizeStoredCoachLiveVoice({...row,meditation:{...meditation,wpmMin:1}},p.personaId,p.locale)
+  assert.equal(mismatch.source,'database-verified')
+  assert.equal(mismatch.meditationSource,'release-pinned')
+  assert.deepEqual(mismatch.meditation,meditation)
+  const setup=buildCoachAcquaintanceLiveSetup({model:'gemini-3.1-flash-live-preview',personaId:p.personaId,locale:p.locale,settings:{},voice:p.voiceName,voiceDeliveryProfile:stored}).setup
+  assert.equal(setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,p.voiceName)
+  assert.ok(setup.systemInstruction.parts[0].text.includes(coachLiveVocalDelivery(p.personaId,p.locale,p.voiceName,'coaching',stored)))
+ }
+})
+test('completed turn PCM uses exactly the released output rate, without changing the input',()=>{
+ const input=new Uint8Array(960),view=new DataView(input.buffer)
+ for(let i=0;i<480;i++)view.setInt16(i*2,Math.round(4000*Math.sin(i/12)),true)
+ const original=input.slice()
+ for(const p of COACH_LIVE_VOICE_PROFILES.filter(p=>p.admission==='approved-live')){
+  const output=paceAndLevelCoachLivePcm16(input,p.personaId,p.locale)
+  assert.equal(output.length,2*Math.ceil(480*100/p.output.ratePercent))
+  assert.deepEqual(input,original)
+ }
+ assert.equal(paceAndLevelCoachLivePcm16(input,'caesar','es'),input)
+})
+
+import {coachVoiceModeForScenario} from '../lib/coaching/coach-program-mode.mjs'
+import {coachTherapeuticVoiceProfile,coachEffectiveLivePace,COACH_THERAPEUTIC_VOICE_VERSION} from '../lib/coaching/coach-live-voice-profiles.mjs'
+import {coachFormatCurriculum,coachFormatScenario} from '../lib/coaching/coach-format-curriculum.mjs'
+test('therapeutic courses select the shared slower delivery without changing coaching or admission',()=>{
+ for(const programId of ["anti-stress","anti-stress-three-session","express-relax","advanced-anti-stress","dreams-coaching","love-coaching","erotic-fantasies"])assert.equal(coachVoiceModeForScenario({programId}),'therapy')
+ for(const courseSessionId of ["anti_stress_mini","anti_stress_ground","anti_stress_calm","anti_stress_resource","dreams-safe-place","dreams_01","dreams_02","dreams_03","dreams_04","dreams_05","dreams_06","advanced_stress_01","advanced_stress_02","advanced_stress_03","advanced_stress_04","advanced_stress_05","advanced_stress_06","advanced_stress_07","advanced_stress_08","erotic_fantasies_01","erotic_fantasies_02","erotic_fantasies_03","erotic_fantasies_04","erotic_fantasies_05","erotic_fantasies_06","erotic_fantasies_07","erotic_fantasies_08"])assert.equal(coachVoiceModeForScenario({courseSessionId}),'therapy')
+ for(const programId of ['clarity','basic-coaching','business','life-coaching','standard-modules','acquaintance','unknown'])assert.equal(coachVoiceModeForScenario({programId}),'coaching')
+ assert.equal(coachVoiceModeForScenario({programId:'new-reviewed-program',scenarioType:'therapy'}),'therapy')
+ assert.equal(coachVoiceModeForScenario({programId:'dreams-coaching',scenarioType:'coaching'}),'therapy')
+ for(const locale of ['ru','en','es'])for(const programId of ['advanced-anti-stress','dreams-coaching','basic-coaching']){
+  const c=coachFormatCurriculum(programId,locale)
+  assert.equal(c.voiceMode,coachVoiceModeForScenario({programId}))
+  for(const lesson of c.lessons)assert.equal(coachFormatScenario(programId,lesson.id,locale).voiceMode,c.voiceMode)
+ }
+ for(const p of COACH_LIVE_VOICE_PROFILES.filter(p=>p.admission==='approved-live')){
+  const target=coachTherapeuticVoiceProfile(p),med=coachMeditationVoiceProfile({profile:p})
+  assert.ok(target.wpmMin<=p.therapy.wpmMin&&target.wpmMax<=p.therapy.wpmMax)
+  assert.ok(target.wpmMax<=80&&target.wpmMax>target.wpmMin)
+  assert.ok(target.pauseMinMs>=1800&&target.pauseMaxMs>=3200&&med.wpmMax<target.wpmMin)
+  assert.deepEqual(coachTherapeuticVoiceProfile(p,{pace:10}),target)
+  assert.ok(coachTherapeuticVoiceProfile(p,{pace:0}).wpmMin<=target.wpmMin)
+  assert.deepEqual(coachEffectiveLivePace(p,'coaching'),p.coaching)
+  const live=coachLiveVocalDelivery(p.personaId,p.locale,p.voiceName,'therapy'),receipt=coachVoiceDeliveryReceipt(p.personaId,p.locale,p.voiceName,'therapy')
+  assert.equal(receipt.therapyVoiceVersion,COACH_THERAPEUTIC_VOICE_VERSION)
+  assert.equal(receipt.wpmMin,target.wpmMin);assert.equal(receipt.wpmMax,target.wpmMax);assert.equal(receipt.voiceName,p.voiceName)
+  assert.equal((live.match(/VOICE DELIVERY PROFILE/g)||[]).length,1)
+  assert.ok(live.includes(target.wpmMin+'–'+target.wpmMax+' words per minute'))
+  assert.match(live,/from the very first greeting/);assert.match(live,/return to therapy BEFORE asking/)
+  assert.ok(!coachLiveVocalDelivery(p.personaId,p.locale,p.voiceName,'coaching').includes(COACH_THERAPEUTIC_VOICE_VERSION))
+ }
 })

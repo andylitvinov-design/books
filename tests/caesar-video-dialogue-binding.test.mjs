@@ -167,15 +167,23 @@ test('actual layer Start requires explicit consent and current visible identity;
  assert.deepEqual(late.calls.starts,[{consent:true}]);assert.equal(late.calls.ready,0);assert.equal(late.calls.mic,0)
 })
 
-test('native Mini attaches only to its current approved Caesar run, never another coach or protocol',()=>{
+test('Smart Start, Tarot and any registered native topic require an exact active reviewed Caesar run',()=>{
  const host=read('components/anti-stress-native-rehearsal.jsx')
  const start=host.indexOf('const caesarEligible=')+'const caesarEligible='.length
  const end=host.indexOf('\n const caesarBound=',start)
  assert.ok(start>0&&end>start)
- const gate=new Function('mini','personaId','running','caesarRun','viewRef','accountId','ANTI_STRESS_MINI_SESSION_ID','reviewedCaesarAudio','reviewedCaesarOutput','ownerSimliEligible','outputMuted','return '+host.slice(start,end))
- const view={},source=reviewed(),run={view,accountId:'owner-A',videoProtocolId:'protocol-A',courseSessionId:'mini',started:true,ready:true,closed:false,parked:false}
- const good=[true,'caesar',true,run,{current:view},'owner-A','mini',source,reviewedCaesarOutput,false,false]
+ const gate=new Function('topic','personaId','running','caesarRun','viewRef','accountId','locale','reviewedCaesarAudio','reviewedCaesarOutput','ownerSimliEligible','outputMuted','return '+host.slice(start,end))
+ const view={},source=reviewed(),run={view,accountId:'owner-A',videoProtocolId:'protocol-A',courseSessionId:'mini',personaId:'caesar',locale:'en',entryReady:true,started:true,ready:true,closed:false,parked:false}
+ const good=['mini','caesar',true,run,{current:view},'owner-A','en',source,reviewedCaesarOutput,false,false]
  assert.equal(gate(...good),true)
+ for(const topic of ['smart_start','anti_stress_mini','module_tarot_session_v1','new_year','registered_future_scenario']){
+  const args=[...good];args[0]=topic;args[3]={...run,courseSessionId:topic}
+  assert.equal(gate(...args),true)
+  for(const change of [{entryReady:false},{earlyCompleted:true},{locale:'ru'},{personaId:'mira'},{courseSessionId:'wrong'}]){
+   args[3]={...run,courseSessionId:topic,...change}
+   assert.equal(gate(...args),false)
+  }
+ }
  for(const [i,value] of [[0,false],[1,'mira'],[2,false],[3,null],[3,{...run,ready:false}],[3,{...run,closed:true}],[3,{...run,parked:true}],[3,{...run,courseSessionId:'other'}],[4,{current:{}}],[5,'foreign'],[7,null],[7,{...source,protocolId:'foreign'}],[7,{...source,isApproved:()=>false}],[9,true],[10,true]]){
   const args=[...good];args[i]=value;assert.equal(gate(...args),false)
  }
@@ -183,9 +191,9 @@ test('native Mini attaches only to its current approved Caesar run, never anothe
  assert.match(host,/r\.videoProtocolId=sessionId/)
  assert.match(host,/r\.attemptClock=createNativeAttemptClock/)
  assert.match(host,/data-native-caesar-video-entry/)
- assert.match(host,/r\.view\?\.stopCaesarVideo\?\.\(\);r\.closed=true/)
+ assert.match(host,/try\{r\.view\?\.stopCaesarVideo\?\.\(\)\}catch\{\}\s+r\.closed=true/)
  assert.match(host,/r\.view\?\.stopCaesarVideo\?\.\(\);r\.parked=true/)
- assert.match(host,/r\.view\?\.stopOwnerSimli\?\.\(\);r\.view\?\.stopCaesarVideo\?\.\(\);r\.earlyCompleted=true/)
+ assert.match(host,/try\{r\.view\?\.stopOwnerSimli\?\.\(\)\}catch\{\}\s+try\{r\.view\?\.stopCaesarVideo\?\.\(\)\}catch\{\}\s+r\.earlyCompleted=true/)
  assert.match(host,/ownerSimliEligible&&ownerSimliPortrait&&<SimliDialoguePilot/)
  assert.match(host,/r\.view\?\.stopCaesarVideo\?\.\(\);pauseAttempt/)
  assert.doesNotMatch(host,/caesarVideo[^\n]*schedule\([^\n]*(reply\.audio|packet\.audio)/)

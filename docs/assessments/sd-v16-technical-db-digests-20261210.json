@@ -1,0 +1,775 @@
+{
+  "schema": "hh-sd-v16-technical-db-digest-snapshot.v1",
+  "sourceCommit": "3733a6aa7ebec06e890cc51eaecf51365a17637f",
+  "observedAt": "2026-12-10T23:50:34.572Z",
+  "targetInterpretationVersion": "2026-10-17.v3",
+  "entries": [
+    {
+      "id": "00089afb-3905-5e84-8efb-f0566342aff5",
+      "definition_key": "ipip-responsive-joy-10",
+      "definition_version": "v1",
+      "instrument_locale": "en",
+      "status": "published",
+      "content_hash": "sha256:191b04f9610931d98dab5270fc733c687a8bd05c5cc21cf052ce5e952397538c",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:73b1b9bf69bf744baef41037c6429034c3da0e03a94dbd6a314c580facbb93c0"
+    },
+    {
+      "id": "0e0dcb60-c959-5e7b-a970-f2258503fd9c",
+      "definition_key": "rses-10",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:d41ab7050c5df999fa90a205aeca4da275912b8993dcc0b757de557b9674f816",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:476c8566518d3623ffa44bb84adcecc9897bebf1eb2fbd416dd5d9e20c1fd45e"
+    },
+    {
+      "id": "13deba1e-e350-5593-85c7-30f2c9815cbd",
+      "definition_key": "ipip-emotion-decision-making-9",
+      "definition_version": "v1",
+      "instrument_locale": "en",
+      "status": "published",
+      "content_hash": "sha256:85ba815ae4a2a57da10a5fbf0136fc0bbfbe0e5a32fc3011fe8ef0a34003d35b",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:f01f176ee964a57d9deba6e7b2590ab8fca9c26e6f6afcfc35effc1de769fafe"
+    },
+    {
+      "id": "188950f7-370c-5013-a693-587033c0a4b4",
+      "definition_key": "ipip-neo120-e3-assertiveness-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:17032896446f059d3120f98a4c1ed68253feba1be3c9c15c91b99dc98f2b9f34",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:a1d9c3f3c0c640b41482a6f6dcd448dc113ab0da3c0d7ef097195c162d8d18fa"
+    },
+    {
+      "id": "1fc59a4c-e6b2-5e19-a5e5-9768b696c97c",
+      "definition_key": "phq-9",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:ac0ac1d4f8ff64898828002e84a77fe13788902783bb0ed0a07f84b0e784e227",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:0bdf4c4fe965ad4c8f456a47047496e299cfe846a571d3d26f50e47330f1e3cd"
+    },
+    {
+      "id": "263a9420-6125-58bd-ad30-6d06c9ab23e4",
+      "definition_key": "ipip-empathic-concern-10",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:9b7bc3c7dcba0ad975c3ba0c050b04cd653593e628a00f8071000ed12acbb2ff",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:b438b2081394a92359e15a65ea10dfe3246a51fa1a363a77045d3890b8b20d67"
+    },
+    {
+      "id": "2a75a125-7102-58db-ade1-cd3b3c20ccdc",
+      "definition_key": "ipip-via-r-teamwork-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:2b4691f1028b64ff98ecc2a62e1f151e808e82ece55ec9995f3abf1fe10c5d16",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:cd5dad9eced0c8bf90fce7fa87fa63497e63f3cf61b24ab9563a425677bc66b2"
+    },
+    {
+      "id": "2c39cd4a-9259-5f40-ad8f-64557f15ffbf",
+      "definition_key": "ipip-via-r-zest-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:a392073e57832a285463c1274d1b121f64caeaf95d56956efb53d04fe9c5d5cb",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:663ce3ccdd6f8a762e47cb46387153d8d1797defe80357ba0ac2361d6350779e"
+    },
+    {
+      "id": "2c438806-46cc-5ea3-abab-1c6ba6346338",
+      "definition_key": "ipip-neo120-a1-trust-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:a0281265e6dce063d1e6d602433f78c450f6f694ed9d156b9d3d6b8574dd9637",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:1b1bacb4361d1155cca3dde4068dd9cd1be46d639f7b35ff41081bbb3da90fbf"
+    },
+    {
+      "id": "2ea9404a-7749-809e-a831-aaf056f5c699",
+      "definition_key": "ipip-via-r-social-intelligence-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:5d5bf97cd40a6879f15a26ffdb0a1193843cf328796186c477f3f198b1172db6",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:031df16eced423299302f112e9aea083e659bf9f5b7ed9cd80cd75da076582c9"
+    },
+    {
+      "id": "30357976-8afe-8699-b617-7a8dec2271fc",
+      "definition_key": "ipip-aspect-withdrawal-10",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:3117471343ec62cc5b1e2a589be2962d592a2a8f95bc8c925195f41da61bcf9f",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:7eded47d38646b53ebec101a4f7703f161ea97241022a78f1902875600002829"
+    },
+    {
+      "id": "318f60e7-e25f-83e9-89d3-27ec93f92128",
+      "definition_key": "ipip-via-r-capacity-for-love-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:72f865c502c69c68da8ab2b30bbf87635dd5d61a23ab2d1cdb2cd196b115043d",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:da24595a706b17e37bd9febdc0e28ea2c8491fe289f48f283d0aff2951d2244b"
+    },
+    {
+      "id": "31d89a46-c880-8d89-853b-b88b149e9ceb",
+      "definition_key": "ipip-via-r-honesty-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:36e6f7bb082e3b2da60012090662b69525d9f0c6f6c745cc8fe0e1acd2b3cecd",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:d7e3797e0bfbfb95a6eb174945ea78eed5508185b7c5bd82f0a31414fc0dc395"
+    },
+    {
+      "id": "3578e5b0-bb86-5932-aaa8-7a8dc5c8b0db",
+      "definition_key": "ipip-aspect-orderliness-10",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:a2e6037e3b2a5efb0c4b4ee877628b6949081abf7da264c21744a6fdfca6ce6c",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:d33de5a7ac5b8bd09687d1fe58327cb7543d19127a3ff4616eb844d2dca2c40b"
+    },
+    {
+      "id": "386cf491-f3a9-5a6d-aaa3-46b2becc5cca",
+      "definition_key": "ipip-locus-of-control-internality-10",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:cf134b9efc14f96cd8f2cf9d48ff4efd3c09eedbc6ad83293167b5f69979cc70",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:919841f2f6c4e418f9cd52cab6e32cce15c618f817001c099ad5a5eef280d25a"
+    },
+    {
+      "id": "38f0768b-075f-5c80-a0a3-a55d46fd6200",
+      "definition_key": "mini-ipip-20",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:74a4ece80f7d209a9510e8b2a0ae70ceb09f9763c7f1f00b38c8aa51e9a80e5c",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:46a30b743447195a4086742323b2a3d8eca8947feb0f581f760b27cd05eee1b0"
+    },
+    {
+      "id": "3c9c7617-f08c-4d9b-ba77-f7620826834f",
+      "definition_key": "ipip-neo120-c3-dutifulness-4",
+      "definition_version": "v1",
+      "instrument_locale": "en",
+      "status": "published",
+      "content_hash": "sha256:1b0e49db6307ec09da7972fadafe079296a46e012949ea70d3ba2a64baf683ce",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:08c2ecae176ae69e98235b4ff90d3ae7acc67fbcfe12bceb8389e821d3ff7a3d"
+    },
+    {
+      "id": "4f5d817a-2425-803d-a880-87cbd68ae533",
+      "definition_key": "ipip-aspect-openness-10",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:1e6de8d0e72c7186826274bf8a37a506329553c546f772cf285a02b701223836",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:84bd3983477f73deabfc30272c41b30b7d76380c8c216adbee032e37b80ee7ae"
+    },
+    {
+      "id": "50adcf87-68a4-800a-8bff-42750cf74ede",
+      "definition_key": "ipip-emotion-decision-making-9",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:ec2a5de5d0f0985ee5ca8d5278fe82fafd6c370ba6972260f220ade696c6d445",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:38d5260699c2393992a1d578e6837fcb1f288fcf542bc55edf3aff53ed2bc354"
+    },
+    {
+      "id": "529b9a96-f759-4e7c-8b2f-8a3b9c9323d0",
+      "definition_key": "ipip-neo120-c6-cautiousness-4",
+      "definition_version": "v1",
+      "instrument_locale": "en",
+      "status": "published",
+      "content_hash": "sha256:b92897c2cde20a06bc0d2866ff957c8d1b0d2f5570094a7d6c6eb32c2c611f06",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:5f3087c6d52abe68f31b3d03c6c82246d3b147b4f8c71396b4bbaed9b8b4f44a"
+    },
+    {
+      "id": "542fef80-b3d6-8076-82e5-8013fa2e7c4c",
+      "definition_key": "ipip-via-r-self-regulation-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:1974123ab8193e6d16bbf4510a27753100e721e52f3039f1b87d53e0abbfcb81",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:87aa4a05c8fafc583f1c036ae7e5d5cf8f6e4344952e064a5257b67e8b95dcc6"
+    },
+    {
+      "id": "5786b2f6-2421-84c7-b7f2-bd3c12213587",
+      "definition_key": "ipip-via-r-bravery-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:59d9be79d5708466e199649889c329049bd426308634ce5bb3d79a4e6af0d84e",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:489ec5cd6c4cc20a331fcbed713311f99d7cb7f0cce7f743c443eabcfc98d75b"
+    },
+    {
+      "id": "59b971e3-a7ba-5e93-a7a8-bdc7b6a226af",
+      "definition_key": "ipip-neo120-c4-achievement-striving-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:3722cbbe141b951f18be975bbaf54a95818ea1ddde001dc12fefd78d4422ba8a",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:1f1964998925fba9cc56966445fe4f0ebad3cdddaca7a57efcdaa166a5e74835"
+    },
+    {
+      "id": "608dce45-8984-51bc-9f1d-5dc8aa9eac8e",
+      "definition_key": "ipip-empathic-concern-10",
+      "definition_version": "v1",
+      "instrument_locale": "en",
+      "status": "published",
+      "content_hash": "sha256:e8661dad68762e77e466943ab40231675c2447a6872176063c3a74165067558f",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:47a5b1b47c242650f8f8232ee9390dc121371e935f22a7875cefd60e4b2a7bc4"
+    },
+    {
+      "id": "62047ab8-2621-5e40-aa07-58a94263213a",
+      "definition_key": "ipip-via-r-curiosity-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:243c5450ea27c9e05e9d4c8a121f10a6a291fcc2774ebb3b2b058aa57a038aac",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:11d8df19d8d69bc91cd0748d849ea7b86eda4ad8d70adc3b6e7307144c51c0f6"
+    },
+    {
+      "id": "6b3e1ac6-397d-48a9-bfcd-29afec6f0410",
+      "definition_key": "gse-10",
+      "definition_version": "v1",
+      "instrument_locale": "en",
+      "status": "published",
+      "content_hash": "sha256:77ecb7aa044ba29f753c1feb59a1792d9286007cccbcc0baede46413b0842406",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:374ef7cf52f688f8cb6578c5ea0abe8af8362dfe19123d56fd864b48da2d1ec2"
+    },
+    {
+      "id": "6b7d9034-3af3-5422-aae0-cfc7a8b47944",
+      "definition_key": "ipip-attending-to-emotions-10",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:12b6d2b60e762233571018678693a61b644ca9328f488f932a224e9928559e51",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:7956653b9c9342ddb4c6485bfa43e637291f7251f7d4c7945d5d3d07347f1408"
+    },
+    {
+      "id": "725f094d-a842-8f3d-b13d-8f069f12207d",
+      "definition_key": "ipip-positive-expressivity-9",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:4fb0e69d6ccd13375ee21916ae1300ebc811b67a9bdf2f5b09a6410dcaf00711",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:25f8e1d2f7a2534075d1ab1df5a08cd630362b6b9920535456ed93167abb7243"
+    },
+    {
+      "id": "73cfcc3d-3c94-8ef6-a2b3-63c99ae470f8",
+      "definition_key": "cdc-healthy-days-symptoms",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:f4539c7b3e16867b082363c2bf04e701c61c21298cd33a6d78865848495d0cfa",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:3219368691248c0ce0bf7716b62a6a65b20a79af77976e9c1b98bf11d5a9b24e"
+    },
+    {
+      "id": "74f6931b-3902-5d9d-a993-4be2c3d6be87",
+      "definition_key": "ipip-responsive-distress-10",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:785595f17c54e0aba3dc7d7d70f5428e88934bc99861d1078d2aae83dc14065a",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:b1ddc67633a53635555de7e41a2dda19b0a86cb4eab810bbb1dd266421932dfd"
+    },
+    {
+      "id": "7b4be9f3-7473-59e1-9d82-39aff2d669ac",
+      "definition_key": "ipip-ipc-32",
+      "definition_version": "v1",
+      "instrument_locale": "en",
+      "status": "published",
+      "content_hash": "sha256:a26750f12dabfba9f5b74ea815c56b75982e8cfac3c11d49d288b670935cb68a",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:bb57130dd9feb6f130bc1634a0a85d3bc24bdfd1615cd765ce30ded769ab197e"
+    },
+    {
+      "id": "7ce5512e-89bb-823a-a2f6-358e34594c2b",
+      "definition_key": "phq-15",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:b90ea7fbdfdc61124b84dce93a213ffc0a9b4f4449bbfbfa9fe354c1661bd11a",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:1b9acea2867433c50c418ab192547fd11c527434523c96a302c7b32c1dc6b5ff"
+    },
+    {
+      "id": "826443fc-9e18-8894-b7b5-4b934c09e486",
+      "definition_key": "ipip-via-r-forgiveness-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:385669b6a4de09610dd425b1cb8423645c6b4f35b14adbe0ca735c47c75fde82",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:db1c4d16a3562cb300624edbd5514252fc049efc85c8cc76a0a5c0360d503a1e"
+    },
+    {
+      "id": "83c59812-f20f-859e-8936-9526a115ac4f",
+      "definition_key": "ipip-via-r-perspective-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:b11c6419fe1686eb33a2d8f5a6eab3005c6bac63f0052cbdda4280e433e35441",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:4e70cb057a0b52420c1445436d88b3131db237bb06d88cfdc5bb463338fe0ff4"
+    },
+    {
+      "id": "8be9c7c3-f82b-440c-b3fb-073075fc5d08",
+      "definition_key": "ipip-aspect-assertiveness-10",
+      "definition_version": "v1",
+      "instrument_locale": "en",
+      "status": "published",
+      "content_hash": "sha256:0670dba0d23a348ff0b7d66dd5312c3a41ffcc2ed6ffeae42bab182432808b9b",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:ab6d7576fd76713c10650a7faa60068cfb78bc68fbcf45884c2afbf17715af03"
+    },
+    {
+      "id": "8c947960-add8-48c8-bc52-6fb11bd65875",
+      "definition_key": "ipip-neo120-e3-assertiveness-4",
+      "definition_version": "v1",
+      "instrument_locale": "en",
+      "status": "published",
+      "content_hash": "sha256:777caa38c85752e262ca368b11a1991a312658dad938b28ba8b64b61e8ba6b74",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:433cba1558c5dd517d6451df206a8bce39aebe11d60aecc7a5e979e420555bfe"
+    },
+    {
+      "id": "8f4e8a19-0491-50d8-acf0-0b192083c087",
+      "definition_key": "ipip-via-r-creativity-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:cced5e3edd2087ed6e878e937855cccc0f006bdb92a3dde50023a6d5839f580f",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:4279efa785040d42ec3aef793d6e0cc4b3098f43e552ebfb47990179665f96ec"
+    },
+    {
+      "id": "9493d11c-9514-50a8-a7f9-f5f065c788ba",
+      "definition_key": "ipip-via-r-love-of-learning-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:410e76ea6df22e97c34ecb3bb1ea03ec8bc568d94b15f3aea8d7c220e650a993",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:87d11ac8bc0b2c97fa5c8fbd267d4e8cacca87dd42dc3919e0af0f0139567066"
+    },
+    {
+      "id": "99cbed8e-bafe-5dcc-a4b3-1e96265c2592",
+      "definition_key": "ipip-neo120-c3-dutifulness-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:fed0adb06db6d5e2546038a4b4479f36e0610d09d414f919b08559375b322bf3",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:34a2dcee02fefc1ce2aa7e540043a8cc970eb2d80105826d8e43f9f02e2b4823"
+    },
+    {
+      "id": "a273eded-a503-896a-be5b-1c2db5d1ee2a",
+      "definition_key": "ipip-aspect-assertiveness-10",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:b4c44ca72a5c8c2cda7ffaad3112fe7a6591814685d583a879c8ca28f6ed4dac",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:9a007acdfb992042503b4afc20f5d77f0ab74e4f90a390abc5aa2ad6708292d7"
+    },
+    {
+      "id": "a4b6a1c9-78de-4c57-a98b-52dd2e9f8190",
+      "definition_key": "brief-maia-2",
+      "definition_version": "v1",
+      "instrument_locale": "en",
+      "status": "published",
+      "content_hash": "sha256:d71fbd1aa17fb30ec4481dd81b51114255931f1618c9c4a5e7887b9cec0d0e22",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:f27d321821cdeb4efd99f1f8b579e5e6626db70a1be320a706bcd3a1be5baccd"
+    },
+    {
+      "id": "a8b0f673-7efe-8c1a-b3de-f3bc0bbb272b",
+      "definition_key": "ipip-negative-expressivity-10",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:eb82540b68df61e8375c3f082b5f894eda8405059c096f4581c3d120d495e784",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:154a2ca891ea8e8fba43e18b5d6d7004821cbba34eb54ede4455851a41b61dbd"
+    },
+    {
+      "id": "b6d07db1-5eb0-8008-b0f8-9996aa3e1e15",
+      "definition_key": "gse-10",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:25369cddd0c52d8f07e4e3ab94e21d5695fa6983d7935b0cda56994e50725528",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:09f47e29fdce83e42362e887a14f8279e9da01cbc4bcb96ebbfd13afdf566238"
+    },
+    {
+      "id": "b843ed57-f053-50f8-a345-9be9486a502e",
+      "definition_key": "ipip-neo120-c5-self-discipline-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:83162bcd9a3d27b393005720a426169a83d76bd7cafbf8536629d92b49f9c014",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:7ceb1c6fb8ae86b563f5f29f8c182ac65256055c2421ea8f209e5a73077daa2e"
+    },
+    {
+      "id": "bae35038-a0ad-874b-8c5a-137beeda1829",
+      "definition_key": "cbi-personal",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:1b3ffdbd8ea69abb99b783b77fd9280c268b7ad26fea79c9626f06e7ae76e626",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:a1207a1d7be7f1e6054d3de62a63ca37f01e0c3fca41d823557885b1d905f071"
+    },
+    {
+      "id": "c4be6b82-a3be-5c3a-aedf-52a55fde50ce",
+      "definition_key": "ipip-neo120-c6-cautiousness-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:feded673eda8a074e11f69ec117d6520a1abe09cb762626fd2928d9625f6bb4c",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:196c798bc750ecf018db037fa6bf67c13cdc351ae745daa1467ecbcd735485bc"
+    },
+    {
+      "id": "c5c66f4b-c397-87e7-80ba-b158386a5fa2",
+      "definition_key": "ipip-via-r-fairness-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:963465e01da8994bc8b95029f091fec328f1a37aba5682a1ca8d0693cb78cda8",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:faf41d25c6ad3a66daa9f83f4901505e87cb7e6f9182257196e6f4a1eaf81bb7"
+    },
+    {
+      "id": "ca341a6d-21b7-583e-afcc-d40c9ed954ba",
+      "definition_key": "ipip-ipc-32",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:e8ba2480a0d2dd84b331d171022122f173fe3bd282000fe9fbb9065390b2411e",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:6f0ced8b51aedfbcf79d459f5316cb925fcbc6a51327c5c7aa4bd8fc6b7beeb0"
+    },
+    {
+      "id": "d1ca04ed-56f1-8ad1-aa0a-9bf23d481c47",
+      "definition_key": "brcs",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:cc700bd27a4eba370e5ac9925bd3469b87fe929577be84849d20f48658c7b462",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:da9aca6ae0f93a1ac71de919db4361225fb5118a6ea944c27c23eaba22fd04bd"
+    },
+    {
+      "id": "d2fb5cb9-3ea6-5a17-aa62-1f053f6f0768",
+      "definition_key": "ipip-optimism-10",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:bb2cef909e5ca78a5cb40b8c63831f6d51c47ba4ac958947b35bb16973b2cd01",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:b55ec4a361dc9302e9ff6b9ae99547e0f7243e28ecbf15d870dba512ce03a018"
+    },
+    {
+      "id": "d9cc6c57-7d74-4bd2-a6b0-fdf60bcb8854",
+      "definition_key": "ipip-neo120-c4-achievement-striving-4",
+      "definition_version": "v1",
+      "instrument_locale": "en",
+      "status": "published",
+      "content_hash": "sha256:ab068520ca055925759af636cd40039cafed6004b2891cf67a18cb9f3ae92a08",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:46eb4a01c92c54ff73178a5c85fcd7d9c575e8dfce42b9b86b1d8ce6417dbbdd"
+    },
+    {
+      "id": "dafc0315-5356-4f91-b3a7-10242929e588",
+      "definition_key": "ipip-neo120-a1-trust-4",
+      "definition_version": "v1",
+      "instrument_locale": "en",
+      "status": "published",
+      "content_hash": "sha256:015d95f0fd7e1a7657913c6b29db98823ae954d47c61dbd5002d37e259f0c5be",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:6b091535df2c40dda0091edf0998601292eeb4823fafa6df235e0abc1b5374f1"
+    },
+    {
+      "id": "e93732ba-dbeb-50cb-a1f6-f02cd0979ff9",
+      "definition_key": "ipip-via-r-perseverance-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:b260f8ab4fc3d974e81b063b58e28258d7039fc0f6d110598387bb57c0a1db93",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:3daaaba65473e9ecd1e1e9ce7856ebab8ddc7ce29b500076bf0a6474fcfc7f37"
+    },
+    {
+      "id": "edf55e35-ea6d-5d46-a63e-72d1eddb8c14",
+      "definition_key": "ipip-via-r-judgment-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:34ee8522b09e302fdd387bbd2e92bcc3cb3ce316a9bb937841a8d8f756b615b5",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:75447c1330d91c4dfe3e5cf35d152e05558124847db1eb8e76cc936a36d4dbcb"
+    },
+    {
+      "id": "eea5bd21-9620-5fd6-bc2a-9809e590fbd2",
+      "definition_key": "ipip-responsive-distress-10",
+      "definition_version": "v1",
+      "instrument_locale": "en",
+      "status": "published",
+      "content_hash": "sha256:3f6e099c8027c79bc1fe1d8d46910d0f56c63ed08989714e984d04addde8b282",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:f7e03bf8edf3f40a829b9b74b5ae44073d2c81802ca0f9c92a3ca228b0d4ec94"
+    },
+    {
+      "id": "f9fdddca-f742-80ec-92e7-67ecce6b55c8",
+      "definition_key": "ipip-locus-of-control-powerful-others-10",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:c8e183cb9511c27fa708e39ae1ec2399320ebdfdf8debc4773b6b74d02dbe56f",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:a07747bc152512c84e300782c68125d1d28da1a64dfee5481102281e3502ac17"
+    },
+    {
+      "id": "fb005b63-652d-4ac2-bf42-a83315431eb2",
+      "definition_key": "ipip-neo120-c5-self-discipline-4",
+      "definition_version": "v1",
+      "instrument_locale": "en",
+      "status": "published",
+      "content_hash": "sha256:66dc3e501b6ef9a8024a3e8c36418b3bcb62b7223221e2c0d0140643b937f8bc",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:f98b6a5ee795b10fe1bf74224a79df53add1e1f5e88637508078f94a4acf4382"
+    },
+    {
+      "id": "ff10d904-3861-8034-b981-4e9472fffdb0",
+      "definition_key": "cdc-hrqol-4",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:b00d8616d965aeb5e3641a35613d8fcf11894afa43a9344bd4fa13aac72f03e8",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:aef4fca4c6848ea2931dba6fe6a877d23557ed241c4f249dec6289cd0a806e70"
+    },
+    {
+      "id": "ff188d3b-8998-5788-a1d0-32856f5b1a25",
+      "definition_key": "ipip-aspect-industriousness-10",
+      "definition_version": "v1",
+      "instrument_locale": "ru",
+      "status": "published",
+      "content_hash": "sha256:f8fa824e783e1c2a47bc5d24f32d53255f44575bed13ac3655fba7fa38fb23a2",
+      "missing_report_locales": [
+        "en",
+        "ru"
+      ],
+      "definition_digest": "sha256:6de883c64ad0f7992d43f4b282671ede77bd2bcff3288050827ac0d6bb608185"
+    }
+  ]
+}

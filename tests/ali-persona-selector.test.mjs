@@ -115,7 +115,7 @@ test('approved location: Persona replaces history in Ali header, never the main 
  const header=source('components/app/messages-orders-clients.jsx')
  const css=source('components/app/messages-orders-clients.module.css')
  const tabs=header.slice(header.indexOf('data-chat-top-tabs'),header.indexOf('<header className={styles.head}'))
- assert.ok(tabs.includes('hh-orders-panel')&&tabs.includes('hh-clients-panel')&&tabs.includes('hh-news-panel'))
+ assert.ok(!tabs.includes('hh-orders-panel')&&tabs.includes('hh-personal-chats-panel')&&tabs.includes('hh-clients-panel')&&tabs.includes('hh-news-panel'))
  assert.ok(!tabs.includes('data-hh-ali-persona-open'),'do not add Persona as a fifth top tab')
  assert.match(header,/data-hh-ali-active-persona=\{persona.id\}/)
  const actions=header.slice(header.indexOf('data-hh-ai-assistant-actions'),header.indexOf('<\/header>',header.indexOf('data-hh-ai-assistant-actions')))

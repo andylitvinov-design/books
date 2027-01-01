@@ -10,12 +10,14 @@ const rows=JSON.parse(await fs.readFile(path.join(exportDir,'records.json'),'utf
 const manifest=JSON.parse(await fs.readFile(path.join(exportDir,'manifest.json'),'utf8'))
 if(manifest.sourceTreeVerified!==true && process.env.HH_ALLOW_DRAFT_SEED!=='1')throw Error('Unverified draft source: no production seed allowed')
 if(manifest.sourceTreeVerified===true && manifest.draft!==false)throw Error('Verified production export must explicitly be non-draft')
+const scoped=manifest.scopeMode==='exact-new-definitions'
+if(scoped&&(!Number.isSafeInteger(manifest.scopeCount)||manifest.scopeCount*2!==rows.length))throw Error('Invalid scoped release coverage')
 const keys=new Set()
 for(const row of rows){const key=[row.assessment_version_id,row.interpretation_version,row.report_locale].join(':');if(keys.has(key))throw Error('Duplicate identity');keys.add(key);if(!validInterpretationRecord(row,{definitionId:row.assessment_version_id,contentHash:row.definition_content_hash,interpretationVersion:row.interpretation_version,reportLocale:row.report_locale}))throw Error('Invalid record '+key);const entry=manifest.records.find(r=>r.assessment_version_id===row.assessment_version_id&&r.report_locale===row.report_locale&&r.interpretation_version===row.interpretation_version);if(!entry||entry.payload_sha256!==row.payload_sha256||entry.definition_content_hash!==row.definition_content_hash||row.source_commit!==manifest.sourceCommit||row.interpretation_version!==manifest.interpretationVersion)throw Error('Manifest mismatch')}
 if(rows.length!==manifest.recordCount||manifest.records.length!==rows.length)throw Error('Manifest coverage mismatch')
 await fs.mkdir(outDir,{recursive:true})
 // Clear prior approval outputs before generating a new candidate; failed runs cannot retain stale runtime approval.
-for(const name of ['interpretation-approved-digests.js','approved-digests-manifest.json','interpretation-registry-release.json'])await fs.rm(path.join(outDir,name),{force:true})
+for(const name of ['interpretation-approved-digests.js','approved-digests-manifest.json','interpretation-registry-release.json','interpretation-approved-digests-extension.js','scoped-interpretation-release.json'])await fs.rm(path.join(outDir,name),{force:true})
 const escape=x=>"'"+String(x).replaceAll("'","''")+"'"
 const statements=rows.map(row=>`INSERT INTO app.assessment_interpretation_versions (assessment_version_id,interpretation_version,report_locale,definition_content_hash,provenance,source_commit,rules_engine_version,payload_sha256,payload_canonical,payload) SELECT ${escape(row.assessment_version_id)}::uuid,${escape(row.interpretation_version)},${escape(row.report_locale)},${escape(row.definition_content_hash)},${escape(JSON.stringify(row.provenance))}::jsonb,${escape(row.source_commit)},${escape(row.rules_engine_version)},${escape(row.payload_sha256)},v.payload_canonical,v.payload_canonical::jsonb FROM (VALUES (${escape(row.payload_canonical)})) AS v(payload_canonical);`)
 // Plain INSERT only: conflicts abort; no UPSERT or alteration of existing records.
@@ -50,9 +52,16 @@ await fs.writeFile(path.join(outDir,'seed-manifest.json'),JSON.stringify({source
 if(manifest.sourceTreeVerified===true){
  const approvals=Object.fromEntries(rows.map(row=>[JSON.stringify([row.assessment_version_id,row.definition_content_hash,row.interpretation_version,row.report_locale]),row.payload_sha256]).sort(([a],[b])=>a.localeCompare(b)))
  const approvalSource='// Generated from verified source commit '+manifest.sourceCommit+'. Do not edit individual digests.\nexport const APPROVED_INTERPRETATION_DIGESTS = Object.freeze('+JSON.stringify(approvals,null,2)+')\n'
+ if(scoped){
+  // An extension is never a replacement for the historical allowlist. Do not
+  // import it in runtime until exact database readback and release review.
+  await fs.writeFile(path.join(outDir,'interpretation-approved-digests-extension.js'),approvalSource.replace('export const APPROVED_INTERPRETATION_DIGESTS','export const SCOPED_INTERPRETATION_DIGESTS'))
+  await fs.writeFile(path.join(outDir,'scoped-interpretation-release.json'),JSON.stringify({status:'candidate_pending_database_readback',sourceCommit:manifest.sourceCommit,interpretationVersion:manifest.interpretationVersion,recordCount:rows.length,scopeCount:manifest.scopeCount,seedSha256:'sha256:'+crypto.createHash('sha256').update(sql).digest('hex'),records:manifest.records},null,2)+'\n')
+ }else{
  await fs.writeFile(path.join(outDir,'interpretation-approved-digests.js'),approvalSource)
  await fs.writeFile(path.join(outDir,'interpretation-registry-release.json'),JSON.stringify({status:'approved',sourceCommit:manifest.sourceCommit,interpretationVersion:manifest.interpretationVersion,seedPath:'supabase/seeds/assessment-interpretations-'+manifest.interpretationVersion+'.sql',recordCount:rows.length,seedSha256:'sha256:'+crypto.createHash('sha256').update(sql).digest('hex')},null,2)+'\n')
  await fs.writeFile(path.join(outDir,'approved-digests-manifest.json'),JSON.stringify({sourceCommit:manifest.sourceCommit,interpretationVersion:manifest.interpretationVersion,rowCount:rows.length,sha256:'sha256:'+crypto.createHash('sha256').update(approvalSource).digest('hex'),records:manifest.records},null,2))
+ }
 }else{
  // Avoid leaving stale production approvals if a directory is reused for an isolated draft.
  await fs.rm(path.join(outDir,'interpretation-approved-digests.js'),{force:true})

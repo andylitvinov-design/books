@@ -1,0 +1,2408 @@
+{
+  "schema": "HH_CARDS_EDITORIAL_DRAFT_V1",
+  "status": "editorial_draft_not_runtime",
+  "version": 1,
+  "artwork": {
+    "status": "not_created",
+    "licenseStatus": "pending_original_art_and_review",
+    "tradition": "Traditional Tarot names and original concise symbolic interpretation; no reproduction or claim of approved Rider–Waite–Smith illustrations."
+  },
+  "decks": [
+    {
+      "id": "tarot-hh-v1",
+      "kind": "tarot",
+      "cards": [
+        {
+          "id": "tarot.fool",
+          "arcana": "major",
+          "ordinal": 0,
+          "title": {
+            "ru": "Шут",
+            "en": "The Fool",
+            "es": "El Loco"
+          },
+          "meaning": {
+            "ru": "Открытость новому и неопытность.",
+            "en": "Openness to beginnings and inexperience.",
+            "es": "Apertura a lo nuevo e inexperiencia."
+          }
+        },
+        {
+          "id": "tarot.magician",
+          "arcana": "major",
+          "ordinal": 1,
+          "title": {
+            "ru": "Маг",
+            "en": "The Magician",
+            "es": "El Mago"
+          },
+          "meaning": {
+            "ru": "Инициатива, доступные средства и намерение.",
+            "en": "Initiative, available tools and intention.",
+            "es": "Iniciativa, recursos disponibles e intención."
+          }
+        },
+        {
+          "id": "tarot.high-priestess",
+          "arcana": "major",
+          "ordinal": 2,
+          "title": {
+            "ru": "Верховная Жрица",
+            "en": "The High Priestess",
+            "es": "La Sacerdotisa"
+          },
+          "meaning": {
+            "ru": "Наблюдение, интуиция и пока неясное.",
+            "en": "Observation, intuition and what remains unclear.",
+            "es": "Observación, intuición y lo que aún no está claro."
+          }
+        },
+        {
+          "id": "tarot.empress",
+          "arcana": "major",
+          "ordinal": 3,
+          "title": {
+            "ru": "Императрица",
+            "en": "The Empress",
+            "es": "La Emperatriz"
+          },
+          "meaning": {
+            "ru": "Забота, творчество и рост.",
+            "en": "Care, creativity and growth.",
+            "es": "Cuidado, creatividad y crecimiento."
+          }
+        },
+        {
+          "id": "tarot.emperor",
+          "arcana": "major",
+          "ordinal": 4,
+          "title": {
+            "ru": "Император",
+            "en": "The Emperor",
+            "es": "El Emperador"
+          },
+          "meaning": {
+            "ru": "Структура, ответственность и границы.",
+            "en": "Structure, responsibility and boundaries.",
+            "es": "Estructura, responsabilidad y límites."
+          }
+        },
+        {
+          "id": "tarot.hierophant",
+          "arcana": "major",
+          "ordinal": 5,
+          "title": {
+            "ru": "Иерофант",
+            "en": "The Hierophant",
+            "es": "El Hierofante"
+          },
+          "meaning": {
+            "ru": "Традиция, обучение и принадлежность.",
+            "en": "Tradition, learning and belonging.",
+            "es": "Tradición, aprendizaje y pertenencia."
+          }
+        },
+        {
+          "id": "tarot.lovers",
+          "arcana": "major",
+          "ordinal": 6,
+          "title": {
+            "ru": "Влюблённые",
+            "en": "The Lovers",
+            "es": "Los Enamorados"
+          },
+          "meaning": {
+            "ru": "Связь, ценности и осознанный выбор.",
+            "en": "Connection, values and deliberate choice.",
+            "es": "Vínculo, valores y elección consciente."
+          }
+        },
+        {
+          "id": "tarot.chariot",
+          "arcana": "major",
+          "ordinal": 7,
+          "title": {
+            "ru": "Колесница",
+            "en": "The Chariot",
+            "es": "El Carro"
+          },
+          "meaning": {
+            "ru": "Направление, собранность и усилие.",
+            "en": "Direction, coordination and effort.",
+            "es": "Dirección, coordinación y esfuerzo."
+          }
+        },
+        {
+          "id": "tarot.strength",
+          "arcana": "major",
+          "ordinal": 8,
+          "title": {
+            "ru": "Сила",
+            "en": "Strength",
+            "es": "La Fuerza"
+          },
+          "meaning": {
+            "ru": "Терпение, смелость и мягкое самообладание.",
+            "en": "Patience, courage and gentle self-command.",
+            "es": "Paciencia, valentía y autocontrol amable."
+          }
+        },
+        {
+          "id": "tarot.hermit",
+          "arcana": "major",
+          "ordinal": 9,
+          "title": {
+            "ru": "Отшельник",
+            "en": "The Hermit",
+            "es": "El Ermitaño"
+          },
+          "meaning": {
+            "ru": "Уединение, размышление и внутренние ориентиры.",
+            "en": "Solitude, reflection and inner bearings.",
+            "es": "Soledad, reflexión y orientación interior."
+          }
+        },
+        {
+          "id": "tarot.wheel-of-fortune",
+          "arcana": "major",
+          "ordinal": 10,
+          "title": {
+            "ru": "Колесо Фортуны",
+            "en": "Wheel of Fortune",
+            "es": "La Rueda de la Fortuna"
+          },
+          "meaning": {
+            "ru": "Циклы, перемены и ограниченность контроля.",
+            "en": "Cycles, change and limits of control.",
+            "es": "Ciclos, cambio y límites del control."
+          }
+        },
+        {
+          "id": "tarot.justice",
+          "arcana": "major",
+          "ordinal": 11,
+          "title": {
+            "ru": "Справедливость",
+            "en": "Justice",
+            "es": "La Justicia"
+          },
+          "meaning": {
+            "ru": "Равновесие, последствия и честное рассмотрение.",
+            "en": "Balance, consequences and fair consideration.",
+            "es": "Equilibrio, consecuencias y consideración justa."
+          }
+        },
+        {
+          "id": "tarot.hanged-man",
+          "arcana": "major",
+          "ordinal": 12,
+          "title": {
+            "ru": "Повешенный",
+            "en": "The Hanged Man",
+            "es": "El Colgado"
+          },
+          "meaning": {
+            "ru": "Пауза, иной взгляд и отказ от поспешности.",
+            "en": "Pause, another viewpoint and letting go of haste.",
+            "es": "Pausa, otra perspectiva y soltar la prisa."
+          }
+        },
+        {
+          "id": "tarot.death",
+          "arcana": "major",
+          "ordinal": 13,
+          "title": {
+            "ru": "Смерть",
+            "en": "Death",
+            "es": "La Muerte"
+          },
+          "meaning": {
+            "ru": "Символ завершения и перемены, не предсказание смерти.",
+            "en": "Symbolic endings and change, not a prediction of death.",
+            "es": "Finales simbólicos y cambio, no una predicción de muerte."
+          }
+        },
+        {
+          "id": "tarot.temperance",
+          "arcana": "major",
+          "ordinal": 14,
+          "title": {
+            "ru": "Умеренность",
+            "en": "Temperance",
+            "es": "La Templanza"
+          },
+          "meaning": {
+            "ru": "Мера, согласование и постепенность.",
+            "en": "Moderation, integration and gradual adjustment.",
+            "es": "Moderación, integración y ajuste gradual."
+          }
+        },
+        {
+          "id": "tarot.devil",
+          "arcana": "major",
+          "ordinal": 15,
+          "title": {
+            "ru": "Дьявол",
+            "en": "The Devil",
+            "es": "El Diablo"
+          },
+          "meaning": {
+            "ru": "Привычные ограничения и возможность заметить зависимость.",
+            "en": "Familiar constraints and noticing dependence.",
+            "es": "Limitaciones habituales y reconocer dependencias."
+          }
+        },
+        {
+          "id": "tarot.tower",
+          "arcana": "major",
+          "ordinal": 16,
+          "title": {
+            "ru": "Башня",
+            "en": "The Tower",
+            "es": "La Torre"
+          },
+          "meaning": {
+            "ru": "Пересмотр непрочных представлений и неожиданная перемена.",
+            "en": "Reconsidering fragile assumptions and unexpected change.",
+            "es": "Revisar supuestos frágiles y cambios inesperados."
+          }
+        },
+        {
+          "id": "tarot.star",
+          "arcana": "major",
+          "ordinal": 17,
+          "title": {
+            "ru": "Звезда",
+            "en": "The Star",
+            "es": "La Estrella"
+          },
+          "meaning": {
+            "ru": "Надежда, восстановление и ориентиры.",
+            "en": "Hope, renewal and bearings.",
+            "es": "Esperanza, renovación y orientación."
+          }
+        },
+        {
+          "id": "tarot.moon",
+          "arcana": "major",
+          "ordinal": 18,
+          "title": {
+            "ru": "Луна",
+            "en": "The Moon",
+            "es": "La Luna"
+          },
+          "meaning": {
+            "ru": "Неопределённость, воображение и потребность в ясности.",
+            "en": "Uncertainty, imagination and the need for clarity.",
+            "es": "Incertidumbre, imaginación y necesidad de claridad."
+          }
+        },
+        {
+          "id": "tarot.sun",
+          "arcana": "major",
+          "ordinal": 19,
+          "title": {
+            "ru": "Солнце",
+            "en": "The Sun",
+            "es": "El Sol"
+          },
+          "meaning": {
+            "ru": "Ясность, жизненность и простая радость.",
+            "en": "Clarity, vitality and simple joy.",
+            "es": "Claridad, vitalidad y alegría sencilla."
+          }
+        },
+        {
+          "id": "tarot.judgement",
+          "arcana": "major",
+          "ordinal": 20,
+          "title": {
+            "ru": "Суд",
+            "en": "Judgement",
+            "es": "El Juicio"
+          },
+          "meaning": {
+            "ru": "Переоценка опыта и осознанное решение.",
+            "en": "Reappraisal of experience and deliberate decision.",
+            "es": "Reevaluación de la experiencia y decisión consciente."
+          }
+        },
+        {
+          "id": "tarot.world",
+          "arcana": "major",
+          "ordinal": 21,
+          "title": {
+            "ru": "Мир",
+            "en": "The World",
+            "es": "El Mundo"
+          },
+          "meaning": {
+            "ru": "Завершение, целостность и интеграция.",
+            "en": "Completion, wholeness and integration.",
+            "es": "Cierre, totalidad e integración."
+          }
+        },
+        {
+          "id": "tarot.wands-ace",
+          "arcana": "minor",
+          "suit": "wands",
+          "rank": "ace",
+          "title": {
+            "ru": "Туз жезлов",
+            "en": "Ace of Wands",
+            "es": "As de Bastos"
+          },
+          "meaning": {
+            "ru": "Импульс к новому делу.",
+            "en": "A spark for a new endeavor.",
+            "es": "Impulso hacia algo nuevo."
+          }
+        },
+        {
+          "id": "tarot.wands-two",
+          "arcana": "minor",
+          "suit": "wands",
+          "rank": "two",
+          "title": {
+            "ru": "Двойка жезлов",
+            "en": "Two of Wands",
+            "es": "Dos de Bastos"
+          },
+          "meaning": {
+            "ru": "Оценка направления и вариантов.",
+            "en": "Considering direction and options.",
+            "es": "Considerar dirección y opciones."
+          }
+        },
+        {
+          "id": "tarot.wands-three",
+          "arcana": "minor",
+          "suit": "wands",
+          "rank": "three",
+          "title": {
+            "ru": "Тройка жезлов",
+            "en": "Three of Wands",
+            "es": "Tres de Bastos"
+          },
+          "meaning": {
+            "ru": "Расширение горизонтов и ожидание результатов.",
+            "en": "Widening horizons and awaiting results.",
+            "es": "Ampliar horizontes y esperar resultados."
+          }
+        },
+        {
+          "id": "tarot.wands-four",
+          "arcana": "minor",
+          "suit": "wands",
+          "rank": "four",
+          "title": {
+            "ru": "Четвёрка жезлов",
+            "en": "Four of Wands",
+            "es": "Cuatro de Bastos"
+          },
+          "meaning": {
+            "ru": "Праздник, опора и общность.",
+            "en": "Celebration, support and community.",
+            "es": "Celebración, apoyo y comunidad."
+          }
+        },
+        {
+          "id": "tarot.wands-five",
+          "arcana": "minor",
+          "suit": "wands",
+          "rank": "five",
+          "title": {
+            "ru": "Пятёрка жезлов",
+            "en": "Five of Wands",
+            "es": "Cinco de Bastos"
+          },
+          "meaning": {
+            "ru": "Соперничество и различие интересов.",
+            "en": "Competition and differing interests.",
+            "es": "Competencia e intereses distintos."
+          }
+        },
+        {
+          "id": "tarot.wands-six",
+          "arcana": "minor",
+          "suit": "wands",
+          "rank": "six",
+          "title": {
+            "ru": "Шестёрка жезлов",
+            "en": "Six of Wands",
+            "es": "Seis de Bastos"
+          },
+          "meaning": {
+            "ru": "Признание усилий и видимость.",
+            "en": "Recognition of effort and visibility.",
+            "es": "Reconocimiento del esfuerzo y visibilidad."
+          }
+        },
+        {
+          "id": "tarot.wands-seven",
+          "arcana": "minor",
+          "suit": "wands",
+          "rank": "seven",
+          "title": {
+            "ru": "Семёрка жезлов",
+            "en": "Seven of Wands",
+            "es": "Siete de Bastos"
+          },
+          "meaning": {
+            "ru": "Отстаивание позиции и границ.",
+            "en": "Standing for one's position and boundaries.",
+            "es": "Defender una posición y los límites."
+          }
+        },
+        {
+          "id": "tarot.wands-eight",
+          "arcana": "minor",
+          "suit": "wands",
+          "rank": "eight",
+          "title": {
+            "ru": "Восьмёрка жезлов",
+            "en": "Eight of Wands",
+            "es": "Ocho de Bastos"
+          },
+          "meaning": {
+            "ru": "Быстрое движение и смена темпа.",
+            "en": "Fast movement and a change of pace.",
+            "es": "Movimiento rápido y cambio de ritmo."
+          }
+        },
+        {
+          "id": "tarot.wands-nine",
+          "arcana": "minor",
+          "suit": "wands",
+          "rank": "nine",
+          "title": {
+            "ru": "Девятка жезлов",
+            "en": "Nine of Wands",
+            "es": "Nueve de Bastos"
+          },
+          "meaning": {
+            "ru": "Стойкость и потребность в отдыхе.",
+            "en": "Perseverance and the need for rest.",
+            "es": "Perseverancia y necesidad de descanso."
+          }
+        },
+        {
+          "id": "tarot.wands-ten",
+          "arcana": "minor",
+          "suit": "wands",
+          "rank": "ten",
+          "title": {
+            "ru": "Десятка жезлов",
+            "en": "Ten of Wands",
+            "es": "Diez de Bastos"
+          },
+          "meaning": {
+            "ru": "Нагрузка и распределение ответственности.",
+            "en": "Burden and sharing responsibility.",
+            "es": "Carga y reparto de responsabilidades."
+          }
+        },
+        {
+          "id": "tarot.wands-page",
+          "arcana": "minor",
+          "suit": "wands",
+          "rank": "page",
+          "title": {
+            "ru": "Паж жезлов",
+            "en": "Page of Wands",
+            "es": "Sota de Bastos"
+          },
+          "meaning": {
+            "ru": "Любопытство и проба нового.",
+            "en": "Curiosity and trying something new.",
+            "es": "Curiosidad y probar algo nuevo."
+          }
+        },
+        {
+          "id": "tarot.wands-knight",
+          "arcana": "minor",
+          "suit": "wands",
+          "rank": "knight",
+          "title": {
+            "ru": "Рыцарь жезлов",
+            "en": "Knight of Wands",
+            "es": "Caballero de Bastos"
+          },
+          "meaning": {
+            "ru": "Энергия, порыв и осторожность с поспешностью.",
+            "en": "Energy, momentum and care with haste.",
+            "es": "Energía, impulso y cuidado con la prisa."
+          }
+        },
+        {
+          "id": "tarot.wands-queen",
+          "arcana": "minor",
+          "suit": "wands",
+          "rank": "queen",
+          "title": {
+            "ru": "Королева жезлов",
+            "en": "Queen of Wands",
+            "es": "Reina de Bastos"
+          },
+          "meaning": {
+            "ru": "Творческая уверенность и открытость.",
+            "en": "Creative confidence and openness.",
+            "es": "Confianza creativa y apertura."
+          }
+        },
+        {
+          "id": "tarot.wands-king",
+          "arcana": "minor",
+          "suit": "wands",
+          "rank": "king",
+          "title": {
+            "ru": "Король жезлов",
+            "en": "King of Wands",
+            "es": "Rey de Bastos"
+          },
+          "meaning": {
+            "ru": "Видение и ответственное лидерство.",
+            "en": "Vision and responsible leadership.",
+            "es": "Visión y liderazgo responsable."
+          }
+        },
+        {
+          "id": "tarot.cups-ace",
+          "arcana": "minor",
+          "suit": "cups",
+          "rank": "ace",
+          "title": {
+            "ru": "Туз кубков",
+            "en": "Ace of Cups",
+            "es": "As de Copas"
+          },
+          "meaning": {
+            "ru": "Открытость чувствам и эмоциональный ресурс.",
+            "en": "Openness to feeling and emotional resources.",
+            "es": "Apertura a los sentimientos y recursos emocionales."
+          }
+        },
+        {
+          "id": "tarot.cups-two",
+          "arcana": "minor",
+          "suit": "cups",
+          "rank": "two",
+          "title": {
+            "ru": "Двойка кубков",
+            "en": "Two of Cups",
+            "es": "Dos de Copas"
+          },
+          "meaning": {
+            "ru": "Взаимность и связь.",
+            "en": "Reciprocity and connection.",
+            "es": "Reciprocidad y vínculo."
+          }
+        },
+        {
+          "id": "tarot.cups-three",
+          "arcana": "minor",
+          "suit": "cups",
+          "rank": "three",
+          "title": {
+            "ru": "Тройка кубков",
+            "en": "Three of Cups",
+            "es": "Tres de Copas"
+          },
+          "meaning": {
+            "ru": "Дружба и совместная радость.",
+            "en": "Friendship and shared joy.",
+            "es": "Amistad y alegría compartida."
+          }
+        },
+        {
+          "id": "tarot.cups-four",
+          "arcana": "minor",
+          "suit": "cups",
+          "rank": "four",
+          "title": {
+            "ru": "Четвёрка кубков",
+            "en": "Four of Cups",
+            "es": "Cuatro de Copas"
+          },
+          "meaning": {
+            "ru": "Пауза и исследование неудовлетворённости.",
+            "en": "Pause and exploring dissatisfaction.",
+            "es": "Pausa y explorar la insatisfacción."
+          }
+        },
+        {
+          "id": "tarot.cups-five",
+          "arcana": "minor",
+          "suit": "cups",
+          "rank": "five",
+          "title": {
+            "ru": "Пятёрка кубков",
+            "en": "Five of Cups",
+            "es": "Cinco de Copas"
+          },
+          "meaning": {
+            "ru": "Потеря, грусть и оставшиеся ресурсы.",
+            "en": "Loss, sadness and remaining resources.",
+            "es": "Pérdida, tristeza y recursos que permanecen."
+          }
+        },
+        {
+          "id": "tarot.cups-six",
+          "arcana": "minor",
+          "suit": "cups",
+          "rank": "six",
+          "title": {
+            "ru": "Шестёрка кубков",
+            "en": "Six of Cups",
+            "es": "Seis de Copas"
+          },
+          "meaning": {
+            "ru": "Воспоминания и знакомое тепло.",
+            "en": "Memory and familiar warmth.",
+            "es": "Recuerdos y calidez familiar."
+          }
+        },
+        {
+          "id": "tarot.cups-seven",
+          "arcana": "minor",
+          "suit": "cups",
+          "rank": "seven",
+          "title": {
+            "ru": "Семёрка кубков",
+            "en": "Seven of Cups",
+            "es": "Siete de Copas"
+          },
+          "meaning": {
+            "ru": "Множество желаний и различение фантазии и факта.",
+            "en": "Many wishes and distinguishing fantasy from fact.",
+            "es": "Muchos deseos y distinguir fantasía de hechos."
+          }
+        },
+        {
+          "id": "tarot.cups-eight",
+          "arcana": "minor",
+          "suit": "cups",
+          "rank": "eight",
+          "title": {
+            "ru": "Восьмёрка кубков",
+            "en": "Eight of Cups",
+            "es": "Ocho de Copas"
+          },
+          "meaning": {
+            "ru": "Уход от исчерпанного и поиск смысла.",
+            "en": "Leaving what is exhausted and seeking meaning.",
+            "es": "Dejar lo agotado y buscar sentido."
+          }
+        },
+        {
+          "id": "tarot.cups-nine",
+          "arcana": "minor",
+          "suit": "cups",
+          "rank": "nine",
+          "title": {
+            "ru": "Девятка кубков",
+            "en": "Nine of Cups",
+            "es": "Nueve de Copas"
+          },
+          "meaning": {
+            "ru": "Удовлетворение и благодарность.",
+            "en": "Contentment and gratitude.",
+            "es": "Satisfacción y gratitud."
+          }
+        },
+        {
+          "id": "tarot.cups-ten",
+          "arcana": "minor",
+          "suit": "cups",
+          "rank": "ten",
+          "title": {
+            "ru": "Десятка кубков",
+            "en": "Ten of Cups",
+            "es": "Diez de Copas"
+          },
+          "meaning": {
+            "ru": "Близость, принадлежность и общее благополучие.",
+            "en": "Closeness, belonging and shared wellbeing.",
+            "es": "Cercanía, pertenencia y bienestar compartido."
+          }
+        },
+        {
+          "id": "tarot.cups-page",
+          "arcana": "minor",
+          "suit": "cups",
+          "rank": "page",
+          "title": {
+            "ru": "Паж кубков",
+            "en": "Page of Cups",
+            "es": "Sota de Copas"
+          },
+          "meaning": {
+            "ru": "Чуткость и исследование новых чувств.",
+            "en": "Sensitivity and exploring new feelings.",
+            "es": "Sensibilidad y explorar sentimientos nuevos."
+          }
+        },
+        {
+          "id": "tarot.cups-knight",
+          "arcana": "minor",
+          "suit": "cups",
+          "rank": "knight",
+          "title": {
+            "ru": "Рыцарь кубков",
+            "en": "Knight of Cups",
+            "es": "Caballero de Copas"
+          },
+          "meaning": {
+            "ru": "Эмоциональное предложение и идеализация.",
+            "en": "Emotional invitation and idealization.",
+            "es": "Invitación emocional e idealización."
+          }
+        },
+        {
+          "id": "tarot.cups-queen",
+          "arcana": "minor",
+          "suit": "cups",
+          "rank": "queen",
+          "title": {
+            "ru": "Королева кубков",
+            "en": "Queen of Cups",
+            "es": "Reina de Copas"
+          },
+          "meaning": {
+            "ru": "Сочувствие и эмоциональные границы.",
+            "en": "Compassion and emotional boundaries.",
+            "es": "Compasión y límites emocionales."
+          }
+        },
+        {
+          "id": "tarot.cups-king",
+          "arcana": "minor",
+          "suit": "cups",
+          "rank": "king",
+          "title": {
+            "ru": "Король кубков",
+            "en": "King of Cups",
+            "es": "Rey de Copas"
+          },
+          "meaning": {
+            "ru": "Устойчивость чувств и зрелый отклик.",
+            "en": "Emotional steadiness and mature response.",
+            "es": "Estabilidad emocional y respuesta madura."
+          }
+        },
+        {
+          "id": "tarot.swords-ace",
+          "arcana": "minor",
+          "suit": "swords",
+          "rank": "ace",
+          "title": {
+            "ru": "Туз мечей",
+            "en": "Ace of Swords",
+            "es": "As de Espadas"
+          },
+          "meaning": {
+            "ru": "Ясная мысль и различение.",
+            "en": "Clear thought and discernment.",
+            "es": "Pensamiento claro y discernimiento."
+          }
+        },
+        {
+          "id": "tarot.swords-two",
+          "arcana": "minor",
+          "suit": "swords",
+          "rank": "two",
+          "title": {
+            "ru": "Двойка мечей",
+            "en": "Two of Swords",
+            "es": "Dos de Espadas"
+          },
+          "meaning": {
+            "ru": "Сложный выбор и временная нерешительность.",
+            "en": "A difficult choice and temporary indecision.",
+            "es": "Elección difícil e indecisión temporal."
+          }
+        },
+        {
+          "id": "tarot.swords-three",
+          "arcana": "minor",
+          "suit": "swords",
+          "rank": "three",
+          "title": {
+            "ru": "Тройка мечей",
+            "en": "Three of Swords",
+            "es": "Tres de Espadas"
+          },
+          "meaning": {
+            "ru": "Боль, разочарование и признание переживания.",
+            "en": "Pain, disappointment and acknowledging experience.",
+            "es": "Dolor, decepción y reconocer la experiencia."
+          }
+        },
+        {
+          "id": "tarot.swords-four",
+          "arcana": "minor",
+          "suit": "swords",
+          "rank": "four",
+          "title": {
+            "ru": "Четвёрка мечей",
+            "en": "Four of Swords",
+            "es": "Cuatro de Espadas"
+          },
+          "meaning": {
+            "ru": "Отдых, тишина и восстановление.",
+            "en": "Rest, quiet and recovery.",
+            "es": "Descanso, silencio y recuperación."
+          }
+        },
+        {
+          "id": "tarot.swords-five",
+          "arcana": "minor",
+          "suit": "swords",
+          "rank": "five",
+          "title": {
+            "ru": "Пятёрка мечей",
+            "en": "Five of Swords",
+            "es": "Cinco de Espadas"
+          },
+          "meaning": {
+            "ru": "Конфликт и цена победы.",
+            "en": "Conflict and the cost of winning.",
+            "es": "Conflicto y el coste de ganar."
+          }
+        },
+        {
+          "id": "tarot.swords-six",
+          "arcana": "minor",
+          "suit": "swords",
+          "rank": "six",
+          "title": {
+            "ru": "Шестёрка мечей",
+            "en": "Six of Swords",
+            "es": "Seis de Espadas"
+          },
+          "meaning": {
+            "ru": "Переход к более спокойному состоянию.",
+            "en": "A transition toward calmer conditions.",
+            "es": "Transición hacia condiciones más tranquilas."
+          }
+        },
+        {
+          "id": "tarot.swords-seven",
+          "arcana": "minor",
+          "suit": "swords",
+          "rank": "seven",
+          "title": {
+            "ru": "Семёрка мечей",
+            "en": "Seven of Swords",
+            "es": "Siete de Espadas"
+          },
+          "meaning": {
+            "ru": "Стратегия, осторожность и проверка допущений.",
+            "en": "Strategy, caution and checking assumptions.",
+            "es": "Estrategia, cautela y comprobar supuestos."
+          }
+        },
+        {
+          "id": "tarot.swords-eight",
+          "arcana": "minor",
+          "suit": "swords",
+          "rank": "eight",
+          "title": {
+            "ru": "Восьмёрка мечей",
+            "en": "Eight of Swords",
+            "es": "Ocho de Espadas"
+          },
+          "meaning": {
+            "ru": "Ощущение ограничений и поиск вариантов.",
+            "en": "Feeling constrained and looking for options.",
+            "es": "Sensación de limitación y buscar opciones."
+          }
+        },
+        {
+          "id": "tarot.swords-nine",
+          "arcana": "minor",
+          "suit": "swords",
+          "rank": "nine",
+          "title": {
+            "ru": "Девятка мечей",
+            "en": "Nine of Swords",
+            "es": "Nueve de Espadas"
+          },
+          "meaning": {
+            "ru": "Тревожные мысли и потребность в поддержке.",
+            "en": "Worrying thoughts and the need for support.",
+            "es": "Pensamientos inquietantes y necesidad de apoyo."
+          }
+        },
+        {
+          "id": "tarot.swords-ten",
+          "arcana": "minor",
+          "suit": "swords",
+          "rank": "ten",
+          "title": {
+            "ru": "Десятка мечей",
+            "en": "Ten of Swords",
+            "es": "Diez de Espadas"
+          },
+          "meaning": {
+            "ru": "Завершение трудного периода и забота о себе.",
+            "en": "Ending a difficult period and self-care.",
+            "es": "Fin de un periodo difícil y autocuidado."
+          }
+        },
+        {
+          "id": "tarot.swords-page",
+          "arcana": "minor",
+          "suit": "swords",
+          "rank": "page",
+          "title": {
+            "ru": "Паж мечей",
+            "en": "Page of Swords",
+            "es": "Sota de Espadas"
+          },
+          "meaning": {
+            "ru": "Наблюдение, вопросы и проверка информации.",
+            "en": "Observation, questions and checking information.",
+            "es": "Observación, preguntas y verificar información."
+          }
+        },
+        {
+          "id": "tarot.swords-knight",
+          "arcana": "minor",
+          "suit": "swords",
+          "rank": "knight",
+          "title": {
+            "ru": "Рыцарь мечей",
+            "en": "Knight of Swords",
+            "es": "Caballero de Espadas"
+          },
+          "meaning": {
+            "ru": "Решительность и риск поспешных выводов.",
+            "en": "Determination and the risk of rushing conclusions.",
+            "es": "Determinación y riesgo de conclusiones precipitadas."
+          }
+        },
+        {
+          "id": "tarot.swords-queen",
+          "arcana": "minor",
+          "suit": "swords",
+          "rank": "queen",
+          "title": {
+            "ru": "Королева мечей",
+            "en": "Queen of Swords",
+            "es": "Reina de Espadas"
+          },
+          "meaning": {
+            "ru": "Ясность, честность и личные границы.",
+            "en": "Clarity, honesty and personal boundaries.",
+            "es": "Claridad, honestidad y límites personales."
+          }
+        },
+        {
+          "id": "tarot.swords-king",
+          "arcana": "minor",
+          "suit": "swords",
+          "rank": "king",
+          "title": {
+            "ru": "Король мечей",
+            "en": "King of Swords",
+            "es": "Rey de Espadas"
+          },
+          "meaning": {
+            "ru": "Взвешенное решение и ответственность за слова.",
+            "en": "Considered judgment and responsibility for words.",
+            "es": "Juicio ponderado y responsabilidad por las palabras."
+          }
+        },
+        {
+          "id": "tarot.pentacles-ace",
+          "arcana": "minor",
+          "suit": "pentacles",
+          "rank": "ace",
+          "title": {
+            "ru": "Туз пентаклей",
+            "en": "Ace of Pentacles",
+            "es": "As de Oros"
+          },
+          "meaning": {
+            "ru": "Практическая возможность и первый шаг.",
+            "en": "Practical opportunity and a first step.",
+            "es": "Oportunidad práctica y primer paso."
+          }
+        },
+        {
+          "id": "tarot.pentacles-two",
+          "arcana": "minor",
+          "suit": "pentacles",
+          "rank": "two",
+          "title": {
+            "ru": "Двойка пентаклей",
+            "en": "Two of Pentacles",
+            "es": "Dos de Oros"
+          },
+          "meaning": {
+            "ru": "Баланс ресурсов и текущих дел.",
+            "en": "Balancing resources and responsibilities.",
+            "es": "Equilibrar recursos y responsabilidades."
+          }
+        },
+        {
+          "id": "tarot.pentacles-three",
+          "arcana": "minor",
+          "suit": "pentacles",
+          "rank": "three",
+          "title": {
+            "ru": "Тройка пентаклей",
+            "en": "Three of Pentacles",
+            "es": "Tres de Oros"
+          },
+          "meaning": {
+            "ru": "Совместное мастерство и обучение.",
+            "en": "Shared skill and learning.",
+            "es": "Habilidad compartida y aprendizaje."
+          }
+        },
+        {
+          "id": "tarot.pentacles-four",
+          "arcana": "minor",
+          "suit": "pentacles",
+          "rank": "four",
+          "title": {
+            "ru": "Четвёрка пентаклей",
+            "en": "Four of Pentacles",
+            "es": "Cuatro de Oros"
+          },
+          "meaning": {
+            "ru": "Сохранение ресурсов и гибкость.",
+            "en": "Preserving resources and flexibility.",
+            "es": "Conservar recursos y flexibilidad."
+          }
+        },
+        {
+          "id": "tarot.pentacles-five",
+          "arcana": "minor",
+          "suit": "pentacles",
+          "rank": "five",
+          "title": {
+            "ru": "Пятёрка пентаклей",
+            "en": "Five of Pentacles",
+            "es": "Cinco de Oros"
+          },
+          "meaning": {
+            "ru": "Ощущение нехватки и поиск помощи.",
+            "en": "Feeling scarcity and seeking help.",
+            "es": "Sensación de escasez y buscar ayuda."
+          }
+        },
+        {
+          "id": "tarot.pentacles-six",
+          "arcana": "minor",
+          "suit": "pentacles",
+          "rank": "six",
+          "title": {
+            "ru": "Шестёрка пентаклей",
+            "en": "Six of Pentacles",
+            "es": "Seis de Oros"
+          },
+          "meaning": {
+            "ru": "Обмен, поддержка и справедливость.",
+            "en": "Exchange, support and fairness.",
+            "es": "Intercambio, apoyo y justicia."
+          }
+        },
+        {
+          "id": "tarot.pentacles-seven",
+          "arcana": "minor",
+          "suit": "pentacles",
+          "rank": "seven",
+          "title": {
+            "ru": "Семёрка пентаклей",
+            "en": "Seven of Pentacles",
+            "es": "Siete de Oros"
+          },
+          "meaning": {
+            "ru": "Терпение и оценка вложенных усилий.",
+            "en": "Patience and evaluating invested effort.",
+            "es": "Paciencia y evaluar el esfuerzo invertido."
+          }
+        },
+        {
+          "id": "tarot.pentacles-eight",
+          "arcana": "minor",
+          "suit": "pentacles",
+          "rank": "eight",
+          "title": {
+            "ru": "Восьмёрка пентаклей",
+            "en": "Eight of Pentacles",
+            "es": "Ocho de Oros"
+          },
+          "meaning": {
+            "ru": "Практика, ремесло и постепенный рост.",
+            "en": "Practice, craft and gradual growth.",
+            "es": "Práctica, oficio y crecimiento gradual."
+          }
+        },
+        {
+          "id": "tarot.pentacles-nine",
+          "arcana": "minor",
+          "suit": "pentacles",
+          "rank": "nine",
+          "title": {
+            "ru": "Девятка пентаклей",
+            "en": "Nine of Pentacles",
+            "es": "Nueve de Oros"
+          },
+          "meaning": {
+            "ru": "Самостоятельность и забота о достигнутом.",
+            "en": "Independence and caring for what was achieved.",
+            "es": "Independencia y cuidar lo logrado."
+          }
+        },
+        {
+          "id": "tarot.pentacles-ten",
+          "arcana": "minor",
+          "suit": "pentacles",
+          "rank": "ten",
+          "title": {
+            "ru": "Десятка пентаклей",
+            "en": "Ten of Pentacles",
+            "es": "Diez de Oros"
+          },
+          "meaning": {
+            "ru": "Долгосрочная опора и совместные ресурсы.",
+            "en": "Long-term stability and shared resources.",
+            "es": "Estabilidad a largo plazo y recursos compartidos."
+          }
+        },
+        {
+          "id": "tarot.pentacles-page",
+          "arcana": "minor",
+          "suit": "pentacles",
+          "rank": "page",
+          "title": {
+            "ru": "Паж пентаклей",
+            "en": "Page of Pentacles",
+            "es": "Sota de Oros"
+          },
+          "meaning": {
+            "ru": "Обучение и практический интерес.",
+            "en": "Learning and practical curiosity.",
+            "es": "Aprendizaje y curiosidad práctica."
+          }
+        },
+        {
+          "id": "tarot.pentacles-knight",
+          "arcana": "minor",
+          "suit": "pentacles",
+          "rank": "knight",
+          "title": {
+            "ru": "Рыцарь пентаклей",
+            "en": "Knight of Pentacles",
+            "es": "Caballero de Oros"
+          },
+          "meaning": {
+            "ru": "Последовательность и надёжный темп.",
+            "en": "Consistency and a dependable pace.",
+            "es": "Constancia y ritmo fiable."
+          }
+        },
+        {
+          "id": "tarot.pentacles-queen",
+          "arcana": "minor",
+          "suit": "pentacles",
+          "rank": "queen",
+          "title": {
+            "ru": "Королева пентаклей",
+            "en": "Queen of Pentacles",
+            "es": "Reina de Oros"
+          },
+          "meaning": {
+            "ru": "Практическая забота и устойчивость.",
+            "en": "Practical care and stability.",
+            "es": "Cuidado práctico y estabilidad."
+          }
+        },
+        {
+          "id": "tarot.pentacles-king",
+          "arcana": "minor",
+          "suit": "pentacles",
+          "rank": "king",
+          "title": {
+            "ru": "Король пентаклей",
+            "en": "King of Pentacles",
+            "es": "Rey de Oros"
+          },
+          "meaning": {
+            "ru": "Ответственное управление ресурсами.",
+            "en": "Responsible stewardship of resources.",
+            "es": "Gestión responsable de recursos."
+          }
+        }
+      ]
+    },
+    {
+      "id": "metaphoric-hh-v1",
+      "kind": "metaphoric",
+      "cards": [
+        {
+          "id": "metaphoric.door",
+          "title": {
+            "ru": "Дверь",
+            "en": "Door",
+            "es": "Puerta"
+          },
+          "visualBrief": {
+            "ru": "Приоткрытая дверь и свет за ней.",
+            "en": "A partly open door with light beyond.",
+            "es": "Una puerta entreabierta y luz detrás."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.tree",
+          "title": {
+            "ru": "Дерево",
+            "en": "Tree",
+            "es": "Árbol"
+          },
+          "visualBrief": {
+            "ru": "Дерево с корнями и раскидистыми ветвями.",
+            "en": "A tree with roots and spreading branches.",
+            "es": "Un árbol con raíces y ramas extendidas."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.sea",
+          "title": {
+            "ru": "Море",
+            "en": "Sea",
+            "es": "Mar"
+          },
+          "visualBrief": {
+            "ru": "Волны и дальняя линия горизонта.",
+            "en": "Waves and a distant horizon.",
+            "es": "Olas y un horizonte lejano."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.mountain",
+          "title": {
+            "ru": "Гора",
+            "en": "Mountain",
+            "es": "Montaña"
+          },
+          "visualBrief": {
+            "ru": "Горный склон и извилистая тропа.",
+            "en": "A mountain slope and winding trail.",
+            "es": "Una ladera y un sendero sinuoso."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.bridge",
+          "title": {
+            "ru": "Мост",
+            "en": "Bridge",
+            "es": "Puente"
+          },
+          "visualBrief": {
+            "ru": "Мост над водой между двумя берегами.",
+            "en": "A bridge over water between two shores.",
+            "es": "Un puente sobre el agua entre dos orillas."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.nest",
+          "title": {
+            "ru": "Гнездо",
+            "en": "Nest",
+            "es": "Nido"
+          },
+          "visualBrief": {
+            "ru": "Гнездо среди ветвей.",
+            "en": "A nest among branches.",
+            "es": "Un nido entre ramas."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.lantern",
+          "title": {
+            "ru": "Фонарь",
+            "en": "Lantern",
+            "es": "Farol"
+          },
+          "visualBrief": {
+            "ru": "Один фонарь на сумеречной дороге.",
+            "en": "A lantern on a twilight road.",
+            "es": "Un farol en un camino al anochecer."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.mirror",
+          "title": {
+            "ru": "Зеркало",
+            "en": "Mirror",
+            "es": "Espejo"
+          },
+          "visualBrief": {
+            "ru": "Зеркало, отражающее окно.",
+            "en": "A mirror reflecting a window.",
+            "es": "Un espejo que refleja una ventana."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.seed",
+          "title": {
+            "ru": "Семя",
+            "en": "Seed",
+            "es": "Semilla"
+          },
+          "visualBrief": {
+            "ru": "Семя и небольшой росток в земле.",
+            "en": "A seed and a small sprout in soil.",
+            "es": "Una semilla y un brote en la tierra."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.river",
+          "title": {
+            "ru": "Река",
+            "en": "River",
+            "es": "Río"
+          },
+          "visualBrief": {
+            "ru": "Река, огибающая камни.",
+            "en": "A river flowing around stones.",
+            "es": "Un río que rodea piedras."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.boat",
+          "title": {
+            "ru": "Лодка",
+            "en": "Boat",
+            "es": "Barca"
+          },
+          "visualBrief": {
+            "ru": "Лодка на тихом озере.",
+            "en": "A boat on a quiet lake.",
+            "es": "Una barca en un lago tranquilo."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.window",
+          "title": {
+            "ru": "Окно",
+            "en": "Window",
+            "es": "Ventana"
+          },
+          "visualBrief": {
+            "ru": "Открытое окно с занавеской.",
+            "en": "An open window with a curtain.",
+            "es": "Una ventana abierta con cortina."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.garden",
+          "title": {
+            "ru": "Сад",
+            "en": "Garden",
+            "es": "Jardín"
+          },
+          "visualBrief": {
+            "ru": "Сад с разными растениями и дорожками.",
+            "en": "A garden of different plants and paths.",
+            "es": "Un jardín con distintas plantas y senderos."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.clock",
+          "title": {
+            "ru": "Часы",
+            "en": "Clock",
+            "es": "Reloj"
+          },
+          "visualBrief": {
+            "ru": "Часы на стене пустой комнаты.",
+            "en": "A clock on the wall of an empty room.",
+            "es": "Un reloj en la pared de una habitación vacía."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.shell",
+          "title": {
+            "ru": "Раковина",
+            "en": "Shell",
+            "es": "Concha"
+          },
+          "visualBrief": {
+            "ru": "Морская раковина на песке.",
+            "en": "A seashell resting on sand.",
+            "es": "Una concha marina sobre la arena."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.keys",
+          "title": {
+            "ru": "Ключи",
+            "en": "Keys",
+            "es": "Llaves"
+          },
+          "visualBrief": {
+            "ru": "Связка ключей на столе.",
+            "en": "A ring of keys on a table.",
+            "es": "Un manojo de llaves sobre una mesa."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.bird",
+          "title": {
+            "ru": "Птица",
+            "en": "Bird",
+            "es": "Ave"
+          },
+          "visualBrief": {
+            "ru": "Птица на ветке перед открытым небом.",
+            "en": "A bird on a branch before an open sky.",
+            "es": "Un ave en una rama frente al cielo abierto."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.forest",
+          "title": {
+            "ru": "Лес",
+            "en": "Forest",
+            "es": "Bosque"
+          },
+          "visualBrief": {
+            "ru": "Тропа среди высоких деревьев.",
+            "en": "A path among tall trees.",
+            "es": "Un sendero entre árboles altos."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.island",
+          "title": {
+            "ru": "Остров",
+            "en": "Island",
+            "es": "Isla"
+          },
+          "visualBrief": {
+            "ru": "Небольшой остров посреди воды.",
+            "en": "A small island surrounded by water.",
+            "es": "Una isla pequeña rodeada de agua."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.cloud",
+          "title": {
+            "ru": "Облако",
+            "en": "Cloud",
+            "es": "Nube"
+          },
+          "visualBrief": {
+            "ru": "Облака над полем.",
+            "en": "Clouds above a field.",
+            "es": "Nubes sobre un campo."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.fire",
+          "title": {
+            "ru": "Огонь",
+            "en": "Fire",
+            "es": "Fuego"
+          },
+          "visualBrief": {
+            "ru": "Огонь в очаге и пустое кресло рядом.",
+            "en": "A hearth fire with an empty chair nearby.",
+            "es": "Fuego en el hogar y una silla vacía cerca."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.feather",
+          "title": {
+            "ru": "Перо",
+            "en": "Feather",
+            "es": "Pluma"
+          },
+          "visualBrief": {
+            "ru": "Перо на деревянной поверхности.",
+            "en": "A feather on a wooden surface.",
+            "es": "Una pluma sobre una superficie de madera."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.stairs",
+          "title": {
+            "ru": "Лестница",
+            "en": "Stairs",
+            "es": "Escalera"
+          },
+          "visualBrief": {
+            "ru": "Лестница, ведущая на другую площадку.",
+            "en": "Stairs leading to another landing.",
+            "es": "Una escalera hacia otro nivel."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.crossroads",
+          "title": {
+            "ru": "Перекрёсток",
+            "en": "Crossroads",
+            "es": "Cruce"
+          },
+          "visualBrief": {
+            "ru": "Два расходящихся пути.",
+            "en": "Two diverging paths.",
+            "es": "Dos caminos que se separan."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.stone",
+          "title": {
+            "ru": "Камень",
+            "en": "Stone",
+            "es": "Piedra"
+          },
+          "visualBrief": {
+            "ru": "Гладкий камень на берегу.",
+            "en": "A smooth stone on a shore.",
+            "es": "Una piedra lisa en la orilla."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.rain",
+          "title": {
+            "ru": "Дождь",
+            "en": "Rain",
+            "es": "Lluvia"
+          },
+          "visualBrief": {
+            "ru": "Капли на стекле и улица за ним.",
+            "en": "Raindrops on glass with a street beyond.",
+            "es": "Gotas en el cristal y una calle detrás."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.moon",
+          "title": {
+            "ru": "Луна",
+            "en": "Moon",
+            "es": "Luna"
+          },
+          "visualBrief": {
+            "ru": "Луна и её отражение в воде.",
+            "en": "The moon and its reflection in water.",
+            "es": "La luna y su reflejo en el agua."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.sunrise",
+          "title": {
+            "ru": "Рассвет",
+            "en": "Sunrise",
+            "es": "Amanecer"
+          },
+          "visualBrief": {
+            "ru": "Свет рассвета над холмами.",
+            "en": "Dawn light over hills.",
+            "es": "Luz del amanecer sobre colinas."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.mask",
+          "title": {
+            "ru": "Маска",
+            "en": "Mask",
+            "es": "Máscara"
+          },
+          "visualBrief": {
+            "ru": "Театральная маска рядом с тканью.",
+            "en": "A theatre mask beside fabric.",
+            "es": "Una máscara teatral junto a una tela."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.thread",
+          "title": {
+            "ru": "Нить",
+            "en": "Thread",
+            "es": "Hilo"
+          },
+          "visualBrief": {
+            "ru": "Клубок и свободный конец нити.",
+            "en": "A ball of yarn and its loose end.",
+            "es": "Un ovillo y su extremo suelto."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.cup",
+          "title": {
+            "ru": "Чаша",
+            "en": "Cup",
+            "es": "Copa"
+          },
+          "visualBrief": {
+            "ru": "Чаша с водой на столе.",
+            "en": "A cup of water on a table.",
+            "es": "Una copa de agua sobre una mesa."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.book",
+          "title": {
+            "ru": "Книга",
+            "en": "Book",
+            "es": "Libro"
+          },
+          "visualBrief": {
+            "ru": "Открытая книга с чистыми страницами.",
+            "en": "An open book with blank pages.",
+            "es": "Un libro abierto con páginas en blanco."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.kite",
+          "title": {
+            "ru": "Воздушный змей",
+            "en": "Kite",
+            "es": "Cometa"
+          },
+          "visualBrief": {
+            "ru": "Воздушный змей над лугом.",
+            "en": "A kite above a meadow.",
+            "es": "Una cometa sobre un prado."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.bench",
+          "title": {
+            "ru": "Скамья",
+            "en": "Bench",
+            "es": "Banco"
+          },
+          "visualBrief": {
+            "ru": "Пустая скамья под деревом.",
+            "en": "An empty bench under a tree.",
+            "es": "Un banco vacío bajo un árbol."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.labyrinth",
+          "title": {
+            "ru": "Лабиринт",
+            "en": "Labyrinth",
+            "es": "Laberinto"
+          },
+          "visualBrief": {
+            "ru": "Каменные линии лабиринта сверху.",
+            "en": "Stone lines of a labyrinth seen from above.",
+            "es": "Líneas de piedra de un laberinto vistas desde arriba."
+          },
+          "meaning": null
+        },
+        {
+          "id": "metaphoric.heron",
+          "title": {
+            "ru": "Цапля",
+            "en": "Heron",
+            "es": "Garza"
+          },
+          "visualBrief": {
+            "ru": "Белая цапля у спокойной воды.",
+            "en": "A white heron by still water.",
+            "es": "Una garza blanca junto a agua tranquila."
+          },
+          "meaning": null
+        }
+      ]
+    },
+    {
+      "id": "oracle-hh-v1",
+      "kind": "oracle",
+      "cards": [
+        {
+          "id": "oracle.pause",
+          "title": {
+            "ru": "Пауза",
+            "en": "Pause",
+            "es": "Pausa"
+          },
+          "reflectionQuestion": {
+            "ru": "Где тебе нужно чуть больше времени?",
+            "en": "Where might you need a little more time?",
+            "es": "¿Dónde necesitas un poco más de tiempo?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Пауза.",
+            "en": "Original symbol: Pause.",
+            "es": "Símbolo original: Pausa."
+          }
+        },
+        {
+          "id": "oracle.boundary",
+          "title": {
+            "ru": "Границы",
+            "en": "Boundaries",
+            "es": "Límites"
+          },
+          "reflectionQuestion": {
+            "ru": "Какое «нет» сохранило бы твои силы?",
+            "en": "What might a respectful no protect?",
+            "es": "¿Qué podría proteger un no respetuoso?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Границы.",
+            "en": "Original symbol: Boundaries.",
+            "es": "Símbolo original: Límites."
+          }
+        },
+        {
+          "id": "oracle.compass",
+          "title": {
+            "ru": "Ориентир",
+            "en": "Compass",
+            "es": "Brújula"
+          },
+          "reflectionQuestion": {
+            "ru": "Что для тебя действительно важно?",
+            "en": "What truly matters to you?",
+            "es": "¿Qué es realmente importante para ti?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Ориентир.",
+            "en": "Original symbol: Compass.",
+            "es": "Símbolo original: Brújula."
+          }
+        },
+        {
+          "id": "oracle.ground",
+          "title": {
+            "ru": "Опора",
+            "en": "Grounding",
+            "es": "Anclaje"
+          },
+          "reflectionQuestion": {
+            "ru": "Что сейчас даёт ощущение опоры?",
+            "en": "What gives you a sense of steadiness now?",
+            "es": "¿Qué te da estabilidad ahora?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Опора.",
+            "en": "Original symbol: Grounding.",
+            "es": "Símbolo original: Anclaje."
+          }
+        },
+        {
+          "id": "oracle.clarity",
+          "title": {
+            "ru": "Ясность",
+            "en": "Clarity",
+            "es": "Claridad"
+          },
+          "reflectionQuestion": {
+            "ru": "Какой факт стоит уточнить?",
+            "en": "What fact is worth clarifying?",
+            "es": "¿Qué hecho conviene aclarar?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Ясность.",
+            "en": "Original symbol: Clarity.",
+            "es": "Símbolo original: Claridad."
+          }
+        },
+        {
+          "id": "oracle.courage",
+          "title": {
+            "ru": "Смелость",
+            "en": "Courage",
+            "es": "Valentía"
+          },
+          "reflectionQuestion": {
+            "ru": "Какой маленький шаг кажется возможным?",
+            "en": "What small step feels possible?",
+            "es": "¿Qué pequeño paso parece posible?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Смелость.",
+            "en": "Original symbol: Courage.",
+            "es": "Símbolo original: Valentía."
+          }
+        },
+        {
+          "id": "oracle.kindness",
+          "title": {
+            "ru": "Доброта",
+            "en": "Kindness",
+            "es": "Amabilidad"
+          },
+          "reflectionQuestion": {
+            "ru": "Как можно отнестись к себе бережнее?",
+            "en": "How could you treat yourself more gently?",
+            "es": "¿Cómo podrías tratarte con más cuidado?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Доброта.",
+            "en": "Original symbol: Kindness.",
+            "es": "Símbolo original: Amabilidad."
+          }
+        },
+        {
+          "id": "oracle.rest",
+          "title": {
+            "ru": "Отдых",
+            "en": "Rest",
+            "es": "Descanso"
+          },
+          "reflectionQuestion": {
+            "ru": "Какой отдых тебе подходит сегодня?",
+            "en": "What kind of rest suits you today?",
+            "es": "¿Qué descanso te viene bien hoy?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Отдых.",
+            "en": "Original symbol: Rest.",
+            "es": "Símbolo original: Descanso."
+          }
+        },
+        {
+          "id": "oracle.connection",
+          "title": {
+            "ru": "Связь",
+            "en": "Connection",
+            "es": "Vínculo"
+          },
+          "reflectionQuestion": {
+            "ru": "С кем можно безопасно поговорить?",
+            "en": "Who could you safely talk with?",
+            "es": "¿Con quién podrías hablar con seguridad?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Связь.",
+            "en": "Original symbol: Connection.",
+            "es": "Símbolo original: Vínculo."
+          }
+        },
+        {
+          "id": "oracle.patience",
+          "title": {
+            "ru": "Терпение",
+            "en": "Patience",
+            "es": "Paciencia"
+          },
+          "reflectionQuestion": {
+            "ru": "Что не обязательно решать прямо сейчас?",
+            "en": "What need not be resolved right now?",
+            "es": "¿Qué no hace falta resolver ahora mismo?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Терпение.",
+            "en": "Original symbol: Patience.",
+            "es": "Símbolo original: Paciencia."
+          }
+        },
+        {
+          "id": "oracle.curiosity",
+          "title": {
+            "ru": "Любопытство",
+            "en": "Curiosity",
+            "es": "Curiosidad"
+          },
+          "reflectionQuestion": {
+            "ru": "Что интересно исследовать без оценки?",
+            "en": "What would be interesting to explore without judgment?",
+            "es": "¿Qué sería interesante explorar sin juzgar?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Любопытство.",
+            "en": "Original symbol: Curiosity.",
+            "es": "Símbolo original: Curiosidad."
+          }
+        },
+        {
+          "id": "oracle.balance",
+          "title": {
+            "ru": "Равновесие",
+            "en": "Balance",
+            "es": "Equilibrio"
+          },
+          "reflectionQuestion": {
+            "ru": "Чему сейчас нужно больше места?",
+            "en": "What needs more room right now?",
+            "es": "¿Qué necesita más espacio ahora?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Равновесие.",
+            "en": "Original symbol: Balance.",
+            "es": "Símbolo original: Equilibrio."
+          }
+        },
+        {
+          "id": "oracle.trust",
+          "title": {
+            "ru": "Доверие",
+            "en": "Trust",
+            "es": "Confianza"
+          },
+          "reflectionQuestion": {
+            "ru": "Какие действия укрепляют доверие?",
+            "en": "Which actions build trust?",
+            "es": "¿Qué acciones fortalecen la confianza?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Доверие.",
+            "en": "Original symbol: Trust.",
+            "es": "Símbolo original: Confianza."
+          }
+        },
+        {
+          "id": "oracle.choice",
+          "title": {
+            "ru": "Выбор",
+            "en": "Choice",
+            "es": "Elección"
+          },
+          "reflectionQuestion": {
+            "ru": "Какие варианты действительно доступны?",
+            "en": "Which options are genuinely available?",
+            "es": "¿Qué opciones están realmente disponibles?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Выбор.",
+            "en": "Original symbol: Choice.",
+            "es": "Símbolo original: Elección."
+          }
+        },
+        {
+          "id": "oracle.voice",
+          "title": {
+            "ru": "Голос",
+            "en": "Voice",
+            "es": "Voz"
+          },
+          "reflectionQuestion": {
+            "ru": "Что хочется сказать своими словами?",
+            "en": "What would you like to express in your own words?",
+            "es": "¿Qué te gustaría expresar con tus palabras?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Голос.",
+            "en": "Original symbol: Voice.",
+            "es": "Símbolo original: Voz."
+          }
+        },
+        {
+          "id": "oracle.gratitude",
+          "title": {
+            "ru": "Благодарность",
+            "en": "Gratitude",
+            "es": "Gratitud"
+          },
+          "reflectionQuestion": {
+            "ru": "Что сегодня можно заметить с благодарностью?",
+            "en": "What can you notice with gratitude today?",
+            "es": "¿Qué puedes notar hoy con gratitud?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Благодарность.",
+            "en": "Original symbol: Gratitude.",
+            "es": "Símbolo original: Gratitud."
+          }
+        },
+        {
+          "id": "oracle.permission",
+          "title": {
+            "ru": "Разрешение",
+            "en": "Permission",
+            "es": "Permiso"
+          },
+          "reflectionQuestion": {
+            "ru": "Что ты можешь позволить себе без давления?",
+            "en": "What can you allow yourself without pressure?",
+            "es": "¿Qué puedes permitirte sin presión?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Разрешение.",
+            "en": "Original symbol: Permission.",
+            "es": "Símbolo original: Permiso."
+          }
+        },
+        {
+          "id": "oracle.simplicity",
+          "title": {
+            "ru": "Простота",
+            "en": "Simplicity",
+            "es": "Sencillez"
+          },
+          "reflectionQuestion": {
+            "ru": "Что можно сделать немного проще?",
+            "en": "What could you make a little simpler?",
+            "es": "¿Qué podrías hacer un poco más sencillo?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Простота.",
+            "en": "Original symbol: Simplicity.",
+            "es": "Símbolo original: Sencillez."
+          }
+        },
+        {
+          "id": "oracle.perspective",
+          "title": {
+            "ru": "Перспектива",
+            "en": "Perspective",
+            "es": "Perspectiva"
+          },
+          "reflectionQuestion": {
+            "ru": "Как ещё можно посмотреть на ситуацию?",
+            "en": "How else could you see this situation?",
+            "es": "¿De qué otra forma podrías ver la situación?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Перспектива.",
+            "en": "Original symbol: Perspective.",
+            "es": "Símbolo original: Perspectiva."
+          }
+        },
+        {
+          "id": "oracle.resource",
+          "title": {
+            "ru": "Ресурс",
+            "en": "Resource",
+            "es": "Recurso"
+          },
+          "reflectionQuestion": {
+            "ru": "Какой доступный ресурс ты пока не использовал?",
+            "en": "What available resource have you not yet used?",
+            "es": "¿Qué recurso disponible aún no has utilizado?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Ресурс.",
+            "en": "Original symbol: Resource.",
+            "es": "Símbolo original: Recurso."
+          }
+        },
+        {
+          "id": "oracle.attention",
+          "title": {
+            "ru": "Внимание",
+            "en": "Attention",
+            "es": "Atención"
+          },
+          "reflectionQuestion": {
+            "ru": "Что требует твоего спокойного внимания?",
+            "en": "What needs your calm attention?",
+            "es": "¿Qué necesita tu atención tranquila?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Внимание.",
+            "en": "Original symbol: Attention.",
+            "es": "Símbolo original: Atención."
+          }
+        },
+        {
+          "id": "oracle.time",
+          "title": {
+            "ru": "Время",
+            "en": "Time",
+            "es": "Tiempo"
+          },
+          "reflectionQuestion": {
+            "ru": "На что стоит выделить время?",
+            "en": "What deserves some time?",
+            "es": "¿A qué conviene dedicar tiempo?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Время.",
+            "en": "Original symbol: Time.",
+            "es": "Símbolo original: Tiempo."
+          }
+        },
+        {
+          "id": "oracle.support",
+          "title": {
+            "ru": "Поддержка",
+            "en": "Support",
+            "es": "Apoyo"
+          },
+          "reflectionQuestion": {
+            "ru": "Какую помощь можно попросить?",
+            "en": "What help could you ask for?",
+            "es": "¿Qué ayuda podrías pedir?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Поддержка.",
+            "en": "Original symbol: Support.",
+            "es": "Símbolo original: Apoyo."
+          }
+        },
+        {
+          "id": "oracle.space",
+          "title": {
+            "ru": "Пространство",
+            "en": "Space",
+            "es": "Espacio"
+          },
+          "reflectionQuestion": {
+            "ru": "Где нужно больше личного пространства?",
+            "en": "Where do you need more personal space?",
+            "es": "¿Dónde necesitas más espacio personal?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Пространство.",
+            "en": "Original symbol: Space.",
+            "es": "Símbolo original: Espacio."
+          }
+        },
+        {
+          "id": "oracle.learning",
+          "title": {
+            "ru": "Обучение",
+            "en": "Learning",
+            "es": "Aprendizaje"
+          },
+          "reflectionQuestion": {
+            "ru": "Чему этот опыт может научить?",
+            "en": "What might this experience teach you?",
+            "es": "¿Qué podría enseñarte esta experiencia?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Обучение.",
+            "en": "Original symbol: Learning.",
+            "es": "Símbolo original: Aprendizaje."
+          }
+        },
+        {
+          "id": "oracle.creativity",
+          "title": {
+            "ru": "Творчество",
+            "en": "Creativity",
+            "es": "Creatividad"
+          },
+          "reflectionQuestion": {
+            "ru": "Какой новый способ можно попробовать?",
+            "en": "What new approach could you try?",
+            "es": "¿Qué nuevo enfoque podrías probar?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Творчество.",
+            "en": "Original symbol: Creativity.",
+            "es": "Símbolo original: Creatividad."
+          }
+        },
+        {
+          "id": "oracle.honesty",
+          "title": {
+            "ru": "Честность",
+            "en": "Honesty",
+            "es": "Honestidad"
+          },
+          "reflectionQuestion": {
+            "ru": "Что важно признать без самокритики?",
+            "en": "What is important to acknowledge without self-criticism?",
+            "es": "¿Qué importa reconocer sin autocriticarse?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Честность.",
+            "en": "Original symbol: Honesty.",
+            "es": "Símbolo original: Honestidad."
+          }
+        },
+        {
+          "id": "oracle.acceptance",
+          "title": {
+            "ru": "Принятие",
+            "en": "Acceptance",
+            "es": "Aceptación"
+          },
+          "reflectionQuestion": {
+            "ru": "Что можно признать таким, какое оно есть?",
+            "en": "What could you acknowledge as it is?",
+            "es": "¿Qué podrías reconocer tal como es?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Принятие.",
+            "en": "Original symbol: Acceptance.",
+            "es": "Símbolo original: Aceptación."
+          }
+        },
+        {
+          "id": "oracle.flexibility",
+          "title": {
+            "ru": "Гибкость",
+            "en": "Flexibility",
+            "es": "Flexibilidad"
+          },
+          "reflectionQuestion": {
+            "ru": "Что можно изменить без потери главного?",
+            "en": "What can change without losing what matters?",
+            "es": "¿Qué puede cambiar sin perder lo esencial?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Гибкость.",
+            "en": "Original symbol: Flexibility.",
+            "es": "Símbolo original: Flexibilidad."
+          }
+        },
+        {
+          "id": "oracle.commitment",
+          "title": {
+            "ru": "Решимость",
+            "en": "Commitment",
+            "es": "Compromiso"
+          },
+          "reflectionQuestion": {
+            "ru": "Какое посильное обещание себе ты выбираешь?",
+            "en": "What manageable commitment do you choose?",
+            "es": "¿Qué compromiso asumible eliges?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Решимость.",
+            "en": "Original symbol: Commitment.",
+            "es": "Símbolo original: Compromiso."
+          }
+        },
+        {
+          "id": "oracle.joy",
+          "title": {
+            "ru": "Радость",
+            "en": "Joy",
+            "es": "Alegría"
+          },
+          "reflectionQuestion": {
+            "ru": "Что приносит тебе простую радость?",
+            "en": "What brings you simple joy?",
+            "es": "¿Qué te da una alegría sencilla?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Радость.",
+            "en": "Original symbol: Joy.",
+            "es": "Símbolo original: Alegría."
+          }
+        },
+        {
+          "id": "oracle.integration",
+          "title": {
+            "ru": "Интеграция",
+            "en": "Integration",
+            "es": "Integración"
+          },
+          "reflectionQuestion": {
+            "ru": "Что из сегодняшнего опыта хочется сохранить?",
+            "en": "What from today's experience would you like to retain?",
+            "es": "¿Qué de la experiencia de hoy quieres conservar?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Интеграция.",
+            "en": "Original symbol: Integration.",
+            "es": "Símbolo original: Integración."
+          }
+        },
+        {
+          "id": "oracle.release",
+          "title": {
+            "ru": "Отпускание",
+            "en": "Letting go",
+            "es": "Soltar"
+          },
+          "reflectionQuestion": {
+            "ru": "Что можно перестать удерживать, если ты готов?",
+            "en": "What might you stop holding onto, if ready?",
+            "es": "¿Qué podrías dejar de sostener, si estás listo?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Отпускание.",
+            "en": "Original symbol: Letting go.",
+            "es": "Símbolo original: Soltar."
+          }
+        },
+        {
+          "id": "oracle.belonging",
+          "title": {
+            "ru": "Принадлежность",
+            "en": "Belonging",
+            "es": "Pertenencia"
+          },
+          "reflectionQuestion": {
+            "ru": "Где ты чувствуешь себя принятым?",
+            "en": "Where do you feel accepted?",
+            "es": "¿Dónde te sientes aceptado?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Принадлежность.",
+            "en": "Original symbol: Belonging.",
+            "es": "Símbolo original: Pertenencia."
+          }
+        },
+        {
+          "id": "oracle.values",
+          "title": {
+            "ru": "Ценности",
+            "en": "Values",
+            "es": "Valores"
+          },
+          "reflectionQuestion": {
+            "ru": "Какой принцип поможет тебе ориентироваться?",
+            "en": "Which principle could guide you?",
+            "es": "¿Qué principio podría orientarte?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Ценности.",
+            "en": "Original symbol: Values.",
+            "es": "Símbolo original: Valores."
+          }
+        },
+        {
+          "id": "oracle.next-step",
+          "title": {
+            "ru": "Следующий шаг",
+            "en": "Next step",
+            "es": "Siguiente paso"
+          },
+          "reflectionQuestion": {
+            "ru": "Какой конкретный шаг ты выбираешь сам?",
+            "en": "What concrete step do you choose yourself?",
+            "es": "¿Qué paso concreto eliges tú?"
+          },
+          "visualBrief": {
+            "ru": "Авторский символ: Следующий шаг.",
+            "en": "Original symbol: Next step.",
+            "es": "Símbolo original: Siguiente paso."
+          }
+        }
+      ]
+    }
+  ]
+}

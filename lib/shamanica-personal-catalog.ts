@@ -177,18 +177,12 @@ export const personalSubcategories:Record<ShelfId,readonly PersonalChoice[]>={
  ]
 };
 
-export const shamanicServiceIds = ["guidance", "rituals", "remedies", "mysteries"] as const satisfies readonly ShelfId[];
-export type ShamanicServiceId = (typeof shamanicServiceIds)[number];
-
-export function isShamanicServiceId(value: string): value is ShamanicServiceId {
-  return shamanicServiceIds.some(id => id === value);
-}
+// Keep the catalog's historical exports and the compile-time shelf membership check.
+import { shamanicServiceIds as routeShamanicServiceIds, type ShamanicServiceId } from "./shamanica-route-scope";
+export const shamanicServiceIds = routeShamanicServiceIds satisfies readonly ShelfId[];
+export type { ShamanicServiceId } from "./shamanica-route-scope";
+export { isShamanicServiceId, isShamanicPracticePage } from "./shamanica-route-scope";
 
 export function shamanicServiceHref(locale: PublicLocale, service: ShamanicServiceId) {
   return `/${locale}/shamanica/${service}`;
-}
-
-export function isShamanicPracticePage(pathname: string) {
-  const match = /^\/(?:ru|en|es)\/shamanica(?:\/([^/]+))?\/?$/.exec(pathname);
-  return !!match && (!match[1] || match[1] === "business" || isShamanicServiceId(match[1]));
 }

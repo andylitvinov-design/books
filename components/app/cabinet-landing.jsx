@@ -14,6 +14,7 @@ import guestActions from './guest-result-actions.module.css'
 import reportStyles from './test-report-profile.module.css'
 import { Asrs6SourceNotice, Asrs6ChoiceMarker, asrs6ChoiceClass } from '@/components/app/asrs6-source-notice'
 import { TestFinishActions } from '@/components/app/test-finish-actions'
+import TestCompletionCelebration from './test-completion-celebration'
 import { TestRatingCard } from '@/components/app/test-rating-card'
 import { CURRENT_STATE_EN_V2, CURRENT_STATE_RU_V2 } from '@/data/assessments/current-state-v2'
 import { MINI_IPIP_20_EN_V1 } from '@/data/assessments/mini-ipip-20-en-v1'
@@ -346,6 +347,8 @@ export function CabinetLanding({ locale = 'en', appAvailable = false, legacySele
   const selected = question ? answers[question.id] : undefined
   const answeredCount = definition ? definition.questions.filter(item => Object.prototype.hasOwnProperty.call(answers, item.id)).length : 0
   const allAnswered = definition ? answeredCount === definition.questions.length : false
+  const persistedAnswersComplete = Boolean(run&&definition&&definition.questions.length&&definition.questions.every(item=>Object.prototype.hasOwnProperty.call(run.answers||{},item.id)))
+  const completionPreview = persistedAnswersComplete&&!busy?<TestCompletionCelebration locale={locale} testTitle={definitionTitle(definition,locale)} questionCount={definition.questions.length} saved={false} inline/>:null
   const quickMinutes = definition ? Math.max(1, Number(monitoringCatalogItem(definition.key)?.durationMinutes) || Math.ceil(definition.questions.length / 5)) : 1
   const guidedMinutes = Math.max(quickMinutes + 1, Math.ceil(quickMinutes * 1.4))
   const timeUnit = locale === 'ru' ? 'мин' : 'min'
@@ -1031,7 +1034,7 @@ export function CabinetLanding({ locale = 'en', appAvailable = false, legacySele
             </button>
           </header>
         ) : phase === 'questions' && definition ? (
-          <header className="cabinet-tests-heading cabinet-tests-heading--compact">
+          <header className="cabinet-tests-heading cabinet-tests-heading--compact hh-test-heading-accessible">
             <h2 id="guest-tests-title">{definitionTitle(definition, locale)}</h2>
           </header>
         ) : (
@@ -1053,7 +1056,7 @@ export function CabinetLanding({ locale = 'en', appAvailable = false, legacySele
         )}
 
         {phase === 'questions' && definition && question && run && traumaContextReady(definition, run.context || {}) && (
-          <div className={`cabinet-guest-runner cabinet-guest-runner--${mode}`}>
+          <div className={`cabinet-guest-runner cabinet-guest-runner--${mode} hh-test-experience`} data-test-card-system="v1">
             <div className="hh-runner-topline">
               <p className="cabinet-test-progress">
                 {mode === 'quick'
@@ -1091,12 +1094,16 @@ export function CabinetLanding({ locale = 'en', appAvailable = false, legacySele
             {mode === 'quick' ? (
               <div className="cabinet-quick-form">
                 {definition.questions.map((item, step) => (
-                  <fieldset key={item.id} className="cabinet-quick-question" disabled={busy || recoveryPending}>
-                    <legend>
-                      <span className="cabinet-question-number">{c.question} {step + 1} / {definition.questions.length}</span>
-                      <TraumaSectionInstructions question={item} />
-                      <h3>{item.text}</h3>
+                  <fieldset key={item.id} className="cabinet-quick-question hh-test-question-card"
+                    data-answer-state={Object.prototype.hasOwnProperty.call(answers, item.id) ? 'answered' : 'pending'}
+                    disabled={busy || recoveryPending}>
+                    <legend className="hh-test-question-caption">
+                      <span className="hh-test-question-number" aria-hidden="true">{step + 1}</span>
+                      <span className="hh-test-question-label">{c.question} {step + 1} / {definition.questions.length}</span>
+                      {Object.prototype.hasOwnProperty.call(answers, item.id) && <span className="hh-test-question-check" aria-label={locale === 'ru' ? 'Отвечено' : locale === 'es' ? 'Respondida' : 'Answered'}>✓</span>}
                     </legend>
+                    <TraumaSectionInstructions question={item} />
+                    <h3 lang={definition.instrumentLocale}>{item.text}</h3>
                     {definition.key === 'mini-ipip-20' && step === 0 && <p className="cabinet-test-note">{c.traitNotice}</p>}
                     {definition.key === 'cdc-hrqol-4' && item.id === 'hrqol4.04' && answers['hrqol4.02'] === 0 && answers['hrqol4.03'] === 0 && (
                       <p className="cabinet-test-note">{locale === 'ru' ? 'По правилам CDC, если физически и психологически нездоровых дней не было, здесь выберите 0.' : 'CDC guidance: if physical and mental unhealthy days were both 0, select 0 here.'}</p>
@@ -1126,16 +1133,22 @@ export function CabinetLanding({ locale = 'en', appAvailable = false, legacySele
                 )}
               </div>
             ) : (
-              <div className="cabinet-guided-question">
+              <fieldset className="cabinet-guided-question hh-test-question-card hh-test-question-card--guided"
+                data-answer-state={selected !== undefined ? 'answered' : 'pending'} disabled={busy || recoveryPending}>
+                <legend className="hh-test-question-caption">
+                  <span className="hh-test-question-number" aria-hidden="true">{index + 1}</span>
+                  <span className="hh-test-question-label">{c.question} {index + 1} / {definition.questions.length}</span>
+                  {selected !== undefined && <span className="hh-test-question-check" aria-label={locale === 'ru' ? 'Отвечено' : locale === 'es' ? 'Respondida' : 'Answered'}>✓</span>}
+                </legend>
                 <TraumaSectionInstructions question={question} />
-                  <h3>{question.text}</h3>
+                <h3 lang={definition.instrumentLocale}>{question.text}</h3>
                 {definition.key === 'mini-ipip-20' && <p className="cabinet-test-note">{c.traitNotice}</p>}
                 {definition.key === 'cdc-hrqol-4' && question.id === 'hrqol4.04' && answers['hrqol4.02'] === 0 && answers['hrqol4.03'] === 0 && (
                   <p className="cabinet-test-note">{locale === 'ru' ? 'По правилам CDC, если физически и психологически нездоровых дней не было, здесь выберите 0.' : 'CDC guidance: if physical and mental unhealthy days were both 0, select 0 here.'}</p>
                 )}
                 <GuestAnswerChoices definition={definition} question={question} selected={selected}
                   onChoose={value => choose(value)} disabled={busy || recoveryPending} locale={locale} />
-              </div>
+              </fieldset>
             )}
             <p className="cabinet-test-note hh-runner-save-state" role="status" aria-live="polite">{saveState}</p>
             <div className="cabinet-test-actions">
@@ -1154,9 +1167,9 @@ export function CabinetLanding({ locale = 'en', appAvailable = false, legacySele
             </div>
             {((mode === 'guided' && index === definition.questions.length - 1 && allAnswered && !definition.optionalContext?.length) ||
               (mode === 'quick' && allAnswered)) && (
-              <TestFinishActions locale={locale} disabled={busy || recoveryPending} temporary guestScaleOnly
+              <>{completionPreview}<TestFinishActions locale={locale} disabled={busy || recoveryPending} temporary guestScaleOnly
                 onReport={() => definition.optionalContext?.length ? saveContextAndFinish('report') : submitResult(run, 'report')}
-                />
+                /></>
             )}
           </div>
         )}
@@ -1173,6 +1186,7 @@ export function CabinetLanding({ locale = 'en', appAvailable = false, legacySele
             <div className="cabinet-test-actions">
               <button type="button" disabled={busy || recoveryPending} onClick={() => setPhase('questions')}>{c.back}</button>
             </div>
+            {completionPreview}
             <TestFinishActions locale={locale} disabled={busy || recoveryPending} temporary guestScaleOnly
               onReport={() => saveContextAndFinish('report')}
               />

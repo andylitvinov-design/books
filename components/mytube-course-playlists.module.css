@@ -70,3 +70,13 @@
  .lessonWatch{gap:7px}
 }
 @media(prefers-reduced-motion:reduce){.arrow{transition:none}}
+:global([data-academy-video]) .catalog{color:#133c29;color-scheme:light;}
+:global([data-academy-video]) .catalog :is(.filters,.playlist,.empty){background:#fffcf7;border-color:#dfc69a;color:#133c29;}
+:global([data-academy-video]) .catalog :is(.heading strong,.clear,.hint,.courseText>span,.arrow,.lessonNumber,.lessonText small,.lessonPlay,.save){color:#526454;}
+:global([data-academy-video]) .catalog :is(.categories button,.topics button,.originalLink,.closeVideo,.more,.collectionTitle span){background:#fff3d9;border-color:#dfc69a;color:#133c29;}
+:global([data-academy-video]) .catalog :is(.playlistButton,.lessonWatch){color:#133c29;}
+:global([data-academy-video]) .catalog :is(.playlistButton:hover,.lessonWatch:hover){background:#f5e8c9;}
+:global([data-academy-video]) .catalog :is(.categories button,.topics button,.lessonWatch)[aria-pressed=true]{background:#067a67;border-color:#067a67;color:#fff;}
+:global([data-academy-video]) .catalog :is(.lessons,.lesson,.topicSection){border-color:#dfc69a;}
+:global([data-academy-video]) .catalog .save[aria-pressed=true]{color:#067a67;}
+:global([data-academy-video]) .catalog :is(button,a):focus-visible{outline:3px solid #176e6e;outline-offset:2px;}

@@ -8,6 +8,7 @@ import { GREEK_VIDEO_SERIES } from "@/data/academy/greek-video-series";
 import { freeMeditationVideos, type MeditationTopic } from "@/data/academy/holistic-support-meditations";
 import { academyDisplayTitle, findAcademyRecord, isPublicLocale, mediaForRecord, youtubeIdFromUrl } from "@/data/academy/catalog";
 import { metadataBaseFor } from "@/data/site-metadata";
+import { buildGuestProfileTests } from "@/lib/profile/guest-profile-tests";
 import { getAppConfig } from "@/lib/app/config";
 import { createPractitionerCourseRepository } from "@/lib/practitioners/course-repository";
 import { buildSupportLearningCatalog, type PublishedLearningCourse } from "@/lib/holistic-support/learning-catalog";
@@ -215,6 +216,6 @@ export default async function HolisticSupportMobilePage({ params, searchParams }
   return (
     <HolisticSupportMobile locale={locale} videos={videos} courses={originalMysteryCourses}
       initialChoice={initialChoice} initialTheme={initialTheme} guideTests={guideTests}
-      learningItems={learningItems} />
+      profileTests={buildGuestProfileTests(locale)} learningItems={learningItems} />
   );
 }

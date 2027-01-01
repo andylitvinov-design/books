@@ -10,7 +10,7 @@ const auth = read('app/api/app/[...path]/route.js')
 const editor = read('components/app/practice-workspace.jsx')
 const rootLayout = read('app/layout.tsx')
 const middleware = read('middleware.ts')
-const promoBanner = read('components/sitewide-antistress-banner.tsx')
+const promoBanner = read('components/sitewide-review-ribbon.tsx')
 const siteBottomNavigation = read('components/mobile-bottom-navigation.tsx')
 const legacyAppRoute = read('app/[locale]/app/[[...path]]/page.jsx')
 const accountWorkspace = read('components/app/app-workspace.jsx')
@@ -61,8 +61,22 @@ test('guest actions prompt for Google and return to the same showroom after OAut
 })
 
 test('approved practice keeps functional internal actions and uses the shared seven-destination dock', () => {
-  assert.ok(promoBanner.includes('The standalone practitioner mockup'))
-  assert.ok(promoBanner.includes('/practice'))
+  // The root uses the lightweight ribbon directly, not the contextual-offer
+  // module. Exercise its actual suppression predicate instead of an old file.
+  assert.match(rootLayout, /import \{ SitewideAntistressBanner \} from "@\/components\/sitewide-review-ribbon";/)
+  const start = promoBanner.indexOf('const isDistractionSensitivePage =')
+  const end = promoBanner.indexOf('export function SitewideAntistressBanner', start)
+  assert.ok(start >= 0 && end > start)
+  const guard = promoBanner.slice(start, end).replace('(pathname: string)', '(pathname)')
+  const suppress = new Function('isShamanicPracticePage', guard + '\nreturn isDistractionSensitivePage;')(() => false)
+  for (const locale of ['en', 'ru', 'es']) {
+    for (const suffix of ['', '/']) {
+      assert.equal(suppress('/' + locale + '/practice' + suffix), true)
+      assert.equal(suppress('/' + locale + '/app/practice' + suffix), true)
+      assert.equal(suppress('/' + locale + '/about' + suffix), false)
+    }
+  }
+  assert.ok(promoBanner.includes('if (isDistractionSensitivePage(pathname)) return null;'))
   assert.ok(siteBottomNavigation.includes('The shared seven-destination app dock owns Home, Practice, Studio,'))
   assert.ok(siteBottomNavigation.includes('isUnifiedMobileDockPath(pathname)'))
   assert.ok(siteBottomNavigation.includes('practice|mytube|temple-insights'))

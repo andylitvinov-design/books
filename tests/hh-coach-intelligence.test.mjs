@@ -66,3 +66,25 @@ function expandedCatalogueTests(c,seed,assert){
  assert(c.select(genie,'find_knowledge',{kind:'metaphors',topics:['goals','action']},new Set()).id==='laozi_dao_64_sprout','Genie imagination')
 }
 test('reviewed corpus covers each coach, all languages and native rehearsal topics; duplicate text is suppressed',()=>expandedCatalogueTests(core,coachIntelligenceSeed(),(v,m)=>assert.ok(v,m)))
+
+
+test('public knowledge context pins exact native session scope and never retains caller metadata',()=>{
+ const seed=coachIntelligenceSeed()
+ const scope=core.rehearsalScope({personaId:'mira',locale:'ru',courseSessionId:'anti_stress_mini'},'anti-stress')
+ assert.ok(scope)
+ const input={...scope,profile:{private:'synthetic must not enter context'}}
+ const context=core.buildContext(seed,input)
+ assert.ok(context);assert.equal(context.scope.courseSessionId,'anti_stress_mini')
+ assert.equal(Object.hasOwn(context.scope,'profile'),false)
+ assert.doesNotMatch(JSON.stringify(context),/synthetic must not enter context/)
+ assert.ok(Object.isFrozen(context)&&Object.isFrozen(context.scope)&&Object.isFrozen(context.scope.allowedTopics)&&Object.isFrozen(context.entries))
+ assert.ok(context.entries.length>0&&Object.isFrozen(context.entries[0])&&Object.isFrozen(context.entries[0].text))
+ const original=context.scope.allowedTopics[0];input.allowedTopics[0]='changed'
+ assert.equal(context.scope.allowedTopics[0],original)
+ assert.throws(()=>{context.scope.allowedTopics[0]='changed'},TypeError)
+ assert.throws(()=>{context.entries[0].text.ru='changed'},TypeError)
+ const exact=core.rehearsalScope({personaId:'mira',locale:'ru',courseSessionId:'anti_stress_mini'},'anti-stress')
+ for(const bad of [{...exact,courseSessionId:'clarity_day_1'},{...exact,courseSessionId:undefined},{...exact,program:'goal'},{...exact,program:'personal'},{...exact,allowedTopics:['values']},{...exact,allowedTopics:['grounding','values']}])assert.equal(core.buildContext(seed,bad),null)
+ const narrow=core.buildContext(seed,{...exact,allowedTopics:['grounding']});assert.ok(narrow);assert.deepEqual(narrow.scope.allowedTopics,['grounding'])
+ const wire=core.declarations(narrow);for(const tool of wire)assert.deepEqual(tool.parameters.properties.topics.items.enum,['grounding'])
+})

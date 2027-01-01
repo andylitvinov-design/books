@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {useRouter} from "next/navigation";
 import {RECEIPT_SESSION_KEY} from "@/lib/practitioners/enquiry-receipt.mjs";
 import { ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
@@ -15,6 +16,13 @@ import {websiteMessengerOnlyUi} from "@/lib/crm/website-messenger-only.mjs";
 import {whatsappEnquiryUrl} from "@/lib/whatsapp-enquiry";
 
 type Format = "free" | "express" | "full" | "mentoring";
+const consultationPhotos: Record<Format, string> = {
+  free: "/images/holistic-house/report-lighthouse-coast.webp",
+  express: "/images/holistic-house/books-library.webp",
+  full: "/images/holistic-house/andy-about.png",
+  mentoring: "/images/holistic-house/andy-about.png",
+};
+const consultationFormats: Format[] = ["free", "express", "full", "mentoring"];
 
 const translations = {
   en: {
@@ -149,10 +157,14 @@ export function BusinessWebsiteEnquiry({locale}:{locale:BusinessLocale}) {
   if (websiteMessengerOnlyUi()) return <section className={styles.panel}
       id="business-direct-request" data-business-website-enquiry data-messenger-only-intake lang={locale}>
     <h2>{t.title}</h2><p>{t.lead}</p>
-    <label>{t.format}<select data-business-field="format" value={format}
-      onChange={event=>setFormat(event.target.value as Format)}>
-      {Object.entries(t.formatNames).map(([value,name])=><option key={value} value={value}>{name}</option>)}
-    </select></label>
+    <div className={styles.choiceGrid} data-business-field="format" role="group" aria-label={t.format}>
+      {consultationFormats.map(option => <button key={option} type="button"
+        className={styles.choiceCard} data-business-option={option} aria-pressed={format === option}
+        onClick={() => setFormat(option)}>
+        <Image src={consultationPhotos[option]} alt="" width={52} height={52} />
+        <span>{t.formatNames[option]}</span>
+      </button>)}
+    </div>
     <MandatoryMessengerActions locale={locale} label={t.formatNames[format]} collapsed
       whatsappUrl={whatsappEnquiryUrl({locale,service:"Business consulting · "+t.formatNames[format],
         request:"Please contact me about this consultation.",pagePath:"/"+locale+"/services/business-consulting"})}/>

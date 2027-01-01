@@ -1,4 +1,5 @@
 "use client";
+import { HolisticHouseBrand } from "./holistic-house-brand";
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
@@ -988,16 +989,12 @@ export function ServicesAssistQuiz({ locale }: { locale: PublicLocale }) {
 export function SupportBrandBar({ locale, destination = "services", extraSupport = false, businessAdvanced = false }: { locale: PublicLocale; destination?: "services" | "business"; extraSupport?: boolean; businessAdvanced?: boolean }) {
   const t = copy[locale];
   const v = supportVisualCopy[locale];
-  const homeHref = locale === "en" ? "/" : "/" + locale;
   const pagePath = "/" + locale + "/" + destination;
   const tabQuery = destination === "business" ? (extraSupport ? "?tab=extra-support" : businessAdvanced ? "?tab=personal-goal" : "") : "";
   const helpReady = useSyncExternalStore(subscribeInlineHelp, () => inlineHelpReady(pagePath), () => false);
   return (
     <div className={styles.brandBar} data-hh-program-brand>
-      <Link href={homeHref} prefetch={false} className={styles.brand} aria-label="Holistic House">
-        <span className={styles.brandEmblem}><Sparkles size={24} aria-hidden="true" /></span>
-        <span><strong>Holistic House</strong></span>
-      </Link>
+      <HolisticHouseBrand locale={locale} section="SUPPORT" />
       <div className={styles.brandActions}>
         <details className={styles.languageMenu}>
           <summary aria-label="Language"><span>{locale.toUpperCase()}</span><ChevronDown size={16} aria-hidden="true" /></summary>
@@ -1015,18 +1012,18 @@ export function SupportBrandBar({ locale, destination = "services", extraSupport
   );
 }
 
-function SupportProgramScreen({ locale }: { locale: PublicLocale }) {
+function SupportProgramScreen({ locale, initialResource, initialAlchemyTrack, artifactContent, artifactVideoMode }: { locale: PublicLocale; initialResource?: 'talismans'|'artifacts'|'therapy'; initialAlchemyTrack?: string; artifactContent?: import('react').ReactNode; artifactVideoMode?: boolean }) {
   return (
     <section id="support-programs" className={styles.programScreen} data-support-program-screen
       aria-label={locale==="ru"?"Программы поддержки":locale==="es"?"Programas de apoyo":"Support programs"}>
-      <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} homeDiscovery={true} supportLanding={true} />
+      <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} homeDiscovery={true} supportLanding={true} initialResource={initialResource} initialAlchemyTrack={initialAlchemyTrack} artifactContent={artifactContent} artifactVideoMode={artifactVideoMode} />
     </section>
   );
 }
 
-export function ServicesSupportPrograms({ locale }: { locale: PublicLocale }) {
+export function ServicesSupportPrograms({ locale, initialResource, initialAlchemyTrack, artifactContent, artifactVideoMode }: { locale: PublicLocale; initialResource?: 'talismans'|'artifacts'|'therapy'; initialAlchemyTrack?: string; artifactContent?: import('react').ReactNode; artifactVideoMode?: boolean }) {
   return <div className={styles.root + " " + styles.programRoot} data-support-programs lang={locale}>
     <SupportBrandBar locale={locale} />
-    <SupportProgramScreen locale={locale} />
+    <SupportProgramScreen locale={locale} initialResource={initialResource} initialAlchemyTrack={initialAlchemyTrack} artifactContent={artifactContent} artifactVideoMode={artifactVideoMode} />
   </div>;
 }

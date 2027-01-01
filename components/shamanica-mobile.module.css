@@ -1063,3 +1063,28 @@
  .page[data-taoist-guidance-page] .mainNavigation a { gap:2px; padding:3px 1px; }
  .page[data-taoist-guidance-page] .mainNavigation strong { font-size:10.5px; }
 }
+
+/* Academy 14 Dec — two dependent rows, matching the walnut/cream/emerald Goals navigation. */
+.mainNavigation[data-academy-navigation]{display:grid;width:100%;min-width:0;gap:6px;margin:0 0 8px;}
+.academyPrimary,.academySecondary{display:grid;gap:5px;min-width:0;margin:0;}
+.academyPrimary{grid-template-columns:repeat(4,minmax(0,1fr));}
+.mainNavigation .academyPrimary a,.mainNavigation .academySecondary a{
+ display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:44px;box-sizing:border-box;
+ border:1.5px solid #efd19d;border-radius:999px;padding:6px 4px;
+ background:linear-gradient(140deg,#fff8e6,#f8daaa);color:#133c29;text-decoration:none;
+ box-shadow:0 3px 9px #0c100b35;text-align:center;
+}
+.mainNavigation :is(.academyPrimary,.academySecondary) strong{font:700 clamp(12px,3.15vw,16px)/1.12 Georgia,serif;white-space:normal;overflow-wrap:normal;}
+.academyPrimary svg{flex:none;width:18px;height:18px;}
+.mainNavigation :is(.academyPrimary,.academySecondary) a[aria-current]{background:linear-gradient(130deg,#00845c,#00402e);color:#fff5d9;border-color:#fbe5ae;box-shadow:0 0 0 1px #e7c169,0 3px 9px #18100855;}
+.mainNavigation :is(.academyPrimary,.academySecondary) a:focus-visible{outline:3px solid #e7c169;outline-offset:2px;}
+@media(max-width:540px){
+ .mainNavigation .academyPrimary a{flex-direction:column;gap:2px;min-height:46px;}
+ .mainNavigation .academyPrimary strong{font-size:clamp(11px,3.0vw,14px);}
+ .academyPrimary svg{width:17px;height:17px;}
+}
+@media(max-width:354px){
+ .mainNavigation :is(.academyPrimary,.academySecondary){gap:4px;}
+ .mainNavigation :is(.academyPrimary,.academySecondary) a{padding-inline:2px;}
+ .mainNavigation :is(.academyPrimary,.academySecondary) strong{font-size:11px;}
+}

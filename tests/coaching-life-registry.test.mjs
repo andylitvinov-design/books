@@ -105,3 +105,22 @@ test('client emotion evidence uses the existing explicit self-report policy and 
   assert.deepEqual(result,[{id:602,evidence:'stated',confidence:1},{id:115,evidence:'inferred',confidence:.6}])
   assert.deepEqual(classifyCoachLifeContext(registry,{locale:'en',message:'I am not afraid.'}),[])
 })
+
+
+test('all life hint consumers reject invalid numeric IDs, nonnumeric scores and extra evidence fields',()=>{
+ const invalid=[{id:115,confidence:Infinity},{id:115,confidence:2},{id:115,confidence:'1'},{id:115,confidence:-1},{id:-115,confidence:1},{id:115,confidence:1,evidence:'invented'}]
+ for(const hint of invalid){assert.deepEqual(rank([base],[hint]),[]);assert.equal(selectCoachLifeBundle({reactions:[reaction],entries:[base]},[hint],{...bundleOptions,allowWisdom:true}),null)}
+ const hints=[{id:115,confidence:.05,evidence:'inferred'},{id:115,confidence:.75,evidence:'mentioned',raw:'synthetic must not be returned'},{id:115,confidence:.01,evidence:'inferred'}]
+ assert.equal(rank([base],hints)[0],base)
+ const result=selectCoachLifeBundle({reactions:[reaction],entries:[base]},hints,{...bundleOptions,allowWisdom:true})
+ assert.equal(result.reactionIds[0],1001);assert.equal(result.wisdomId,base.entry_id)
+ assert.deepEqual(result.matches,[{id:115,confidence:.75,evidence:'mentioned'}])
+ assert.doesNotMatch(JSON.stringify(result),/synthetic must not be returned/)
+ assert.equal(selectCoachLifeBundle({reactions:[null,{...reaction,id:-1},{...reaction,kind:'constructor'}],entries:[]},hints,bundleOptions),null)
+ for(const bad of [{blockedTags:null},{turns:null},{recentReactionIds:null},{safeToOffer:'true'}])assert.equal(selectCoachLifeBundle({reactions:[reaction]},hints,{...bundleOptions,...bad}),null)
+})
+
+test('malformed registry nodes and edges cannot synthesize a noncanonical linked ID',()=>{
+ const registry=[...nodes,{id:-1,active:true,label_en:'Invalid'},{id:'777',active:true,label_en:'Invalid'}]
+ assert.deepEqual(classifyCoachLifeContext(registry,{locale:'en',message:'work',edges:[null,{source_id:115,target_id:-1},{source_id:115,target_id:'777'},{source_id:115,target_id:112}]}),[{id:115,confidence:.75,evidence:'mentioned'},{id:112,confidence:.75*.65,evidence:'inferred'}])
+})

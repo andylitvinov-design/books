@@ -1,15 +1,21 @@
 // Actual source-cleared immutable forms in the isolated CI registry only.
-import { ADDITIONAL_PROFESSIONAL_DEFINITIONS } from '../../data/assessments/professional-additions-2026.js'
+import { ADDITIONAL_PROFESSIONAL_CATALOG, ADDITIONAL_PROFESSIONAL_DEFINITIONS, ONS4_EN_V2 } from '../../data/assessments/professional-additions-2026.js'
 import { canonicalJSON } from '../../lib/assessments/contracts.js'
 export async function seedAdditionalProfessionalTestVersions(db){
  const url=new URL(process.env.HH_TEST_ADMIN_DATABASE_URL||'http://invalid')
  if(process.env.CI !== 'true'||process.env.HH_APP_TEST_RUNTIME !== 'isolated'||process.env.VERCEL||
     !['localhost','127.0.0.1'].includes(url.hostname)||url.pathname !== '/hh_app_test')
   throw new Error('Isolated loopback test database required')
- if(ADDITIONAL_PROFESSIONAL_DEFINITIONS.length!==5)throw new Error('EXPECTED_FIVE_INSTRUMENTS')
- const rows=ADDITIONAL_PROFESSIONAL_DEFINITIONS.map(d=>{
+ const activePins=ADDITIONAL_PROFESSIONAL_CATALOG
+ if(activePins.length!==5||new Set(activePins.map(p=>p.key)).size!==5)throw new Error('EXPECTED_FIVE_INSTRUMENTS')
+ const rows=activePins.map(pin=>{
+  const matches=ADDITIONAL_PROFESSIONAL_DEFINITIONS.filter(d=>d.key===pin.key&&d.version===pin.version&&d.instrumentLocale===pin.instrumentLocale)
+  if(matches.length!==1)throw new Error('AMBIGUOUS_PROFESSIONAL_SOURCE_PIN')
+  const [d]=matches
+  const expectedVersion=d.key===ONS4_EN_V2.key?'v2':'v1'
+  if(d.key===ONS4_EN_V2.key&&(d.id!==ONS4_EN_V2.id||d.contentHash!==ONS4_EN_V2.contentHash))throw new Error('WRONG_ONS4_PIN')
   if(!/^[0-9a-f-]{36}$/.test(d.id)||!/^sha256:[0-9a-f]{64}$/.test(d.contentHash)||
-     d.instrumentLocale!=='en'||d.version!=='v1')throw new Error('INVALID_PROFESSIONAL_SOURCE_VERSION')
+     d.instrumentLocale!=='en'||d.version!==expectedVersion)throw new Error('INVALID_PROFESSIONAL_SOURCE_VERSION')
   return {id:d.id,definition_key:d.key,definition_version:d.version,instrument_locale:d.instrumentLocale,
     translation_version:d.translationVersion,definition:d,questions:d.questions,
     answer_schema:{type:'integer',minimum:d.answerScale.min,maximum:d.answerScale.max},

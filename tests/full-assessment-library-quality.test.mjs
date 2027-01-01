@@ -17,14 +17,16 @@ const two = n => Math.round(n * 100) / 100
 const OVERLAP_KEYS = new Set([
   'itq-adult', 'pcl-5', 'hh-monthly-profile', 'compassion-scale',
   'mhc-sf', 'mspss', 'hh-resource-pulse', 'phq-4', 'cdc-hrqol-4',
+  'ders-16', // Its five nonoverlapping components also contribute to the total.
 ])
 const eligibleMethod = new Set(['mean','sum','value','capped_sum','healthy_days',
-  'official-age-mode-lookup','classic-shaded-count'])
+  'official-age-mode-lookup','classic-shaded-count','person-mean-centered'])
 function scoringShape(d) {
   return (d.scoring?.dimensions || []).map(s=>({
     key:s.key, method:s.method, items:s.items, reverseItems:s.reverseItems||[],
     min:s.min,max:s.max,multiplier:s.multiplier??1,
     direction:s.direction??null, dimensionClass:s.dimensionClass??null,
+    ...(s.method==='person-mean-centered'?{centeringItems:s.centeringItems,responseRecode:s.responseRecode}:{}),
   }))
 }
 function itemShape(d) {
@@ -89,12 +91,22 @@ function analyze(d) {
         if(spec.min!==two(minSum*multiplier/denom)||spec.max!==two(maxSum*multiplier/denom))
           issues.push('declared score min/max differs from source item bounds '+spec.key)
       }
+    } else if (spec.method==='person-mean-centered'){
+      // ESS21 priorities share the mean of every portrait. Their bounds are
+      // smaller than +/-5 because the selected items also enter that mean.
+      const count=d.questions.length, extent=two(5*(count-keys.length)/count)
+      if(d.scoringKey!=='pvq21-ess8-centered'||count!==21||![2,3].includes(keys.length)||
+         spec.min!==-extent||spec.max!==extent||spec.responseRecode!=='7-minus-response'||
+         spec.direction!=='non-normative'||spec.dimensionClass!=='values'||
+         JSON.stringify(spec.centeringItems)!==JSON.stringify(d.questions.map(q=>q.id))||
+         spec.reverseItems!==undefined||spec.multiplier!==undefined)
+        issues.push('incorrect PVQ21 person-mean-centering contract '+spec.key)
     } else if (spec.method==='capped_sum' || spec.method==='healthy_days'){
       if(keys.length!==2||spec.cap!==30||spec.min!==0||spec.max!==30)
         issues.push('incorrect 30-day scoring contract '+spec.key)
     }
   }
-  const unscored=d.scoringKey==='configured'||d.administration
+  const unscored=['configured','pvq21-ess8-centered'].includes(d.scoringKey)||d.administration
     ? [...use.entries()].filter(([,count])=>count===0).map(([id])=>id) : []
   if(unscored.length && !(d.key==='itq-adult'&&unscored.length===6))
     issues.push('unassigned questions '+unscored.join(', '))
@@ -211,8 +223,36 @@ test('research-only and rights-gated scale metadata never silently exposes a run
 
 
 test('each of the 2,000+ assigned questionnaire responses changes its intended numeric scale by the exact keyed step',()=>{
-  let checked=0,reverse=0
-  for(const d of ALL.filter(x=>['configured','pcl5-trauma','itq-adult-trauma'].includes(x.scoringKey))){
+  let checked=0,reverse=0,centered=0
+  for(const d of ALL.filter(x=>['configured','pcl5-trauma','itq-adult-trauma','pvq21-ess8-centered'].includes(x.scoringKey))){
+    if(d.scoringKey==='pvq21-ess8-centered'){
+      // One raw answer increment reduces its recoded importance by one and
+      // reduces the shared person mean by 1/21. It therefore changes ALL ten
+      // priorities: -1/n+1/21 for its own value; +1/21 for the other nine.
+      // Compare rounded final scores from unrounded means, not rounded deltas.
+      const mid=Object.fromEntries(d.questions.map((q,i)=>[q.id,2+i%4]))
+      const baseline=scoreAssessment(d,mid)
+      const total=d.questions.reduce((sum,q)=>sum+7-mid[q.id],0)
+      for(const question of d.questions){
+        const afterInputs={...mid,[question.id]:mid[question.id]+1}
+        const scored=scoreAssessment(d,afterInputs)
+        for(const spec of d.scoring.dimensions){
+          const own=spec.items.includes(question.id),count=spec.items.length
+          const selected=spec.items.reduce((sum,id)=>sum+7-mid[id],0)
+          const unrounded=selected/count-total/21
+          const delta=1/21-(own?1/count:0)
+          const before=baseline.dimensions.find(row=>row.key===spec.key)
+          const after=scored.dimensions.find(row=>row.key===spec.key)
+          assert.equal(before.value,two(unrounded))
+          assert.equal(after.value,two(unrounded+delta),identity(d)+' '+spec.key+'/'+question.id+' centered change')
+          assert.equal(Math.sign(after.value-before.value),own?-1:1)
+          assert.equal(after.direction,'non-normative')
+          assert.equal(after.min,before.min);assert.equal(after.max,before.max)
+          checked++;centered++
+        }
+      }
+      continue
+    }
     const specs=(d.scoring?.dimensions||[]).filter(spec=>['mean','sum','value'].includes(spec.method))
     if(!specs.length)continue
     const mid=Object.fromEntries(d.questions.map(q=>[q.id,Math.floor((bound(q,d,'min')+bound(q,d,'max'))/2)]))
@@ -245,4 +285,6 @@ test('each of the 2,000+ assigned questionnaire responses changes its intended n
   }
   assert.ok(checked>=2000,'No assigned response may be an unscored placeholder')
   assert.ok(reverse>=200,'Reverse-keyed psychometric items must actually change direction')
+  assert.equal(centered,ALL.filter(d=>d.scoringKey==='pvq21-ess8-centered').length*21*10,
+    'Every PVQ response must change its selected priority and all nine centered companions')
 })

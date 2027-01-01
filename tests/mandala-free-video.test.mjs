@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import {stripApprovedIntroVideoSources} from "./helpers/approved-mandala-intro-sources.mjs";
+import {ownerCaesarDialogueCsp} from "../lib/coaching/owner-caesar-video-csp.mjs";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
@@ -58,12 +59,36 @@ test("Mandala video preview has path-scoped blob media CSP and iPhone-safe compa
     "ownerRecorderPage", "deliveryOrigin", "reportNarrationReader",
     "reikiIntroAudioManager", "coachingOwnerAudioManager", "practitionerCourseEditor",
     "publicMandalaLocalImages", "ownerMessengerImages", "liveAudioPage",
-    "ownerAvatarPilotPage", "ownerSimliDialoguePage", "ownerLukasVideoCheckPage",
+    "ownerAvatarPilotPage", "ownerSimliDialoguePage", "ownerCaesarDialoguePage", "ownerLukasVideoCheckPage",
   ].sort());
   assert.match(middleware, /const publicMandalaLocalImages = \/\^\\\/\(en\|ru\|es\)\\\/holistic-support\\\/mandala\\\/\?\$\/\.test\(pathname\)/);
   assert.match(css, /\.focus \.freeVideoPanel\{display:none\}/);
   assert.match(css, /@media\(max-width:350px\)\{\.freeVideoSettings\{grid-template-columns:1fr\}/);
   assert.match(css, /\.freeVideoDownload/);
+});
+
+test("Caesar blob media exception remains an exact flagged owner session document", () => {
+  const middleware = read("middleware.ts");
+  assert.match(middleware, /const ownerCaesarDialoguePage = ownerCaesarDialogueCsp\(pathname, process\.env\)/);
+  const env = {
+    VERCEL_ENV: "production",
+    HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED: "true",
+    NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT: "true",
+    HH_SIMLI_OWNER_DIALOGUE_PILOT: "owner-caesar-non-sensitive-only",
+    HH_SIMLI_DIALOGUE_PRIVACY_APPROVED: "true",
+    HH_COACH_AVATAR_PILOT: "owner-free-only",
+    HH_SIMLI_FREE_ACCOUNT_VERIFIED: "true",
+  };
+  for (const path of ["/ru/coaching/sessions", "/en/coaching/sessions", "/ru/coaching/sessions/"]) {
+    assert.equal(ownerCaesarDialogueCsp(path, env), true, path);
+  }
+  for (const path of ["/es/coaching/sessions", "/ru/my-coach", "/ru/app/messages", "/en/coaching/sessions/extra", "/api/app/my-coach/owner-caesar-video", "/ru/app/daybook", "/"]) {
+    assert.equal(ownerCaesarDialogueCsp(path, env), false, path);
+  }
+  for (const key of Object.keys(env)) {
+    assert.equal(ownerCaesarDialogueCsp("/en/coaching/sessions", {...env, [key]: ""}), false, key);
+  }
+  assert.equal(ownerCaesarDialogueCsp("/en/coaching/sessions", {...env, VERCEL_ENV: "preview"}), false);
 });
 
 

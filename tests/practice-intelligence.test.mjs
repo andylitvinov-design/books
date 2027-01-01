@@ -16,10 +16,12 @@ test('all seven real resources, three locales, authored instructions and Daybook
   assert.equal(r.methodologyId,lesson.methodId)
   assert.deepEqual(r.instructions[locale],expressRelaxScript(lesson.coachId,locale))
   assert.equal(r.resourceUrls[locale],expressRelaxExercisesHref(locale,lesson.coachId))
-  assert.equal(r.durationSeconds,40)
+  assert.equal(r.durationSeconds,75)
   assert.equal(r.clinicalClearance,false)
   assert.ok(r.alternativeIds.every(id=>registeredPractice(id)))
-  const choice=choosePractice({...self,locale,goal:r.primaryGoal})
+  // Two resources share "calm". Verify that either is selectable on a
+  // legitimate tie-break, independently of alphabetical fallback order.
+  const choice=choosePractice({...self,locale,goal:r.primaryGoal,memory:{...memory,preferredPracticeIds:[r.practiceId]}})
   assert.equal(choice.primary.resourceId,r.resourceId)
   assert.equal(choice.startsPractice,false)
   assert.ok(choice.alternatives.every(p=>p.resourceId!==r.resourceId&&registeredPractice(p.resourceId)))
@@ -27,6 +29,7 @@ test('all seven real resources, three locales, authored instructions and Daybook
   assert.equal(item.resourceId,r.resourceId)
   assert.equal(item.practiceVersion,r.version)
   assert.equal(item.minutes,3)
+  assert.equal(item.guidedTargetSeconds,r.durationSeconds)
  }
 })
 test('scope, risk, partial history, avoidance and live time fail closed',()=>{

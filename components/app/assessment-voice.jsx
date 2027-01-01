@@ -106,7 +106,7 @@ export default function AssessmentVoice({item,locale='en',mode='text',onModeChan
   const playing=['playing','loading'].includes(status)
   const failure=['blocked','coachMissing'].includes(status)
   return <div className={styles.portraitOverlay} data-assessment-voice={mode}>
-   <button type="button" className={styles.overlayPlay} disabled={!enabled||!id} aria-label={playing?t.stop:t.replay} onClick={()=>{if(playing){stop();setStatus('ready')}else startAudio()}}><span aria-hidden="true">{playing?'■':'▶'}</span></button>
+   <button type="button" className={styles.overlayPlay} disabled={!enabled||!id} aria-label={playing?t.stop:t.replay} onClick={()=>{if(playing){stop();setStatus('ready');onModeChange('text')}else startAudio()}}><span aria-hidden="true">{playing?'■':'▶'}</span></button>
    {failure&&<small role="status">{t[status]}</small>}
    {status==='coachMissing'&&<button type="button" className={styles.portraitText} onClick={()=>void play(true)}>{t.device}</button>}
   </div>

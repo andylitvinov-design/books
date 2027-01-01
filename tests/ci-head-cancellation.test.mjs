@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import test from 'node:test';
 
 const workflows = [
@@ -88,10 +88,17 @@ test('specialist concurrency isolates manual attempts and cancels only supersede
   }
 });
 
-test('feature branch regression runs never cancel each other', () => {
-  const source = readFileSync('.github/workflows/hh-app-regression.yml', 'utf8');
-  assert.ok(source.includes('group: app-r1-full-regression-${{ github.run_id }}'));
-  assert.ok(source.includes('cancel-in-progress: false'));
+test('retired feature-branch regression remains retired and current release runs are isolated', () => {
+  // #4897 retired the obsolete October branch workflow; do not resurrect it.
+  assert.equal(existsSync('.github/workflows/hh-app-regression.yml'), false);
+  for (const file of ['hh-app-r1.yml','hh-app-browser.yml','hh-pr-core-release.yml']) {
+    const source = readFileSync('.github/workflows/'+file, 'utf8');
+    assert.ok(source.includes("github.event_name == 'pull_request' && github.run_attempt == 1"));
+    assert.ok(source.includes("format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id)"));
+    assert.ok(source.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 && (github.event.action == 'synchronize' || github.event.action == 'converted_to_draft') }}"));
+    assert.match(source,/^jobs:/m);
+  }
+  assert.match(readFileSync('.github/workflows/hh-pr-core-release.yml','utf8'),/^  hh-merge-check:/m);
 });
 
 // Keep Profile Axis unchanged in this independent concurrency-only rollout.

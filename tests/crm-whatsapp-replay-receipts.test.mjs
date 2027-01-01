@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {whatsappIntakeReady,whatsappIntakeEvent} from '../lib/crm/whatsapp-intake.mjs';
+import {analysisWaConsentLocale,analysisWaContinuationEnabled} from '../lib/coaching/express-analysis-messenger.mjs';
 import {telegramDiagnosticDailyReplyCount} from '../lib/crm/telegram-diagnostic-v2.mjs';
 const source=readFileSync(new URL('../lib/crm/messenger-webhook.js',import.meta.url),'utf8');
 const functionSource=source.slice(source.indexOf('export async function processWhatsAppDiagnostic')).replace('export ','');
@@ -16,7 +17,7 @@ const event=(id,text,extra={})=>({type:'incoming',accountId:'12345678901',userId
 // Explicit in-memory transaction model, NOT PostgreSQL or RLS verification.
 function harness(){
  let receipts=new Set(),sessions=new Map(),messages=[],failSave=false,missingReceipts=false,transactions=0,tail=Promise.resolve();
- const context=vm.createContext({process:{env:defaults},Date,Number,String,Math,fetch:deny,whatsappIntakeReady,whatsappIntakeEvent,telegramDiagnosticDailyReplyCount,channelTransportReady:()=>true,whatsappPilotReady:()=>false,businessHash:(_,business)=>hash(business),operationHash:hash,AppError:Error},{codeGeneration:{strings:false,wasm:false}});
+ const context=vm.createContext({process:{env:defaults},Date,Number,String,Math,fetch:deny,whatsappIntakeReady,whatsappIntakeEvent,analysisWaConsentLocale,analysisWaContinuationEnabled,telegramDiagnosticDailyReplyCount,channelTransportReady:()=>true,whatsappPilotReady:()=>false,businessHash:(_,business)=>hash(business),operationHash:hash,AppError:Error},{codeGeneration:{strings:false,wasm:false}});
  context.webhookTransaction=async(_,work)=>{
   const prior=tail;let release;tail=new Promise(r=>{release=r});await prior;
   transactions++;

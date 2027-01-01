@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Sparkles, UserRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchVideoCreditCatalog, fetchVideoCreditStatus } from "@/lib/video-credits/client.mjs";
-import { formatHeaderCredits, headerCreditPercentage } from "@/lib/video-credits/header-display.mjs";
+import { formatHeaderCredits, headerCreditPercentage, watchHeaderCreditVisibility } from "@/lib/video-credits/header-display.mjs";
 import type { PublicLocale } from "@/lib/public-locales";
 import styles from "./header-credit-profile.module.css";
 
@@ -13,22 +13,22 @@ type CreditState =
   | { kind: "ready"; balance: number; capacity: number };
 
 const labels = {
-  en: { title: "Video credits", profile: "My profile", balance: "Credits remaining",
+  en: { title: "Video credits", profile: "My profile", menu: "Profile and credits", balance: "Credits remaining",
     open: "Open video-credit balance", cabinet: "Open my cabinet",
     guest: "Sign in to see your balance.", disabled: "Credit balance is not enabled yet.",
     unavailable: "Balance temporarily unavailable.", loading: "Checking your balance…" },
-  ru: { title: "Видеокредиты", profile: "Мой профиль", balance: "Осталось кредитов",
+  ru: { title: "Видеокредиты", profile: "Мой профиль", menu: "Профиль и кредиты", balance: "Осталось кредитов",
     open: "Открыть баланс видеокредитов", cabinet: "Открыть мой кабинет",
     guest: "Войдите, чтобы увидеть баланс.", disabled: "Учёт видеокредитов пока не включён.",
     unavailable: "Баланс временно недоступен.", loading: "Проверяем баланс…" },
-  es: { title: "Créditos de vídeo", profile: "Mi perfil", balance: "Créditos restantes",
+  es: { title: "Créditos de vídeo", profile: "Mi perfil", menu: "Perfil y créditos", balance: "Créditos restantes",
     open: "Abrir saldo de créditos", cabinet: "Abrir mi espacio",
     guest: "Inicia sesión para ver tu saldo.", disabled: "El saldo aún no está habilitado.",
     unavailable: "Saldo no disponible temporalmente.", loading: "Consultando saldo…" },
 } as const;
 
 /** Shared read-only visual balance. This never creates or spends credits. */
-export function HeaderCreditProfile({ locale = "en" }: { locale?: PublicLocale }) {
+export function HeaderCreditProfile({ locale = "en", compactOnMobile = false }: { locale?: PublicLocale; compactOnMobile?: boolean }) {
   const t = labels[locale];
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const requestRef = useRef(0);
@@ -58,17 +58,17 @@ export function HeaderCreditProfile({ locale = "en" }: { locale?: PublicLocale }
   }, []);
 
   useEffect(() => {
-    void refresh();
-    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
-    const onChanged = () => { void refresh(); };
-    window.addEventListener("focus", onVisible);
-    window.addEventListener("hh:video-credits-changed", onChanged);
+    const invalidate = () => { ++requestRef.current; };
+    const stop = watchHeaderCreditVisibility(window, detailsRef.current, compactOnMobile, refresh, () => {
+      // Discard an in-flight read and don't flash a prior balance on reopen.
+      invalidate();
+      setState({ kind: "loading", balance: null, capacity: 0 });
+    });
     return () => {
-      ++requestRef.current;
-      window.removeEventListener("focus", onVisible);
-      window.removeEventListener("hh:video-credits-changed", onChanged);
+      invalidate();
+      stop();
     };
-  }, [refresh]);
+  }, [compactOnMobile, refresh]);
 
   useEffect(() => {
     const onOutside = (event: PointerEvent) => {
@@ -95,10 +95,12 @@ export function HeaderCreditProfile({ locale = "en" }: { locale?: PublicLocale }
     : state.kind === "guest" ? t.guest : state.kind === "disabled" ? t.disabled : t.unavailable;
   const cabinet = "/" + (locale === "es" ? "en" : locale) + "/app/portrait";
 
-  return <div className={styles.widget} data-hh-credit-profile data-credit-state={state.kind}>
+  return <div className={styles.widget} data-hh-credit-profile data-credit-state={state.kind}
+    data-mobile-compact={compactOnMobile || undefined}>
     <details className={styles.credits} ref={detailsRef}>
       <summary className={styles.summary}
-        aria-label={t.open + ": " + (known ? displayed : detail)} title={t.title}>
+        aria-label={compactOnMobile && state.kind === "loading" ? t.menu : (compactOnMobile ? t.menu : t.open) + ": " + (known ? displayed : detail)} title={compactOnMobile ? t.menu : t.title}>
+        {compactOnMobile && <UserRound className={styles.compactProfile} size={22} strokeWidth={1.65} aria-hidden="true" />}
         <Sparkles className={styles.sparkle} size={13} aria-hidden="true" />
         <span className={styles.readout}>
           <span className={styles.number} data-hh-credit-count aria-live="polite">{displayed}</span>

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { createHash } from "node:crypto";
 
 const contentPath = "components/yggdrasil-basic-course-description.tsx";
 const routePath = "app/[locale]/academy/[[...slug]]/page.tsx";
@@ -83,7 +84,7 @@ test("Complete Russian manual is preserved on the book page, not replaced by sum
   assert.match(component, /import fullManual/);
   assert.match(component, /manualForLocale\.pages\.filter/);
   assert.match(component, /locale === "en" \? englishManual : fullManual/);
-  assert.match(component, /locale === "en" \? manualChaptersEn : manualChapters/);
+  assert.match(component, /chapters = spanishEdition \? manualChaptersEs : locale === "en" \? manualChaptersEn : manualChapters/);
   assert.match(component, /yggdrasil-book-toc/);
   assert.match(component, /lang=\{manualLanguage\}/);
   assert.doesNotMatch(component, /полная методичка не размещается/);
@@ -127,8 +128,59 @@ test("English edition faithfully covers all 38 source pages, in English", async 
     "Eir",
   ]) assert.ok(english.includes(marker), "Missing translated chapter or attunement: " + marker);
   assert.match(component, /import englishManual/);
-  assert.match(component, /manualForLocale = locale === "en" \? englishManual : fullManual/);
-  assert.match(component, /manualLanguage = locale === "en" \? "en" : "ru"/);
+  assert.match(component, /manualForLocale = spanishEdition \?\? \(locale === "en" \? englishManual : fullManual\)/);
+  assert.match(component, /manualLanguage = spanishEdition \? "es" : locale === "en" \? "en" : "ru"/);
   assert.match(component, /English translation aligned with all 38 pages/);
   assert.doesNotMatch(component, /Full English translation is not yet available/);
+});
+
+
+test("Spanish manual is complete, exact-source pinned and preserves Russian and English editions", async () => {
+  const { selectSpanishYggdrasilManual } = await import("../lib/academy/yggdrasil-manual-edition.mjs");
+  const [sourceText, englishText, spanishText, component, route] = await Promise.all([
+    readFile("data/academy/yggdrasil-basic-manual-original.ru.json", "utf8"),
+    readFile("data/academy/yggdrasil-basic-manual.en.json", "utf8"),
+    readFile("data/academy/yggdrasil-basic-manual.es.json", "utf8"),
+    readFile(contentPath, "utf8"), readFile(routePath, "utf8")
+  ]);
+  const hash = value => createHash("sha256").update(value).digest("hex");
+  assert.equal(hash(sourceText), "fad24a84112d814be6bf658faf677dc2f3d7bf4103c7c63f94a6506f74986f23");
+  assert.equal(hash(englishText), "11beebf80418c2c84579ecc9f3b8927ae4dd7b159e6e0ac8696bcfe557284f90");
+  const source=JSON.parse(sourceText), english=JSON.parse(englishText), spanish=JSON.parse(spanishText);
+  const edition=selectSpanishYggdrasilManual(source,spanish);
+  assert.ok(edition);assert.equal(edition.originalPages,38);
+  assert.equal(edition.pages.length,38);
+  assert.equal(edition.pages.flatMap(p=>p.paragraphs).length,362);
+  assert.equal(edition.pages.filter(p=>p.page>=3).flatMap(p=>p.paragraphs).length,361);
+  assert.deepEqual(edition.pages.map(p=>p.paragraphs.length),source.pages.map(p=>p.paragraphs.length));
+  assert.deepEqual(english.pages.map(p=>p.paragraphs.length),source.pages.map(p=>p.paragraphs.length));
+  assert.doesNotMatch(edition.pages.flatMap(p=>p.paragraphs).join(" "),/[А-Яа-яЁё]/u);
+  assert.match(edition.pages[2].paragraphs[1],/Introducción/);
+  assert.match(edition.pages[7].paragraphs[0],/Primer nivel/);
+  assert.match(edition.pages[13].paragraphs[0],/Segundo nivel/);
+  assert.match(edition.pages[18].paragraphs[0],/Tercer nivel/);
+  assert.match(edition.pages[27].paragraphs[0],/Cuarto nivel/);
+  assert.match(edition.pages[31].paragraphs[0],/Quinto nivel/);
+  assert.match(edition.pages[36].paragraphs[0],/DESCRIPCIÓN DE LOS DIOSES/);
+  assert.match(component,/const spanishEdition = locale === "es" \? selectSpanishYggdrasilManual\(fullManual, spanishManual\) : null/);
+  assert.match(component,/manualForLocale = spanishEdition \?\? \(locale === "en" \? englishManual : fullManual\)/);
+  assert.match(component,/Leer el original íntegro en ruso/);
+  assert.match(component,/href="\/ru\/academy\/reiki\/yggdrasil\/basic-course\/description#full-book"/);
+  assert.match(component,/no constituyen tratamientos demostrados, garantías de resultados ni asesoramiento médico o financiero/);
+  assert.match(component,/la traducción completa aún está pendiente/);
+  assert.match(route,/con acceso al original ruso/);
+  const mutations=[
+    c=>{c.status="COMPLETE_TRANSLATION_AWAITING_REVIEW_DO_NOT_PUBLISH"},
+    c=>{c.pages.pop()},
+    c=>{c.pages[3].page=99},
+    c=>{c.pages[4].paragraphs.pop()},
+    c=>{c.pages[3].paragraphs[0].translation=" "},
+    c=>{c.pages[4].paragraphs[0].sourceSHA256="bad"},
+    c=>{c.pages[4].paragraphs[0].translation=source.pages[4].paragraphs[0]},
+    c=>{c.totalParagraphs=361},
+  ];
+  for(const mutate of mutations){const c=structuredClone(spanish);mutate(c);assert.equal(selectSpanishYggdrasilManual(source,c),null);}
+  const changed=structuredClone(source);changed.pages[3].paragraphs[0]+=" изменение";
+  assert.equal(selectSpanishYggdrasilManual(changed,spanish),null);
+  assert.equal(hash(sourceText), "fad24a84112d814be6bf658faf677dc2f3d7bf4103c7c63f94a6506f74986f23");
 });

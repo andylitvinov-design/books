@@ -2,16 +2,15 @@
 import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react'
 import {Video,VideoOff} from 'lucide-react'
 import {createCaesarVideoSession} from '@/lib/coaching/caesar-video-session-client.mjs'
-import {createCaesarVideoHttp} from '@/lib/coaching/caesar-video-http.mjs'
-import {connectSimliAvatar} from '@/lib/coaching/live-avatar-renderers.mjs'
+import {createCaesarRelayTransport} from '@/lib/coaching/caesar-video-relay-client.mjs'
 import {watchLukasVideo} from '@/lib/coaching/lukas-video-evidence.mjs'
 import {createSimliSpeechRelay} from '@/lib/coaching/simli-speech-relay.mjs'
 import styles from './caesar-video-layer.module.css'
 
 const words={
- en:{entry:'5 min free video session',consent:'I agree to send only reviewed, non-identifying coach reply audio to Simli for video rendering. Do not discuss personal or sensitive details in video mode.',start:'Start video',cancel:'Cancel',stop:'Turn off video',connecting:'Connecting video…',playing:'Live video',stopping:'Closing video…',ended:'Video ended. Your coaching conversation can continue.',failed:'Video unavailable. Continue with your coach by voice.',unavailable:'Video currently unavailable.',unconfirmed:'Video closed; provider confirmation is pending. Continue by voice.',idle:''},
- ru:{entry:'5 мин бесплатной видеосессии',consent:'Я согласен на передачу в Simli для создания видео только проверенной озвучки ответов коуча без идентифицирующих сведений. Не обсуждайте личные или чувствительные сведения в видеорежиме.',start:'Начать видео',cancel:'Отмена',stop:'Выключить видео',connecting:'Подключение видео…',playing:'Живое видео',stopping:'Закрываем видео…',ended:'Видео завершено. Можно продолжить разговор с коучем.',failed:'Видео недоступно. Продолжайте разговор голосом.',unavailable:'Видео сейчас недоступно.',unconfirmed:'Видео закрыто, ожидается подтверждение провайдера. Продолжайте голосом.',idle:''},
- es:{entry:'5 min de vídeo gratis',consent:'Autorizo el envío a Simli únicamente del audio revisado de las respuestas del coach, sin datos identificativos, para generar vídeo. No compartas datos personales ni sensibles en el modo de vídeo.',start:'Iniciar vídeo',cancel:'Cancelar',stop:'Apagar vídeo',connecting:'Conectando vídeo…',playing:'Vídeo en directo',stopping:'Cerrando vídeo…',ended:'El vídeo terminó. Puedes continuar la conversación.',failed:'Vídeo no disponible. Continúa por voz.',unavailable:'Vídeo no disponible ahora.',unconfirmed:'Vídeo cerrado; confirmación del proveedor pendiente. Continúa por voz.',idle:''}
+ en:{entry:'Video with Caesar',consent:'I agree to send only reviewed, non-identifying coach reply audio to Simli for video rendering. Do not discuss personal or sensitive details in video mode.',start:'Start video',cancel:'Cancel',stop:'Turn off video',connecting:'Connecting video…',playing:'Live video',stopping:'Closing video…',ended:'Video ended. Your coaching conversation can continue.',failed:'Video unavailable. Continue with your coach by voice.',unavailable:'Video currently unavailable.',unconfirmed:'Video closed; provider confirmation is pending. Continue by voice.',idle:''},
+ ru:{entry:'Видео с Цезарем',consent:'Я согласен на передачу в Simli для создания видео только проверенной озвучки ответов коуча без идентифицирующих сведений. Не обсуждайте личные или чувствительные сведения в видеорежиме.',start:'Начать видео',cancel:'Отмена',stop:'Выключить видео',connecting:'Подключение видео…',playing:'Живое видео',stopping:'Закрываем видео…',ended:'Видео завершено. Можно продолжить разговор с коучем.',failed:'Видео недоступно. Продолжайте разговор голосом.',unavailable:'Видео сейчас недоступно.',unconfirmed:'Видео закрыто, ожидается подтверждение провайдера. Продолжайте голосом.',idle:''},
+ es:{entry:'Vídeo con César',consent:'Autorizo el envío a Simli únicamente del audio revisado de las respuestas del coach, sin datos identificativos, para generar vídeo. No compartas datos personales ni sensibles en el modo de vídeo.',start:'Iniciar vídeo',cancel:'Cancelar',stop:'Apagar vídeo',connecting:'Conectando vídeo…',playing:'Vídeo en directo',stopping:'Cerrando vídeo…',ended:'El vídeo terminó. Puedes continuar la conversación.',failed:'Vídeo no disponible. Continúa por voz.',unavailable:'Vídeo no disponible ahora.',unconfirmed:'Vídeo cerrado; confirmación del proveedor pendiente. Continúa por voz.',idle:''}
 }
 
 // Opening the entry starts a first-party eligibility check. The separate consent control owns allocation.
@@ -32,8 +31,7 @@ export const CaesarVideoLayer=forwardRef(function CaesarVideoLayer({available=fa
     setConsent(false);setState('idle');setRemaining(0)
     if(available!==true)return
     const adapter=createCaesarVideoSession({
-      ...createCaesarVideoHttp(),video:video.current,audio:audio.current,
-      connect:async options=>connectSimliAvatar({...options,sdk:await import('simli-client')}),
+      ...createCaesarRelayTransport(),video:video.current,audio:audio.current,
       watch:watchLukasVideo,createRelay:createSimliSpeechRelay,
       onState:next=>{setState(next);if(!['connecting','playing'].includes(next))setConsent(false);setRemaining(session.current?.remainingSeconds()||0);latest.current.onState?.(next)}
     })

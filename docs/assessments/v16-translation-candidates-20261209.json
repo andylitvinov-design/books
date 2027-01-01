@@ -1,0 +1,3340 @@
+{
+  "schema": "hh.self-discovery.v16.translation-review.v1",
+  "date": "2026-12-09",
+  "priorTranslationPR": 6441,
+  "priorTranslationHead": "ce43b912a2a9071a10c57dbda2b8ff8d7afcff40",
+  "sourceCatalogHead": "f022c6ada16bd64fdfde5d91a34ceb802657c58f",
+  "scope": "Missing language editions of default 48 active V16 methods; no reserve translations or active registry change.",
+  "status": "review-only",
+  "candidates": [
+    {
+      "key": "erq",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "b3cb9fb1-0626-52c6-a678-fc71b1ae34b3",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:86b3c6a2fc11462c66620b6835de10fc8beac4f568d756c7783b0fcdb6609181",
+        "questionCount": 10
+      },
+      "sourcePermission": "public-domain",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://www.cmu.edu/common-cold-project/measures-by-study/psychological-and-social-constructs/other-psychological-measures/emotion-regulation.html",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Регуляция эмоций (ERQ)",
+      "items": [
+        {
+          "id": "erq.01",
+          "text": "Когда я хочу испытывать больше положительных эмоций (например, радости или веселья), я меняю то, о чём думаю."
+        },
+        {
+          "id": "erq.02",
+          "text": "Я держу свои эмоции при себе."
+        },
+        {
+          "id": "erq.03",
+          "text": "Когда я хочу испытывать меньше отрицательных эмоций (например, печали или гнева), я меняю то, о чём думаю."
+        },
+        {
+          "id": "erq.04",
+          "text": "Когда я испытываю положительные эмоции, я стараюсь их не выражать."
+        },
+        {
+          "id": "erq.05",
+          "text": "Сталкиваясь со стрессовой ситуацией, я заставляю себя думать о ней так, чтобы сохранять спокойствие."
+        },
+        {
+          "id": "erq.06",
+          "text": "Я контролирую свои эмоции, не выражая их."
+        },
+        {
+          "id": "erq.07",
+          "text": "Когда я хочу испытывать больше положительных эмоций, я меняю то, как думаю о ситуации."
+        },
+        {
+          "id": "erq.08",
+          "text": "Я контролирую свои эмоции, меняя то, как думаю о ситуации, в которой нахожусь."
+        },
+        {
+          "id": "erq.09",
+          "text": "Когда я испытываю отрицательные эмоции, я слежу за тем, чтобы их не выражать."
+        },
+        {
+          "id": "erq.10",
+          "text": "Когда я хочу испытывать меньше отрицательных эмоций, я меняю то, как думаю о ситуации."
+        }
+      ],
+      "responseAnchors": [
+        "Совершенно не согласен(-на)",
+        "Не согласен(-на)",
+        "Скорее не согласен(-на)",
+        "Нейтрально",
+        "Скорее согласен(-на)",
+        "Согласен(-на)",
+        "Полностью согласен(-на)"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "erq",
+      "locale": "es",
+      "sourcePin": {
+        "id": "b3cb9fb1-0626-52c6-a678-fc71b1ae34b3",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:86b3c6a2fc11462c66620b6835de10fc8beac4f568d756c7783b0fcdb6609181",
+        "questionCount": 10
+      },
+      "sourcePermission": "public-domain",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://www.cmu.edu/common-cold-project/measures-by-study/psychological-and-social-constructs/other-psychological-measures/emotion-regulation.html",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Regulación emocional (ERQ)",
+      "items": [
+        {
+          "id": "erq.01",
+          "text": "Cuando quiero sentir más emociones positivas (como alegría o diversión), cambio aquello en lo que estoy pensando."
+        },
+        {
+          "id": "erq.02",
+          "text": "Me guardo mis emociones."
+        },
+        {
+          "id": "erq.03",
+          "text": "Cuando quiero sentir menos emociones negativas (como tristeza o ira), cambio aquello en lo que estoy pensando."
+        },
+        {
+          "id": "erq.04",
+          "text": "Cuando siento emociones positivas, procuro no expresarlas."
+        },
+        {
+          "id": "erq.05",
+          "text": "Cuando me enfrento a una situación estresante, me obligo a pensar en ella de una manera que me ayude a mantener la calma."
+        },
+        {
+          "id": "erq.06",
+          "text": "Controlo mis emociones no expresándolas."
+        },
+        {
+          "id": "erq.07",
+          "text": "Cuando quiero sentir más emociones positivas, cambio mi manera de pensar sobre la situación."
+        },
+        {
+          "id": "erq.08",
+          "text": "Controlo mis emociones cambiando mi manera de pensar sobre la situación en la que estoy."
+        },
+        {
+          "id": "erq.09",
+          "text": "Cuando siento emociones negativas, me aseguro de no expresarlas."
+        },
+        {
+          "id": "erq.10",
+          "text": "Cuando quiero sentir menos emociones negativas, cambio mi manera de pensar sobre la situación."
+        }
+      ],
+      "responseAnchors": [
+        "Totalmente en desacuerdo",
+        "En desacuerdo",
+        "Ligeramente en desacuerdo",
+        "Neutral",
+        "Ligeramente de acuerdo",
+        "De acuerdo",
+        "Totalmente de acuerdo"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "cbi-personal",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "1dc07474-20bf-55ac-a3f4-5259a798e915",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:5df7220051a06a926e17cd9544522e91fb7f10ba945afaad18d68bc8e6abd427",
+        "questionCount": 6
+      },
+      "sourcePermission": "free-commercial-and-noncommercial-with-clear-attribution-nfa",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "translation-rights-and-source-review",
+        "source": "https://nfa.dk/vaerktoejer/spoergeskemaer/spoergeskema-til-maaling-af-udbraendthed-cbi/copenhagen-burnout-inventory-cbi",
+        "detail": "Free commercial/noncommercial use with attribution; confirm translated form and adaptation permission before activation."
+      },
+      "title": "Личное выгорание (CBI)",
+      "items": [
+        {
+          "id": "cbip.01",
+          "text": "Как часто вы чувствуете усталость?"
+        },
+        {
+          "id": "cbip.02",
+          "text": "Как часто вы испытываете физическое истощение?"
+        },
+        {
+          "id": "cbip.03",
+          "text": "Как часто вы испытываете эмоциональное истощение?"
+        },
+        {
+          "id": "cbip.04",
+          "text": "Как часто вы думаете: «Я больше не могу это выносить»?"
+        },
+        {
+          "id": "cbip.05",
+          "text": "Как часто вы чувствуете себя измотанным(-ой)?"
+        },
+        {
+          "id": "cbip.06",
+          "text": "Как часто вы чувствуете слабость и подверженность болезням?"
+        }
+      ],
+      "responseAnchors": [
+        "Никогда или почти никогда",
+        "Редко",
+        "Иногда",
+        "Часто",
+        "Всегда"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "cbi-personal",
+      "locale": "es",
+      "sourcePin": {
+        "id": "1dc07474-20bf-55ac-a3f4-5259a798e915",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:5df7220051a06a926e17cd9544522e91fb7f10ba945afaad18d68bc8e6abd427",
+        "questionCount": 6
+      },
+      "sourcePermission": "free-commercial-and-noncommercial-with-clear-attribution-nfa",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "translation-rights-and-source-review",
+        "source": "https://nfa.dk/vaerktoejer/spoergeskemaer/spoergeskema-til-maaling-af-udbraendthed-cbi/copenhagen-burnout-inventory-cbi",
+        "detail": "Free commercial/noncommercial use with attribution; confirm translated form and adaptation permission before activation."
+      },
+      "title": "Agotamiento personal (CBI)",
+      "items": [
+        {
+          "id": "cbip.01",
+          "text": "¿Con qué frecuencia se siente cansado/a?"
+        },
+        {
+          "id": "cbip.02",
+          "text": "¿Con qué frecuencia se siente físicamente agotado/a?"
+        },
+        {
+          "id": "cbip.03",
+          "text": "¿Con qué frecuencia se siente emocionalmente agotado/a?"
+        },
+        {
+          "id": "cbip.04",
+          "text": "¿Con qué frecuencia piensa: «Ya no puedo más»?"
+        },
+        {
+          "id": "cbip.05",
+          "text": "¿Con qué frecuencia se siente exhausto/a?"
+        },
+        {
+          "id": "cbip.06",
+          "text": "¿Con qué frecuencia se siente débil y propenso/a a enfermar?"
+        }
+      ],
+      "responseAnchors": [
+        "Nunca o casi nunca",
+        "Rara vez",
+        "A veces",
+        "A menudo",
+        "Siempre"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "cdc-healthy-days-symptoms",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "96b0c77e-6431-5bac-a999-0e5ec4fa2250",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:75a7f10c0322d8092b4ed88d68d71c7c5da711b6cd53dcd4ef724eca2c003e70",
+        "questionCount": 5
+      },
+      "sourcePermission": "us-federal-public-domain",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://archive.cdc.gov/www_cdc_gov/hrqol/hrqol14_measure.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Дни с симптомами (CDC Healthy Days)",
+      "items": [
+        {
+          "id": "hrqols.01",
+          "text": "Примерно в течение скольких дней за последние 30 дней боль мешала вам заниматься обычными делами, например уходом за собой, работой или отдыхом?"
+        },
+        {
+          "id": "hrqols.02",
+          "text": "В течение скольких дней за последние 30 дней вы чувствовали грусть, уныние или подавленность?"
+        },
+        {
+          "id": "hrqols.03",
+          "text": "В течение скольких дней за последние 30 дней вы чувствовали беспокойство, напряжение или тревогу?"
+        },
+        {
+          "id": "hrqols.04",
+          "text": "В течение скольких дней за последние 30 дней вы чувствовали, что не получили достаточно отдыха или сна?"
+        },
+        {
+          "id": "hrqols.05",
+          "text": "В течение скольких дней за последние 30 дней вы чувствовали себя очень здоровым(-ой) и полным(-ой) энергии?"
+        }
+      ],
+      "responseAnchors": null,
+      "instructions": null
+    },
+    {
+      "key": "cdc-healthy-days-symptoms",
+      "locale": "es",
+      "sourcePin": {
+        "id": "96b0c77e-6431-5bac-a999-0e5ec4fa2250",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:75a7f10c0322d8092b4ed88d68d71c7c5da711b6cd53dcd4ef724eca2c003e70",
+        "questionCount": 5
+      },
+      "sourcePermission": "us-federal-public-domain",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://archive.cdc.gov/www_cdc_gov/hrqol/hrqol14_measure.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Días con síntomas (CDC Healthy Days)",
+      "items": [
+        {
+          "id": "hrqols.01",
+          "text": "Durante los últimos 30 días, ¿aproximadamente cuántos días el dolor le dificultó realizar sus actividades habituales, como el cuidado personal, el trabajo o la recreación?"
+        },
+        {
+          "id": "hrqols.02",
+          "text": "Durante los últimos 30 días, ¿cuántos días se sintió triste, decaído/a o deprimido/a?"
+        },
+        {
+          "id": "hrqols.03",
+          "text": "Durante los últimos 30 días, ¿cuántos días se sintió preocupado/a, tenso/a o ansioso/a?"
+        },
+        {
+          "id": "hrqols.04",
+          "text": "Durante los últimos 30 días, ¿cuántos días sintió que no había descansado o dormido lo suficiente?"
+        },
+        {
+          "id": "hrqols.05",
+          "text": "Durante los últimos 30 días, ¿cuántos días se sintió muy saludable y lleno/a de energía?"
+        }
+      ],
+      "responseAnchors": null,
+      "instructions": null
+    },
+    {
+      "key": "brcs",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "f6a8cc1b-7f05-5034-985c-139e4b91fb64",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:36909454f6d0151efeb26e7e253194548dc1683e2db579f68ba1b186a7739a44",
+        "questionCount": 4
+      },
+      "sourcePermission": "public-domain",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://doi.org/10.1177/1073191103258144",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Устойчивое совладание (BRCS)",
+      "items": [
+        {
+          "id": "brcs.01",
+          "text": "Я ищу творческие способы изменить сложные ситуации."
+        },
+        {
+          "id": "brcs.02",
+          "text": "Независимо от того, что со мной происходит, я верю, что могу контролировать свою реакцию на это."
+        },
+        {
+          "id": "brcs.03",
+          "text": "Я верю, что, справляясь со сложными ситуациями, могу изменяться к лучшему."
+        },
+        {
+          "id": "brcs.04",
+          "text": "Я активно ищу способы восполнить потери, с которыми сталкиваюсь в жизни."
+        }
+      ],
+      "responseAnchors": [
+        "Совсем не описывает меня",
+        "Не описывает меня",
+        "Нейтрально",
+        "Описывает меня",
+        "Очень хорошо описывает меня"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "brcs",
+      "locale": "es",
+      "sourcePin": {
+        "id": "f6a8cc1b-7f05-5034-985c-139e4b91fb64",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:36909454f6d0151efeb26e7e253194548dc1683e2db579f68ba1b186a7739a44",
+        "questionCount": 4
+      },
+      "sourcePermission": "public-domain",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://doi.org/10.1177/1073191103258144",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Afrontamiento resiliente (BRCS)",
+      "items": [
+        {
+          "id": "brcs.01",
+          "text": "Busco maneras creativas de cambiar situaciones difíciles."
+        },
+        {
+          "id": "brcs.02",
+          "text": "Independientemente de lo que me ocurra, creo que puedo controlar mi reacción ante ello."
+        },
+        {
+          "id": "brcs.03",
+          "text": "Creo que puedo crecer de manera positiva al afrontar situaciones difíciles."
+        },
+        {
+          "id": "brcs.04",
+          "text": "Busco activamente maneras de compensar las pérdidas que encuentro en la vida."
+        }
+      ],
+      "responseAnchors": [
+        "No me describe en absoluto",
+        "No me describe",
+        "Neutral",
+        "Me describe",
+        "Me describe muy bien"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "scs-sf",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "c2506513-5f3c-599f-a790-506411bc2c05",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:3275b6aaaa19c8f52a2f892ac94384626984d50f561f404fda9cbee3d912503f",
+        "questionCount": 12
+      },
+      "sourcePermission": "Author grant for use for any purpose, including research, clinical work and teaching (sheet page 1).",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "compare-existing-author-translation",
+        "source": "https://self-compassion.org/faqs-for-researchers/",
+        "detail": "Author grants permission to translate; compare existing short-form editions and retain total-only scoring."
+      },
+      "title": "Самосострадание (SCS-SF)",
+      "items": [
+        {
+          "id": "scs_sf.01",
+          "text": "Когда мне не удаётся что-то важное для меня, меня поглощает чувство собственной несостоятельности."
+        },
+        {
+          "id": "scs_sf.02",
+          "text": "Я стараюсь с пониманием и терпением относиться к тем сторонам своей личности, которые мне не нравятся."
+        },
+        {
+          "id": "scs_sf.03",
+          "text": "Когда происходит что-то болезненное, я стараюсь смотреть на ситуацию взвешенно."
+        },
+        {
+          "id": "scs_sf.04",
+          "text": "Когда мне грустно, мне обычно кажется, что большинство других людей, вероятно, счастливее меня."
+        },
+        {
+          "id": "scs_sf.05",
+          "text": "Я стараюсь воспринимать свои неудачи как часть человеческого опыта."
+        },
+        {
+          "id": "scs_sf.06",
+          "text": "Когда я переживаю очень трудный период, я проявляю к себе необходимую заботу и нежность."
+        },
+        {
+          "id": "scs_sf.07",
+          "text": "Когда что-то меня расстраивает, я стараюсь сохранять равновесие эмоций."
+        },
+        {
+          "id": "scs_sf.08",
+          "text": "Когда мне не удаётся что-то важное для меня, я обычно чувствую себя одиноким(-ой) в своей неудаче."
+        },
+        {
+          "id": "scs_sf.09",
+          "text": "Когда мне грустно, я склонен(-на) навязчиво думать и зацикливаться на всём, что не так."
+        },
+        {
+          "id": "scs_sf.10",
+          "text": "Когда я чувствую себя в чём-то несостоятельным(-ой), я стараюсь напоминать себе, что подобные чувства знакомы большинству людей."
+        },
+        {
+          "id": "scs_sf.11",
+          "text": "Я отношусь к собственным недостаткам и слабостям с неодобрением и осуждением."
+        },
+        {
+          "id": "scs_sf.12",
+          "text": "Я нетерпим(-а) и нетерпелив(-а) к тем сторонам своей личности, которые мне не нравятся."
+        }
+      ],
+      "responseAnchors": [
+        "Почти никогда",
+        "2",
+        "3",
+        "4",
+        "Почти всегда"
+      ],
+      "instructions": "КАК Я ОБЫЧНО ОТНОШУСЬ К СЕБЕ В ТРУДНЫЕ ВРЕМЕНА. Пожалуйста, внимательно прочитайте каждое утверждение перед ответом. Укажите, как часто вы поступаете описанным образом, используя следующую шкалу:"
+    },
+    {
+      "key": "scs-sf",
+      "locale": "es",
+      "sourcePin": {
+        "id": "c2506513-5f3c-599f-a790-506411bc2c05",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:3275b6aaaa19c8f52a2f892ac94384626984d50f561f404fda9cbee3d912503f",
+        "questionCount": 12
+      },
+      "sourcePermission": "Author grant for use for any purpose, including research, clinical work and teaching (sheet page 1).",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "compare-existing-author-translation",
+        "source": "https://self-compassion.org/faqs-for-researchers/",
+        "detail": "Author grants permission to translate; compare existing short-form editions and retain total-only scoring."
+      },
+      "title": "Autocompasión (SCS-SF)",
+      "items": [
+        {
+          "id": "scs_sf.01",
+          "text": "Cuando fracaso en algo importante para mí, me absorben los sentimientos de insuficiencia personal."
+        },
+        {
+          "id": "scs_sf.02",
+          "text": "Intento ser comprensivo/a y paciente con los aspectos de mi personalidad que no me gustan."
+        },
+        {
+          "id": "scs_sf.03",
+          "text": "Cuando sucede algo doloroso, intento adoptar una perspectiva equilibrada de la situación."
+        },
+        {
+          "id": "scs_sf.04",
+          "text": "Cuando me siento decaído/a, tiendo a pensar que la mayoría de las demás personas probablemente son más felices que yo."
+        },
+        {
+          "id": "scs_sf.05",
+          "text": "Intento ver mis fallos como parte de la condición humana."
+        },
+        {
+          "id": "scs_sf.06",
+          "text": "Cuando atravieso un momento muy difícil, me doy el cuidado y la ternura que necesito."
+        },
+        {
+          "id": "scs_sf.07",
+          "text": "Cuando algo me altera, intento mantener mis emociones en equilibrio."
+        },
+        {
+          "id": "scs_sf.08",
+          "text": "Cuando fracaso en algo importante para mí, tiendo a sentirme solo/a en mi fracaso."
+        },
+        {
+          "id": "scs_sf.09",
+          "text": "Cuando me siento decaído/a, tiendo a obsesionarme y fijarme en todo lo que va mal."
+        },
+        {
+          "id": "scs_sf.10",
+          "text": "Cuando me siento insuficiente de alguna manera, intento recordarme que la mayoría de las personas comparte esos sentimientos de insuficiencia."
+        },
+        {
+          "id": "scs_sf.11",
+          "text": "Desapruebo y juzgo mis propios defectos e insuficiencias."
+        },
+        {
+          "id": "scs_sf.12",
+          "text": "Soy intolerante e impaciente con los aspectos de mi personalidad que no me gustan."
+        }
+      ],
+      "responseAnchors": [
+        "Casi nunca",
+        "2",
+        "3",
+        "4",
+        "Casi siempre"
+      ],
+      "instructions": "CÓMO SUELO TRATARME EN MOMENTOS DIFÍCILES. Lea atentamente cada afirmación antes de responder. Indique con qué frecuencia actúa de la manera descrita utilizando la siguiente escala:"
+    },
+    {
+      "key": "phq-15",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "20f3b56b-262e-5712-a0e3-62c365aab031",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:6f1a2bbd823baffceebc8016985fa13f823686440b1b6433a16a58de38a4b4bf",
+        "questionCount": 15
+      },
+      "sourcePermission": "phq-family-no-permission-required",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "clinical-source-and-language-review",
+        "source": "https://nda.nih.gov/data-structure/phq01",
+        "detail": "Compare existing authorized language forms and preserve the full original scoring and symptom-context handling; no diagnosis."
+      },
+      "title": "Физические симптомы (PHQ-15)",
+      "items": [
+        {
+          "id": "phq15.01",
+          "text": "Боль в животе"
+        },
+        {
+          "id": "phq15.02",
+          "text": "Боль в спине"
+        },
+        {
+          "id": "phq15.03",
+          "text": "Боль в руках, ногах или суставах (коленях, тазобедренных суставах и т. д.)"
+        },
+        {
+          "id": "phq15.04",
+          "text": "Менструальные спазмы или другие проблемы, связанные с менструацией (если применимо)"
+        },
+        {
+          "id": "phq15.05",
+          "text": "Головные боли"
+        },
+        {
+          "id": "phq15.06",
+          "text": "Боль в груди"
+        },
+        {
+          "id": "phq15.07",
+          "text": "Головокружение"
+        },
+        {
+          "id": "phq15.08",
+          "text": "Обмороки"
+        },
+        {
+          "id": "phq15.09",
+          "text": "Ощущение сильного или учащённого сердцебиения"
+        },
+        {
+          "id": "phq15.10",
+          "text": "Одышка"
+        },
+        {
+          "id": "phq15.11",
+          "text": "Боль или проблемы во время полового акта"
+        },
+        {
+          "id": "phq15.12",
+          "text": "Запор, жидкий стул или диарея"
+        },
+        {
+          "id": "phq15.13",
+          "text": "Тошнота, газообразование или несварение желудка"
+        },
+        {
+          "id": "phq15.14",
+          "text": "Усталость или недостаток энергии"
+        },
+        {
+          "id": "phq15.15",
+          "text": "Проблемы со сном"
+        }
+      ],
+      "responseAnchors": [
+        "Совсем не беспокоило",
+        "Немного беспокоило",
+        "Сильно беспокоило"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "phq-15",
+      "locale": "es",
+      "sourcePin": {
+        "id": "20f3b56b-262e-5712-a0e3-62c365aab031",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:6f1a2bbd823baffceebc8016985fa13f823686440b1b6433a16a58de38a4b4bf",
+        "questionCount": 15
+      },
+      "sourcePermission": "phq-family-no-permission-required",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "clinical-source-and-language-review",
+        "source": "https://nda.nih.gov/data-structure/phq01",
+        "detail": "Compare existing authorized language forms and preserve the full original scoring and symptom-context handling; no diagnosis."
+      },
+      "title": "Síntomas físicos (PHQ-15)",
+      "items": [
+        {
+          "id": "phq15.01",
+          "text": "Dolor de estómago"
+        },
+        {
+          "id": "phq15.02",
+          "text": "Dolor de espalda"
+        },
+        {
+          "id": "phq15.03",
+          "text": "Dolor en brazos, piernas o articulaciones (rodillas, caderas, etc.)"
+        },
+        {
+          "id": "phq15.04",
+          "text": "Cólicos menstruales u otros problemas con la menstruación (si corresponde)"
+        },
+        {
+          "id": "phq15.05",
+          "text": "Dolores de cabeza"
+        },
+        {
+          "id": "phq15.06",
+          "text": "Dolor en el pecho"
+        },
+        {
+          "id": "phq15.07",
+          "text": "Mareos"
+        },
+        {
+          "id": "phq15.08",
+          "text": "Desmayos"
+        },
+        {
+          "id": "phq15.09",
+          "text": "Sensación de latidos fuertes o acelerados del corazón"
+        },
+        {
+          "id": "phq15.10",
+          "text": "Falta de aire"
+        },
+        {
+          "id": "phq15.11",
+          "text": "Dolor o problemas durante las relaciones sexuales"
+        },
+        {
+          "id": "phq15.12",
+          "text": "Estreñimiento, deposiciones blandas o diarrea"
+        },
+        {
+          "id": "phq15.13",
+          "text": "Náuseas, gases o indigestión"
+        },
+        {
+          "id": "phq15.14",
+          "text": "Cansancio o poca energía"
+        },
+        {
+          "id": "phq15.15",
+          "text": "Problemas para dormir"
+        }
+      ],
+      "responseAnchors": [
+        "No me molestó en absoluto",
+        "Me molestó un poco",
+        "Me molestó mucho"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "brief-maia-2",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "a4b6a1c9-78de-4c57-a98b-52dd2e9f8190",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-2018-items-2023-selection-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:d71fbd1aa17fb30ec4481dd81b51114255931f1618c9c4a5e7887b9cec0d0e22",
+        "questionCount": 24
+      },
+      "sourcePermission": "MAIA ©2018 University of California San Francisco; official permission terms permit use without charge or written permission, require attribution and identify modifications. Published 2023 selection article CC BY 4.0. No new item modifications or translations. Reproduces the published selection from the original English MAIA-2; no claim of independently validated English short-form administration.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "author-notification-and-short-form-review",
+        "source": "https://dev.osher.ucsf.edu/research/maia",
+        "detail": "UCSF permits identified adaptations and asks for a copy of translations. Confirm exact 24-item selection and existing RU/ES forms; notify author before release. No validation claim."
+      },
+      "title": "Краткая многомерная оценка интероцептивной осознанности, версия 2 (24 пункта)",
+      "items": [
+        {
+          "id": "brief-maia2.02",
+          "text": "Я замечаю, когда мне некомфортно в теле."
+        },
+        {
+          "id": "brief-maia2.03",
+          "text": "Я замечаю, в каких частях тела мне комфортно."
+        },
+        {
+          "id": "brief-maia2.04",
+          "text": "Я замечаю изменения своего дыхания, например когда оно замедляется или ускоряется."
+        },
+        {
+          "id": "brief-maia2.06",
+          "text": "Я отвлекаюсь от ощущений дискомфорта."
+        },
+        {
+          "id": "brief-maia2.09",
+          "text": "Я отгоняю ощущения дискомфорта, сосредоточиваясь на чём-то другом."
+        },
+        {
+          "id": "brief-maia2.10",
+          "text": "Когда я испытываю неприятные телесные ощущения, я занимаю себя чем-то другим, чтобы не чувствовать их."
+        },
+        {
+          "id": "brief-maia2.11",
+          "text": "Когда я чувствую физическую боль, я расстраиваюсь."
+        },
+        {
+          "id": "brief-maia2.12",
+          "text": "Если я испытываю какой-либо дискомфорт, я начинаю беспокоиться, что что-то не так."
+        },
+        {
+          "id": "brief-maia2.15",
+          "text": "Когда я испытываю дискомфорт или боль, я не могу перестать об этом думать."
+        },
+        {
+          "id": "brief-maia2.17",
+          "text": "Я могу сохранять внимание к внутренним телесным ощущениям даже тогда, когда вокруг меня многое происходит."
+        },
+        {
+          "id": "brief-maia2.19",
+          "text": "Я могу вернуть внимание к своему телу, если отвлекаюсь."
+        },
+        {
+          "id": "brief-maia2.20",
+          "text": "Я могу переключить внимание с мыслей на ощущения своего тела."
+        },
+        {
+          "id": "brief-maia2.25",
+          "text": "Я замечаю, что после спокойного переживания моё тело ощущается иначе."
+        },
+        {
+          "id": "brief-maia2.26",
+          "text": "Я замечаю, что моё дыхание становится свободным и лёгким, когда мне комфортно."
+        },
+        {
+          "id": "brief-maia2.27",
+          "text": "Я замечаю, как меняется моё тело, когда я испытываю счастье или радость."
+        },
+        {
+          "id": "brief-maia2.29",
+          "text": "Когда я направляю внимание на своё тело, я ощущаю спокойствие."
+        },
+        {
+          "id": "brief-maia2.30",
+          "text": "Я могу использовать своё дыхание для уменьшения напряжения."
+        },
+        {
+          "id": "brief-maia2.31",
+          "text": "Когда я погружён(-а) в мысли, я могу успокоить ум, сосредоточившись на теле или дыхании."
+        },
+        {
+          "id": "brief-maia2.32",
+          "text": "Я прислушиваюсь к информации, которую моё тело даёт о моём эмоциональном состоянии."
+        },
+        {
+          "id": "brief-maia2.33",
+          "text": "Когда я расстроен(-а), я уделяю время исследованию своих телесных ощущений."
+        },
+        {
+          "id": "brief-maia2.34",
+          "text": "Я прислушиваюсь к своему телу, чтобы понять, что делать."
+        },
+        {
+          "id": "brief-maia2.35",
+          "text": "Я чувствую себя в своём теле как дома."
+        },
+        {
+          "id": "brief-maia2.36",
+          "text": "Я чувствую, что моё тело — безопасное место."
+        },
+        {
+          "id": "brief-maia2.37",
+          "text": "Я доверяю своим телесным ощущениям."
+        }
+      ],
+      "responseAnchors": [
+        "Никогда",
+        "1",
+        "2",
+        "3",
+        "4",
+        "Всегда"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "brief-maia-2",
+      "locale": "es",
+      "sourcePin": {
+        "id": "a4b6a1c9-78de-4c57-a98b-52dd2e9f8190",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-2018-items-2023-selection-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:d71fbd1aa17fb30ec4481dd81b51114255931f1618c9c4a5e7887b9cec0d0e22",
+        "questionCount": 24
+      },
+      "sourcePermission": "MAIA ©2018 University of California San Francisco; official permission terms permit use without charge or written permission, require attribution and identify modifications. Published 2023 selection article CC BY 4.0. No new item modifications or translations. Reproduces the published selection from the original English MAIA-2; no claim of independently validated English short-form administration.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "author-notification-and-short-form-review",
+        "source": "https://dev.osher.ucsf.edu/research/maia",
+        "detail": "UCSF permits identified adaptations and asks for a copy of translations. Confirm exact 24-item selection and existing RU/ES forms; notify author before release. No validation claim."
+      },
+      "title": "Evaluación multidimensional breve de la conciencia interoceptiva, versión 2 (24 ítems)",
+      "items": [
+        {
+          "id": "brief-maia2.02",
+          "text": "Noto cuando me siento incómodo/a en mi cuerpo."
+        },
+        {
+          "id": "brief-maia2.03",
+          "text": "Noto en qué partes de mi cuerpo me siento cómodo/a."
+        },
+        {
+          "id": "brief-maia2.04",
+          "text": "Noto cambios en mi respiración, como si se hace más lenta o más rápida."
+        },
+        {
+          "id": "brief-maia2.06",
+          "text": "Me distraigo de las sensaciones de malestar."
+        },
+        {
+          "id": "brief-maia2.09",
+          "text": "Aparto las sensaciones de malestar concentrándome en otra cosa."
+        },
+        {
+          "id": "brief-maia2.10",
+          "text": "Cuando siento sensaciones corporales desagradables, me ocupo en otra cosa para no tener que sentirlas."
+        },
+        {
+          "id": "brief-maia2.11",
+          "text": "Cuando siento dolor físico, me altero."
+        },
+        {
+          "id": "brief-maia2.12",
+          "text": "Empiezo a preocuparme de que algo vaya mal si siento algún malestar."
+        },
+        {
+          "id": "brief-maia2.15",
+          "text": "Cuando siento malestar o dolor, no consigo dejar de pensar en ello."
+        },
+        {
+          "id": "brief-maia2.17",
+          "text": "Puedo mantener la conciencia de mis sensaciones corporales internas incluso cuando suceden muchas cosas a mi alrededor."
+        },
+        {
+          "id": "brief-maia2.19",
+          "text": "Puedo volver a dirigir la atención a mi cuerpo si me distraigo."
+        },
+        {
+          "id": "brief-maia2.20",
+          "text": "Puedo reorientar mi atención desde el pensamiento hacia las sensaciones de mi cuerpo."
+        },
+        {
+          "id": "brief-maia2.25",
+          "text": "Noto que mi cuerpo se siente diferente después de una experiencia tranquila."
+        },
+        {
+          "id": "brief-maia2.26",
+          "text": "Noto que mi respiración se vuelve libre y fácil cuando me siento cómodo/a."
+        },
+        {
+          "id": "brief-maia2.27",
+          "text": "Noto cómo cambia mi cuerpo cuando me siento feliz o alegre."
+        },
+        {
+          "id": "brief-maia2.29",
+          "text": "Cuando dirijo la conciencia a mi cuerpo, siento calma."
+        },
+        {
+          "id": "brief-maia2.30",
+          "text": "Puedo utilizar mi respiración para reducir la tensión."
+        },
+        {
+          "id": "brief-maia2.31",
+          "text": "Cuando estoy absorto/a en mis pensamientos, puedo calmar mi mente concentrándome en mi cuerpo o mi respiración."
+        },
+        {
+          "id": "brief-maia2.32",
+          "text": "Escucho la información que me da mi cuerpo sobre mi estado emocional."
+        },
+        {
+          "id": "brief-maia2.33",
+          "text": "Cuando estoy alterado/a, me tomo tiempo para explorar cómo se siente mi cuerpo."
+        },
+        {
+          "id": "brief-maia2.34",
+          "text": "Escucho mi cuerpo para orientarme sobre lo que debo hacer."
+        },
+        {
+          "id": "brief-maia2.35",
+          "text": "Me siento como en casa en mi cuerpo."
+        },
+        {
+          "id": "brief-maia2.36",
+          "text": "Siento que mi cuerpo es un lugar seguro."
+        },
+        {
+          "id": "brief-maia2.37",
+          "text": "Confío en mis sensaciones corporales."
+        }
+      ],
+      "responseAnchors": [
+        "Nunca",
+        "1",
+        "2",
+        "3",
+        "4",
+        "Siempre"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "cdc-hrqol-4",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "806b0b4d-3bf2-56bd-ad80-d3f6e4fb7341",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:b628fbdf99ec2869b353c7098bd600f90ad31c3cd8d23a079936bb23d804b875",
+        "questionCount": 4
+      },
+      "sourcePermission": "us-federal-public-domain",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://archive.cdc.gov/www_cdc_gov/hrqol/hrqol14_measure.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Дни здоровья (CDC HRQOL-4)",
+      "items": [
+        {
+          "id": "hrqol4.01",
+          "text": "Как бы вы оценили своё здоровье в целом?",
+          "responseAnchors": [
+            "Отличное",
+            "Очень хорошее",
+            "Хорошее",
+            "Удовлетворительное",
+            "Плохое"
+          ]
+        },
+        {
+          "id": "hrqol4.02",
+          "text": "Теперь подумайте о своём физическом здоровье, включая физические заболевания и травмы: в течение скольких дней за последние 30 дней ваше физическое здоровье было неблагополучным?"
+        },
+        {
+          "id": "hrqol4.03",
+          "text": "Теперь подумайте о своём психическом здоровье, включая стресс, подавленность и эмоциональные проблемы: в течение скольких дней за последние 30 дней ваше психическое здоровье было неблагополучным?"
+        },
+        {
+          "id": "hrqol4.04",
+          "text": "Примерно в течение скольких дней за последние 30 дней плохое физическое или психическое здоровье мешало вам заниматься обычными делами, например уходом за собой, работой или отдыхом?"
+        }
+      ],
+      "responseAnchors": null,
+      "instructions": null
+    },
+    {
+      "key": "cdc-hrqol-4",
+      "locale": "es",
+      "sourcePin": {
+        "id": "806b0b4d-3bf2-56bd-ad80-d3f6e4fb7341",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:b628fbdf99ec2869b353c7098bd600f90ad31c3cd8d23a079936bb23d804b875",
+        "questionCount": 4
+      },
+      "sourcePermission": "us-federal-public-domain",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://archive.cdc.gov/www_cdc_gov/hrqol/hrqol14_measure.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Días saludables (CDC HRQOL-4)",
+      "items": [
+        {
+          "id": "hrqol4.01",
+          "text": "En general, ¿cómo diría que es su salud?",
+          "responseAnchors": [
+            "Excelente",
+            "Muy buena",
+            "Buena",
+            "Regular",
+            "Mala"
+          ]
+        },
+        {
+          "id": "hrqol4.02",
+          "text": "Ahora piense en su salud física, incluidas las enfermedades físicas y las lesiones: ¿cuántos días durante los últimos 30 días no fue buena su salud física?"
+        },
+        {
+          "id": "hrqol4.03",
+          "text": "Ahora piense en su salud mental, incluidos el estrés, la depresión y los problemas emocionales: ¿cuántos días durante los últimos 30 días no fue buena su salud mental?"
+        },
+        {
+          "id": "hrqol4.04",
+          "text": "Durante los últimos 30 días, ¿aproximadamente cuántos días la mala salud física o mental le impidió realizar sus actividades habituales, como el cuidado personal, el trabajo o la recreación?"
+        }
+      ],
+      "responseAnchors": null,
+      "instructions": null
+    },
+    {
+      "key": "ipip-via-r-capacity-for-love-4",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "ac69dd83-0fa4-5ffd-ae46-f86e48edd369",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:666d2327041564f4036e9f47475f4c15b904894de3db7ad7a5b20f21e965ace7",
+        "questionCount": 4
+      },
+      "sourcePermission": "Public-domain IPIP items and scoring keys; original-English 2021 short-scale version only.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Способность любить (IPIP-VIA-R)",
+      "items": [
+        {
+          "id": "viar.ipip_via_r_capacity_for_love_4.01",
+          "text": "Я знаю, что в моей жизни есть люди, которые заботятся обо мне так же, как о себе."
+        },
+        {
+          "id": "viar.ipip_via_r_capacity_for_love_4.02",
+          "text": "Я могу выражать любовь к другому человеку."
+        },
+        {
+          "id": "viar.ipip_via_r_capacity_for_love_4.03",
+          "text": "Мне нелегко делиться своими чувствами с другими."
+        },
+        {
+          "id": "viar.ipip_via_r_capacity_for_love_4.04",
+          "text": "Мне трудно принимать любовь от кого бы то ни было."
+        }
+      ],
+      "responseAnchors": [
+        "Совершенно не соответствует",
+        "Скорее не соответствует",
+        "Нейтрально: ни соответствует, ни не соответствует",
+        "Скорее соответствует",
+        "Полностью соответствует"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-via-r-capacity-for-love-4",
+      "locale": "es",
+      "sourcePin": {
+        "id": "ac69dd83-0fa4-5ffd-ae46-f86e48edd369",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:666d2327041564f4036e9f47475f4c15b904894de3db7ad7a5b20f21e965ace7",
+        "questionCount": 4
+      },
+      "sourcePermission": "Public-domain IPIP items and scoring keys; original-English 2021 short-scale version only.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Capacidad de amar (IPIP-VIA-R)",
+      "items": [
+        {
+          "id": "viar.ipip_via_r_capacity_for_love_4.01",
+          "text": "Sé que hay personas en mi vida que se preocupan por mí tanto como por sí mismas."
+        },
+        {
+          "id": "viar.ipip_via_r_capacity_for_love_4.02",
+          "text": "Puedo expresar amor a otra persona."
+        },
+        {
+          "id": "viar.ipip_via_r_capacity_for_love_4.03",
+          "text": "No comparto fácilmente mis sentimientos con los demás."
+        },
+        {
+          "id": "viar.ipip_via_r_capacity_for_love_4.04",
+          "text": "Me cuesta aceptar el amor de cualquier persona."
+        }
+      ],
+      "responseAnchors": [
+        "Muy inexacto",
+        "Moderadamente inexacto",
+        "Ni exacto ni inexacto",
+        "Moderadamente exacto",
+        "Muy exacto"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-positive-expressivity-9",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "894265db-986a-5181-aaf5-ec3b8a9d08b3",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:0bc1fa7a3633aac901eebbd7546cfd719b4198545a51dac433ba1a63e458999d",
+        "questionCount": 9
+      },
+      "sourcePermission": "Public-domain IPIP items, scales and inventories; commercial and non-commercial use and online administration permitted. This does not imply endorsement or clinical certification.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Выражение положительных эмоций (IPIP)",
+      "items": [
+        {
+          "id": "ipip-positive-expressivity-9.01",
+          "text": "Я выражаю свою нежность физически."
+        },
+        {
+          "id": "ipip-positive-expressivity-9.02",
+          "text": "Я смеюсь вслух, если что-то смешное."
+        },
+        {
+          "id": "ipip-positive-expressivity-9.03",
+          "text": "Я выражаю свою радость по-детски."
+        },
+        {
+          "id": "ipip-positive-expressivity-9.04",
+          "text": "Иногда я смеюсь вслух, когда читаю или смотрю телевизор."
+        },
+        {
+          "id": "ipip-positive-expressivity-9.05",
+          "text": "Я обнимаю близких друзей."
+        },
+        {
+          "id": "ipip-positive-expressivity-9.06",
+          "text": "Я показываю свои чувства, когда счастлив(-а)."
+        },
+        {
+          "id": "ipip-positive-expressivity-9.07",
+          "text": "Мне трудно показать людям, что они мне небезразличны."
+        },
+        {
+          "id": "ipip-positive-expressivity-9.08",
+          "text": "Мне трудно проявлять нежность."
+        },
+        {
+          "id": "ipip-positive-expressivity-9.09",
+          "text": "Я держу свои радостные чувства при себе."
+        }
+      ],
+      "responseAnchors": [
+        "Совершенно не соответствует",
+        "Скорее не соответствует",
+        "Нейтрально: ни соответствует, ни не соответствует",
+        "Скорее соответствует",
+        "Полностью соответствует"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-positive-expressivity-9",
+      "locale": "es",
+      "sourcePin": {
+        "id": "894265db-986a-5181-aaf5-ec3b8a9d08b3",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:0bc1fa7a3633aac901eebbd7546cfd719b4198545a51dac433ba1a63e458999d",
+        "questionCount": 9
+      },
+      "sourcePermission": "Public-domain IPIP items, scales and inventories; commercial and non-commercial use and online administration permitted. This does not imply endorsement or clinical certification.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Expresividad positiva (IPIP)",
+      "items": [
+        {
+          "id": "ipip-positive-expressivity-9.01",
+          "text": "Expreso físicamente mi afecto."
+        },
+        {
+          "id": "ipip-positive-expressivity-9.02",
+          "text": "Me río en voz alta si algo es gracioso."
+        },
+        {
+          "id": "ipip-positive-expressivity-9.03",
+          "text": "Expreso mi alegría de manera infantil."
+        },
+        {
+          "id": "ipip-positive-expressivity-9.04",
+          "text": "A veces me río en voz alta al leer o ver la televisión."
+        },
+        {
+          "id": "ipip-positive-expressivity-9.05",
+          "text": "Abrazo a mis amigos cercanos."
+        },
+        {
+          "id": "ipip-positive-expressivity-9.06",
+          "text": "Muestro mis sentimientos cuando estoy feliz."
+        },
+        {
+          "id": "ipip-positive-expressivity-9.07",
+          "text": "Me cuesta mostrar a las personas que me importan."
+        },
+        {
+          "id": "ipip-positive-expressivity-9.08",
+          "text": "Tengo dificultades para mostrar afecto."
+        },
+        {
+          "id": "ipip-positive-expressivity-9.09",
+          "text": "Me guardo mis sentimientos de alegría."
+        }
+      ],
+      "responseAnchors": [
+        "Muy inexacto",
+        "Moderadamente inexacto",
+        "Ni exacto ni inexacto",
+        "Moderadamente exacto",
+        "Muy exacto"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "mspss",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "dad93d2a-d4b3-570c-baa1-f509e854a542",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:8be799e2ccc49824968be3f56cd9200cd881a2c19276754b4bc7c85c025a8fbc",
+        "questionCount": 12
+      },
+      "sourcePermission": "free-to-use-with-citation",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "compare-existing-author-translation",
+        "source": "https://gzimet.wixsite.com/mspss",
+        "detail": "Free use with attribution; author lists existing translations. Compare approved forms and do not claim linguistic validation."
+      },
+      "title": "Воспринимаемая социальная поддержка (MSPSS)",
+      "items": [
+        {
+          "id": "mspss.01",
+          "text": "Есть особенный человек, который рядом, когда мне нужна помощь."
+        },
+        {
+          "id": "mspss.02",
+          "text": "Есть особенный человек, с которым я могу делиться радостями и печалями."
+        },
+        {
+          "id": "mspss.03",
+          "text": "Моя семья действительно старается помочь мне."
+        },
+        {
+          "id": "mspss.04",
+          "text": "Я получаю необходимую эмоциональную помощь и поддержку от своей семьи."
+        },
+        {
+          "id": "mspss.05",
+          "text": "В моей жизни есть особенный человек, который служит для меня настоящим источником утешения."
+        },
+        {
+          "id": "mspss.06",
+          "text": "Мои друзья действительно стараются помочь мне."
+        },
+        {
+          "id": "mspss.07",
+          "text": "Я могу рассчитывать на друзей, когда дела идут плохо."
+        },
+        {
+          "id": "mspss.08",
+          "text": "Я могу говорить о своих проблемах с семьёй."
+        },
+        {
+          "id": "mspss.09",
+          "text": "У меня есть друзья, с которыми я могу делиться радостями и печалями."
+        },
+        {
+          "id": "mspss.10",
+          "text": "В моей жизни есть особенный человек, которому небезразличны мои чувства."
+        },
+        {
+          "id": "mspss.11",
+          "text": "Моя семья готова помогать мне принимать решения."
+        },
+        {
+          "id": "mspss.12",
+          "text": "Я могу говорить о своих проблемах с друзьями."
+        }
+      ],
+      "responseAnchors": [
+        "Категорически не согласен(-на)",
+        "Решительно не согласен(-на)",
+        "Скорее не согласен(-на)",
+        "Нейтрально",
+        "Скорее согласен(-на)",
+        "Решительно согласен(-на)",
+        "Полностью согласен(-на)"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "mspss",
+      "locale": "es",
+      "sourcePin": {
+        "id": "dad93d2a-d4b3-570c-baa1-f509e854a542",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:8be799e2ccc49824968be3f56cd9200cd881a2c19276754b4bc7c85c025a8fbc",
+        "questionCount": 12
+      },
+      "sourcePermission": "free-to-use-with-citation",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "compare-existing-author-translation",
+        "source": "https://gzimet.wixsite.com/mspss",
+        "detail": "Free use with attribution; author lists existing translations. Compare approved forms and do not claim linguistic validation."
+      },
+      "title": "Apoyo social percibido (MSPSS)",
+      "items": [
+        {
+          "id": "mspss.01",
+          "text": "Hay una persona especial que está a mi lado cuando la necesito."
+        },
+        {
+          "id": "mspss.02",
+          "text": "Hay una persona especial con quien puedo compartir alegrías y tristezas."
+        },
+        {
+          "id": "mspss.03",
+          "text": "Mi familia realmente intenta ayudarme."
+        },
+        {
+          "id": "mspss.04",
+          "text": "Recibo de mi familia la ayuda y el apoyo emocional que necesito."
+        },
+        {
+          "id": "mspss.05",
+          "text": "Tengo una persona especial que es una verdadera fuente de consuelo para mí."
+        },
+        {
+          "id": "mspss.06",
+          "text": "Mis amigos realmente intentan ayudarme."
+        },
+        {
+          "id": "mspss.07",
+          "text": "Puedo contar con mis amigos cuando las cosas salen mal."
+        },
+        {
+          "id": "mspss.08",
+          "text": "Puedo hablar de mis problemas con mi familia."
+        },
+        {
+          "id": "mspss.09",
+          "text": "Tengo amigos con quienes puedo compartir mis alegrías y tristezas."
+        },
+        {
+          "id": "mspss.10",
+          "text": "Hay una persona especial en mi vida a quien le importan mis sentimientos."
+        },
+        {
+          "id": "mspss.11",
+          "text": "Mi familia está dispuesta a ayudarme a tomar decisiones."
+        },
+        {
+          "id": "mspss.12",
+          "text": "Puedo hablar de mis problemas con mis amigos."
+        }
+      ],
+      "responseAnchors": [
+        "Muy fuertemente en desacuerdo",
+        "Fuertemente en desacuerdo",
+        "Ligeramente en desacuerdo",
+        "Neutral",
+        "Ligeramente de acuerdo",
+        "Fuertemente de acuerdo",
+        "Muy fuertemente de acuerdo"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-via-r-social-intelligence-4",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "c1d1b8f4-7e06-53e2-a5f8-539874959f6d",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:c8287dd0a258e65d78008fe4a8750e2a9bb15f106b7e1fb97a486c3004dc2afc",
+        "questionCount": 4
+      },
+      "sourcePermission": "Public-domain IPIP items and scoring keys; original-English 2021 short-scale version only.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Социальная и эмоциональная осознанность (IPIP-VIA-R)",
+      "items": [
+        {
+          "id": "viar.ipip_via_r_social_intelligence_4.01",
+          "text": "Я хорошо чувствую, что испытывают другие."
+        },
+        {
+          "id": "viar.ipip_via_r_social_intelligence_4.02",
+          "text": "Я знаю, что сказать, чтобы людям стало хорошо."
+        },
+        {
+          "id": "viar.ipip_via_r_social_intelligence_4.03",
+          "text": "Я не знаю, как вести себя в новой социальной ситуации."
+        },
+        {
+          "id": "viar.ipip_via_r_social_intelligence_4.04",
+          "text": "Мне трудно предугадать, как отреагируют другие."
+        }
+      ],
+      "responseAnchors": [
+        "Совершенно не соответствует",
+        "Скорее не соответствует",
+        "Нейтрально: ни соответствует, ни не соответствует",
+        "Скорее соответствует",
+        "Полностью соответствует"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-via-r-social-intelligence-4",
+      "locale": "es",
+      "sourcePin": {
+        "id": "c1d1b8f4-7e06-53e2-a5f8-539874959f6d",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:c8287dd0a258e65d78008fe4a8750e2a9bb15f106b7e1fb97a486c3004dc2afc",
+        "questionCount": 4
+      },
+      "sourcePermission": "Public-domain IPIP items and scoring keys; original-English 2021 short-scale version only.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Conciencia social y emocional (IPIP-VIA-R)",
+      "items": [
+        {
+          "id": "viar.ipip_via_r_social_intelligence_4.01",
+          "text": "Se me da bien percibir lo que sienten los demás."
+        },
+        {
+          "id": "viar.ipip_via_r_social_intelligence_4.02",
+          "text": "Sé qué decir para que las personas se sientan bien."
+        },
+        {
+          "id": "viar.ipip_via_r_social_intelligence_4.03",
+          "text": "No sé cómo desenvolverme en una situación social nueva."
+        },
+        {
+          "id": "viar.ipip_via_r_social_intelligence_4.04",
+          "text": "Me cuesta adivinar cómo reaccionarán los demás."
+        }
+      ],
+      "responseAnchors": [
+        "Muy inexacto",
+        "Moderadamente inexacto",
+        "Ni exacto ni inexacto",
+        "Moderadamente exacto",
+        "Muy exacto"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-via-r-fairness-4",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "25d4624c-2830-5180-adfc-a35c3215c638",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:22a111567e40a9aad6f40562fc4a9c993d262274d845933f72e960ddfe8d1b41",
+        "questionCount": 4
+      },
+      "sourcePermission": "IPIP items and scales are public domain; use permitted for commercial and non-commercial purposes.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Справедливость (IPIP-VIA-R)",
+      "items": [
+        {
+          "id": "via.fairness.01",
+          "text": "Я отношусь ко всем людям одинаково."
+        },
+        {
+          "id": "via.fairness.02",
+          "text": "Я считаю, что права каждого одинаково важны."
+        },
+        {
+          "id": "via.fairness.03",
+          "text": "Я пользуюсь другими людьми в своих интересах."
+        },
+        {
+          "id": "via.fairness.04",
+          "text": "Я отношусь к людям иначе, если они мне не нравятся."
+        }
+      ],
+      "responseAnchors": [
+        "Совершенно не соответствует",
+        "Скорее не соответствует",
+        "Нейтрально: ни соответствует, ни не соответствует",
+        "Скорее соответствует",
+        "Полностью соответствует"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-via-r-fairness-4",
+      "locale": "es",
+      "sourcePin": {
+        "id": "25d4624c-2830-5180-adfc-a35c3215c638",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:22a111567e40a9aad6f40562fc4a9c993d262274d845933f72e960ddfe8d1b41",
+        "questionCount": 4
+      },
+      "sourcePermission": "IPIP items and scales are public domain; use permitted for commercial and non-commercial purposes.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Equidad (IPIP-VIA-R)",
+      "items": [
+        {
+          "id": "via.fairness.01",
+          "text": "Trato a todas las personas por igual."
+        },
+        {
+          "id": "via.fairness.02",
+          "text": "Creo que los derechos de todas las personas son igualmente importantes."
+        },
+        {
+          "id": "via.fairness.03",
+          "text": "Me aprovecho de los demás."
+        },
+        {
+          "id": "via.fairness.04",
+          "text": "Trato a los demás de forma diferente si no me caen bien."
+        }
+      ],
+      "responseAnchors": [
+        "Muy inexacto",
+        "Moderadamente inexacto",
+        "Ni exacto ni inexacto",
+        "Moderadamente exacto",
+        "Muy exacto"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-aspect-assertiveness-10",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "8be9c7c3-f82b-440c-b3fb-073075fc5d08",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:0670dba0d23a348ff0b7d66dd5312c3a41ffcc2ed6ffeae42bab182432808b9b",
+        "questionCount": 10
+      },
+      "sourcePermission": "Author laboratory explicitly places the BFAS in the public domain. Source footnote d: item 7 is a reverse-worded BFI item in the published BFAS, not an IPIP-origin item. Preserve as the BFAS author item; do not claim rights to the full BFI.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://deyoung.psych.umn.edu/research",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Ассертивность (BFAS)",
+      "items": [
+        {
+          "id": "bfas.assertiveness.01",
+          "text": "Я беру руководство на себя."
+        },
+        {
+          "id": "bfas.assertiveness.02",
+          "text": "У меня сильный характер."
+        },
+        {
+          "id": "bfas.assertiveness.03",
+          "text": "Я знаю, как увлечь людей."
+        },
+        {
+          "id": "bfas.assertiveness.04",
+          "text": "Я считаю себя хорошим лидером."
+        },
+        {
+          "id": "bfas.assertiveness.05",
+          "text": "Я могу убедить других сделать что-либо."
+        },
+        {
+          "id": "bfas.assertiveness.06",
+          "text": "Я действую первым(-ой)."
+        },
+        {
+          "id": "bfas.assertiveness.07",
+          "text": "У меня нет ассертивного характера."
+        },
+        {
+          "id": "bfas.assertiveness.08",
+          "text": "Мне не хватает способности влиять на людей."
+        },
+        {
+          "id": "bfas.assertiveness.09",
+          "text": "Я жду, пока другие возьмут на себя руководство."
+        },
+        {
+          "id": "bfas.assertiveness.10",
+          "text": "Я сдерживаю высказывание своих мнений."
+        }
+      ],
+      "responseAnchors": [
+        "Совершенно не соответствует",
+        "Скорее не соответствует",
+        "Нейтрально: ни соответствует, ни не соответствует",
+        "Скорее соответствует",
+        "Полностью соответствует"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-aspect-assertiveness-10",
+      "locale": "es",
+      "sourcePin": {
+        "id": "8be9c7c3-f82b-440c-b3fb-073075fc5d08",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:0670dba0d23a348ff0b7d66dd5312c3a41ffcc2ed6ffeae42bab182432808b9b",
+        "questionCount": 10
+      },
+      "sourcePermission": "Author laboratory explicitly places the BFAS in the public domain. Source footnote d: item 7 is a reverse-worded BFI item in the published BFAS, not an IPIP-origin item. Preserve as the BFAS author item; do not claim rights to the full BFI.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://deyoung.psych.umn.edu/research",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Asertividad (BFAS)",
+      "items": [
+        {
+          "id": "bfas.assertiveness.01",
+          "text": "Tomo la iniciativa y asumo el mando."
+        },
+        {
+          "id": "bfas.assertiveness.02",
+          "text": "Tengo una personalidad fuerte."
+        },
+        {
+          "id": "bfas.assertiveness.03",
+          "text": "Sé cómo cautivar a las personas."
+        },
+        {
+          "id": "bfas.assertiveness.04",
+          "text": "Me considero un buen líder."
+        },
+        {
+          "id": "bfas.assertiveness.05",
+          "text": "Puedo persuadir a otras personas para que hagan cosas."
+        },
+        {
+          "id": "bfas.assertiveness.06",
+          "text": "Soy el primero o la primera en actuar."
+        },
+        {
+          "id": "bfas.assertiveness.07",
+          "text": "No tengo una personalidad asertiva."
+        },
+        {
+          "id": "bfas.assertiveness.08",
+          "text": "Carezco de talento para influir en las personas."
+        },
+        {
+          "id": "bfas.assertiveness.09",
+          "text": "Espero a que otros marquen el camino."
+        },
+        {
+          "id": "bfas.assertiveness.10",
+          "text": "Me guardo mis opiniones."
+        }
+      ],
+      "responseAnchors": [
+        "Muy inexacto",
+        "Moderadamente inexacto",
+        "Ni exacto ni inexacto",
+        "Moderadamente exacto",
+        "Muy exacto"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-negative-expressivity-10",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "15a996b5-1b78-5b97-afb2-b1c9ef2078b1",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:67982ec12cbd3608b12a25f900cda30916824da0f06b40e547ed4d7a22377021",
+        "questionCount": 10
+      },
+      "sourcePermission": "Public-domain IPIP items, scales and inventories; commercial and non-commercial use and online administration permitted. This does not imply endorsement or clinical certification.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Выражение отрицательных эмоций (IPIP)",
+      "items": [
+        {
+          "id": "ipip-negative-expressivity-10.01",
+          "text": "Я кричу или воплю, когда злюсь."
+        },
+        {
+          "id": "ipip-negative-expressivity-10.02",
+          "text": "Когда случается что-то плохое, я не могу скрыть, что расстроен(-а)."
+        },
+        {
+          "id": "ipip-negative-expressivity-10.03",
+          "text": "Я показываю свой страх."
+        },
+        {
+          "id": "ipip-negative-expressivity-10.04",
+          "text": "Я подозреваю, что выражение моего лица выдаёт меня, когда мне грустно."
+        },
+        {
+          "id": "ipip-negative-expressivity-10.05",
+          "text": "Я показываю свою печаль."
+        },
+        {
+          "id": "ipip-negative-expressivity-10.06",
+          "text": "Я держу свои чувства при себе, независимо от того, насколько несчастным(-ой) себя чувствую."
+        },
+        {
+          "id": "ipip-negative-expressivity-10.07",
+          "text": "Мне трудно показать людям, что я на них злюсь."
+        },
+        {
+          "id": "ipip-negative-expressivity-10.08",
+          "text": "Я держу свои чувства при себе, независимо от того, насколько мне страшно."
+        },
+        {
+          "id": "ipip-negative-expressivity-10.09",
+          "text": "Я редко показываю свой гнев."
+        },
+        {
+          "id": "ipip-negative-expressivity-10.10",
+          "text": "Мне хотелось бы легче проявлять свои отрицательные чувства."
+        }
+      ],
+      "responseAnchors": [
+        "Совершенно не соответствует",
+        "Скорее не соответствует",
+        "Нейтрально: ни соответствует, ни не соответствует",
+        "Скорее соответствует",
+        "Полностью соответствует"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-negative-expressivity-10",
+      "locale": "es",
+      "sourcePin": {
+        "id": "15a996b5-1b78-5b97-afb2-b1c9ef2078b1",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:67982ec12cbd3608b12a25f900cda30916824da0f06b40e547ed4d7a22377021",
+        "questionCount": 10
+      },
+      "sourcePermission": "Public-domain IPIP items, scales and inventories; commercial and non-commercial use and online administration permitted. This does not imply endorsement or clinical certification.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Expresividad negativa (IPIP)",
+      "items": [
+        {
+          "id": "ipip-negative-expressivity-10.01",
+          "text": "Grito o doy alaridos cuando me enfado."
+        },
+        {
+          "id": "ipip-negative-expressivity-10.02",
+          "text": "No puedo evitar parecer alterado/a cuando sucede algo malo."
+        },
+        {
+          "id": "ipip-negative-expressivity-10.03",
+          "text": "Muestro mi miedo."
+        },
+        {
+          "id": "ipip-negative-expressivity-10.04",
+          "text": "Sospecho que mis expresiones faciales me delatan cuando me siento triste."
+        },
+        {
+          "id": "ipip-negative-expressivity-10.05",
+          "text": "Muestro mi tristeza."
+        },
+        {
+          "id": "ipip-negative-expressivity-10.06",
+          "text": "Me guardo mis sentimientos por muy infeliz que me sienta."
+        },
+        {
+          "id": "ipip-negative-expressivity-10.07",
+          "text": "Me cuesta mostrar a las personas que estoy enfadado/a con ellas."
+        },
+        {
+          "id": "ipip-negative-expressivity-10.08",
+          "text": "Me guardo mis sentimientos por mucho miedo que tenga."
+        },
+        {
+          "id": "ipip-negative-expressivity-10.09",
+          "text": "Rara vez muestro mi ira."
+        },
+        {
+          "id": "ipip-negative-expressivity-10.10",
+          "text": "Desearía poder mostrar más fácilmente mis sentimientos negativos."
+        }
+      ],
+      "responseAnchors": [
+        "Muy inexacto",
+        "Moderadamente inexacto",
+        "Ni exacto ni inexacto",
+        "Moderadamente exacto",
+        "Muy exacto"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-via-r-forgiveness-4",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "4599d220-c3c1-5a32-acbb-3fce95d4bb4c",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:8e7c130cd2eebf63ed2f63a1a618649c62023b61295be76928ae6d5fbf329828",
+        "questionCount": 4
+      },
+      "sourcePermission": "Public-domain IPIP items and scoring keys; original-English 2021 short-scale version only.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Прощение (IPIP-VIA-R)",
+      "items": [
+        {
+          "id": "viar.ipip_via_r_forgiveness_4.01",
+          "text": "Я стараюсь отвечать с пониманием, когда кто-то плохо ко мне относится."
+        },
+        {
+          "id": "viar.ipip_via_r_forgiveness_4.02",
+          "text": "Я позволяю другим начать с чистого листа."
+        },
+        {
+          "id": "viar.ipip_via_r_forgiveness_4.03",
+          "text": "Я таю обиды."
+        },
+        {
+          "id": "viar.ipip_via_r_forgiveness_4.04",
+          "text": "Мне трудно прощать других."
+        }
+      ],
+      "responseAnchors": [
+        "Совершенно не соответствует",
+        "Скорее не соответствует",
+        "Нейтрально: ни соответствует, ни не соответствует",
+        "Скорее соответствует",
+        "Полностью соответствует"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-via-r-forgiveness-4",
+      "locale": "es",
+      "sourcePin": {
+        "id": "4599d220-c3c1-5a32-acbb-3fce95d4bb4c",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:8e7c130cd2eebf63ed2f63a1a618649c62023b61295be76928ae6d5fbf329828",
+        "questionCount": 4
+      },
+      "sourcePermission": "Public-domain IPIP items and scoring keys; original-English 2021 short-scale version only.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Perdón (IPIP-VIA-R)",
+      "items": [
+        {
+          "id": "viar.ipip_via_r_forgiveness_4.01",
+          "text": "Intento responder con comprensión cuando alguien me trata mal."
+        },
+        {
+          "id": "viar.ipip_via_r_forgiveness_4.02",
+          "text": "Permito que los demás empiecen de nuevo."
+        },
+        {
+          "id": "viar.ipip_via_r_forgiveness_4.03",
+          "text": "Guardo rencores."
+        },
+        {
+          "id": "viar.ipip_via_r_forgiveness_4.04",
+          "text": "Me cuesta perdonar a los demás."
+        }
+      ],
+      "responseAnchors": [
+        "Muy inexacto",
+        "Moderadamente inexacto",
+        "Ni exacto ni inexacto",
+        "Moderadamente exacto",
+        "Muy exacto"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "gse-10",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "6b3e1ac6-397d-48a9-bfcd-29afec6f0410",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:77ecb7aa044ba29f753c1feb59a1792d9286007cccbcc0baede46413b0842406",
+        "questionCount": 10
+      },
+      "sourcePermission": "CC BY 4.0, author grant to OpenScales dated 17 June 2026; attribution required. Licensed OpenScales encoding reconciled to the official 1995 English appendix (items 2,3,5,8,9,10 and response anchor 2 restored to author wording). No claim of cross-language equivalence.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "compare-existing-author-translation",
+        "source": "https://userpage.fu-berlin.de/~health/engscal.htm",
+        "detail": "CC BY 4.0 source provenance retained; compare existing author language forms; no cross-language equivalence claim."
+      },
+      "title": "Общая самоэффективность (GSE)",
+      "items": [
+        {
+          "id": "gse1",
+          "text": "Я всегда могу справиться с трудными проблемами, если приложу достаточно усилий."
+        },
+        {
+          "id": "gse2",
+          "text": "Если кто-то мне противодействует, я могу найти средства и способы получить то, чего хочу."
+        },
+        {
+          "id": "gse3",
+          "text": "Мне легко придерживаться своих намерений и достигать своих целей."
+        },
+        {
+          "id": "gse4",
+          "text": "Я уверен(-а), что могу эффективно справляться с неожиданными событиями."
+        },
+        {
+          "id": "gse5",
+          "text": "Благодаря своей находчивости я знаю, как действовать в непредвиденных ситуациях."
+        },
+        {
+          "id": "gse6",
+          "text": "Я могу решить большинство проблем, если приложу необходимые усилия."
+        },
+        {
+          "id": "gse7",
+          "text": "Сталкиваясь с трудностями, я могу сохранять спокойствие, потому что могу полагаться на свои способности справляться с ними."
+        },
+        {
+          "id": "gse8",
+          "text": "Когда я сталкиваюсь с проблемой, я обычно могу найти несколько решений."
+        },
+        {
+          "id": "gse9",
+          "text": "Если я оказываюсь в затруднении, обычно я могу придумать решение."
+        },
+        {
+          "id": "gse10",
+          "text": "Обычно я могу справиться со всем, что встречается на моём пути."
+        }
+      ],
+      "responseAnchors": [
+        "Совсем неверно",
+        "Едва ли верно",
+        "Умеренно верно",
+        "Полностью верно"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "gse-10",
+      "locale": "es",
+      "sourcePin": {
+        "id": "6b3e1ac6-397d-48a9-bfcd-29afec6f0410",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:77ecb7aa044ba29f753c1feb59a1792d9286007cccbcc0baede46413b0842406",
+        "questionCount": 10
+      },
+      "sourcePermission": "CC BY 4.0, author grant to OpenScales dated 17 June 2026; attribution required. Licensed OpenScales encoding reconciled to the official 1995 English appendix (items 2,3,5,8,9,10 and response anchor 2 restored to author wording). No claim of cross-language equivalence.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "compare-existing-author-translation",
+        "source": "https://userpage.fu-berlin.de/~health/engscal.htm",
+        "detail": "CC BY 4.0 source provenance retained; compare existing author language forms; no cross-language equivalence claim."
+      },
+      "title": "Autoeficacia general (GSE)",
+      "items": [
+        {
+          "id": "gse1",
+          "text": "Siempre puedo resolver problemas difíciles si me esfuerzo lo suficiente."
+        },
+        {
+          "id": "gse2",
+          "text": "Si alguien se opone a mí, puedo encontrar los medios y las maneras de conseguir lo que quiero."
+        },
+        {
+          "id": "gse3",
+          "text": "Me resulta fácil mantener mis propósitos y alcanzar mis metas."
+        },
+        {
+          "id": "gse4",
+          "text": "Confío en que podría afrontar eficazmente los acontecimientos inesperados."
+        },
+        {
+          "id": "gse5",
+          "text": "Gracias a mi ingenio, sé cómo manejar situaciones imprevistas."
+        },
+        {
+          "id": "gse6",
+          "text": "Puedo resolver la mayoría de los problemas si invierto el esfuerzo necesario."
+        },
+        {
+          "id": "gse7",
+          "text": "Puedo mantener la calma ante las dificultades porque puedo confiar en mi capacidad para afrontarlas."
+        },
+        {
+          "id": "gse8",
+          "text": "Cuando me enfrento a un problema, normalmente puedo encontrar varias soluciones."
+        },
+        {
+          "id": "gse9",
+          "text": "Si estoy en dificultades, normalmente puedo pensar en una solución."
+        },
+        {
+          "id": "gse10",
+          "text": "Normalmente puedo manejar cualquier cosa que se presente en mi camino."
+        }
+      ],
+      "responseAnchors": [
+        "Nada cierto",
+        "Apenas cierto",
+        "Moderadamente cierto",
+        "Completamente cierto"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-aspect-withdrawal-10",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "47f0cced-c738-560f-a260-f5c93c17042c",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:fd781447ecae0ac836db3c84281ce92fa880f1a9bf9954769de0a8876def884d",
+        "questionCount": 10
+      },
+      "sourcePermission": "Public-domain IPIP items; only aspect sets containing no items explicitly flagged as outside-IPIP-origin on the BFAS source page.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Склонность к отстранению (BFAS)",
+      "items": [
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.01",
+          "text": "Меня одолевают сомнения по разным поводам."
+        },
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.02",
+          "text": "Я легко ощущаю угрозу."
+        },
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.03",
+          "text": "Я беспокоюсь по разным поводам."
+        },
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.04",
+          "text": "Я легко теряю присутствие духа."
+        },
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.05",
+          "text": "События легко захлёстывают меня."
+        },
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.06",
+          "text": "Я боюсь многого."
+        },
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.07",
+          "text": "Я редко чувствую уныние."
+        },
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.08",
+          "text": "Мне комфортно с самим(-ой) собой."
+        },
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.09",
+          "text": "Я редко чувствую подавленность."
+        },
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.10",
+          "text": "Меня нелегко смутить."
+        }
+      ],
+      "responseAnchors": [
+        "Совершенно не соответствует",
+        "Скорее не соответствует",
+        "Нейтрально: ни соответствует, ни не соответствует",
+        "Скорее соответствует",
+        "Полностью соответствует"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-aspect-withdrawal-10",
+      "locale": "es",
+      "sourcePin": {
+        "id": "47f0cced-c738-560f-a260-f5c93c17042c",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:fd781447ecae0ac836db3c84281ce92fa880f1a9bf9954769de0a8876def884d",
+        "questionCount": 10
+      },
+      "sourcePermission": "Public-domain IPIP items; only aspect sets containing no items explicitly flagged as outside-IPIP-origin on the BFAS source page.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Tendencia al retraimiento (BFAS)",
+      "items": [
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.01",
+          "text": "Me asaltan dudas sobre muchas cosas."
+        },
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.02",
+          "text": "Me siento amenazado/a con facilidad."
+        },
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.03",
+          "text": "Me preocupo por las cosas."
+        },
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.04",
+          "text": "Me desanimo fácilmente."
+        },
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.05",
+          "text": "Los acontecimientos me abruman."
+        },
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.06",
+          "text": "Tengo miedo de muchas cosas."
+        },
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.07",
+          "text": "Rara vez me siento decaído/a."
+        },
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.08",
+          "text": "Me siento a gusto conmigo mismo/a."
+        },
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.09",
+          "text": "Rara vez me siento deprimido/a."
+        },
+        {
+          "id": "bfas.ipip_aspect_withdrawal_10.10",
+          "text": "No me avergüenzo fácilmente."
+        }
+      ],
+      "responseAnchors": [
+        "Muy inexacto",
+        "Moderadamente inexacto",
+        "Ni exacto ni inexacto",
+        "Moderadamente exacto",
+        "Muy exacto"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-emotion-decision-making-9",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "13deba1e-e350-5593-85c7-30f2c9815cbd",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:85ba815ae4a2a57da10a5fbf0136fc0bbfbe0e5a32fc3011fe8ef0a34003d35b",
+        "questionCount": 9
+      },
+      "sourcePermission": "Public-domain original IPIP scales; commercial and non-commercial use explicitly permitted.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Решения на основе эмоций (IPIP)",
+      "items": [
+        {
+          "id": "ipip-emotion-decision-making-9.01",
+          "text": "При принятии важных решений я прислушиваюсь к своим чувствам."
+        },
+        {
+          "id": "ipip-emotion-decision-making-9.02",
+          "text": "Я основываю свои жизненные цели на вдохновении, а не на логике."
+        },
+        {
+          "id": "ipip-emotion-decision-making-9.03",
+          "text": "Я планирую свою жизнь, исходя из того, что чувствую."
+        },
+        {
+          "id": "ipip-emotion-decision-making-9.04",
+          "text": "Я считаю, что эмоции задают направление жизни."
+        },
+        {
+          "id": "ipip-emotion-decision-making-9.05",
+          "text": "Я прислушиваюсь к сердцу, а не к разуму."
+        },
+        {
+          "id": "ipip-emotion-decision-making-9.06",
+          "text": "Я планирую свою жизнь логически."
+        },
+        {
+          "id": "ipip-emotion-decision-making-9.07",
+          "text": "Я считаю, что важные решения должны основываться на логических рассуждениях."
+        },
+        {
+          "id": "ipip-emotion-decision-making-9.08",
+          "text": "Я прислушиваюсь к разуму, а не к сердцу."
+        },
+        {
+          "id": "ipip-emotion-decision-making-9.09",
+          "text": "Я принимаю решения на основе фактов, а не чувств."
+        }
+      ],
+      "responseAnchors": [
+        "Совершенно не соответствует",
+        "Скорее не соответствует",
+        "Нейтрально: ни соответствует, ни не соответствует",
+        "Скорее соответствует",
+        "Полностью соответствует"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-emotion-decision-making-9",
+      "locale": "es",
+      "sourcePin": {
+        "id": "13deba1e-e350-5593-85c7-30f2c9815cbd",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:85ba815ae4a2a57da10a5fbf0136fc0bbfbe0e5a32fc3011fe8ef0a34003d35b",
+        "questionCount": 9
+      },
+      "sourcePermission": "Public-domain original IPIP scales; commercial and non-commercial use explicitly permitted.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Toma de decisiones basada en emociones (IPIP)",
+      "items": [
+        {
+          "id": "ipip-emotion-decision-making-9.01",
+          "text": "Escucho mis sentimientos al tomar decisiones importantes."
+        },
+        {
+          "id": "ipip-emotion-decision-making-9.02",
+          "text": "Baso mis metas en la vida en la inspiración, no en la lógica."
+        },
+        {
+          "id": "ipip-emotion-decision-making-9.03",
+          "text": "Planifico mi vida según cómo me siento."
+        },
+        {
+          "id": "ipip-emotion-decision-making-9.04",
+          "text": "Creo que las emociones dan dirección a la vida."
+        },
+        {
+          "id": "ipip-emotion-decision-making-9.05",
+          "text": "Escucho a mi corazón en lugar de a mi razón."
+        },
+        {
+          "id": "ipip-emotion-decision-making-9.06",
+          "text": "Planifico mi vida de forma lógica."
+        },
+        {
+          "id": "ipip-emotion-decision-making-9.07",
+          "text": "Creo que las decisiones importantes deben basarse en el razonamiento lógico."
+        },
+        {
+          "id": "ipip-emotion-decision-making-9.08",
+          "text": "Escucho a mi razón en lugar de a mi corazón."
+        },
+        {
+          "id": "ipip-emotion-decision-making-9.09",
+          "text": "Tomo decisiones basándome en hechos, no en sentimientos."
+        }
+      ],
+      "responseAnchors": [
+        "Muy inexacto",
+        "Moderadamente inexacto",
+        "Ni exacto ni inexacto",
+        "Moderadamente exacto",
+        "Muy exacto"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-via-r-bravery-4",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "c239828d-da4c-5de2-9e50-aa38fad4ad32",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:bc7261e9a3b92dcb97e1d89384f5246f1b692cf426dacaf6250bee772da4620b",
+        "questionCount": 4
+      },
+      "sourcePermission": "IPIP items and scales are public domain; use permitted for commercial and non-commercial purposes.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Смелость (IPIP-VIA-R)",
+      "items": [
+        {
+          "id": "via.bravery.01",
+          "text": "Я неоднократно отстаивал(-а) свою позицию, сталкиваясь с сильным противодействием."
+        },
+        {
+          "id": "via.bravery.02",
+          "text": "Я не колеблюсь высказывать непопулярное мнение."
+        },
+        {
+          "id": "via.bravery.03",
+          "text": "Я не отстаиваю свои убеждения."
+        },
+        {
+          "id": "via.bravery.04",
+          "text": "Я не высказываю свободно своё мнение, если это может привести к отрицательным последствиям."
+        }
+      ],
+      "responseAnchors": [
+        "Совершенно не соответствует",
+        "Скорее не соответствует",
+        "Нейтрально: ни соответствует, ни не соответствует",
+        "Скорее соответствует",
+        "Полностью соответствует"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-via-r-bravery-4",
+      "locale": "es",
+      "sourcePin": {
+        "id": "c239828d-da4c-5de2-9e50-aa38fad4ad32",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:bc7261e9a3b92dcb97e1d89384f5246f1b692cf426dacaf6250bee772da4620b",
+        "questionCount": 4
+      },
+      "sourcePermission": "IPIP items and scales are public domain; use permitted for commercial and non-commercial purposes.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Valentía (IPIP-VIA-R)",
+      "items": [
+        {
+          "id": "via.bravery.01",
+          "text": "He defendido mi postura en numerosas ocasiones ante una fuerte oposición."
+        },
+        {
+          "id": "via.bravery.02",
+          "text": "No dudo en expresar una opinión impopular."
+        },
+        {
+          "id": "via.bravery.03",
+          "text": "No defiendo mis convicciones."
+        },
+        {
+          "id": "via.bravery.04",
+          "text": "No digo libremente lo que pienso cuando podría haber consecuencias negativas."
+        }
+      ],
+      "responseAnchors": [
+        "Muy inexacto",
+        "Moderadamente inexacto",
+        "Ni exacto ni inexacto",
+        "Moderadamente exacto",
+        "Muy exacto"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-locus-of-control-powerful-others-10",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "60840db2-d128-5f62-82e5-3639499a218d",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:135162d59843a20ff512275d38966b8eac8f1bd3ded4e8ceb2a72103933bd2c8",
+        "questionCount": 10
+      },
+      "sourcePermission": "Public-domain IPIP items, scales and inventories; commercial and non-commercial use and online administration permitted. This does not imply endorsement or clinical certification.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Локус контроля: влияние других (IPIP)",
+      "items": [
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.01",
+          "text": "Я считаю, что миром управляет несколько влиятельных людей."
+        },
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.02",
+          "text": "Я легче вспоминаю свои неудачи, чем успехи."
+        },
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.03",
+          "text": "Я чувствую, что жизнь обделила меня."
+        },
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.04",
+          "text": "Я повсюду вижу трудности."
+        },
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.05",
+          "text": "Я не нравлюсь самому(-ой) себе."
+        },
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.06",
+          "text": "Мне кажется, что моей жизни не хватает направления."
+        },
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.07",
+          "text": "Мне комфортно с самим(-ой) собой."
+        },
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.08",
+          "text": "Я просто знаю, что добьюсь успеха."
+        },
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.09",
+          "text": "Мне комфортно среди людей."
+        },
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.10",
+          "text": "Я умею получать удовольствие от жизни."
+        }
+      ],
+      "responseAnchors": [
+        "Совершенно не соответствует",
+        "Скорее не соответствует",
+        "Нейтрально: ни соответствует, ни не соответствует",
+        "Скорее соответствует",
+        "Полностью соответствует"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-locus-of-control-powerful-others-10",
+      "locale": "es",
+      "sourcePin": {
+        "id": "60840db2-d128-5f62-82e5-3639499a218d",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:135162d59843a20ff512275d38966b8eac8f1bd3ded4e8ceb2a72103933bd2c8",
+        "questionCount": 10
+      },
+      "sourcePermission": "Public-domain IPIP items, scales and inventories; commercial and non-commercial use and online administration permitted. This does not imply endorsement or clinical certification.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Locus de control: otros poderosos (IPIP)",
+      "items": [
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.01",
+          "text": "Creo que el mundo está controlado por unas pocas personas poderosas."
+        },
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.02",
+          "text": "Recuerdo mis fracasos más fácilmente que mis éxitos."
+        },
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.03",
+          "text": "Siento que la vida me ha dado menos de lo que me corresponde."
+        },
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.04",
+          "text": "Veo dificultades por todas partes."
+        },
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.05",
+          "text": "No me gusto a mí mismo/a."
+        },
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.06",
+          "text": "Siento que mi vida carece de rumbo."
+        },
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.07",
+          "text": "Me siento a gusto conmigo mismo/a."
+        },
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.08",
+          "text": "Simplemente sé que tendré éxito."
+        },
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.09",
+          "text": "Me siento a gusto con otras personas."
+        },
+        {
+          "id": "ipip-locus-of-control-powerful-others-10.10",
+          "text": "Sé cómo disfrutar."
+        }
+      ],
+      "responseAnchors": [
+        "Muy inexacto",
+        "Moderadamente inexacto",
+        "Ni exacto ni inexacto",
+        "Moderadamente exacto",
+        "Muy exacto"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-via-r-honesty-4",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "706d25e1-bab7-564c-8807-f11bd01d0dca",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:556d8c7ab1afd8fe270f86ba3e0cf07c45478775ee81ad6d123e11318d28463f",
+        "questionCount": 4
+      },
+      "sourcePermission": "IPIP items and scales are public domain; use permitted for commercial and non-commercial purposes.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Честность и порядочность (IPIP-VIA-R)",
+      "items": [
+        {
+          "id": "via.honesty.01",
+          "text": "Мне доверяют хранить секреты."
+        },
+        {
+          "id": "via.honesty.02",
+          "text": "Я выполняю свои обещания."
+        },
+        {
+          "id": "via.honesty.03",
+          "text": "Я лгу, чтобы избежать неприятностей."
+        },
+        {
+          "id": "via.honesty.04",
+          "text": "Я обманываю людей, которые мне доверились."
+        }
+      ],
+      "responseAnchors": [
+        "Совершенно не соответствует",
+        "Скорее не соответствует",
+        "Нейтрально: ни соответствует, ни не соответствует",
+        "Скорее соответствует",
+        "Полностью соответствует"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-via-r-honesty-4",
+      "locale": "es",
+      "sourcePin": {
+        "id": "706d25e1-bab7-564c-8807-f11bd01d0dca",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:556d8c7ab1afd8fe270f86ba3e0cf07c45478775ee81ad6d123e11318d28463f",
+        "questionCount": 4
+      },
+      "sourcePermission": "IPIP items and scales are public domain; use permitted for commercial and non-commercial purposes.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Honestidad e integridad (IPIP-VIA-R)",
+      "items": [
+        {
+          "id": "via.honesty.01",
+          "text": "Confían en mí para guardar secretos."
+        },
+        {
+          "id": "via.honesty.02",
+          "text": "Cumplo mis promesas."
+        },
+        {
+          "id": "via.honesty.03",
+          "text": "Miento para salir de problemas."
+        },
+        {
+          "id": "via.honesty.04",
+          "text": "Engaño a las personas que han confiado en mí."
+        }
+      ],
+      "responseAnchors": [
+        "Muy inexacto",
+        "Moderadamente inexacto",
+        "Ni exacto ni inexacto",
+        "Moderadamente exacto",
+        "Muy exacto"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-via-r-perspective-4",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "11ebb81e-c150-5168-a235-c8d6ac948a0f",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:ad4652676d0ce2e1890ff30917656e529fcfef800cf1269702c9e6e92dfdad3e",
+        "questionCount": 4
+      },
+      "sourcePermission": "IPIP items and scales are public domain; use permitted for commercial and non-commercial purposes.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Мудрость и широкий взгляд (IPIP-VIA-R)",
+      "items": [
+        {
+          "id": "via.perspective.01",
+          "text": "У меня зрелый взгляд на жизнь."
+        },
+        {
+          "id": "via.perspective.02",
+          "text": "Меня считают мудрым человеком."
+        },
+        {
+          "id": "via.perspective.03",
+          "text": "Мне трудно разобраться в том, что действительно важно."
+        },
+        {
+          "id": "via.perspective.04",
+          "text": "Другие редко обращаются ко мне за советом."
+        }
+      ],
+      "responseAnchors": [
+        "Совершенно не соответствует",
+        "Скорее не соответствует",
+        "Нейтрально: ни соответствует, ни не соответствует",
+        "Скорее соответствует",
+        "Полностью соответствует"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-via-r-perspective-4",
+      "locale": "es",
+      "sourcePin": {
+        "id": "11ebb81e-c150-5168-a235-c8d6ac948a0f",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:ad4652676d0ce2e1890ff30917656e529fcfef800cf1269702c9e6e92dfdad3e",
+        "questionCount": 4
+      },
+      "sourcePermission": "IPIP items and scales are public domain; use permitted for commercial and non-commercial purposes.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Perspectiva y sabiduría (IPIP-VIA-R)",
+      "items": [
+        {
+          "id": "via.perspective.01",
+          "text": "Tengo una visión madura de la vida."
+        },
+        {
+          "id": "via.perspective.02",
+          "text": "Me consideran una persona sabia."
+        },
+        {
+          "id": "via.perspective.03",
+          "text": "No se me da bien identificar lo que realmente importa."
+        },
+        {
+          "id": "via.perspective.04",
+          "text": "Los demás rara vez me consultan para pedirme consejo."
+        }
+      ],
+      "responseAnchors": [
+        "Muy inexacto",
+        "Moderadamente inexacto",
+        "Ni exacto ni inexacto",
+        "Moderadamente exacto",
+        "Muy exacto"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-via-r-self-regulation-4",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "01939380-b360-5430-956d-bb2a198621cd",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:d0d166e71c1e2cf196e680b9d97a6e113bb59541d1ddedd214e993c6a1ebddf4",
+        "questionCount": 4
+      },
+      "sourcePermission": "IPIP items and scales are public domain; use permitted for commercial and non-commercial purposes.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Саморегуляция (IPIP-VIA-R)",
+      "items": [
+        {
+          "id": "via.self_regulation.01",
+          "text": "Я очень дисциплинированный человек."
+        },
+        {
+          "id": "via.self_regulation.02",
+          "text": "Я отказываюсь от того, что вредит мне в долгосрочной перспективе, даже если это доставляет удовольствие в данный момент."
+        },
+        {
+          "id": "via.self_regulation.03",
+          "text": "Я позволяю импульсам чрезмерно тратить деньги или есть слишком много овладевать мной."
+        },
+        {
+          "id": "via.self_regulation.04",
+          "text": "Я поддаюсь своим импульсам."
+        }
+      ],
+      "responseAnchors": [
+        "Совершенно не соответствует",
+        "Скорее не соответствует",
+        "Нейтрально: ни соответствует, ни не соответствует",
+        "Скорее соответствует",
+        "Полностью соответствует"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-via-r-self-regulation-4",
+      "locale": "es",
+      "sourcePin": {
+        "id": "01939380-b360-5430-956d-bb2a198621cd",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:d0d166e71c1e2cf196e680b9d97a6e113bb59541d1ddedd214e993c6a1ebddf4",
+        "questionCount": 4
+      },
+      "sourcePermission": "IPIP items and scales are public domain; use permitted for commercial and non-commercial purposes.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Autorregulación (IPIP-VIA-R)",
+      "items": [
+        {
+          "id": "via.self_regulation.01",
+          "text": "Soy una persona muy disciplinada."
+        },
+        {
+          "id": "via.self_regulation.02",
+          "text": "Renuncio a cosas perjudiciales para mí a largo plazo aunque me hagan sentir bien a corto plazo."
+        },
+        {
+          "id": "via.self_regulation.03",
+          "text": "Dejo que me dominen los impulsos de gastar o comer demasiado."
+        },
+        {
+          "id": "via.self_regulation.04",
+          "text": "Cedo a mis impulsos."
+        }
+      ],
+      "responseAnchors": [
+        "Muy inexacto",
+        "Moderadamente inexacto",
+        "Ni exacto ni inexacto",
+        "Moderadamente exacto",
+        "Muy exacto"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-aspect-openness-10",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "0934a6ef-65e8-58ff-a897-ff021e4a863d",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:d5564f06da9690f2dbeb676a4b8aa2c19e4c2300a3930716d314f29975430838",
+        "questionCount": 10
+      },
+      "sourcePermission": "Public-domain IPIP items; only aspect sets containing no items explicitly flagged as outside-IPIP-origin on the BFAS source page.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Открытость опыту (BFAS)",
+      "items": [
+        {
+          "id": "bfas.ipip_aspect_openness_10.01",
+          "text": "Я наслаждаюсь красотой природы."
+        },
+        {
+          "id": "bfas.ipip_aspect_openness_10.02",
+          "text": "Я верю в важность искусства."
+        },
+        {
+          "id": "bfas.ipip_aspect_openness_10.03",
+          "text": "Я люблю размышлять о вещах."
+        },
+        {
+          "id": "bfas.ipip_aspect_openness_10.04",
+          "text": "Я глубоко погружаюсь в музыку."
+        },
+        {
+          "id": "bfas.ipip_aspect_openness_10.05",
+          "text": "Я вижу красоту в вещах, которых другие могут не замечать."
+        },
+        {
+          "id": "bfas.ipip_aspect_openness_10.06",
+          "text": "Мне необходимо творческое самовыражение."
+        },
+        {
+          "id": "bfas.ipip_aspect_openness_10.07",
+          "text": "Я не люблю поэзию."
+        },
+        {
+          "id": "bfas.ipip_aspect_openness_10.08",
+          "text": "Я редко погружаюсь в размышления."
+        },
+        {
+          "id": "bfas.ipip_aspect_openness_10.09",
+          "text": "Я редко мечтаю наяву."
+        },
+        {
+          "id": "bfas.ipip_aspect_openness_10.10",
+          "text": "Я редко замечаю эмоциональные аспекты картин и изображений."
+        }
+      ],
+      "responseAnchors": [
+        "Совершенно не соответствует",
+        "Скорее не соответствует",
+        "Нейтрально: ни соответствует, ни не соответствует",
+        "Скорее соответствует",
+        "Полностью соответствует"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "ipip-aspect-openness-10",
+      "locale": "es",
+      "sourcePin": {
+        "id": "0934a6ef-65e8-58ff-a897-ff021e4a863d",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:d5564f06da9690f2dbeb676a4b8aa2c19e4c2300a3930716d314f29975430838",
+        "questionCount": 10
+      },
+      "sourcePermission": "Public-domain IPIP items; only aspect sets containing no items explicitly flagged as outside-IPIP-origin on the BFAS source page.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "bilingual-editorial-review",
+        "source": "https://ipip.ori.org/newPermission.htm",
+        "detail": "Forward translation only; preserve source attribution, item order and numeric scoring. No independent psychometric validation."
+      },
+      "title": "Apertura a la experiencia (BFAS)",
+      "items": [
+        {
+          "id": "bfas.ipip_aspect_openness_10.01",
+          "text": "Disfruto de la belleza de la naturaleza."
+        },
+        {
+          "id": "bfas.ipip_aspect_openness_10.02",
+          "text": "Creo en la importancia del arte."
+        },
+        {
+          "id": "bfas.ipip_aspect_openness_10.03",
+          "text": "Me encanta reflexionar sobre las cosas."
+        },
+        {
+          "id": "bfas.ipip_aspect_openness_10.04",
+          "text": "Me sumerjo profundamente en la música."
+        },
+        {
+          "id": "bfas.ipip_aspect_openness_10.05",
+          "text": "Veo belleza en cosas que otras personas podrían no notar."
+        },
+        {
+          "id": "bfas.ipip_aspect_openness_10.06",
+          "text": "Necesito una vía de expresión creativa."
+        },
+        {
+          "id": "bfas.ipip_aspect_openness_10.07",
+          "text": "No me gusta la poesía."
+        },
+        {
+          "id": "bfas.ipip_aspect_openness_10.08",
+          "text": "Rara vez me pierdo en mis pensamientos."
+        },
+        {
+          "id": "bfas.ipip_aspect_openness_10.09",
+          "text": "Rara vez sueño despierto/a."
+        },
+        {
+          "id": "bfas.ipip_aspect_openness_10.10",
+          "text": "Rara vez noto los aspectos emocionales de pinturas e imágenes."
+        }
+      ],
+      "responseAnchors": [
+        "Muy inexacto",
+        "Moderadamente inexacto",
+        "Ni exacto ni inexacto",
+        "Moderadamente exacto",
+        "Muy exacto"
+      ],
+      "instructions": null
+    },
+    {
+      "key": "mhc-sf",
+      "locale": "ru",
+      "sourcePin": {
+        "id": "fe2feb75-6428-52a1-a9a6-ea45f0e43242",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-adult-dec2011-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:c70b5b61ad92d2daad15dbaf4e145d27262abe94cc9f2a64eda275c257b6a853",
+        "questionCount": 14
+      },
+      "sourcePermission": "Copyrighted measure; author grants use without individual permission when proper credit is given (page 1). Original English only; no questionnaire translation is supplied.",
+      "status": "review-only",
+      "releaseReview": {
+        "review": "author-contact-and-publication-rights-required",
+        "source": "https://peplab.web.unc.edu/wp-content/uploads/sites/18901/2018/11/MHC-SFoverview.pdf",
+        "detail": "Independent HH draft from the pinned adult Dec 2011 EN form, not a transcription of the Osin–Leontiev 2020 Russian adaptation. Their publication p.129 confirms revised item 6 and 0–5 scale. Journal terms CC BY-NC-SA; Keyes requests contact for other languages. Document permission and compare authorized form before registration. No independent validation claim.",
+        "publicationHold": true,
+        "reference": "https://doi.org/10.14515/monitoring.2020.1.06",
+        "rightsReference": "https://www.monitoringjournal.ru/index.php/monitoring/en/agreements"
+      },
+      "title": "Психологическое благополучие (MHC-SF)",
+      "items": [
+        {
+          "id": "mhc_sf.01",
+          "text": "что вы испытываете счастье"
+        },
+        {
+          "id": "mhc_sf.02",
+          "text": "что жизнь вызывает у вас интерес"
+        },
+        {
+          "id": "mhc_sf.03",
+          "text": "что вы удовлетворены своей жизнью"
+        },
+        {
+          "id": "mhc_sf.04",
+          "text": "что вам есть что важное предложить обществу"
+        },
+        {
+          "id": "mhc_sf.05",
+          "text": "что вы принадлежите к сообществу, например к социальной группе или к своему местному сообществу"
+        },
+        {
+          "id": "mhc_sf.06",
+          "text": "что наше общество — хорошее место для жизни всех людей или становится таким"
+        },
+        {
+          "id": "mhc_sf.07",
+          "text": "что люди в своей основе добры"
+        },
+        {
+          "id": "mhc_sf.08",
+          "text": "что вам понятен уклад нашего общества"
+        },
+        {
+          "id": "mhc_sf.09",
+          "text": "что вам нравится большинство сторон вашей личности"
+        },
+        {
+          "id": "mhc_sf.10",
+          "text": "что вы хорошо справляетесь с обязанностями в повседневной жизни"
+        },
+        {
+          "id": "mhc_sf.11",
+          "text": "что у вас тёплые и доверительные отношения с другими людьми"
+        },
+        {
+          "id": "mhc_sf.12",
+          "text": "что у вас был опыт, который побуждал вас развиваться и становиться лучше"
+        },
+        {
+          "id": "mhc_sf.13",
+          "text": "что вы уверенно формируете или выражаете собственные идеи и мнения"
+        },
+        {
+          "id": "mhc_sf.14",
+          "text": "что у вашей жизни есть направление или смысл"
+        }
+      ],
+      "responseAnchors": [
+        "Ни разу",
+        "Один-два раза",
+        "Около одного раза в неделю",
+        "Около двух-трёх раз в неделю",
+        "Почти ежедневно",
+        "Ежедневно"
+      ],
+      "instructions": "Опросник MHC-SF для взрослых от 18 лет. Ответьте, пожалуйста, на вопросы о своих переживаниях за прошедший месяц. Для каждого пункта выберите вариант, отражающий частоту соответствующего переживания. Как часто в течение прошедшего месяца вы чувствовали…"
+    }
+  ],
+  "pending": [
+    {
+      "key": "gad-7",
+      "locale": "es",
+      "sourcePin": {
+        "id": "b60ae0a9-7cf6-44d8-9e18-3e8d9cbcdd29",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:e94b48a147790054e4b114402e855e56e732238a67a18b2f74945d80244f6db1",
+        "questionCount": 7
+      },
+      "reason": "official-spanish-import",
+      "source": "https://www.nih.gov/node/19876",
+      "detail": "NIH lists an existing Spanish CRF. Import and compare the actual source form; do not substitute a generated form."
+    },
+    {
+      "key": "phq-9",
+      "locale": "es",
+      "sourcePin": {
+        "id": "a251ab33-c65a-4eaf-a74c-43e4cb219c4c",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "official-en-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:04e213b6b64ccc7534d493d3c567d3adc7ca7a5e606c8ef2990449c4ee812b58",
+        "questionCount": 9
+      },
+      "reason": "official-spanish-import-and-safety",
+      "source": "https://www.nih.gov/node/19946",
+      "detail": "NIH lists a Spanish CRF, but the document download was not available. Preserve exact item IDs, safety metadata and item 9 wording; require the canonical managed safety gate."
+    },
+    {
+      "key": "mhc-sf",
+      "locale": "es",
+      "sourcePin": {
+        "id": "fe2feb75-6428-52a1-a9a6-ea45f0e43242",
+        "locale": "en",
+        "version": "v1",
+        "translationVersion": "original-en-adult-dec2011-v1",
+        "scoringVersion": "v1",
+        "contentHash": "sha256:c70b5b61ad92d2daad15dbaf4e145d27262abe94cc9f2a64eda275c257b6a853",
+        "questionCount": 14
+      },
+      "reason": "author-language-form-review",
+      "source": "https://peplab.web.unc.edu/wp-content/uploads/sites/18901/2018/11/MHC-SFoverview.pdf",
+      "detail": "The source author asks to be contacted for other-language forms or translation/validation. Obtain authorized exact December 2011 adult form including revised item 6 before public localization."
+    }
+  ],
+  "sourceCanonicalHashes": {
+    "b3cb9fb1-0626-52c6-a678-fc71b1ae34b3": "sha256:86b3c6a2fc11462c66620b6835de10fc8beac4f568d756c7783b0fcdb6609181",
+    "1dc07474-20bf-55ac-a3f4-5259a798e915": "sha256:5df7220051a06a926e17cd9544522e91fb7f10ba945afaad18d68bc8e6abd427",
+    "96b0c77e-6431-5bac-a999-0e5ec4fa2250": "sha256:75a7f10c0322d8092b4ed88d68d71c7c5da711b6cd53dcd4ef724eca2c003e70",
+    "f6a8cc1b-7f05-5034-985c-139e4b91fb64": "sha256:36909454f6d0151efeb26e7e253194548dc1683e2db579f68ba1b186a7739a44",
+    "c2506513-5f3c-599f-a790-506411bc2c05": "sha256:3275b6aaaa19c8f52a2f892ac94384626984d50f561f404fda9cbee3d912503f",
+    "20f3b56b-262e-5712-a0e3-62c365aab031": "sha256:6f1a2bbd823baffceebc8016985fa13f823686440b1b6433a16a58de38a4b4bf",
+    "a4b6a1c9-78de-4c57-a98b-52dd2e9f8190": "sha256:d71fbd1aa17fb30ec4481dd81b51114255931f1618c9c4a5e7887b9cec0d0e22",
+    "806b0b4d-3bf2-56bd-ad80-d3f6e4fb7341": "sha256:b628fbdf99ec2869b353c7098bd600f90ad31c3cd8d23a079936bb23d804b875",
+    "ac69dd83-0fa4-5ffd-ae46-f86e48edd369": "sha256:666d2327041564f4036e9f47475f4c15b904894de3db7ad7a5b20f21e965ace7",
+    "894265db-986a-5181-aaf5-ec3b8a9d08b3": "sha256:0bc1fa7a3633aac901eebbd7546cfd719b4198545a51dac433ba1a63e458999d",
+    "dad93d2a-d4b3-570c-baa1-f509e854a542": "sha256:8be799e2ccc49824968be3f56cd9200cd881a2c19276754b4bc7c85c025a8fbc",
+    "c1d1b8f4-7e06-53e2-a5f8-539874959f6d": "sha256:c8287dd0a258e65d78008fe4a8750e2a9bb15f106b7e1fb97a486c3004dc2afc",
+    "25d4624c-2830-5180-adfc-a35c3215c638": "sha256:22a111567e40a9aad6f40562fc4a9c993d262274d845933f72e960ddfe8d1b41",
+    "8be9c7c3-f82b-440c-b3fb-073075fc5d08": "sha256:0670dba0d23a348ff0b7d66dd5312c3a41ffcc2ed6ffeae42bab182432808b9b",
+    "15a996b5-1b78-5b97-afb2-b1c9ef2078b1": "sha256:67982ec12cbd3608b12a25f900cda30916824da0f06b40e547ed4d7a22377021",
+    "4599d220-c3c1-5a32-acbb-3fce95d4bb4c": "sha256:8e7c130cd2eebf63ed2f63a1a618649c62023b61295be76928ae6d5fbf329828",
+    "6b3e1ac6-397d-48a9-bfcd-29afec6f0410": "sha256:77ecb7aa044ba29f753c1feb59a1792d9286007cccbcc0baede46413b0842406",
+    "47f0cced-c738-560f-a260-f5c93c17042c": "sha256:fd781447ecae0ac836db3c84281ce92fa880f1a9bf9954769de0a8876def884d",
+    "13deba1e-e350-5593-85c7-30f2c9815cbd": "sha256:00b20d0d0629ee95ae20ee259fa578d2f8671b763b3d40c84f26a4a003bdd72f",
+    "c239828d-da4c-5de2-9e50-aa38fad4ad32": "sha256:bc7261e9a3b92dcb97e1d89384f5246f1b692cf426dacaf6250bee772da4620b",
+    "60840db2-d128-5f62-82e5-3639499a218d": "sha256:135162d59843a20ff512275d38966b8eac8f1bd3ded4e8ceb2a72103933bd2c8",
+    "706d25e1-bab7-564c-8807-f11bd01d0dca": "sha256:556d8c7ab1afd8fe270f86ba3e0cf07c45478775ee81ad6d123e11318d28463f",
+    "11ebb81e-c150-5168-a235-c8d6ac948a0f": "sha256:ad4652676d0ce2e1890ff30917656e529fcfef800cf1269702c9e6e92dfdad3e",
+    "01939380-b360-5430-956d-bb2a198621cd": "sha256:d0d166e71c1e2cf196e680b9d97a6e113bb59541d1ddedd214e993c6a1ebddf4",
+    "0934a6ef-65e8-58ff-a897-ff021e4a863d": "sha256:d5564f06da9690f2dbeb676a4b8aa2c19e4c2300a3930716d314f29975430838",
+    "fe2feb75-6428-52a1-a9a6-ea45f0e43242": "sha256:c70b5b61ad92d2daad15dbaf4e145d27262abe94cc9f2a64eda275c257b6a853"
+  }
+}

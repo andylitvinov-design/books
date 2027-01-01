@@ -11,6 +11,7 @@ import GrowthStudioSourcePicker from './growth-studio-source-picker'
 import {nextManualSlot,findManualTimeConflicts,buildManualCalendarIcs} from '@/lib/growth-studio/manual-calendar.mjs'
 import GrowthStudioConnections from './growth-studio-connections'
 import {CHANNEL_CAPABILITIES,reviewGrowthPublication,publicationStatusLabel} from '@/lib/growth-studio/channel-capabilities.mjs'
+import {pinnedInstagramDestination} from '@/lib/growth-studio/carmen-instagram-campaign.mjs'
 import {GROWTH_INSTAGRAM_ACCOUNT_TARGETS} from '@/lib/growth-studio/instagram-accounts.mjs'
 import {instagramPublishReadiness,facebookPagePublishReadiness} from '@/lib/growth-studio/instagram-publish-readiness.mjs'
 import {getInstagramManualHandoff} from '@/lib/growth-studio/instagram-manual-handoff.mjs'
@@ -18,7 +19,7 @@ import {GROWTH_BRANDS,GROWTH_CHANNELS,GROWTH_LANGUAGES,publicCampaignLink,orderG
 import {analyzeGrowthSocialSeo} from '@/lib/growth-studio/social-seo.mjs'
 import styles from './growth-studio.module.css'
 
-const BRANDS={holistic_house:'Holistic House',toronto_tantra:'TorontoTantra',psitrends:'PsiTrends'}
+const BRANDS={holistic_house:'Holistic House',toronto_tantra:'TorontoTantra',psitrends:'PsiTrends',carmen:'Carmen'}
 const CHANNELS={
   instagram:'Instagram',facebook:'Facebook',telegram:'Telegram',youtube:'YouTube',
   linkedin:'LinkedIn',threads:'Threads',bluesky:'Bluesky',pinterest:'Pinterest',
@@ -727,7 +728,7 @@ export default function GrowthStudio({initialLocale='en',initialRecords=[],stora
           const items=scheduledByDay.get(key)||[]
           return <div className={key===today?styles.today:styles.day} key={key}>
             <span>{i+1}</span>
-            {items.slice(0,3).map(post=><button key={post.id} title={post.title} onClick={()=>edit(post)} type="button">{CHANNELS[post.channel]}{post.socialAccountId?' · '+(GROWTH_INSTAGRAM_ACCOUNT_TARGETS.find(account=>account.id===post.socialAccountId)?.label||'Instagram'):''} · {post.title}</button>)}
+            {items.slice(0,3).map(post=><button key={post.id} title={post.title} onClick={()=>edit(post)} type="button">{CHANNELS[post.channel]}{post.socialAccountId?' · '+(GROWTH_INSTAGRAM_ACCOUNT_TARGETS.find(account=>account.id===post.socialAccountId)?.label||pinnedInstagramDestination(post.socialAccountId)?.label||'Instagram'):''} · {post.title}</button>)}
             {items.length>3&&<small>+{items.length-3}</small>}
           </div>
         })}
@@ -747,9 +748,9 @@ export default function GrowthStudio({initialLocale='en',initialRecords=[],stora
       {!visible.length&&<p className={styles.empty}>{t.noPosts}</p>}
       {visible.map(post=><article key={post.id} className={styles.post}>
         <div className={styles.postHeading}><div><span className={styles.status} data-state={post.status}>{publicationStatusLabel(post.status,locale)}</span>
-          <h3>{post.title}</h3><p>{BRANDS[post.brand]} · {CHANNELS[post.channel]}{post.socialAccountId?' · '+(GROWTH_INSTAGRAM_ACCOUNT_TARGETS.find(account=>account.id===post.socialAccountId)?.label||'Instagram'):''} · {post.locale.toUpperCase()}</p>
+          <h3>{post.title}</h3><p>{BRANDS[post.brand]} · {CHANNELS[post.channel]}{post.socialAccountId?' · '+(GROWTH_INSTAGRAM_ACCOUNT_TARGETS.find(account=>account.id===post.socialAccountId)?.label||pinnedInstagramDestination(post.socialAccountId)?.label||'Instagram'):''} · {post.locale.toUpperCase()}</p>
           {post.scheduledAt&&<small>{formatTime(post.scheduledAt,locale)} · {t.localTime}</small>}</div>
-          {!['sending','published','delivery_unknown','manual_done'].includes(post.status)
+          {!pinnedInstagramDestination(post.socialAccountId)&&!['sending','published','delivery_unknown','manual_done'].includes(post.status)
             && <button type="button" disabled={busy} onClick={()=>edit(post)}><Edit3 size={15}/>{t.edit}</button>}</div>
         <p className={styles.postExcerpt}>{post.caption||'—'}</p>
         {post.status==='published'&&post.delivery?.provider==='meta_graph_api'&&
@@ -761,15 +762,15 @@ export default function GrowthStudio({initialLocale='en',initialRecords=[],stora
             </a></>}
           </p>}
         <div className={styles.postButtons}>
-          {getInstagramManualHandoff(post)&&
+          {!pinnedInstagramDestination(post.socialAccountId)&&getInstagramManualHandoff(post)&&
             <button type="button" aria-expanded={manualHandoffId===post.id}
               onClick={()=>setManualHandoffId(current=>current===post.id?null:post.id)}
               data-instagram-manual-open>
               <Send size={15}/>{locale==='ru'?'Передать в Instagram вручную':'Share manually in Instagram'}
             </button>}
           {post.status==='draft'&&<button type="button" disabled={busy||!ready||!storageVerified} onClick={()=>execute('approve',post)}><Check size={15}/>{t.approve}</button>}
-          {post.status==='approved'&&<button type="button" disabled={busy||!ready||!storageVerified} onClick={()=>execute('plan',post)}><CalendarDays size={15}/>{t.plan}</button>}
-          {post.channel==='instagram'&&post.status==='approved'&&post.socialAccountId&&
+          {post.status==='approved'&&!pinnedInstagramDestination(post.socialAccountId)&&<button type="button" disabled={busy||!ready||!storageVerified} onClick={()=>execute('plan',post)}><CalendarDays size={15}/>{t.plan}</button>}
+          {post.channel==='instagram'&&post.status==='approved'&&post.socialAccountId&&!pinnedInstagramDestination(post.socialAccountId)&&
             <button type="button" disabled={busy||!ready||!storageVerified||!instagramReady(post.socialAccountId,post.placement)||
                 !(post.placement==='story'?/\.(?:jpe?g|mp4)$/i:post.placement==='reel'?/\.mp4$/i:/\.jpe?g$/i).test(new URL(post.mediaUrl||'https://invalid.invalid').pathname)||
                 (post.placement!=='reel'&&!post.mediaAlt)}
@@ -784,7 +785,7 @@ export default function GrowthStudio({initialLocale='en',initialRecords=[],stora
               title={instagramReady(post.socialAccountId,post.placement)?(post.placement==='reel'?t.instagramReelResume:t.instagramStoryResume):
                 (t[instagramPublishReadiness(metaStatus,post.socialAccountId,post.placement).reason]||t.instagram_account_not_connected)} onClick={()=>sendInstagram(post,true)}>
               <RefreshCcw size={15}/>{post.placement==='reel'?t.instagramReelResume:t.instagramStoryResume}</button>}
-          {post.channel==='instagram'&&post.status==='approved'&&post.socialAccountId&&
+          {post.channel==='instagram'&&post.status==='approved'&&post.socialAccountId&&!pinnedInstagramDestination(post.socialAccountId)&&
             !instagramReady(post.socialAccountId,post.placement)&&<p className={styles.hint} role="status">
               {t[instagramPublishReadiness(metaStatus,post.socialAccountId,post.placement).reason]||t.instagram_account_not_connected}
               {' · '}{locale==='ru'?'Откройте «Подключения» и обновите статус Meta.':'Open Connections and refresh the Meta account status.'}

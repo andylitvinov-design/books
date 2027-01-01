@@ -1,10 +1,10 @@
-# CES-D 20 — настроение и симптомы (EN) / CES-D 20 — Mood & Symptoms
+# CES-D 20 — настроение и симптомы / CES-D 20 — Mood & Symptoms
 
 **Instrument ID:** `ces-d-20` · **Version:** `v1` · **Status:** source-backed-questionnaire · **Questions:** 20 · **Time:** ~6 min
 
 ## Что исследует тест / What this test explores
 
-**RU:** Классическая 20-пунктовая CES-D за прошедшую неделю; четыре позитивных пункта с обратным подсчётом. Не диагноз; английский оригинал.
+**RU:** Классическая 20-пунктовая CES-D за прошедшую неделю. Четыре позитивных пункта считаются в обратном направлении. Русская форма представляет собой рабочий перевод и требует отдельной валидации.
 
 **EN:** Original twenty-item Center for Epidemiologic Studies Depression Scale for symptoms experienced in the past week; four positive items are reverse-scored. Not a diagnosis.
 
@@ -16,7 +16,7 @@
 
 ### CES-D 20 — настроение и симптомы (EN) — основной показатель / CES-D 20 — Mood & Symptoms — main score
 
-- **Scale ID:** `summary`
+- **Scale ID:** `symptoms.ces_d_20.total`
 - **Категория / area:** Настроение и чувства / Mood & feelings
 - **Что наблюдать / what to notice:** Наблюдайте изменения настроения и их контекст без самооценки. / Notice mood changes and what happened around them, without judging yourself.
 - **Что можно попробовать / one practical step:** Оцените частоту и влияние переживаний сниженного настроения за неделю; при стойких трудностях обсудите их со специалистом. / Reflect on the frequency and impact of low-mood experiences during the past week; seek clinical context if persistent.

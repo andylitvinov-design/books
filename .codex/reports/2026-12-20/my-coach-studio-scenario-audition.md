@@ -1,0 +1,11 @@
+# My Coach Studio private scenario launch preview
+
+Issue #6867 follows published coach/scenario versions through the existing registry and voice runtime. This local increment takes a saved standard scenario from the existing scenario editor and allows the owner to rehearse its opening with a selected saved coach in RU or EN.
+
+The preview resolves both owner rows in one database query. The server uses the existing compiler, localized blueprint, and protocol template validator. The token pins the selected coach, portrait, voice, language, scenario identity, saved revision and template version. Client tests cover rejecting a mismatched scenario on receipt, before creating the socket. The rehearsal runs with fictional data through the owner-only audition lane and saves no answers. Interactive scenarios require the full runtime, which this increment does not admit.
+
+Source Preflight and TypeScript passed. Seventy targeted tests passed, including exact template parity for all eight existing standard scenarios, a fictional scenario in RU and EN, and first-answer forwarding using audio fixtures. Real provider audio remains unverified.
+
+Local branch `codex/studio-scenario-audition-6867` depends on #6894. Both changes touch the audition page and transport component. Continue after the protected #6894 release gate so the follow-up can be verified against the published parent without duplicating source writers or CI waves. The preview does not register a production protocol or activate a public scenario. #6699 remains under its manual hold.
+
+The isolated Chromium acceptance reused the actual practitioner admin-sign-in bridge against disposable PostgreSQL, a loopback synthetic auth service, and a loopback HTTPS Storage fixture. A coach and both photo crops were saved through Studio and reopened. Guest access to the draft and exact portrait URL was rejected. The new scenario was saved through its existing editor. RU and EN both rendered the saved scenario and selected coach, guest preview requests redirected to sign-in, and after a second save the previous preview reported its stale revision. The existing protocol registry table contained no public head for the draft. Gemini Live and production were outside this acceptance run.

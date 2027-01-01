@@ -1,0 +1,18 @@
+{
+  "schema": "hh-interpretation-exact-scope.v1",
+  "targetInterpretationVersion": "2026-10-17.v3",
+  "entries": [
+    {
+      "id": "cf828fa2-2ff6-4399-8c33-47861eb26a08",
+      "contentHash": "sha256:0a24f97a00c53b61d733602a1dc216bed19fe44e85ae50964e2b48b9abd2a870",
+      "definitionKey": "cbi-work",
+      "instrumentLocale": "ru"
+    },
+    {
+      "id": "9d2130f7-638c-48a8-8eb9-b0baa07526b4",
+      "contentHash": "sha256:b9080d7076d1d42bdfc020cc890ffdb17808990df1749c7a44d0fdad7d9a58f3",
+      "definitionKey": "cbi-client",
+      "instrumentLocale": "ru"
+    }
+  ]
+}

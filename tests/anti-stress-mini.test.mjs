@@ -6,6 +6,7 @@ import {antiStressMiniProgress} from '../lib/coaching/anti-stress-progress.mjs'
 import {antiStressMiniDirective, antiStressMiniVoice} from '../lib/coaching/anti-stress-mini.mjs'
 import {lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/persona-registry.mjs'
+import {COACH_MODULE_REGISTRY} from '../lib/coaching/coach-module-admission.mjs'
 
 const miniId = 'anti_stress_mini'
 const groundId = 'anti_stress_ground'
@@ -79,15 +80,23 @@ test('Mini Director honors consent, safety and time before guiding one grounding
 test('Mini selects locked EN and RU voices and explicit ES candidates for synthetic trials', () => {
   for (const locale of ['en', 'ru', 'es']) {
     const directions = new Set()
+    let expected = 0
     for (const personaId of PUBLIC_COACH_PERSONA_IDS) {
       const voice = antiStressMiniVoice(personaId, locale, {synthetic: true})
+      const registered = COACH_MODULE_REGISTRY.get(personaId)
+      if (locale === 'es' && registered && !COACH_MODULE_REGISTRY.voiceAllowed(personaId, locale)) {
+        assert.equal(voice, null, 'No synthetic bypass for a held module locale: '+personaId)
+        assert.equal(antiStressMiniVoice(personaId, locale), null)
+        continue
+      }
       assert.ok(voice?.voiceName)
-      if (locale === 'es') assert.equal(antiStressMiniVoice(personaId, locale), null)
+      if (locale === 'es' && !registered) assert.equal(antiStressMiniVoice(personaId, locale), null)
       else assert.equal(voice.voiceName, lockedCoachSessionVoice(personaId, locale))
       assert.match(voice.instruction, /Therapy mode/)
       directions.add(voice.instruction)
+      expected++
     }
-    assert.equal(directions.size, PUBLIC_COACH_PERSONA_IDS.length)
+    assert.equal(directions.size, expected)
   }
   assert.equal(antiStressMiniVoice('not-a-persona', 'en'), null)
 })

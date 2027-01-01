@@ -6,6 +6,8 @@ import "@/app/temple-studies.css";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 
 import { AcademyDirection, AcademyHub } from "@/components/academy-hub";
+import { AcademySectionPage } from "@/components/academy-section-page";
+import { academyHref, resolveAcademySection, resolveMysterySection, resourcesArtifactsHref, academyVideoSelection } from "@/lib/academy-navigation.mjs";
 import { AcademyTraditionCoachingLanding } from "@/components/academy-tradition-coaching-landing";
 import { traditionBySlug } from "@/lib/personal-coaching/traditions";
 import { PublicGrowthCourses } from "@/components/public-growth-courses";
@@ -31,7 +33,7 @@ import { metadataBaseFor } from "@/data/site-metadata";
 import { seoMetaForAcademyRoute } from "@/data/academy/seo-overrides";
 import type { PublicLocale } from "@/lib/public-locales";
 
-type Props = { params: Promise<{ locale: string; slug?: string[] }>; searchParams: Promise<{ view?: string | string[]; start?: string | string[]; lesson?: string | string[]; program?: string | string[]; section?: string | string[] }> };
+type Props = { params: Promise<{ locale: string; slug?: string[] }>; searchParams: Promise<{ view?: string | string[]; start?: string | string[]; lesson?: string | string[]; program?: string | string[]; section?: string | string[]; video?: string | string[]; topic?: string | string[]; feed?: string | string[] }> };
 
 const directionPath: Record<string, AcademyDirectionId> = { reiki: "reiki", mysteries: "mysteries", symbolic: "symbolic", applied: "applied", path: "school", archive: "archive" };
 const prefixCopy: Record<string, Record<PublicLocale, { title: string; description: string }>> = {
@@ -89,10 +91,25 @@ function pageTitle(locale: PublicLocale, slug: string[] | undefined) {
   return academyCopy[locale].title;
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale: rawLocale, slug } = await params;
   if (!isPublicLocale(rawLocale)) return { title: "Not found" };
   const locale = rawLocale;
+  if (routeKey(slug) === "principles-of-energywork" && (await searchParams).section === "free-reading") {
+    const href = (language: PublicLocale) => academyHref(language, "free-reading");
+    const title = {en: "Free Reading", ru: "Бесплатный разбор", es: "Lectura gratuita"}[locale];
+    const description = {
+      en: "Get a free written reply from Andrey about one situation and a practical step to try. Request your reading on Telegram or WhatsApp.",
+      ru: "Бесплатная письменная диагностика одной ситуации с Андреем. Узнайте, что мешает и с чего начать. Закажите разбор в Telegram или WhatsApp.",
+      es: "Recibe una respuesta escrita gratuita de Andrey sobre tu situación y un paso concreto que puedes dar. Solicítala por Telegram o WhatsApp.",
+    }[locale];
+    return {
+      metadataBase: metadataBaseFor(),
+      title: title + " — Holistic House",
+      description,
+      alternates: { canonical: href(locale), languages: { en: href("en"), ru: href("ru"), es: href("es"), "x-default": href("en") } },
+    };
+  }
   const path = canonicalPath(locale, slug);
   const title = pageTitle(locale, slug);
   const languageSuffix = slug?.length ? "/" + slug.join("/") : "";
@@ -125,7 +142,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     : routeKey(slug) === "temple-studies"
     ? locale === "ru" ? "Temple Studies: выберите традицию и канал божества. Медитация-инициация, личная или групповая мистерия-расстановка; семь дополнительных учебных глав." : locale === "es" ? "Temple Studies: elige una tradición, una deidad y meditación-iniciación, misterio personal o grupal; siete capítulos opcionales." : "Temple Studies: choose a Greek, Roman, Egyptian or other tradition, a deity channel, and a meditation-initiation, personal or group Mystery Constellation."
     : routeKey(slug) === "reiki/yggdrasil/basic-course/description"
-    ? locale === "ru" ? "Полная книга-методичка по базовому курсу Рейки Иггдрасиль I–V: все 38 страниц, настройки и упражнения." : locale === "es" ? "Libro completo del Curso Básico de Reiki Yggdrasil, niveles I–V, en ruso original, con índice; resumen en español." : "Complete original Russian Reiki Yggdrasil Basic Course book, Levels I–V, with all attunements and exercises; English overview."
+    ? locale === "ru" ? "Полная книга-методичка по базовому курсу Рейки Иггдрасиль I–V: все 38 страниц, настройки и упражнения." : locale === "es" ? "Libro del Curso Básico de Reiki Yggdrasil, niveles I–V: índice, sintonizaciones, ejercicios y materiales en español, con acceso al original ruso." : "Complete original Russian Reiki Yggdrasil Basic Course book, Levels I–V, with all attunements and exercises; English overview."
     : courseModule
     ? courseModule.lead[locale]
     : routeKey(slug) === "reiki/yggdrasil"
@@ -193,7 +210,18 @@ export default async function AcademyPage({ params, searchParams }: Props) {
   if (key === "reiki/free-practitioner-course") return <ReikiReferralLanding locale={locale} />;
   if (key === "principles-of-energywork/daybook") return <EnergyworkAiLearner locale={locale === "ru" ? "ru" : "en"} startAtExperience={query.start === "1"} layout="daybook" />;
   if (key === "principles-of-energywork/learn") return <EnergyworkAiLearner locale={locale === "ru" ? "ru" : "en"} startAtExperience={query.start === "1"} />;
-  if (key === "principles-of-energywork") return <PrinciplesOfEnergywork locale={locale} program={query.program} section={query.section} />;
+  if (key === "principles-of-energywork") {
+    if (query.section === "artifacts" || query.section === "egyptian" || query.section === "taoist")
+      redirect(resourcesArtifactsHref(locale, query.section));
+    const mysteryView = resolveMysterySection(query.section);
+    if (mysteryView) {
+      const {AcademyMysteriesSection}=await import("@/components/academy-mysteries-section");
+      return <AcademyMysteriesSection locale={locale} view={mysteryView}/>;
+    }
+    const academyView = resolveAcademySection(query.section);
+    if (academyView) return <AcademySectionPage locale={locale} view={academyView} video={typeof query.video === "string" ? query.video : undefined} videoSelection={academyVideoSelection(query.topic,query.feed)} />;
+    return <PrinciplesOfEnergywork locale={locale} program={query.program} section={query.section} />;
+  }
   if (key === "reiki/kundalini-reiki/free-initiation") return <KundaliniFreeInitiation locale={locale} />;
   if (key === "temple-studies") return <TempleStudies locale={locale} />;
   if (key === "reiki/kundalini-reiki") return <KundaliniReikiCourse locale={locale} />;

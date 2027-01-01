@@ -7,8 +7,9 @@ import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {ProgramStartLink} from './clarity-program'
 import {GAD7_RU_V1} from '@/data/assessments/gad7-ru-v1'
-import {PHQ_RU,PHQ_ANCHORS_RU,sumComplete,level,importedWho,safety,ranges,wellbeingSnapshot,wellbeingReportText,WELLBEING_REPORT_TAG,previousWellbeingReport,wellbeingChanges,wellbeingAnswerTransition} from '@/lib/app/wellbeing-golden.mjs'
+import {PHQ_RU,PHQ_ANCHORS_RU,sumComplete,level,importedWho,safety,wellbeingSnapshot,wellbeingReportText,WELLBEING_REPORT_TAG,previousWellbeingReport,wellbeingChanges,wellbeingAnswerTransition} from '@/lib/app/wellbeing-golden.mjs'
 import styles from './discovery-golden-frame.module.css'
+import {ScoreGauge} from './assessment-gauge'
 import AssessmentVoice from './assessment-voice'
 import DiscoveryWelcome from './discovery-welcome'
 import {DISCOVERY_WELLBEING_WELCOME} from '@/lib/app/discovery-coach-profile.mjs'
@@ -27,18 +28,17 @@ const STEPS=[{kind:'cover',stage:0},{kind:'intro',stage:0},...PHQ_RU.map((q,i)=>
 const IMPACT=['Совсем не трудно','Немного трудно','Очень трудно','Чрезвычайно трудно']
 const BAND={phq:['Минимальная выраженность','Лёгкая выраженность','Умеренная выраженность','Умеренно тяжёлая выраженность','Тяжёлая выраженность'],gad:['Минимальная выраженность','Лёгкая выраженность','Умеренная выраженность','Тяжёлая выраженность'],who:['Порог не пересечён','Сниженное благополучие']}
 const FOCUS={phq:['Интерес к делам','Настроение','Сон','Силы','Аппетит','Отношение к себе','Концентрация','Темп движений и речи'],gad:['Тревога','Контроль беспокойства','Разные поводы для беспокойства','Расслабление','Двигательное беспокойство','Раздражительность','Страх']}
-const COLORS=['#39855f','#bb9b3f','#ce8d3d','#b56845','#a44840']
 const card={border:'1px solid #dfbd85',borderRadius:13,background:'#fffaf0',padding:12,margin:'9px 0'}
 const small={fontSize:13,color:'#72502c'}
 function Safety(){return <div role="alert"><h2 style={{fontSize:21}}>Сейчас важна ваша безопасность</h2><p>Этот ответ заслуживает внимания независимо от общего балла. Если вы можете причинить себе вред сейчас или не уверены, что в безопасности, обратитесь в местную экстренную службу или ближайшее отделение неотложной помощи.</p><p>В Канаде можно позвонить или написать <a href="https://988.ca/" target="_blank" rel="noreferrer">9-8-8</a>; при непосредственной опасности — 911. В других странах: <a href="https://findahelpline.com/" target="_blank" rel="noreferrer">найти кризисную помощь</a>.</p><p>Если непосредственной опасности нет, всё равно как можно скорее обсудите эти мысли с живым специалистом. Можно попросить доверенного человека побыть рядом. Сервис не следит за вашими ответами в реальном времени.</p></div>}
 function Gauge({instrument,value,large=false}){
- const {key,max}=instrument,bounds=ranges[key],width=large?200:104
- const point=t=>[60+45*Math.cos(Math.PI*(1-t)),53-45*Math.sin(Math.PI*(1-t))]
- const colors=key==='who'?[COLORS[2],COLORS[0]]:COLORS
- return <svg viewBox="0 0 120 83" role="img" aria-label={value===null?'Не измерено':String(value)+' из '+max} style={{display:'block',width,maxWidth:'100%',margin:large?'auto':0,flexShrink:0}}>
- {bounds.slice(0,-1).map((lo,i)=>{const a=Math.max(0,(lo-(i?0.5:0))/max)+.009;const b=Math.min(1,(bounds[i+1]-.5)/max)-.009;const [x,y]=point(a),[X,Y]=point(b);return <path key={lo} d={'M'+x+' '+y+' A45 45 0 0 1 '+X+' '+Y} fill="none" stroke={value===null?'#d8c8a9':colors[i]} strokeWidth="8" strokeLinecap="round"/>})}
- {value!==null&&<><line x1="60" y1="53" x2={60+36*Math.cos(Math.PI*(1-value/max))} y2={53-36*Math.sin(Math.PI*(1-value/max))} stroke="#543c27" strokeWidth="2.6" strokeLinecap="round"/><circle cx="60" cy="53" r="3.3" fill="#543c27"/></>}
- <text x="60" y="71" fontSize="21" fontWeight="750" textAnchor="middle" fill="#392313">{value===null?'—':value}</text><text x="60" y="81" fontSize="9" textAnchor="middle" fill="#805a2c">из {max}</text></svg>
+ const {key,max}=instrument,width=large?200:104
+ if(value===null)return <svg viewBox="0 0 120 83" role="img" aria-label="Не измерено" style={{display:'block',width,maxWidth:'100%',margin:large?'auto':0,flexShrink:0}}>
+  <path d="M15 53 A45 45 0 0 1 105 53" fill="none" stroke="#d8c8a9" strokeWidth="8" strokeLinecap="round"/>
+  <text x="60" y="71" fontSize="21" fontWeight="750" textAnchor="middle" fill="#392313">—</text><text x="60" y="81" fontSize="9" textAnchor="middle" fill="#805a2c">из {max}</text></svg>
+ return <div style={{display:'grid',justifyItems:'center',width,maxWidth:'100%',margin:large?'auto':0,flexShrink:0}}>
+  <ScoreGauge dimension={{key,value,min:0,max,direction:key==='who'?'higher-reported-resource':'lower-reported-difficulty'}} locale="ru" compact={!large} showLegend={false} showScaleNote={false} showAnswerAnchors={false}/>
+ </div>
 }
 function interpretation(s,v){if(v===null)return 'Не измерено — недостаточно ответов или балл не внесён.'
  return BAND[s.key][level(s.key,v)]

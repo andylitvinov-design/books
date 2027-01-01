@@ -43,28 +43,20 @@ test('business self-checks are replaced by a collapsed service filter and 3+3 ca
   assert.doesNotMatch(browser,/fetch\(|localStorage|sessionStorage|sendMessage/)
 })
 
-test('business lead form follows service catalog before genuine client video proof and free 90-day course',()=>{
-  const route=read('app/[locale]/explore/[theme]/page.tsx')
-  const selector=read('components/topic-journey-selector.tsx')
-  const catalogAt=selector.indexOf('<BusinessServiceBrowser locale={language}')
-  const quizAt=selector.indexOf('<BusinessConsultationFinder locale={language}')
-  assert.ok(quizAt>=0 && catalogAt>quizAt)
-  const main=route.indexOf('<TopicJourneySelector locale=')
-  const form=route.indexOf('<BusinessWebsiteEnquiry locale=')
-  const testimonials=route.indexOf('<BusinessTestimonials locale=')
-  const course=route.indexOf('data-business-free-90-day-plan')
-  assert.ok(main>=0 && form>main && testimonials>form && course>testimonials)
-  assert.equal(route.split('<BusinessWebsiteEnquiry').length-1,1)
+test('the public Business topics route to one current consultation entry', () => {
+  const route = read('app/[locale]/explore/[theme]/page.tsx')
+  const direction = read('components/direction-offers.tsx')
+  const landing = read('components/business-consulting-landing.tsx')
+  assert.match(route, /isDirection \? <>\s*<DirectionOffers/)
+  assert.match(route, /<DirectionExtras/)
+  assert.match(direction, /business: 'business-consulting'/)
+  assert.equal(landing.split('<BusinessWebsiteEnquiry').length - 1, 1)
+  assert.ok(landing.indexOf('id="business-offers"') < landing.indexOf('<BusinessWebsiteEnquiry'))
 })
 
-test('Business landing shows only pre-existing, ID-matched authentic client video testimonials',()=>{
-  const route=read('app/[locale]/explore/[theme]/page.tsx')
+test('the approved Business testimonial component uses only original archive videos',()=>{
   const proof=read('components/business-testimonials.tsx')
   const testimonials=read('components/personal-testimonials.tsx')
-  assert.match(route,/theme === 'business'\s*\? <BusinessTestimonials locale=\{locale as PublicLocale\}\/>/)
-  assert.match(route,/: <TopicGrowthGuide theme=\{theme\}/)
-  assert.match(route,/theme === 'business' && <div/)
-  assert.match(route,/<BusinessWebsiteEnquiry locale=/)
   assert.match(proof,/<SiteVideoPlayer/)
   assert.match(proof,/compact minimal/)
   assert.match(proof,/testimonial-posters/)

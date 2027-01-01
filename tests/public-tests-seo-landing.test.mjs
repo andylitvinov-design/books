@@ -66,28 +66,38 @@ test("SEO benefits and accessible FAQs are translated and non-diagnostic", () =>
 test("public guide remains discoverable from three homepages without forcing a signup", () => {
   const sharedHome = read("components/holistic-house-home.tsx");
   const spanishHome = read("app/es/page.tsx");
-  // Current EN/RU/ES homepages render a compact carousel and a visible
-  // catalogue link rather than the retired multi-section homepage grid.
-  const carousel = read("components/home-section-carousel.tsx");
-  const more = read("components/home-more-disclosure.tsx");
-  assert.match(sharedHome, /<HomeSectionCarousel locale=\{locale\} \/>/);
-  assert.match(spanishHome, /<HomeSectionCarousel locale="es" \/>/);
-  assert.match(sharedHome, /<HomeMoreDisclosure locale=\{locale\} \/>/);
-  assert.match(spanishHome, /<HomeMoreDisclosure locale="es" \/>/);
-  for (const text of ["How free self-checks work", "Как работают бесплатные тесты", "Cómo funcionan las pruebas"])
-    assert.ok(more.includes(text), "Missing visible guide link in home locale: " + text);
-  assert.match(more, /href=\{"\/" \+ locale \+ "\/tests"\}/);
-  assert.match(more, /data-home-test-guide/);
-  // Current published carousel uses href, not the retired path field.
-  assert.match(carousel, /\{ key: "tests", href: "\/client\/tests"/);
-  assert.doesNotMatch(more, /onClick=\{.*signIn|auth\/start/);
+  // Keep the current dialogue-first homepage and deferred topic catalog.
+  // The public guide must be present in initial HTML even if the deferred
+  // catalogue never intersects the guest's viewport.
+  const coach = read("app/[locale]/my-coach/page.jsx");
+  assert.match(sharedHome, /<HomeDialogueEntry locale=\{locale\} \/>/);
+  assert.match(spanishHome, /<HomeDialogueEntry locale="es" \/>/);
+  assert.match(sharedHome, /<HomeDeferredSections locale=\{locale\} \/>/);
+  assert.match(spanishHome, /<HomeDeferredSections locale="es" \/>/);
+  assert.match(sharedHome, /<Link href=\{`\/\$\{locale\}\/tests`\} prefetch=\{false\} data-home-test-guide>/);
+  assert.match(spanishHome, /<Link href="\/es\/tests" prefetch=\{false\} data-home-test-guide>/);
+  assert.match(coach, /<a href=\{'\/'\+locale\+'\/tests'\} data-my-coach-test-guide/);
+  for (const text of ["How free self-checks work", "Как работают бесплатные тесты"])
+    assert.ok(sharedHome.includes(text) && coach.includes(text), "Missing visible guide link: " + text);
+  assert.ok(spanishHome.includes("Cómo funcionan las pruebas gratuitas") && coach.includes("Cómo funcionan las pruebas gratuitas"));
+  const links=[sharedHome,spanishHome,coach].flatMap(s=>s.split(/\n/).filter(l=>/data-(home|my-coach)-test-guide/.test(l)));
+  assert.equal(links.length,3);
+  for(const link of links)assert.doesNotMatch(link,/onClick|auth\/start|client\/tests/);
 });
 
 
-test("Ready PR validates SEO source contracts; production runs full 9 responsive browser cases",()=>{
+test("Opt-in PR validates SEO source contracts; required Core and production 9-case browser checks remain intact",()=>{
   const workflow=read(".github/workflows/hh-live-seo-audit.yml");
   const browser=read("scripts/verify-public-tests-mobile.mjs");
-  assert.match(workflow,/^  pull_request:\n    types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft\]/m);
+  // Expanded SEO QA is currently explicit opt-in; required Core still
+  // runs on ordinary Ready PR events and builds the exact proposed release.
+  assert.match(workflow,/^  pull_request:\n    types: \[labeled\]/m);
+  assert.match(workflow,/github\.event\.label\.name == 'qa-optional'/);
+  assert.match(workflow,/^  push:\n    branches: \['codex\/public-book-library'\]/m);
+  const core=read(".github/workflows/hh-pr-core-release.yml");
+  assert.match(core,/^  pull_request:\n(?:    #.*\n)*    types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft\]/m);
+  assert.match(core,/Exact proposed release production build and TypeScript check/);
+  assert.match(core,/run: npm run build/);
   assert.match(workflow,/^  public-tests-mobile:\n    if: /m);
   assert.match(workflow,/name: Validate source SEO and public-test mobile contracts before merge/);
   assert.match(workflow,/if: github\.event_name == 'pull_request'/);

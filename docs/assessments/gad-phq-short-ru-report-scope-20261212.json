@@ -1,0 +1,30 @@
+{
+  "schema": "hh-interpretation-exact-scope.v1",
+  "targetInterpretationVersion": "2026-10-17.v3",
+  "entries": [
+    {
+      "id": "f149fcfb-6d06-499a-b0ea-09f5029db596",
+      "contentHash": "sha256:4ac8621699e4e3808e1f12a265981341cd11dc6c1f836d87cbf93c9d4c4c67b3",
+      "definitionKey": "gad-2",
+      "instrumentLocale": "ru"
+    },
+    {
+      "id": "e94c14a4-a139-401f-8de0-e2b21f5285ac",
+      "contentHash": "sha256:6c743a2245054844e774724ceb43456932ba54a36b17e0e47b07d3e574c50718",
+      "definitionKey": "phq-2",
+      "instrumentLocale": "ru"
+    },
+    {
+      "id": "44ca91a5-67e8-468c-822a-a06cda62ecd5",
+      "contentHash": "sha256:04533aee3106bf9de8d83d8d185493ea0cd25f5d9250523b7bcc97b387d43957",
+      "definitionKey": "phq-4",
+      "instrumentLocale": "ru"
+    },
+    {
+      "id": "03a0badb-90d5-448a-9c64-096e54421111",
+      "contentHash": "sha256:253461888b23ee7bd1c0a7cebcbb605b5bbd082b06e9707b5e07932f25d5a9d7",
+      "definitionKey": "phq-8",
+      "instrumentLocale": "ru"
+    }
+  ]
+}

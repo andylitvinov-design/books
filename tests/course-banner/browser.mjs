@@ -9,8 +9,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
 import { assessmentResultOverview } from '../../lib/assessments/result-overview.js'
 import { assessmentEvidenceStatus } from '../../lib/assessments/assessment-evidence-status.js'
+import { verifyCoachDraftOutboxStorage } from '../../scripts/verify-coach-draft-outbox-browser.mjs'
 
-// Synthetic rendered-component acceptance only: no account, API, navigation or writes.
+// Synthetic component and encrypted-storage acceptance: no account data or remote writes.
 const require = createRequire(import.meta.url)
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8')
 const styles = prefix => ({ __esModule: true, default: new Proxy({}, { get: (_, key) => prefix + key }) })
@@ -65,6 +66,7 @@ const directory = 'artifacts/course-banner/' + engineName
 mkdirSync(directory, { recursive: true })
 const browser = await engine.launch()
 try {
+  evidence.coachDraftOutbox = await verifyCoachDraftOutboxStorage(browser, engineName)
   for (const locale of ['en', 'ru']) {
     for (const width of [320, 390, 1280]) {
       const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' })

@@ -234,7 +234,7 @@ function replyReason(reason,lang){
   }
   return labels[reason]?.[lang]||reason||''
 }
-export default function CrmMessengerPanel({accountId,locale='en',onCrmChange,onThreadsLoaded,initialThreadId='',initialThreadSequence=0,compact=false,onOpenChange,conversationOnly=false,onPortraitFound}){
+export default function CrmMessengerPanel({accountId,locale='en',onCrmChange,onThreadsLoaded,initialThreadId='',initialThreadSequence=0,compact=false,onOpenChange,conversationOnly=false,onPortraitFound,refreshNonce=0}){
   const lang=copy[locale]?locale:'en',t=copy[lang],w=workflowCopy[lang]
   const [data,setData]=useState(null),[active,setActive]=useState(''),[text,setText]=useState('')
   const [status,setStatus]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('')
@@ -244,6 +244,7 @@ export default function CrmMessengerPanel({accountId,locale='en',onCrmChange,onT
   const [copiedChannel,setCopiedChannel]=useState('')
   const pendingRequest=useRef(null)
   const focusRefreshAt=useRef(0)
+  const parentRefreshSeen=useRef(refreshNonce)
   const pendingNote=useRef(null)
   const pendingFollowup=useRef(null)
   const activeRef=useRef('')
@@ -314,6 +315,12 @@ export default function CrmMessengerPanel({accountId,locale='en',onCrmChange,onT
     })
     return ()=>ctrl.abort()
   },[accountId,load,initialThreadId,initialThreadSequence,onThreadsLoaded])
+  // Parent refresh reloads in place rather than remounting the editor.
+  useEffect(()=>{
+    if(!accountId||busy||threadLoading||parentRefreshSeen.current===refreshNonce)return
+    parentRefreshSeen.current=refreshNonce
+    void refresh(activeRef.current)
+  },[accountId,refreshNonce,busy,threadLoading,load])
   // No always-on push: refresh an OPEN, VISIBLE owner inbox every 45 seconds.
   useEffect(()=>{
     if(!accountId)return

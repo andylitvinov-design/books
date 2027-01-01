@@ -1,4 +1,6 @@
 import test from 'node:test'
+import {LEGACY_PERSONA_IDS,EXPECTED_PUBLIC_COACH_IDS,EXPECTED_PERSONA_IDS} from './fixtures/coach-roster-contract.mjs'
+import {getCoachModulePackage} from '../lib/coaching/coach-modules/public-index.mjs'
 import assert from 'node:assert/strict'
 import {COACH_PERSONAS,PUBLIC_COACH_PERSONA_IDS,COACH_METHOD_CODES,resolveCoachMethodId} from '../lib/coaching/persona-registry.mjs'
 import {normalizeGenerativeCoachInput} from '../lib/coaching/generative-persona.mjs'
@@ -39,15 +41,19 @@ test('plan withdrawal ignores questions, reports and examples, and a replacement
   assert.equal(advanceCoachSession(approved,{message:'It is realistic'},now).session.evidence.feasibilityChecked,true)
  }
 })
-test('all registered personas allow only two canonical method choices',()=>{
- assert.equal(PUBLIC_COACH_PERSONA_IDS.length,8)
- assert.ok(COACH_PERSONAS.length>=PUBLIC_COACH_PERSONA_IDS.length)
+test('legacy personas keep two canonical methods and admitted modules expose exactly their authored methods',()=>{
+ assert.deepEqual(PUBLIC_COACH_PERSONA_IDS,EXPECTED_PUBLIC_COACH_IDS)
+ assert.deepEqual(COACH_PERSONAS.map(p=>p.id).sort(),[...EXPECTED_PERSONA_IDS].sort())
  assert.equal(new Set(Object.values(COACH_METHOD_CODES)).size,6)
  for(const p of COACH_PERSONAS){
   const methods=p.methods.map(title=>COACH_METHOD_CODES[title])
-  assert.equal(methods.length,2)
+  if(LEGACY_PERSONA_IDS.includes(p.id))assert.equal(methods.length,2)
+  else assert.deepEqual(p.methods,getCoachModulePackage(p.id).publicContent.persona.methods)
+  assert.ok(methods.length>0&&methods.every(Boolean))
+  assert.equal(new Set(methods).size,methods.length)
   assert.equal(resolveCoachMethodId(p.id),methods[0])
-  assert.equal(resolveCoachMethodId(p.id,methods[1]),methods[1])
+  for(const method of methods)assert.equal(resolveCoachMethodId(p.id,method),method)
+  for(const invalid of ['forged_method','__proto__','constructor',{},42])assert.equal(resolveCoachMethodId(p.id,invalid),null)
   for(const method of Object.values(COACH_METHOD_CODES))if(!methods.includes(method))
    assert.equal(resolveCoachMethodId(p.id,method),null)
  }

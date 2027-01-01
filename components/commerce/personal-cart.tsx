@@ -50,6 +50,8 @@ const copy = {
     orderAction: "Continue in a messenger", orderSaved: "Request saved",
     orderTopic: "I would like to order the selected personal consultation services. Please confirm the time and payment details.",
     paymentTitle: "Payment", paymentIntro: "Your request is registered. Choose a secure payment option; receipt and appointment are confirmed separately.",
+    receiptTitle: "3 · Payment verified", receiptBody: "Square has verified this payment. Keep this order number; the appointment is arranged separately.",
+    receiptId: "Payment order ID", walletTitle: "Add balance for future services", walletNote: "Prepaid credit is a separate purchase and does not pay for the consultations currently in this cart.", walletAction: "Top up account",
   },
   ru: {
     back: "Магазин", title: "Корзина", subtitle: "Выберите услуги и напишите через Telegram или WhatsApp. Оплата согласуется отдельно.",
@@ -73,6 +75,8 @@ const copy = {
     orderAction: "Написать в мессенджере", orderSaved: "Заявка сохранена",
     orderTopic: "Хочу заказать выбранные личные консультации. Прошу подтвердить время и условия оплаты.",
     paymentTitle: "Оплата", paymentIntro: "Заявка зарегистрирована. Выберите способ оплаты; поступление и время сеанса подтверждаются отдельно.",
+    receiptTitle: "3 · Оплата подтверждена", receiptBody: "Square подтвердил оплату. Сохраните номер заказа; время сеанса согласуется отдельно.",
+    receiptId: "Номер оплаченного заказа", walletTitle: "Пополнить баланс для будущих услуг", walletNote: "Пополнение — отдельная покупка. Оно не оплачивает консультации в этой корзине.", walletAction: "Пополнить баланс",
   },
   es: {
     back: "Tienda", title: "Tu carrito", subtitle: "Elige los servicios y escribe por Telegram o WhatsApp. El pago se acuerda por separado.",
@@ -96,10 +100,13 @@ const copy = {
     orderAction: "Continuar por mensajería", orderSaved: "Solicitud guardada",
     orderTopic: "Quiero pedir las consultas personales seleccionadas. Confirmemos la hora y el pago.",
     paymentTitle: "Pago", paymentIntro: "Solicitud registrada. Elige cómo pagar; recepción y cita se confirman por separado.",
+    receiptTitle: "3 · Pago verificado", receiptBody: "Square ha verificado el pago. Guarda el ID; el horario se confirma aparte.",
+    receiptId: "ID del pedido pagado", walletTitle: "Recargar saldo para servicios futuros", walletNote: "Esta recarga es una compra independiente y no paga los artículos de este carrito.", walletAction: "Recargar saldo",
   },
 } as const;
 
-export function PersonalCart({ locale, paypalEnabled, wiseEnabled, squareLinks, squareApiEnabled, squareApiEnvironment, squareApiPrices, verifiedPayPalEnabled, hostedPayPalLinks, stripeLinks, paidVideoTrackingEnabled=false, courseCheckoutEnabled=false, courseOrdersEnabled=false }: {
+export function PersonalCart({ locale, walletTopupEnabled=false, paypalEnabled, wiseEnabled, squareLinks, squareApiEnabled, squareApiEnvironment, squareApiPrices, verifiedPayPalEnabled, hostedPayPalLinks, stripeLinks, paidVideoTrackingEnabled=false, courseCheckoutEnabled=false, courseOrdersEnabled=false }: {
+  walletTopupEnabled?: boolean;
   locale: ServiceLocale;
   paypalEnabled: boolean;
   verifiedPayPalEnabled: boolean;
@@ -433,6 +440,8 @@ export function PersonalCart({ locale, paypalEnabled, wiseEnabled, squareLinks, 
               {squareStatus === "paid" ? t.squareStatusPaid :
                squareStatus === "payment_review" ? t.squareStatusReview : t.squareStatusPending}
             </p> : null}
+            {squareApiEnabled && squareStatus === "paid" && squareOrderId &&
+              <p className={styles.orderDone} data-service-cart-confirmed>{t.receiptId}: {squareOrderId}</p>}
             {squareApiEnabled && squareError ? <p className={styles.hint} role="alert" data-cart-square-error>
               {squareError === "SIGN_IN_REQUIRED" || squareError === "ACCOUNT_UNAVAILABLE" ?
                 <Link href={"/" + locale + "/app"}>{t.squareSignIn}</Link> :
@@ -478,6 +487,13 @@ export function PersonalCart({ locale, paypalEnabled, wiseEnabled, squareLinks, 
         </div>}
 
       </> : null}
+        {walletTopupEnabled && <section className={styles.orderStep} data-service-cart-wallet-link>
+          <strong>{t.walletTitle}</strong>
+          <p className={styles.hint}>{t.walletNote}</p>
+          <Link className={styles.booking} href={"/" + (locale === "es" ? "en" : locale) + "/app/wallet"}>
+            {t.walletAction}<ArrowRight size={17} aria-hidden="true" />
+          </Link>
+        </section>}
     <Link href={`/${locale}/services/free-situation-review`} className={styles.free}>{t.free} <ArrowRight size={16} aria-hidden="true" /></Link>
   </section>;
 }

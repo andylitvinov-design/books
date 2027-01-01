@@ -9,6 +9,16 @@ import {snapshotRepresentation} from '@/lib/public-html-snapshot-encoding.mjs';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
 const noStore={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
+// Mira uses the same small first frame at every width. A media query in
+// the HTTP hint can be evaluated before the viewport meta tag is parsed.
+// Start that frame first, retaining the original high-priority poster.
+function heroPreloads(src){
+  const hints=['<'+src+'>; rel=preload; as="image"; fetchpriority="high"'];
+  if(src==='/images/holistic-house/my-coach-motion/mira-natural-calm-v2.webp'){
+    hints.unshift('</images/holistic-house/my-coach-motion/mira-still.webp>; rel=preload; as="image"; fetchpriority="high"');
+  }
+  return hints.join(', ');
+}
 async function serve(request,{params},head=false){
   const {locale,page}=await params;
   const item=PUBLIC_DOCUMENTS.find(x=>x.locale===locale&&x.page===page);
@@ -27,7 +37,13 @@ async function serve(request,{params},head=false){
       'Content-Length':String(body.byteLength),
       'Content-Type':'text/html; charset=utf-8',
       'Cache-Control':'public, max-age=0, must-revalidate',
-      'Vercel-CDN-Cache-Control':'public, s-maxage=300, stale-while-revalidate=60',
+      // This file belongs to one immutable deployment. Keep the browser
+      // revalidating on navigation so HTML and signed chunks advance together.
+      'Vercel-CDN-Cache-Control':item.page==='my-coach'
+        ?'public, s-maxage=86400, stale-while-revalidate=60'
+        :'public, s-maxage=300, stale-while-revalidate=60',
+      ...(item.page==='my-coach'&&snapshot.heroSrc
+        ?{Link:heroPreloads(snapshot.heroSrc)}:{}),
       'Content-Security-Policy':snapshot.csp,
       'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',
       'Referrer-Policy':'strict-origin-when-cross-origin',

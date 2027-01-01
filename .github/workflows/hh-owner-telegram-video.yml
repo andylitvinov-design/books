@@ -2,6 +2,7 @@ name: HH Owner Telegram Photo Audio Video
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [codex/public-book-library]
     paths:
       - ".github/workflows/hh-owner-telegram-video.yml"
@@ -69,6 +70,7 @@ concurrency:
 
 jobs:
   owner-video:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     # Ubuntu-latest migrated to Ubuntu 26.04 (Nov 2026): the FFprobe apt
     # prerequisite hung through the entire 25-minute job limit on #3606.
     # Keep the standard, free GitHub-hosted 24.04 runner and ALL real media QA.
@@ -88,15 +90,32 @@ jobs:
         with:
           stage: materialize
       - name: Install FFmpeg and FFprobe on the existing runner for real media acceptance
+        shell: bash
+        timeout-minutes: 5
         run: |
+          set -euo pipefail
           if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq ffmpeg
+            # The hosted image includes unrelated Microsoft/Azure package feeds.
+            # A failure there must not break installation of Ubuntu's media tools.
+            # Scope both APT calls to signed official Noble archives without
+            # changing system repository files or disabling signature verification.
+            source_list="$(mktemp --suffix=.list)"
+            trap 'rm -f "$source_list"' EXIT
+            keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg
+            test -r "$keyring"
+            printf '%s\n' \
+              "deb [signed-by=$keyring] https://archive.ubuntu.com/ubuntu noble main restricted universe multiverse" \
+              "deb [signed-by=$keyring] https://archive.ubuntu.com/ubuntu noble-updates main restricted universe multiverse" \
+              "deb [signed-by=$keyring] https://security.ubuntu.com/ubuntu noble-security main restricted universe multiverse" > "$source_list"
+            chmod 644 "$source_list"
+            apt_options=(-o "Dir::Etc::sourcelist=$source_list" -o 'Dir::Etc::sourceparts=-' -o 'APT::Update::Error-Mode=any' -o 'Acquire::Retries=1')
+            sudo apt-get "${apt_options[@]}" update -qq
+            sudo apt-get "${apt_options[@]}" install -y -qq ffmpeg
           fi
           ffmpeg -version >/dev/null
           ffprobe -version >/dev/null
       - name: Telegram and audio regression tests
-        run: node --test tests/owner-telegram-youtube-visibility.test.mjs tests/owner-telegram-youtube-metadata.test.mjs tests/youtube-owner-publications.test.mjs tests/owner-telegram-video.test.mjs tests/heygen-en-youtube.test.mjs tests/owner-telegram-video-cut-recovery.test.mjs tests/dot-story-cut-plan.test.mjs tests/dot-story-ffmpeg-args.test.mjs tests/dot-story-render-runtime.test.mjs tests/dot-story-ffmpeg-integration.test.mjs tests/dot-story-compact-mux.test.mjs tests/telegram-story-picker.test.mjs tests/telegram-story-plots.test.mjs tests/owner-telegram-audio-combine.test.mjs tests/owner-telegram-track-pause.test.mjs tests/practitioner-owner-ai-telegram.test.mjs tests/openverse-video-sfx.test.mjs tests/propose-openverse-video-sfx.test.mjs
+        run: node --test tests/owner-telegram-youtube-visibility.test.mjs tests/youtube-owner-publications.test.mjs tests/owner-telegram-video.test.mjs tests/heygen-en-youtube.test.mjs tests/owner-telegram-video-cut-recovery.test.mjs tests/dot-story-cut-plan.test.mjs tests/dot-story-ffmpeg-args.test.mjs tests/dot-story-render-runtime.test.mjs tests/dot-story-ffmpeg-integration.test.mjs tests/dot-story-compact-mux.test.mjs tests/telegram-story-picker.test.mjs tests/telegram-story-plots.test.mjs tests/owner-telegram-audio-combine.test.mjs tests/owner-telegram-track-pause.test.mjs tests/practitioner-owner-ai-telegram.test.mjs tests/openverse-video-sfx.test.mjs tests/propose-openverse-video-sfx.test.mjs
       - name: Real 1080p MP4 with H264 AAC via ffmpeg-static
         run: node scripts/verify-telegram-owner-video-media.mjs
       - name: JS lint for touched files

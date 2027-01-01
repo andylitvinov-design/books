@@ -1,5 +1,6 @@
 import test from 'node:test'
 import './coach-attuned-delivery.test.mjs'
+import './coach-supervisor-therapy-field-coverage.test.mjs'
 import assert from 'node:assert/strict'
 import {prepareSupervisorCandidate,validateSupervisorVerdict,reviewCoachCandidate,supervisorFieldCriterion,supervisorDirectorDisposition} from '../lib/coaching/coach-supervisor.mjs'
 import {coachQualityRubric,evaluateCoachQualityRubric} from '../lib/personal-coaching/coach-quality-rubric.mjs'
@@ -57,9 +58,9 @@ test('version-bound coaching and therapy criteria fail closed for wrong session,
  ['clarity_day_1','hh-clarity-day-one-v5','coaching',['impact','priority','outer_body_health','outer_meaning_purpose'],['episode','balance_consent','balance_review']],
  ['clarity_day_2','hh-clarity-day-two-support-v1','coaching',['episode','test_status','test_observation','optional_scale_before','inner_self-realization','development_focus','development_reason'],['goal','practice_consent','outer_body_health']],
  ['clarity_day_3','hh-clarity-day-three-goal-v1','coaching',['goal','controllable_scope','dream_image','if_then','confidence'],['episode','goal_status','separate_plan_consent']],
- ['anti_stress_ground','hh-anti-stress-v2-s1','therapy',['resource_images','resource_selected','resource_details','resource_phrase','stress_before'],['goal','meditation_consent','practice_consent','calm_variant']],
- ['anti_stress_calm','hh-anti-stress-v2-s2','therapy',['calm_signal','calm_steps','calm_fallback','meditation_feedback','stress_after'],['resource_images','practice_status','goal']],
- ['anti_stress_resource','hh-anti-stress-v2-s3','therapy',['available_resources','resource_plan','low_energy_option','support_threshold','skill_confidence'],['resource_details','meditation_consent','goal']]
+ ['anti_stress_ground','hh-anti-stress-v2-s1','therapy',['resource_images','resource_selected','resource_details','resource_phrase'],['goal','meditation_consent','practice_consent','calm_variant','stress_before','stress_after','skill_confidence']],
+ ['anti_stress_calm','hh-anti-stress-v2-s2','therapy',['calm_signal','calm_steps','calm_fallback','meditation_feedback'],['resource_images','practice_status','goal','stress_before','stress_after','skill_confidence']],
+ ['anti_stress_resource','hh-anti-stress-v2-s3','therapy',['available_resources','resource_plan','low_energy_option','support_threshold'],['resource_details','meditation_consent','goal','stress_before','stress_after','skill_confidence']]
  ]
  for(const [id,version,mode,valid,invalid] of cases){
   for(const field of valid){

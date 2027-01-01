@@ -37,9 +37,11 @@ test('five shared IPIP50 passages are the unchanged existing full-report guidanc
   assert.equal(crypto.createHash('sha256').update(canonicalJSON(IPIP_TRAIT_GUIDANCE)).digest('hex'), '65baafefe65ac6c53bbe025bbdaf5b8464953d4e44db64d1154b72ca10e3a1cc')
 })
 
-test('all 30 reviewed trait scales explain each actual attainable sum using their own guidance and arithmetic position', () => {
+test('all 30 reviewed trait scales in ten EN/RU editions explain each attainable sum using their own guidance and arithmetic position', () => {
   const pairs = new Set(), summaries = { en: new Set(), ru: new Set() }; let checked = 0
-  assert.equal(definitions.length, 9)
+  assert.equal(definitions.length, 10)
+  assert.deepEqual(definitions.map(d => d.key + ':' + d.instrumentLocale).sort(),
+    keys.flatMap(key => ['en', 'ru'].map(locale => key + ':' + locale)).sort())
   for (const definition of definitions) for (const spec of definition.scoring.dimensions) {
     pairs.add(definition.key + ':' + spec.key)
     for (let value = spec.min; value <= spec.max; value++) {
@@ -67,7 +69,7 @@ test('all 30 reviewed trait scales explain each actual attainable sum using thei
   }
   assert.equal(pairs.size, 30)
   assert.equal(summaries.en.size, 30); assert.equal(summaries.ru.size, 30)
-  assert.equal(checked, 2174)
+  assert.equal(checked, 2584)
 })
 
 test('IPIP50 reversal and emotional-stability polarity remain exact; a midpoint never establishes a type', () => {

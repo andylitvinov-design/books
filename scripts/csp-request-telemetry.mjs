@@ -8,7 +8,7 @@ export function sanitizeCspRequest(input, origin) {
     if (address === null) return null;
     const url = new URL(address, base);
     if (url.origin !== base.origin || url.username || url.password) return null;
-    if (!['/', '/en/about', '/en/services', '/en/services/free-situation-review', '/en/academy/reiki/tantra-reiki', '/api/test-catalog/stats', '/api/public/telegram-diagnostic', '/api/public/english-intro-video'].includes(url.pathname)) return null;
+    if (!['/', '/en/about', '/en/services', '/en/services/free-situation-review', '/en/services/alchemy-of-soul', '/en/academy/reiki/tantra-reiki', '/api/test-catalog/stats', '/api/public/telegram-diagnostic', '/api/public/english-intro-video'].includes(url.pathname)) return null;
     // Native fetch omits fragments from its network URL. Normalize only this
     // observation clone; never change the caller's URL or emit fragment values.
     url.hash = '';
@@ -52,16 +52,21 @@ export function cspFetchTelemetrySource() {
 export function attachCspRequestTelemetry(page, origin, events, now = Date.now) {
   const ids = new WeakMap();
   let sequence = 0;
-  const record = (type, request) => {
+  const record = (type, request, status) => {
     try {
       const safe = sanitizeCspRequest(request.url(), origin);
       if (!safe || events.length >= 512) return;
       if (!ids.has(request)) ids.set(request, `request-${++sequence}`);
-      events.push({ type, ...safe, id: ids.get(request), time: now() });
+      events.push({ type, ...safe, id: ids.get(request), time: now(),
+        ...(Number.isInteger(status) && status >= 100 && status <= 599 ? { status } : {}) });
     } catch { /* Passive diagnostics cannot affect navigation. */ }
   };
   page.on('request', request => record('request-start', request));
   page.on('requestfailed', request => record('request-failed', request));
   page.on('requestfinished', request => record('request-finished', request));
-  page.on('response', response => record('request-response', response.request()));
+  page.on('response', response => {
+    let status;
+    try { status = response.status(); } catch { /* Missing status remains unknown. */ }
+    record('request-response', response.request(), status);
+  });
 }

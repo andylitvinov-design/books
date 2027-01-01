@@ -631,39 +631,24 @@ export default function PracticeWorkspace({locale,ownerTools=null,accountId=null
         </button>
       </nav>
       <details className="hh-practice-v4-extra" data-practice-more-tools>
-        <summary><BarChart3 aria-hidden="true"/><span>{ru?'Другие инструменты':locale==='es'?'Otras herramientas':'More tools'}</span><ChevronRight aria-hidden="true"/></summary>
+        <summary><BarChart3 aria-hidden="true"/><span>{ru?'Дополнительные инструменты':locale==='es'?'Herramientas adicionales':'Additional tools'}</span><ChevronRight aria-hidden="true"/></summary>
       <section aria-labelledby="hh-practice-tools-title" className="hh-practice-tools">
         <div className="hh-practice-tool-heading"><h2 id="hh-practice-tools-title">{isOwner?d.privateTitle:d.publicTools}</h2></div>
         <div className="hh-practice-tool-grid">
-          <PracticeTile Icon={UsersRound} title={d.clients} description={d.clientsHint}
-            onClick={()=>choosePanel('clients')} active={activePanel==='clients'} />
-          {isOwner&&<PracticeTile Icon={Megaphone}
-            title={locale==='ru'?'Маркетинг':locale==='es'?'Marketing':'Marketing'}
-            description={locale==='ru'?'Growth Studio, SEO, кампании и видео.':locale==='es'?'Growth Studio, SEO, campañas y vídeos.':'Growth Studio, SEO, campaigns and video.'}
-            onClick={()=>choosePanel('marketing')} active={activePanel==='marketing'} />}
           {isOwner&&<PracticeTile Icon={UsersRound}
             title={locale==='ru'?'CRM · Контакты':locale==='es'?'CRM · Contactos':'CRM · Contacts'}
             description={locale==='ru'?'Контакты, статусы и подписчики.':locale==='es'?'Contactos, estados y suscriptores.':'Contacts, stages and subscribers.'}
             onClick={()=>choosePanel('crm')} active={activePanel==='crm'} />}
-          <PracticeTile Icon={Film} title={ru?'Материалы':'Materials'} description={isOwner?(ru?'Курсы, медитации, статьи и видео.':locale==='es'?'Cursos, meditaciones, artículos y vídeos.':'Courses, meditations, articles and videos.'):ru?'Ваши статьи и видео: добавляйте, редактируйте и публикуйте после проверки.':'Your articles and videos: add, edit and submit for review.'}
-            onClick={()=>choosePanel('materials')} active={activePanel==='materials'} />
           <PracticeTile Icon={CalendarDays} title={locale==='ru'?'Мероприятия':locale==='es'?'Eventos':'Events'}
             description={locale==='ru'?'Создавайте встречи и семинары, управляйте датами и публикациями.':locale==='es'?'Organiza encuentros, talleres y publicaciones.':'Create workshops and gatherings, manage dates and publication.'}
             onClick={()=>choosePanel('events')} active={activePanel==='events'} />
-          <PracticeTile Icon={Leaf} title={d.services} description={d.servicesHint}
-            onClick={()=>choosePanel('services')} active={activePanel==='services'} />
-          <PracticeTile Icon={FileText} title={ru?'Экспресс-отчёты':locale==='es'?'Informes exprés':'Express reports'}
-            description={ru?'Разбор ситуации без препаратов, в личный кабинет клиента.':locale==='es'?'Análisis sin remedios, en la cuenta del cliente.':'Private situation reviews without remedies.'}
-            onClick={()=>choosePanel('express-reports')} active={activePanel==='express-reports'}/>
           {isOwner&&<PracticeTile Icon={FileText} title={ru?'Отчёт без препаратов':locale==='es'?'Informe sin remedios':'Full report without remedies'}
             description={ru?'Полный персональный отчёт с анализом и рекомендациями, без препаратов.':locale==='es'?'Informe completo sin remedios.':'Full personal report, no remedies.'}
             onClick={()=>openOwner('reportGeneral')} />}
           {isOwner&&<PracticeTile Icon={FileText} title={d.reports} description={d.reportsHint}
             onClick={()=>openOwner('reports')} />}
-          {isOwner?<PracticeTile Icon={ReceiptText} title={d.invoices} description={d.invoicesHint}
-            onClick={()=>openOwner('payment')} />:
-          <PracticeTile Icon={IdCard} title={d.myData} description={t.profile}
-            onClick={()=>choosePanel('profile')} active={activePanel==='profile'} />}
+          {isOwner&&<PracticeTile Icon={ReceiptText} title={d.invoices} description={d.invoicesHint}
+             onClick={()=>openOwner('payment')} />}
         </div>
         <button className="hh-practice-activity" type="button" aria-pressed={activePanel==='requests'}
           onClick={()=>choosePanel('requests')}>

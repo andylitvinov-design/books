@@ -37,7 +37,7 @@
 .metrics button span { font-size: 10px; color: #687e72; }
 .sectionTitle { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 9px; }
 .sectionTitle h2 { margin: 0; color: #203a30; font-size: clamp(18px, 4.5vw, 23px); letter-spacing: -.037em; font-weight: 825; }
-.sectionTitle button { display: inline-flex; align-items: center; gap: 5px; color: #087b64; border: 0; background: transparent; font-size: 12px; font-weight: 750; padding: 5px 0; text-align: right; }
+.sectionTitle button { display: inline-flex; align-items: center; gap: 5px; min-height:44px; min-width:44px; color: #087b64; border: 0; background: transparent; font-size: 12px; font-weight: 750; padding: 5px 0; text-align: right; }
 .quickGrid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-bottom: 16px; }
 .quickTile { position: relative; display: grid; align-content: start; justify-items: start; gap: 6px; padding: 12px 8px; min-height: 106px; border-radius: 17px; border: 1px solid #e6e5dd; color: #25433b; background: #fffdf8de; text-align: left; box-shadow: 0 4px 15px #243a2011; transition: transform .15s, box-shadow .15s; }
 .quickTile:active, .tool:active, .offerCard:active { transform: scale(.985); }
@@ -97,9 +97,9 @@
 .signInModal h2 { font-size: 23px; line-height: 1.16; letter-spacing: -.035em; font-weight: 830; margin: 0 0 9px; }
 .signInModal p { color: #6d776e; line-height: 1.55; font-size: 13px; margin: 0 0 21px; }
 .signInModal .modalError { color: #a4363d; margin: -4px 0 12px; font-weight: 710; }
-.modalPrimary { display: flex; justify-content: center; align-items: center; gap: 11px; width: 100%; border: 1px solid #70caa9; border-radius: 16px; padding: 13px 16px; color: white; background: linear-gradient(120deg,#008c72,#02b392); font-size: 15px !important; font-weight: 800 !important; }
+.modalPrimary { display: flex; justify-content: center; align-items: center; gap: 11px; width: 100%; min-height:44px; border: 1px solid #70caa9; border-radius: 16px; padding: 13px 16px; color: white; background: linear-gradient(120deg,#006f58,#087956); font-size: 15px !important; font-weight: 800 !important; }
 .modalPrimary svg { margin-left: auto; }
-.modalSecondary { margin-top: 10px; border: 0; border-radius: 10px; padding: 10px; color: #4e7062; background: transparent; font-size: 13px !important; font-weight: 700 !important; }
+.modalSecondary { margin-top: 10px; min-height:44px;min-width:44px; border: 0; border-radius: 10px; padding: 10px; color: #4e7062; background: transparent; font-size: 13px !important; font-weight: 700 !important; }
 @media (max-width: 590px) {
   .shell { padding-top: 18px; }
   .identity { grid-template-columns: 63px minmax(0,1fr); gap: 11px; }
@@ -248,7 +248,7 @@
  background:linear-gradient(110deg,#009a76,#08785f);color:#fff!important;
  font:750 12px/1.26 system-ui,sans-serif!important;text-align:center}
 .resumeButton svg{flex:none}
-.resumeDismiss{grid-column:1/-1;justify-self:start;min-height:30px;padding:5px 3px;
+.resumeDismiss{grid-column:1/-1;justify-self:start;min-height:44px;min-width:44px;padding:5px 3px;
  background:transparent;border:0;color:#387d67!important;
  font:700 11px/1.3 system-ui,sans-serif!important;text-decoration:underline}
 @media(max-width:430px){
@@ -347,7 +347,7 @@
 .screen .createAction{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:104px;padding:10px 4px;border:1px solid #e6e5df;border-radius:22px;background:#fffdfa;color:#164c42;box-shadow:0 7px 17px #1b382a19;text-align:center;font:inherit}
 .screen .createAction strong{font-size:clamp(12px,2.9vw,16px);font-weight:780;line-height:1.2}
 .screen .createAction svg{flex:none;color:#0d6653}
-.screen .createActionPrimary{background:linear-gradient(145deg,#10af8a,#007660);border-color:#39a992;color:#fff}
+.screen .createActionPrimary{background:linear-gradient(145deg,#087956,#007660);border-color:#39a992;color:#fff}
 .screen .createActionPrimary svg{color:#fff}
 .screen .extraCreateChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:-1px 0 15px}
 .screen .extraCreateChoices[hidden]{display:none}

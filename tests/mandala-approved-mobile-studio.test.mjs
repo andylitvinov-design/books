@@ -3,6 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 // Run the new guest-first-video protections in existing Mandala fast CI.
 import "./mandala-guest-first-video-flow.test.mjs";
+import "./mandala-video-desktop-flow.test.mjs";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 

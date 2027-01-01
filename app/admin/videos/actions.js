@@ -74,6 +74,11 @@ export async function saveSiteVideoAction(input) {
     return { ok: false, error: error?.code === 'conflict' ? 'conflict' : 'storage' }
   }
 
+  // A draft is a private editorial revision. prepareVideoChange preserves
+  // previous.published exactly; revalidating public pages on a draft only
+  // delays the owner acknowledgement and causes unnecessary regeneration.
+  if (input.intent === 'draft') return { ok: true, record }
+
   // Invalidate only the published/public snapshot, not cabinet, reports or editor data.
   revalidateTag('holistic-house-published-site-videos')
   const page = videoPagePath(record.slot, record.locale, record.entityId).split(/[?#]/)[0]

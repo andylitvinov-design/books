@@ -9,6 +9,8 @@ const COPY={
 export default function PublicEnquiryContact({request,locale='en',busy=false,onSave}){
   const t=COPY[locale]||COPY.en
   const isVisitor=request.contactProvenance==='visitor_submitted_unverified'
+  const verifiedChannel=request.whatsappThreadId?'WhatsApp':request.telegramThreadId?'Telegram':null
+  const verifiedLabel={ru:'Подтверждённый контакт CRM',en:'Verified CRM contact',es:'Contacto CRM verificado'}[locale]||'Verified CRM contact'
   const [channel,setChannel]=useState(request.contact?.channel||'whatsapp')
   const [address,setAddress]=useState(request.contact?.address||'')
   useEffect(()=>{
@@ -23,10 +25,10 @@ export default function PublicEnquiryContact({request,locale='en',busy=false,onS
     {request.attribution?.landingPath&&<p><strong>{t.landing}:</strong> {request.attribution.landingPath}</p>}
     {request.attribution?.previousPath&&<p><strong>{t.previous}:</strong> {request.attribution.previousPath}</p>}
     {request.attribution?.campaign&&<p><strong>{t.campaign}:</strong> {request.attribution.campaign}</p>}
-    <p role="status">{request.contactPending?t.pending:isVisitor?t.visitor:t.manual}</p>
+    <p role="status">{verifiedChannel?verifiedLabel+' · '+verifiedChannel:request.contactPending?t.pending:isVisitor?t.visitor:t.manual}</p>
     {isVisitor&&<p><strong>{request.contact?.displayName||'—'}</strong>
       <small> · {t.reply}</small></p>}
-    <p>{t.hint}</p>
+    {!verifiedChannel&&<><p>{t.hint}</p>
 
     <form onSubmit={event=>{
       event.preventDefault()
@@ -47,7 +49,7 @@ export default function PublicEnquiryContact({request,locale='en',busy=false,onS
           aria-label={channel==='telegram'?t.telegram:t.whatsapp}/>
       </label>
       <button type="submit" disabled={busy||!address.trim()}>{t.save}</button>
-    </form>
+    </form></>}
     <style jsx>{`
       .hh-public-lead-contact{margin-top:11px;padding:12px;border:1px solid #bbd3d4;border-radius:12px;background:#f3f9f8;color:#24464e;font-size:12px;line-height:1.5}
       .hh-public-lead-contact p{margin:0 0 6px}

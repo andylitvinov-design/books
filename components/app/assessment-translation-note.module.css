@@ -1,0 +1,47 @@
+.root {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline: 4px;
+  color: inherit;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  font-weight: 500;
+  min-width: 0;
+  max-width: 100%;
+}
+.root[open] {
+  display: block;
+  flex-basis: 100%;
+}
+.root > summary {
+  display: inline-grid;
+  place-items: center;
+  list-style: none;
+  cursor: pointer;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 6px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+  color: inherit;
+}
+.root > summary::-webkit-details-marker { display: none; }
+.root > summary:focus-visible, .methodology > summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.content {
+  padding: 6px 8px;
+  border: 1px solid var(--hh-light-border, #e6cfa5);
+  border-radius: 8px;
+  background: var(--hh-light-surface, #fffcf7);
+  color: #392313;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.methodology { margin-top: 4px; }
+.methodology > summary { cursor: pointer; min-height: 24px; }
+.methodology p { margin: 4px 0 0; font-size: 0.875rem; }

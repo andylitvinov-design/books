@@ -28,7 +28,7 @@ async function publicTopicButton(picker, locale, title) {
  await expect(button).toBeVisible()
  return button
 }
-import { assertCabinetPortrait, openCabinetMyTests } from './helpers/cabinet-navigation-verifier.mjs'
+import { assertCabinetPortrait, finishCabinetAssessmentSignIn, openCabinetMyTests, startCabinetGoogleSignIn } from './helpers/cabinet-navigation-verifier.mjs'
 import { readEveryAccountScale } from './helpers/account-scale-picker-verifier.mjs'
 import { assertQuestionnaireMode, enterGuestQuestionnaireMode } from './helpers/direct-questionnaire-verifier.mjs'
 import { guestFinishLabel, assertGuestScaleResult, assertAccountScaleReport } from './helpers/guest-scale-verifier.mjs'
@@ -530,15 +530,9 @@ try{
  await publicContext.close()
  const account=await browser.newContext({viewport:{width:390,height:844}})
  page=await diagnosticPage(account,'account')
- await navigate(page,origin+'/en/app')
- await page.getByRole('button',{name:'Continue with Google',exact:true}).click()
- await expect(page.getByRole('heading',{name:'Create my private space',exact:true}).or(page.locator('[data-profile-domains]')).first()).toBeVisible({timeout:60000})
- // Works with a fresh isolated DB or after the main regression journey.
- if(await page.getByRole('heading',{name:'Create my private space',exact:true}).isVisible()){
-  await page.getByLabel('I am 18 or older.').check()
-  await page.getByLabel('I agree to private processing',{exact:false}).check()
-  await page.getByRole('button',{name:'Create my private space',exact:true}).click()
- }
+ await navigate(page,origin+'/en/app/portrait')
+ await startCabinetGoogleSignIn(page, expect)
+ await finishCabinetAssessmentSignIn(page, expect)
  await assertCabinetPortrait(page, expect, { origin })
  await openCabinetMyTests(page, expect, { origin })
  // Exercise the primary topic action through the existing isolated auth and plan API.
@@ -635,7 +629,7 @@ try{
  passed('all eight original questionnaires appear in bilingual Insights; compatible repeat appears in history')
  // The existing client-only PDF pipeline includes the same bilingual interpretation model.
  for(const locale of ['en','ru']){
-  await navigate(page,origin+'/'+locale+'/app')
+  await navigate(page,origin+'/'+locale+'/app/portrait')
   await assertCabinetPortrait(page, expect, { origin, locale })
   await openCabinetMyTests(page, expect, { origin, locale })
   const file=await downloadAccountReport(page,locale),bytes=await readFile(await file.path())

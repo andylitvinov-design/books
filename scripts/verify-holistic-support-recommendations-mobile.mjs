@@ -167,8 +167,10 @@ for (const engine of [chromium, webkit]) {
           await root.locator('[data-support-photo-hydrated="true"]').waitFor({state:"attached",timeout:30000});
           const relationshipsInput=root.locator('[data-support-scale="relationships"] input[type="range"]');
           await relationshipsInput.waitFor({state:"visible",timeout:30000});
-          assert.equal(await root.locator('[data-support-scale] input[type="range"]').count(),4,
-            label+" four hydrated, user-operable scale controls");
+          const scaleKeys = await root.locator('[data-support-scale]:has(input[type="range"])')
+            .evaluateAll(rows => rows.map(row => row.getAttribute("data-support-scale")));
+          assert.deepEqual(scaleKeys, ["energy", "money", "relationships", "meaning", "stress"],
+            label + " four existing hydrated scales and an independent Anti-stress scale");
 
           const assessment = root.locator('[aria-labelledby="mobile-assessment-title"]');
           const photo = root.locator("[data-support-photo]");
@@ -178,8 +180,8 @@ for (const engine of [chromium, webkit]) {
           assert.equal(await launch.count(), 1, label + " one recommendation action");
           assert.equal(await root.locator("[data-support-recommendations]").count(), 1,
             label + " no duplicate focus picker");
-          assert.equal(await root.locator('[data-support-scale] input[type="range"]').count(), 4,
-            label + " four editable self-scores");
+          assert.equal(await assessment.locator('[data-support-scale] input[type="range"]:enabled').count(), 5,
+            label + " five editable self-scores");
           assert.equal(await root.locator("[data-support-active-focus]").count(), 1,
             label + " one current focus indicator");
           assert.equal(await root.locator('[data-support-detailed-analysis]').count(), 0,
@@ -281,7 +283,16 @@ for (const engine of [chromium, webkit]) {
           assert.equal(await viewer.locator("[data-support-talisman-thumb]").count(), 3,
             label + " three approved symbolic illustrations");
           const categories = viewer.locator("[data-support-talisman-category]");
-          assert.equal(await categories.count(), 6, label + " six real-data intent shortcuts");
+          assert.deepEqual(await categories.evaluateAll(items =>
+            items.map(item => item.getAttribute("data-support-talisman-category"))),
+            ["energy", "money", "relationships", "goals", "stress", "balance", "calm"],
+            label + " exact supported intent shortcuts");
+          const stressCategory = viewer.locator('[data-support-talisman-category="stress"]');
+          await stressCategory.scrollIntoViewIfNeeded();
+          await stressCategory.tap();
+          await viewer.locator('[data-support-talisman-category="stress"][aria-pressed="true"]')
+            .waitFor({ state: "visible" });
+          await viewer.locator('[data-support-talisman="fu-balance"]').waitFor({ state: "visible" });
           // This is an actual phone touch test (hasTouch:true), not a synthetic mouse click.
           // Keep the real selected category AND existing source SKU transitions mandatory.
           const loveCategory = viewer.locator('[data-support-talisman-category="relationships"]');

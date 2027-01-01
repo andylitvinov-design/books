@@ -1,3 +1,5 @@
+import {DEEP_REST_RELEASE} from '../lib/coaching/express-deep-rest.mjs'
+import {VARIED_REST_RELEASE,VARIED_REST_COURSE_IDS,variedRestCoursePractice} from '../lib/coaching/express-relax-varied-practices.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PRACTICE_REGISTRY,choosePractice,registeredPractice} from '../lib/coaching/practice-intelligence.mjs'
@@ -155,7 +157,7 @@ test('five-minute Express live selection reserves 60 seconds of practice and 35 
 
 
 test('Harry live current and pinned editions use the reviewed neutral script without relabeling Daybook v1',()=>{
- for(const locale of ['en','ru'])for(const releaseId of [ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE])for(let variant=0;variant<3;variant++){
+ for(const locale of ['en','ru'])for(const releaseId of [ACTIVE_EXPRESS_SCENARIO_RELEASE,DEEP_REST_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE])for(let variant=0;variant<3;variant++){
   const input=fixture('harry',locale,variant,1)
   const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'harry',compactExpress:true,scenarioReleaseId:releaseId})
   const rows=input.snapshot.rows.filter(row=>spec.fields.some(f=>f.id===row.fieldId)).map(row=>{const field=spec.fields.find(f=>f.id===row.fieldId);return {...row,label:field.label,value:field.options[row.fieldId==='neutral_anchor'?variant:row.fieldId==='support_focus'?1:0].value}})
@@ -163,7 +165,7 @@ test('Harry live current and pinned editions use the reviewed neutral script wit
   const before=expressPracticeView({coachId:'harry',version:1,variant},locale)
   const live=resolveExpressLiveSelection({...input,spec,snapshot})
   assert.ok(live)
-  assert.deepEqual(live.steps,registeredPractice('express_relax_harry').instructions[locale])
+  assert.deepEqual(live.steps,releaseId===VARIED_REST_RELEASE?variedRestCoursePractice('harry',locale).blocks:registeredPractice('express_relax_harry').instructions[locale])
   assert.notEqual(before.variant,spec.fields.find(f=>f.id==='neutral_anchor').options[variant].value)
   assert.deepEqual(expressPracticeView({coachId:'harry',version:1,variant},locale),before,'historical label/body is untouched')
   for(const broken of [
@@ -192,7 +194,7 @@ test('historical Harry variant labels cannot be silently converted into current 
 
 
 test('Harry live gate accepts only actual separately completed readiness and practice permission',()=>{
- for(const locale of ['en','ru'])for(const releaseId of [ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
+ for(const locale of ['en','ru'])for(const releaseId of [ACTIVE_EXPRESS_SCENARIO_RELEASE,DEEP_REST_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
   const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'harry',compactExpress:true,scenarioReleaseId:releaseId})
   const capture=createNativeRehearsalCapture('actual-harry',spec)
   const gate=createExpressLivePracticeGate({spec,capture,memory})
@@ -208,7 +210,27 @@ test('Harry live gate accepts only actual separately completed readiness and pra
   assert.equal(capture.canPractice(),true)
   const cue=gate(timing)
   assert.match(cue.realtimeInput.text,/APPLICATION VERIFIED PRACTICE START/)
-  for(const step of registeredPractice('express_relax_harry').instructions[locale])assert.ok(cue.realtimeInput.text.includes(step))
+  for(const step of releaseId===VARIED_REST_RELEASE?variedRestCoursePractice('harry',locale).blocks:registeredPractice('express_relax_harry').instructions[locale])assert.ok(cue.realtimeInput.text.includes(step))
   assert.equal(gate({elapsedSeconds:90,remainingSeconds:90}),null,'existing minimum and closing reserve remain protected')
+ }
+})
+
+
+test('controlled live selection uses the seven new authored techniques and never an old Daybook anchor or late start',()=>{
+ for(const coachId of VARIED_REST_COURSE_IDS)for(const locale of ['ru','en'])for(let variant=0;variant<3;variant++){
+  const input=fixture(coachId,locale,variant,1),spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId,compactExpress:true})
+  const rows=input.snapshot.rows.filter(row=>spec.fields.some(f=>f.id===row.fieldId)).map(row=>{const field=spec.fields.find(f=>f.id===row.fieldId);return {...row,label:field.label,value:field.options[row.fieldId==='neutral_anchor'?variant:0].value}})
+  const snapshot={...spec,id:'varied-rest',rows},p=variedRestCoursePractice(coachId,locale)
+  const args={...input,spec,snapshot}
+  const selected=resolveExpressLiveSelection(args)
+  assert.ok(selected,coachId+' '+locale+' '+variant)
+  assert.equal(selected.scenarioReleaseId,VARIED_REST_RELEASE)
+  assert.deepEqual(selected.steps,p.blocks)
+  assert.match(makeExpressLiveCue(selected).realtimeInput.text,/ONLY authored block 1/)
+  assert.equal(resolveExpressLiveSelection({...args,elapsedSeconds:126,remainingSeconds:174}),null)
+  assert.equal(resolveExpressLiveSelection({...args,snapshot:{...snapshot,releaseId:DEEP_REST_RELEASE}}),null)
+  assert.equal(resolveExpressLiveSelection({...args,memory:{complete:true,discomfortPracticeIds:[selected.practiceId]}}),null)
+  const altered=spec.fields.map(f=>f.id==='practice_permission'?{...f,question:'Unknown invitation?'}:f)
+  assert.equal(resolveExpressLiveSelection({...args,spec:{...spec,fields:altered}}),null)
  }
 })

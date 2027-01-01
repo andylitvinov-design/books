@@ -206,6 +206,16 @@ test('server stays owner-scoped, rate-limited and provider gated; UI requires co
   assert.match(page,/session\.brainDecision\?\.confirmedAt/)
 })
 
+test('standalone stop commands pause before a provider call and do not match inside a statement',()=>{
+  for(const [locale,commands,statements] of [
+    ['ru',['Стоп','СТОП!','Остановись.','Остановитесь','Пожалуйста, остановись','Стоп, пожалуйста.'],['Стоп-сигнал в моих отношениях','Для меня это слово стоп','Я не могу остановиться']],
+    ['es',['Para.','¡Alto!','Por favor, para','¡Para, por favor!'],['Para mí es importante','Alto nivel de estrés','No puedo parar']],
+    ['en',['Stop','Please stop!'],["I can't stop worrying about work"]]
+  ]){
+    for(const message of commands)assert.equal(coachingBrainBoundary({locale,turns:[],message})?.boundary,'stop',message)
+    for(const message of statements)assert.equal(coachingBrainBoundary({locale,turns:[],message}),null,message)
+  }
+})
 test('resistance detector distinguishes a client boundary from a coaching obstacle',()=>{
   const skip=normalizeCoachingBrainInput(req({message:'I do not want to answer this'}))
   const boundary=classifyCoachingResistance(skip)

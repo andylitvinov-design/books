@@ -50,6 +50,8 @@ export async function openPosterDisclosures(image) {
   throw new Error('Poster disclosure nesting exceeds limit');
 }
 
+// Owns and disposes the input handle. Return the source whose identity stayed
+// stable through real decode so callers never read a released ElementHandle.
 export async function decodeReadyPoster(image, expect) {
   if (!image) throw new Error('Poster element is absent');
   try {
@@ -99,6 +101,7 @@ export async function decodeReadyPoster(image, expect) {
       }
       if (!unchanged()) throw new Error('Poster identity/readiness changed during decode');
     }, { ...source, selected });
+    return selected;
   } catch (error) {
     const identity = await image.evaluate(el => {
       const path = value => { if (!value) return null; try { const url = new URL(value, document.baseURI); return ['http:', 'https:'].includes(url.protocol) ? url.pathname : null; } catch { return null; } };
@@ -106,7 +109,9 @@ export async function decodeReadyPoster(image, expect) {
         if (!value) return null;
         try {
           const url = new URL(value, document.baseURI);
-          return { origin: url.origin, pathname: url.pathname, search: url.search, hash: url.hash };
+          // The warning classifier only needs to know whether query/hash exist.
+          // Keep that distinction without copying their values into CI evidence.
+          return { origin: url.origin, pathname: url.pathname, search: url.search ? '[redacted]' : '', hash: url.hash ? '[redacted]' : '' };
         } catch { return null; }
       };
       return { srcPath: path(el.getAttribute('src')), currentSrcPath: path(el.currentSrc),

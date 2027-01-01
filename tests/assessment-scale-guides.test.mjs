@@ -1,6 +1,7 @@
 import { syntheticTraumaContext } from './helpers/trauma-context-fixtures.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {withReportInterpretationSource} from '../lib/assessments/report-interpretation-source.js'
 import { readFileSync, existsSync } from 'node:fs'
 import { MONITORING_CATALOG } from '../data/assessments/catalog.js'
 import { getAssessmentDefinition } from '../lib/assessments/definitions.js'
@@ -207,3 +208,26 @@ test('compact result UI prioritizes useful analysis and keeps methodological cav
   assert.match(component, /!showCaveatsInline && section\.limitations\?\.map/)
   assert.doesNotMatch(component, /\{!anchor && section\.limitations\?\.map/)
 })
+
+const unverifiedSavedFixture={dimensions:[{key:'q',value:null}]};
+const unverifiedReportFixture={rulesVersion:'test-rules',verified:false,sections:[{key:'q',meaning:'already unavailable',bandBasis:'unavailable',limitations:['existing safety note']}]};
+for(const locale of ['ru','en'])test('unverified '+locale+' section cannot receive a verified source badge',()=>{
+ const result=withReportInterpretationSource(unverifiedReportFixture,unverifiedSavedFixture,locale);
+ assert.equal(result.scaleInterpretationSource,'unavailable')
+ const [q]=result.sections;
+ assert.equal(q.registrySource,'unavailable');
+ assert.equal(q.interpretationVersion,null)
+ assert.equal(q.interpretationSourceCommit,null)
+ assert.deepEqual(q.limitations.slice(0,1),['existing safety note'])
+ assert.doesNotMatch(q.limitations[1],/verified application rules|проверенные правила приложения/i)
+ assert.match(q.limitations[1],/not verified|не подтверждён/i)
+});
+test('independently supported mixed sections still identify their source without infecting unverified rows',()=>{
+ const known={key:'ok',meaning:'Source-specific supported interpretation',bandBasis:'descriptive',limitations:[]};
+ const adjusted=withReportInterpretationSource({...unverifiedReportFixture,sections:[...unverifiedReportFixture.sections,known]},unverifiedSavedFixture,'en');
+ assert.equal(adjusted.scaleInterpretationSource,'mixed')
+ assert.equal(adjusted.sections[1].registrySource,'code')
+ assert.equal(adjusted.sections[1].interpretationVersion,'test-rules')
+ assert.match(adjusted.sections[1].limitations[0],/verified application rules/i)
+ assert.equal(adjusted.sections[1].meaning,known.meaning)
+});

@@ -95,7 +95,9 @@ test('private resume retains the same signed track envelope in checkpoints and f
   assert.ok(source.includes('restoredProfileProof.current?.value.block.locale||conversationLang'))
  }
  assert.ok(checkpoint.includes('if(profile&&!restoredProfileProof.current)'))
- assert.ok(ui.includes('if(restoredDraft)forceLocal=true'))
+ assert.ok(ui.includes('if(restoredDraft&&!restoredGeminiChatAuthorized)forceLocal=true'))
+ assert.ok(ui.includes("const restoredGeminiChatAuthorized=writtenChatEntry&&restoredWrittenChat&&restoredDraft&&coachEngine==='gemini_paid'&&geminiEngineReady&&!freshPrivateProfile&&!courseGate&&!profileV3"))
+ assert.ok(ui.includes("setRestoredWrittenChat(Boolean(writtenChatEntry&&ordinaryVoice&&item.id===exactChannelDraftId&&recovered.courseSessionId===INTRODUCTORY_COACH_SESSION_ID&&(item.activeCoachId||item.personaId)===personaId))"))
  assert.ok(ui.includes('restoredProfileProof.current=null\n        protocolIdRef.current=crypto.randomUUID()'))
  const b=buildCoachProfileArchiveV3(ledger)
  const p={...protocol,lifeBalanceCheckin:{block:b,receipt:'a'.repeat(64)}}
@@ -201,4 +203,18 @@ test('live result, Clarity and saved archive use one shared read-only chart',()=
   const ui=readFileSync(new URL('../components/'+path,import.meta.url),'utf8')
   assert.ok(ui.includes('<CoachRatingRadar axes='))
  }
+})
+
+test('an interrupted client answer cannot establish profile evidence even when it looks final',()=>{
+ assert.throws(()=>applyCoachProfileAnswerV3(initial,q,{...turn,interrupted:true}),/COACH_PROFILE_SESSION_INVALID/)
+ // The server event and stored transcript both must be eligible; neither can
+ // launder an interrupted row by matching its content or final flag.
+ assert.throws(()=>buildCoachProfileArchiveV3({...ledger,transcript:[assistant,{...turn,interrupted:true}]}),/COACH_PROFILE_ARCHIVE_INVALID/)
+ assert.throws(()=>buildCoachProfileArchiveV3({...ledger,events:[{...ledger.events[0],turn:{...turn,interrupted:true}}]}))
+ const block=buildCoachProfileArchiveV3(ledger)
+ for(const flag of [{interrupted:true},{interim:true},{final:false}]){
+  assert.throws(()=>validateCoachProfileArchiveV3(block,{...protocol,turns:[protocol.turns[0],{...protocol.turns[1],...flag}]}),/COACH_PROFILE_ARCHIVE_INVALID/)
+  assert.throws(()=>validateCoachProfileArchiveV3(block,{...protocol,turns:[{...protocol.turns[0],...flag},protocol.turns[1]]}),/COACH_PROFILE_ARCHIVE_INVALID/)
+ }
+ assert.equal(validateCoachProfileArchiveV3(block,protocol).prefix.length,2)
 })

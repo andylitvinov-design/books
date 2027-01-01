@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {expressReviewConfig,expressReviewEligible,issueExpressReviewGrant,verifyExpressReviewGrant,expressWhisperText,transcribeExpressWhisper} from '../lib/coaching/express-stt-review-server.mjs'
+import {readFileSync} from 'node:fs'
+import {expressReviewConfig,expressReviewEligible,issueExpressReviewGrant,issueExpressReviewGrantForNativeToken,nativeExpressReviewDeadline,verifyExpressReviewGrant,expressWhisperText,transcribeExpressWhisper} from '../lib/coaching/express-stt-review-server.mjs'
 import {compareExpressReview} from '../lib/coaching/express-stt-review-client.mjs'
 import {speechReviewWav} from '../lib/coaching/coach-speech-review.mjs'
 const now=Date.UTC(2026,11,4,14,0)
@@ -43,4 +44,34 @@ test('review is candidate-only and never substitutes a low-quality or wrong-lang
  }})
  assert.equal(calls,1);assert.deepEqual(result,{model:'whisper-large-v3',text:good.text})
  await assert.rejects(()=>transcribeExpressWhisper(new Uint8Array(4),grant,{fetcher:()=>{throw Error('must not call')}}),/EXPRESS_STT_INVALID/)
+})
+
+test('native transport reserve no longer prevents an otherwise eligible independent review grant',()=>{
+ const token={sessionSeconds:300,transportSeconds:390,expiresAtMs:now+390000}
+ const native={...input,token}
+ assert.equal(nativeExpressReviewDeadline(token,now),now+300000)
+ // Keep the low-level grant fail-closed for arbitrary overlong deadlines.
+ assert.equal(issueExpressReviewGrant({...input,expiresAtMs:token.expiresAtMs}),null)
+ const grant=issueExpressReviewGrantForNativeToken(native)
+ assert.ok(grant)
+ assert.equal(grant.expiresAtMs,now+300000)
+ assert.equal(verifyExpressReviewGrant(grant.ticket,verified).claims.exp,now+300000)
+ assert.equal(verifyExpressReviewGrant(grant.ticket,{...verified,now:now+300000}),null)
+ const short=issueExpressReviewGrantForNativeToken({...native,token:{...token,expiresAtMs:now+120000}})
+ assert.equal(short.expiresAtMs,now+120000)
+ for(const token of [null,{}, {...native.token,sessionSeconds:180}, {...native.token,expiresAtMs:now}, {...native.token,expiresAtMs:Infinity}]){
+  assert.equal(issueExpressReviewGrantForNativeToken({...native,token}),null)
+ }
+ for(const override of [{env:{}},{country:'DE'},{owner:''},{program:'clarity'},{selection:{...selection,personaId:'caesar'}},{selection:{...selection,locale:'es'}}]){
+  assert.equal(issueExpressReviewGrantForNativeToken({...native,...override}),null)
+ }
+ const almostExpired={...env,HH_EXPRESS_STT_GROQ_VERIFIED_AT:new Date(now-86399000).toISOString()}
+ const restricted=issueExpressReviewGrantForNativeToken({...native,env:almostExpired})
+ assert.equal(restricted.expiresAtMs,now+1000)
+})
+
+test('native admission passes the issued token to the scoped review wrapper',()=>{
+ const source=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
+ assert.ok(source.includes('issueExpressReviewGrantForNativeToken({owner:actor.id,program,selection,country:acquaintanceCountry(request),token})'))
+ assert.ok(source.includes('return {auth,token:expressReview?{...token,expressReview}:token}'))
 })

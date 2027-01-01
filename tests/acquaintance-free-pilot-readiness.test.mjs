@@ -1,7 +1,8 @@
+import {registeredCoachAccount} from '../lib/app/coach-practice-access.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {validGeminiCoachApiKey} from '../lib/coaching/gemini-coach-text.mjs'
+import {validGeminiCoachApiKey,geminiCoachTextConfigForBrain} from '../lib/coaching/gemini-coach-text.mjs'
 import {supportsPrivateGeminiLiveModel} from '../lib/coaching/gemini-live-provider.mjs'
 import {validGoogleProjectIdentity} from '../lib/coaching/google-unbilled-project.mjs'
 import {googleFreeProjectReaderForRequest} from '../lib/coaching/gemini-free-project-read-token.mjs'
@@ -22,7 +23,7 @@ const configuredAcquaintanceFreeProject=new Function('validGeminiCoachApiKey','s
  validGeminiCoachApiKey,supportsPrivateGeminiLiveModel,mayRenderPublicGeminiAudio)
 const source=read('lib/app/acquaintance-free-pilot-readiness.js')
 const body=source.replace(/^import[^\n]*\n/gm,'').replace(/^export function /gm,'function ')+'\nreturn acquaintanceFreePilotReadiness'
-const actor={id:'synthetic-owner',email:'owner-fixture@example.test'}
+const actor={id:'synthetic-owner',isAnonymous:false,claims:{sub:'synthetic-owner',session_id:'s',role:'authenticated'},email:'owner-fixture@example.test'}
 const model='gemini-3.1-flash-live-preview'
 const validEnv={
  VERCEL:'1',HH_COACH_ACQUAINTANCE_ENABLED:'true',HH_MY_COACH_ACQUAINTANCE_FREE_PILOT_ENABLED:'true',
@@ -68,19 +69,24 @@ async function engines(which,fixture){
   const start=dispatcher.indexOf("    if (joined === 'my-coach/engines') {")
   const end=dispatcher.indexOf("    if(joined==='my-coach/free-allowance'",start)
   assert.ok(start>=0&&end>start)
-  const run=new Function('joined','method','request','config','actor','AppError','json','geminiCoachTextConfig',
+  const run=new Function('joined','method','request','config','actor','AppError','json','geminiCoachTextConfigForBrain',
    'clarityLiveRelayConfig','acquaintanceFreePilotReadiness','practitionerEmailAllowed','process',dispatcher.slice(start,end))
-  return run('my-coach/engines','GET',request,config,actor,AppError,value=>value,()=>null,()=>null,readiness,actual=>{assert.equal(actual,actor);return fixture.staff},{env})
+  return run('my-coach/engines','GET',request,config,actor,AppError,value=>value,geminiCoachTextConfigForBrain,()=>null,readiness,actual=>{assert.equal(actual,actor);return fixture.staff},{env})
  }
  const route=read('app/api/app/my-coach/engines/route.js')
  const actual=route.replace(/^import[^\n]*\n/gm,'').replace(/^export const /gm,'const ')
   .replace(/^export \{handle as GET,handle as HEAD,handle as POST\}\s*$/m,'return handle')
  const handle=new Function('NextResponse','getAppConfig','requireSameOrigin','requestOrigin','createRequestAuth','consumeRate',
-  'PRIVATE_HEADERS','safeError','AppError','geminiCoachTextConfig','clarityLiveRelayConfig','acquaintanceFreePilotReadiness','practitionerEmailAllowed','process',actual)(
+  'PRIVATE_HEADERS','safeError','AppError','geminiCoachTextConfigForBrain','clarityLiveRelayConfig','acquaintanceFreePilotReadiness','practitionerEmailAllowed','standardModuleLiveUnavailableReason','registeredCoachAccount','process',actual)(
   {json:(value,{status=200,headers}={})=>({body:value,status,headers})},()=>config,()=>{},()=>{},
   ()=>({verified:async()=>actor,apply:value=>value}),async()=>{},
   {'Cache-Control':'private, no-store'},error=>({code:error.code||'INTERNAL_ERROR',status:error.status||500}),AppError,
-  ()=>null,()=>null,readiness,actual=>{assert.equal(actual,actor);return fixture.staff},{env})
+  geminiCoachTextConfigForBrain,()=>null,readiness,actual=>{assert.equal(actual,actor);return fixture.staff},
+  (req,cfg,user)=>{
+    assert.equal(req,request);assert.equal(cfg,config);assert.equal(user,actor)
+    // The isolated training fixture has no standard-module rollout.
+    return 'feature_disabled'
+  },registeredCoachAccount,{env})
  const response=await handle(request)
  assert.equal(response.status,200)
  assert.match(response.headers['Cache-Control'],/private, no-store/)
@@ -151,7 +157,11 @@ test('both actual metadata branches expose only the isolated training capability
    const fixture=setup(options),expected=fixture.capability(),output=await engines(which,fixture)
    assert.equal(output.schema,'HH_MY_COACH_ENGINES_V1')
    assert.equal(output.gemini_live_free,false);assert.equal(output.live,false)
+   assert.equal(output.gemini_free,false);assert.equal(output.gemini_paid,false)
    assert.equal(output.native_free_owner,fixture.staff)
+   assert.equal(output.standard_module_live,which==='dedicated'?false:undefined)
+   assert.equal(output.standard_module_live_reason,which==='catchall'?undefined:'feature_disabled')
+   assert.equal(output.native_practice_access,which==='dedicated'?true:undefined)
    assert.equal(output.gemini_tts_free,false);assert.equal(output.gemini_tts_paid,false)
    assert.equal(output.gemini_live_reason,'eligible_training_entry_required')
    assert.deepEqual(output.gemini_live_free_training,expected)

@@ -1,4 +1,5 @@
-import { assertCabinetPortrait, openCabinetMyTests } from './helpers/cabinet-navigation-verifier.mjs'
+import { verifyAssessmentCardLayout } from './helpers/assessment-card-visual-verifier.mjs'
+import { assertCabinetPortrait, finishCabinetAssessmentSignIn, openCabinetMyTests, startCabinetGoogleSignIn } from './helpers/cabinet-navigation-verifier.mjs'
 import { readEveryAccountScale } from './helpers/account-scale-picker-verifier.mjs'
 import { assertQuestionnaireMode, enterGuestQuestionnaireMode } from './helpers/direct-questionnaire-verifier.mjs'
 import { guestFinishLabel, assertGuestScaleResult, assertAccountScaleReport } from './helpers/guest-scale-verifier.mjs'
@@ -49,6 +50,8 @@ async function fill(page,d,mode,guest,locale,responseValues){
  const instructions=page.locator(guest?'.cabinet-test-note[lang="en"]':'.hh-runner-instructions[lang="en"]')
  await expect(instructions).toHaveText(d.instructions)
  if(!guest)await expect(page.locator('.hh-runner-instructions').first()).toHaveText(locale==='ru'?'За последний месяц':'During the past month')
+ await verifyAssessmentCardLayout(page,{guest,mode,output,locale,name:d.key,questionTexts:d.questions.map(item=>item.text),expect})
+ passed('Shared assessment question cards render at 320/354/390/430 for '+(guest?'guest':'Cabinet')+'/'+locale+'/'+mode)
  const quick=guest?'.cabinet-quick-question':'.hh-quick-question'
  for(let i=0;i<d.questions.length;i++){
   const scope=mode==='quick'?page.locator(quick).nth(i):page.locator(guest?'.cabinet-guided-question':'.hh-runner-question')
@@ -90,15 +93,9 @@ try{
  const account=await browser.newContext({viewport:{width:390,height:844}})
  page=await account.newPage()
  observePage(page,'account')
- await navigate(page,origin+'/en/app')
- await page.getByRole('button',{name:'Open my Cabinet with Google',exact:true}).click()
- await expect(page.getByRole('heading',{name:'Create my private space',exact:true}).or(page.locator('[data-profile-domains]')).first()).toBeVisible({timeout:60000})
- // Works with a fresh isolated DB or after the main regression journey.
- if(await page.getByRole('heading',{name:'Create my private space',exact:true}).isVisible()){
-  await page.getByLabel('I am 18 or older.').check()
-  await page.getByLabel('I agree to private processing',{exact:false}).check()
-  await page.getByRole('button',{name:'Create my private space',exact:true}).click()
- }
+ await navigate(page,origin+'/en/app/portrait')
+ await startCabinetGoogleSignIn(page, expect)
+ await finishCabinetAssessmentSignIn(page, expect)
  await assertCabinetPortrait(page, expect, { origin })
  await openCabinetMyTests(page, expect, { origin })
  for(const [i,d] of [defs[0],defs[0]].entries()){
@@ -151,7 +148,7 @@ try{
  passed('MHC-SF appears in Insights; compatible repeated sums appear in history')
  // The existing client-only PDF pipeline includes the same bilingual interpretation model.
  for(const locale of ['en','ru']){
-  await navigate(page,origin+'/'+locale+'/app')
+  await navigate(page,origin+'/'+locale+'/app/portrait')
   await assertCabinetPortrait(page, expect, { origin, locale })
   await openCabinetMyTests(page, expect, { origin, locale })
   const download=page.waitForEvent('download',{timeout:60000})

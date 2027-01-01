@@ -5,6 +5,7 @@ import {readFile} from 'node:fs/promises'
 import pg from 'pg'
 import {createDaybookJournalRepository} from '../lib/app/daybook-journal.js'
 import {closeDatabase} from '../lib/app/database.js'
+import {renderNativeDraft} from '../lib/coaching/native-draft-contract.mjs'
 
 // Dedicated disposable database only. Never accept a production URL or environment.
 const url=process.env.HH_DAYBOOK_TEST_DATABASE_URL
@@ -104,4 +105,30 @@ test('journal remains editable when its previously selected goal is later comple
  assert.equal(saved.entry.revision,2)
  assert.equal(saved.entry.goalId,goalId)
  await assert.rejects(repo.save(a,entry({goalId})),{code:'JOURNAL_GOAL_UNAVAILABLE'})
+})
+test('raw native transcript uses existing encryption, append-only CAS, exact readback and deletion tombstone',async()=>{
+ const nativeDraft={schema:'HH_NATIVE_DRAFT_V1',sessionId:randomUUID(),program:'clarity',courseSessionId:'clarity_day_1',
+  coachId:'mira',locale:'en',version:'hh-fixture-v1',releaseId:null,chunkIndex:0,
+  events:[{sequence:1,atMs:0,client:'Synthetic unfinished raw source',inputIncomplete:true}]}
+ const input=entry({nativeDraft,text:renderNativeDraft(nativeDraft),tags:['native-draft-v1',nativeDraft.sessionId]})
+ const initial=await repo.save(a,input)
+ assert.deepEqual(initial.entry.nativeDraft,nativeDraft)
+ assert.deepEqual((await repo.read(a,input.id)).entry.nativeDraft,nativeDraft)
+ assert.equal((await repo.save(a,input)).replayed,true)
+ const next={...nativeDraft,events:[...nativeDraft.events,{sequence:2,atMs:1,coach:'Synthetic coach reply'}]}
+ const append={...input,operationId:randomUUID(),revision:1,nativeDraft:next,text:renderNativeDraft(next)}
+ assert.equal((await repo.save(a,append)).entry.revision,2)
+ assert.deepEqual((await repo.read(a,input.id)).entry.nativeDraft,next)
+ assert.equal((await repo.read(a,input.id)).entry.nativeDraft.events[0].inputIncomplete,true,'database readback preserves unfinished recognition without promotion')
+ const raw=(await admin.query('select payload_ciphertext from app_private.daybook_entries where id=$1',[input.id])).rows[0]
+ assert.equal(raw.payload_ciphertext.includes(nativeDraft.events[0].client),false)
+ const erase={...append,operationId:randomUUID(),revision:2,text:'Rewrite',tags:[]}
+ delete erase.nativeDraft
+ await assert.rejects(repo.save(a,erase),{code:'NATIVE_DRAFT_SCOPE_CHANGED'})
+ const changed={...next,events:[{...next.events[0],client:'Rewritten source'},next.events[1]]}
+ await assert.rejects(repo.save(a,{...append,operationId:randomUUID(),revision:2,nativeDraft:changed,text:renderNativeDraft(changed)}),{code:'NATIVE_DRAFT_SCOPE_CHANGED'})
+ await assert.rejects(repo.save(a,{...append,operationId:randomUUID(),revision:2,localDay:'2026-11-23'}),{code:'NATIVE_DRAFT_SCOPE_CHANGED'})
+ await assert.rejects(repo.read(b,input.id))
+ await repo.remove(a,{id:input.id,revision:2,operationId:randomUUID()})
+ await assert.rejects(repo.save(a,append),{code:'JOURNAL_ENTRY_DELETED'})
 })

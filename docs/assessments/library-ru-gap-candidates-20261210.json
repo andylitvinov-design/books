@@ -1,0 +1,2906 @@
+{
+  "status": "DRAFT_REVIEW_ONLY_NOT_RUNTIME_NOT_SQL_NOT_APPROVAL",
+  "asOf": "2026-12-10",
+  "scope": "All published English definition key/version pairs; independent of existing V16 seed registration PR #6579",
+  "databaseSnapshot": {
+    "englishPairs": 164,
+    "russianMatchingPairs": 122,
+    "missingKeys": [
+      "brief-maia-2",
+      "cbi-client",
+      "cbi-work",
+      "ces-d-20",
+      "cfpb-financial-wellbeing-5",
+      "compassion-scale",
+      "erq",
+      "gad-2",
+      "ipip-aspect-compassion-10",
+      "ipip-aspect-intellect-10",
+      "ipip-aspect-volatility-10",
+      "ipip-big-five-50",
+      "ipip-cognitive-failures-10",
+      "ipip-locus-of-control-chance-10",
+      "ipip-neo120-e3-assertiveness-4",
+      "ipip-responsive-distress-10",
+      "ipip-responsive-joy-10",
+      "ipip-via-r-appreciation-beauty-4",
+      "ipip-via-r-core-dependability-6",
+      "ipip-via-r-core-mastery-6",
+      "ipip-via-r-core-positivity-6",
+      "ipip-via-r-gratitude-4",
+      "ipip-via-r-hope-4",
+      "ipip-via-r-humility-4",
+      "ipip-via-r-humor-4",
+      "ipip-via-r-kindness-4",
+      "ipip-via-r-leadership-4",
+      "ipip-via-r-prudence-4",
+      "ipip-via-r-spirituality-4",
+      "ipip-via-r-strengths-96",
+      "ipip-via-r-zest-4",
+      "itq-adult",
+      "k10",
+      "k6",
+      "mhc-sf",
+      "mspss",
+      "pcl-5",
+      "phq-2",
+      "phq-4",
+      "phq-8",
+      "scs-sf",
+      "tipi-10"
+    ],
+    "existingSeedCandidates": [
+      "erq",
+      "ipip-neo120-e3-assertiveness-4",
+      "ipip-responsive-distress-10",
+      "ipip-via-r-zest-4"
+    ],
+    "newDraftCandidates": [
+      "cbi-client",
+      "cbi-work",
+      "ces-d-20",
+      "cfpb-financial-wellbeing-5",
+      "compassion-scale",
+      "gad-2",
+      "ipip-aspect-compassion-10",
+      "ipip-aspect-intellect-10",
+      "ipip-aspect-volatility-10",
+      "ipip-big-five-50",
+      "ipip-cognitive-failures-10",
+      "ipip-locus-of-control-chance-10",
+      "ipip-responsive-joy-10",
+      "ipip-via-r-appreciation-beauty-4",
+      "ipip-via-r-core-dependability-6",
+      "ipip-via-r-core-mastery-6",
+      "ipip-via-r-core-positivity-6",
+      "ipip-via-r-gratitude-4",
+      "ipip-via-r-hope-4",
+      "ipip-via-r-humility-4",
+      "ipip-via-r-humor-4",
+      "ipip-via-r-kindness-4",
+      "ipip-via-r-leadership-4",
+      "ipip-via-r-prudence-4",
+      "ipip-via-r-spirituality-4",
+      "ipip-via-r-strengths-96",
+      "k10",
+      "k6",
+      "phq-2",
+      "phq-4",
+      "phq-8"
+    ],
+    "unresolved": [
+      {
+        "key": "brief-maia-2",
+        "reason": "Existing V16 source-review hold; match authorized full/short form and notification requirements."
+      },
+      {
+        "key": "itq-adult",
+        "reason": "Use reviewed Russian adaptation (Padun et al., 2022) and original repository; preserve trauma safeguards and exact section instructions."
+      },
+      {
+        "key": "mhc-sf",
+        "reason": "Existing V16 source-review hold; author contact and exact publication permission."
+      },
+      {
+        "key": "mspss",
+        "reason": "Existing V16 source-review hold; compare exact Russian adaptation and rights."
+      },
+      {
+        "key": "pcl-5",
+        "reason": "VA lists no official Russian translation. Locate reviewed Russian adaptation and retain professional administration gate."
+      },
+      {
+        "key": "scs-sf",
+        "reason": "Existing V16 source-review hold; compare author translation of exact 12-item form."
+      },
+      {
+        "key": "tipi-10",
+        "reason": "Author lists two Russian versions; prefer verified exact published adaptation and check translation-use conditions."
+      }
+    ]
+  },
+  "sourceReferences": [
+    "https://ipip.ori.org/newPermission.htm",
+    "https://ipip.ori.org/newtranslations.htm",
+    "https://gosling.psy.utexas.edu/scales-weve-developed/ten-item-personality-measure-tipi/",
+    "https://www.hcp.med.harvard.edu/ncs/k6_scales.php",
+    "https://doi.org/10.17759/cpp.20223004",
+    "https://www.traumameasuresglobal.com/",
+    "https://www.ptsd.va.gov/professional/assessment/measures_translations.asp",
+    "https://self-compassion.org/faqs-for-researchers/"
+  ],
+  "releaseGate": "Not a validated instrument or ready SQL. Independent source/linguistic review and canonical runtime registration with new immutable IDs, exact source pins and original scoring, safety/consent, exact-head CI, DB readback and authenticated RU mobile tests required. No automatic EN fallback, and no change to saved runs. Prefer authorized canonical Russian forms.",
+  "candidateCount": 31,
+  "questionCount": 348,
+  "candidates": [
+    {
+      "key": "ipip-via-r-appreciation-beauty-4",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "4282c169-808a-5a23-9c3e-bac9d2696a8d",
+      "sourceContentHash": "sha256:803f2b30412509f8a40861ce8cb34adb04285a78c17668f1438902e84cd4bb31",
+      "title": "Восприятие красоты",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "via.appreciation_beauty.01",
+          "text": "Считаю важным жить в мире, полном красоты."
+        },
+        {
+          "id": "via.appreciation_beauty.02",
+          "text": "Испытываю глубокие чувства, когда вижу что-то красивое."
+        },
+        {
+          "id": "via.appreciation_beauty.03",
+          "text": "Редко замечаю красоту окружающей природы."
+        },
+        {
+          "id": "via.appreciation_beauty.04",
+          "text": "Не замечаю красоту, пока другие не обратят на неё внимание."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "ipip-via-r-gratitude-4",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "7d57d976-9ac3-5f0f-a1c0-dc6c6ff4cde9",
+      "sourceContentHash": "sha256:14393dab628bd5effafac43818528c5a088f6eb83336da4ab03d1d7eec6d555b",
+      "title": "Благодарность",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "viar.ipip_via_r_gratitude_4.01",
+          "text": "Выражаю благодарность тем, кто обо мне заботится."
+        },
+        {
+          "id": "viar.ipip_via_r_gratitude_4.02",
+          "text": "Я очень благодарный человек."
+        },
+        {
+          "id": "viar.ipip_via_r_gratitude_4.03",
+          "text": "Не испытываю благодарности к другим."
+        },
+        {
+          "id": "viar.ipip_via_r_gratitude_4.04",
+          "text": "Нахожу мало поводов для благодарности в своей жизни."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "ipip-via-r-hope-4",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "6b803c55-e713-5110-a125-b8bb7e613914",
+      "sourceContentHash": "sha256:81ace526b975bdc6178023cded42686939c21314b44b600944b5278d5e3889e3",
+      "title": "Надежда и оптимизм",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "viar.ipip_via_r_hope_4.01",
+          "text": "Умею находить положительное в том, что другим кажется отрицательным."
+        },
+        {
+          "id": "viar.ipip_via_r_hope_4.02",
+          "text": "Сохраняю надежду, несмотря на трудности."
+        },
+        {
+          "id": "viar.ipip_via_r_hope_4.03",
+          "text": "Ожидаю худшего."
+        },
+        {
+          "id": "viar.ipip_via_r_hope_4.04",
+          "text": "Часто думаю о возможных неблагоприятных исходах, которые вряд ли произойдут."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "ipip-via-r-humility-4",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "8a90f626-0a76-5f05-833f-8bf0ce92e104",
+      "sourceContentHash": "sha256:5bcff404b1883a8b73d564787302bc08688c24aac171d8be81f87965723a8522",
+      "title": "Скромность",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "via.humility.01",
+          "text": "Не хвастаюсь своими достижениями."
+        },
+        {
+          "id": "via.humility.02",
+          "text": "Меня никогда не назвали бы высокомерным человеком."
+        },
+        {
+          "id": "via.humility.03",
+          "text": "Люблю выделяться среди других."
+        },
+        {
+          "id": "via.humility.04",
+          "text": "Люблю рассказывать о себе."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "ipip-via-r-humor-4",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "972393f1-2f84-510b-aeac-b97fe99dd69c",
+      "sourceContentHash": "sha256:65c42bba797dac55a98d47c5e5e28877259ad71283a106e15888565807d8e081",
+      "title": "Чувство юмора и игривость",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "viar.ipip_via_r_humor_4.01",
+          "text": "С помощью смеха делаю дни других людей радостнее."
+        },
+        {
+          "id": "viar.ipip_via_r_humor_4.02",
+          "text": "Сохраняю чувство юмора даже в мрачных ситуациях."
+        },
+        {
+          "id": "viar.ipip_via_r_humor_4.03",
+          "text": "Меня не знают как человека с чувством юмора."
+        },
+        {
+          "id": "viar.ipip_via_r_humor_4.04",
+          "text": "Со мной не весело проводить время."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "ipip-via-r-kindness-4",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "bebfef64-55f3-5bc7-81b9-058149ceb837",
+      "sourceContentHash": "sha256:887836e3284a7f0ada34a5b13a03211baf47e4080ff8ca32d045062f6c1fd461",
+      "title": "Доброта и щедрость",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "via.kindness.01",
+          "text": "Всегда нахожу время помочь другу, даже если занят(а)."
+        },
+        {
+          "id": "via.kindness.02",
+          "text": "Прилагаю дополнительные усилия, чтобы подбодрить тех, кто выглядит подавленным."
+        },
+        {
+          "id": "via.kindness.03",
+          "text": "Теряю терпение, когда другие рассказывают мне о своих проблемах."
+        },
+        {
+          "id": "via.kindness.04",
+          "text": "Проявляю доброту к другим лишь тогда, когда они были добры ко мне."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "ipip-via-r-leadership-4",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "cff96f74-e0b3-5ccb-a648-cb004d993ec7",
+      "sourceContentHash": "sha256:0e35d422e46f0067da10b8cfd2be5e799f89c772b923887e304976118df54171",
+      "title": "Лидерство",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "via.leadership.01",
+          "text": "Умею помогать людям слаженно работать вместе."
+        },
+        {
+          "id": "via.leadership.02",
+          "text": "Мне говорят, что я сильный, но справедливый руководитель."
+        },
+        {
+          "id": "via.leadership.03",
+          "text": "Мне трудно побудить людей работать вместе."
+        },
+        {
+          "id": "via.leadership.04",
+          "text": "Мне плохо удаётся руководить группой."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "ipip-via-r-prudence-4",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "b0911a40-a3fc-5312-b6ab-d367fd5d40fc",
+      "sourceContentHash": "sha256:378ce5934077db88064204f68071acfee97b893c1a0244ec1371b2c2d6033041",
+      "title": "Осмотрительность",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "via.prudence.01",
+          "text": "Считаю, что всегда лучше перестраховаться, чем потом сожалеть."
+        },
+        {
+          "id": "via.prudence.02",
+          "text": "Тщательно обдумываю свой выбор."
+        },
+        {
+          "id": "via.prudence.03",
+          "text": "Действую, прежде чем обдумать последствия."
+        },
+        {
+          "id": "via.prudence.04",
+          "text": "Люблю рисковать."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "ipip-via-r-spirituality-4",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "35c3a856-68dd-5d69-9e0e-b9e49cf50a2b",
+      "sourceContentHash": "sha256:e1a0213a9cbb0e5f2257b20db798755572ed51da8de334c2879edbc684b53bee",
+      "title": "Духовность и религиозность",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "via.spirituality.01",
+          "text": "Считаю себя духовным человеком."
+        },
+        {
+          "id": "via.spirituality.02",
+          "text": "Верю, что у каждого человека есть предназначение в жизни."
+        },
+        {
+          "id": "via.spirituality.03",
+          "text": "Чувствую, что жизнь не имеет смысла."
+        },
+        {
+          "id": "via.spirituality.04",
+          "text": "Не верю ни во вселенскую силу, ни в Бога."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "ipip-via-r-core-dependability-6",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "3d81667e-f088-5fb5-b253-8543562759bc",
+      "sourceContentHash": "sha256:472030fcf2bb7f64d417020e2eb9c7ede9446abfc96f3f0908f9477aeecd04f2",
+      "title": "Базовая сила характера: надёжность",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "via.core_dependability.01",
+          "text": "Тщательно обдумываю свой выбор."
+        },
+        {
+          "id": "via.core_dependability.02",
+          "text": "Меня никогда не назвали бы высокомерным человеком."
+        },
+        {
+          "id": "via.core_dependability.03",
+          "text": "Считаю, что права всех людей одинаково важны."
+        },
+        {
+          "id": "via.core_dependability.04",
+          "text": "Лгу, чтобы избежать неприятностей."
+        },
+        {
+          "id": "via.core_dependability.05",
+          "text": "Теряю терпение, когда другие рассказывают мне о своих проблемах."
+        },
+        {
+          "id": "via.core_dependability.06",
+          "text": "Использую других в своих интересах."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "ipip-via-r-core-mastery-6",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "6cd07c7d-775a-5b0b-abc9-0c22d7cec774",
+      "sourceContentHash": "sha256:b2b1a5bdf4649343e8facf439ee103de3f8e359aeaed39b85f881ae115050ecd",
+      "title": "Базовая сила характера: мастерство",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "via.core_mastery.01",
+          "text": "Мыслю оригинально."
+        },
+        {
+          "id": "via.core_mastery.02",
+          "text": "Зрело смотрю на жизнь."
+        },
+        {
+          "id": "via.core_mastery.03",
+          "text": "Друзья ценят меня за здравые суждения."
+        },
+        {
+          "id": "via.core_mastery.04",
+          "text": "Не отстаиваю свои убеждения."
+        },
+        {
+          "id": "via.core_mastery.05",
+          "text": "Мне трудно предугадать реакцию других людей."
+        },
+        {
+          "id": "via.core_mastery.06",
+          "text": "Мне трудно побудить людей работать вместе."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "ipip-via-r-core-positivity-6",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "24df183a-da18-5e99-bba8-d4f1210e7964",
+      "sourceContentHash": "sha256:ac178dac957f016420a331771e082346c2b65130d9e50b58edbdfa520cff727d",
+      "title": "Базовая сила характера: позитивность",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "via.core_positivity.01",
+          "text": "Сохраняю надежду, несмотря на трудности."
+        },
+        {
+          "id": "via.core_positivity.02",
+          "text": "С нетерпением жду каждого нового дня."
+        },
+        {
+          "id": "via.core_positivity.03",
+          "text": "Знаю, что в моей жизни есть люди, которые заботятся обо мне не меньше, чем о себе."
+        },
+        {
+          "id": "via.core_positivity.04",
+          "text": "Нахожу мало поводов для благодарности в своей жизни."
+        },
+        {
+          "id": "via.core_positivity.05",
+          "text": "Мне трудно прощать других."
+        },
+        {
+          "id": "via.core_positivity.06",
+          "text": "Мне трудно принимать чью-либо любовь."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "ipip-aspect-compassion-10",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "03b38216-fe2a-520a-a9c0-f74e8d204a28",
+      "sourceContentHash": "sha256:1860ef7842dfd9a5ee5000da7572c3b0b286b8cb226af908b2fb5dc9f8ada3fa",
+      "title": "Сострадание (BFAS)",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "bfas.ipip_aspect_compassion_10.01",
+          "text": "Чувствую эмоции других людей."
+        },
+        {
+          "id": "bfas.ipip_aspect_compassion_10.02",
+          "text": "Интересуюсь самочувствием других."
+        },
+        {
+          "id": "bfas.ipip_aspect_compassion_10.03",
+          "text": "Сочувствую чувствам других людей."
+        },
+        {
+          "id": "bfas.ipip_aspect_compassion_10.04",
+          "text": "Интересуюсь жизнью других людей."
+        },
+        {
+          "id": "bfas.ipip_aspect_compassion_10.05",
+          "text": "Люблю делать что-то для других."
+        },
+        {
+          "id": "bfas.ipip_aspect_compassion_10.06",
+          "text": "Меня не интересуют проблемы других людей."
+        },
+        {
+          "id": "bfas.ipip_aspect_compassion_10.07",
+          "text": "Не хочу утруждать себя заботой о потребностях других."
+        },
+        {
+          "id": "bfas.ipip_aspect_compassion_10.08",
+          "text": "Безразличен (безразлична) к чувствам других."
+        },
+        {
+          "id": "bfas.ipip_aspect_compassion_10.09",
+          "text": "Не уделяю времени другим людям."
+        },
+        {
+          "id": "bfas.ipip_aspect_compassion_10.10",
+          "text": "Во мне нет мягкости."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "ipip-aspect-intellect-10",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "fc6dc5c8-3642-53c8-a118-4435f2c9aa6a",
+      "sourceContentHash": "sha256:2780b06c9d987f20cb7f02f4d9e3b6a1e66a40ebad337590f16b3ff25364bfd5",
+      "title": "Интеллектуальная вовлечённость (BFAS)",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "bfas.ipip_aspect_intellect_10.01",
+          "text": "Быстро схватываю суть вещей."
+        },
+        {
+          "id": "bfas.ipip_aspect_intellect_10.02",
+          "text": "Могу справляться с большим объёмом информации."
+        },
+        {
+          "id": "bfas.ipip_aspect_intellect_10.03",
+          "text": "Люблю решать сложные задачи."
+        },
+        {
+          "id": "bfas.ipip_aspect_intellect_10.04",
+          "text": "У меня богатый словарный запас."
+        },
+        {
+          "id": "bfas.ipip_aspect_intellect_10.05",
+          "text": "Быстро мыслю."
+        },
+        {
+          "id": "bfas.ipip_aspect_intellect_10.06",
+          "text": "Ясно формулирую идеи."
+        },
+        {
+          "id": "bfas.ipip_aspect_intellect_10.07",
+          "text": "Мне трудно понимать абстрактные идеи."
+        },
+        {
+          "id": "bfas.ipip_aspect_intellect_10.08",
+          "text": "Избегаю философских дискуссий."
+        },
+        {
+          "id": "bfas.ipip_aspect_intellect_10.09",
+          "text": "Избегаю сложных текстов для чтения."
+        },
+        {
+          "id": "bfas.ipip_aspect_intellect_10.10",
+          "text": "Медленно усваиваю новое."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "ipip-aspect-volatility-10",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "d6277cc3-f343-5576-afc4-2a4717387448",
+      "sourceContentHash": "sha256:ae14c686ba6291bbe82550dfc4d2936ac7897d389439b9a5c654bb7f9d097154",
+      "title": "Эмоциональная изменчивость (BFAS)",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "bfas.ipip_aspect_volatility_10.01",
+          "text": "Легко злюсь."
+        },
+        {
+          "id": "bfas.ipip_aspect_volatility_10.02",
+          "text": "Легко расстраиваюсь."
+        },
+        {
+          "id": "bfas.ipip_aspect_volatility_10.03",
+          "text": "Моё настроение часто меняется."
+        },
+        {
+          "id": "bfas.ipip_aspect_volatility_10.04",
+          "text": "Моё настроение легко меняется от подъёма к спаду."
+        },
+        {
+          "id": "bfas.ipip_aspect_volatility_10.05",
+          "text": "Легко прихожу в возбуждённое состояние."
+        },
+        {
+          "id": "bfas.ipip_aspect_volatility_10.06",
+          "text": "Меня легко вывести из равновесия."
+        },
+        {
+          "id": "bfas.ipip_aspect_volatility_10.07",
+          "text": "Редко раздражаюсь."
+        },
+        {
+          "id": "bfas.ipip_aspect_volatility_10.08",
+          "text": "Держу свои эмоции под контролем."
+        },
+        {
+          "id": "bfas.ipip_aspect_volatility_10.09",
+          "text": "Редко теряю самообладание."
+        },
+        {
+          "id": "bfas.ipip_aspect_volatility_10.10",
+          "text": "Меня нелегко вывести из себя."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "ipip-big-five-50",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "9b73e2a0-142c-5d14-a9f3-c47114310350",
+      "sourceContentHash": "sha256:345b4697313e391676818d22197335b8e02a7271eabf3de014bf468148d3c034",
+      "title": "Большая пятёрка (IPIP-50)",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "ipip50.01",
+          "text": "Я душа компании."
+        },
+        {
+          "id": "ipip50.02",
+          "text": "Мало беспокоюсь о других."
+        },
+        {
+          "id": "ipip50.03",
+          "text": "Всегда готов(а) ко всему."
+        },
+        {
+          "id": "ipip50.04",
+          "text": "Легко испытываю стресс."
+        },
+        {
+          "id": "ipip50.05",
+          "text": "У меня богатый словарный запас."
+        },
+        {
+          "id": "ipip50.06",
+          "text": "Мало разговариваю."
+        },
+        {
+          "id": "ipip50.07",
+          "text": "Интересуюсь людьми."
+        },
+        {
+          "id": "ipip50.08",
+          "text": "Оставляю свои вещи где попало."
+        },
+        {
+          "id": "ipip50.09",
+          "text": "Большую часть времени чувствую себя расслабленно."
+        },
+        {
+          "id": "ipip50.10",
+          "text": "Мне трудно понимать абстрактные идеи."
+        },
+        {
+          "id": "ipip50.11",
+          "text": "Комфортно чувствую себя среди людей."
+        },
+        {
+          "id": "ipip50.12",
+          "text": "Оскорбляю людей."
+        },
+        {
+          "id": "ipip50.13",
+          "text": "Обращаю внимание на детали."
+        },
+        {
+          "id": "ipip50.14",
+          "text": "Беспокоюсь по разным поводам."
+        },
+        {
+          "id": "ipip50.15",
+          "text": "У меня живое воображение."
+        },
+        {
+          "id": "ipip50.16",
+          "text": "Держусь в тени."
+        },
+        {
+          "id": "ipip50.17",
+          "text": "Сочувствую чувствам других людей."
+        },
+        {
+          "id": "ipip50.18",
+          "text": "Устраиваю беспорядок."
+        },
+        {
+          "id": "ipip50.19",
+          "text": "Редко грущу."
+        },
+        {
+          "id": "ipip50.20",
+          "text": "Меня не интересуют абстрактные идеи."
+        },
+        {
+          "id": "ipip50.21",
+          "text": "Первым (первой) начинаю разговор."
+        },
+        {
+          "id": "ipip50.22",
+          "text": "Меня не интересуют проблемы других людей."
+        },
+        {
+          "id": "ipip50.23",
+          "text": "Сразу выполняю повседневные дела."
+        },
+        {
+          "id": "ipip50.24",
+          "text": "Меня легко вывести из спокойного состояния."
+        },
+        {
+          "id": "ipip50.25",
+          "text": "У меня отличные идеи."
+        },
+        {
+          "id": "ipip50.26",
+          "text": "Мне мало что есть сказать."
+        },
+        {
+          "id": "ipip50.27",
+          "text": "У меня мягкое сердце."
+        },
+        {
+          "id": "ipip50.28",
+          "text": "Часто забываю класть вещи на место."
+        },
+        {
+          "id": "ipip50.29",
+          "text": "Легко расстраиваюсь."
+        },
+        {
+          "id": "ipip50.30",
+          "text": "У меня не очень развито воображение."
+        },
+        {
+          "id": "ipip50.31",
+          "text": "На вечеринках общаюсь со множеством разных людей."
+        },
+        {
+          "id": "ipip50.32",
+          "text": "На самом деле мало интересуюсь другими."
+        },
+        {
+          "id": "ipip50.33",
+          "text": "Люблю порядок."
+        },
+        {
+          "id": "ipip50.34",
+          "text": "Моё настроение часто меняется."
+        },
+        {
+          "id": "ipip50.35",
+          "text": "Быстро схватываю суть вещей."
+        },
+        {
+          "id": "ipip50.36",
+          "text": "Не люблю привлекать к себе внимание."
+        },
+        {
+          "id": "ipip50.37",
+          "text": "Нахожу время для других людей."
+        },
+        {
+          "id": "ipip50.38",
+          "text": "Уклоняюсь от своих обязанностей."
+        },
+        {
+          "id": "ipip50.39",
+          "text": "У меня часто бывают перепады настроения."
+        },
+        {
+          "id": "ipip50.40",
+          "text": "Употребляю сложные слова."
+        },
+        {
+          "id": "ipip50.41",
+          "text": "Не возражаю против того, чтобы быть в центре внимания."
+        },
+        {
+          "id": "ipip50.42",
+          "text": "Чувствую эмоции других людей."
+        },
+        {
+          "id": "ipip50.43",
+          "text": "Придерживаюсь расписания."
+        },
+        {
+          "id": "ipip50.44",
+          "text": "Легко раздражаюсь."
+        },
+        {
+          "id": "ipip50.45",
+          "text": "Уделяю время размышлениям."
+        },
+        {
+          "id": "ipip50.46",
+          "text": "Молчу в присутствии незнакомых людей."
+        },
+        {
+          "id": "ipip50.47",
+          "text": "Помогаю людям чувствовать себя непринуждённо."
+        },
+        {
+          "id": "ipip50.48",
+          "text": "Требователен (требовательна) к качеству своей работы."
+        },
+        {
+          "id": "ipip50.49",
+          "text": "Часто грущу."
+        },
+        {
+          "id": "ipip50.50",
+          "text": "У меня полно идей."
+        }
+      ],
+      "reviewNotes": "Existing Russian adaptations identified by IPIP; compare exact form before admission."
+    },
+    {
+      "key": "ipip-cognitive-failures-10",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "4b0e396a-4d7d-577e-87a6-0010a0511f26",
+      "sourceContentHash": "sha256:afec7759133dd9096a976ea765f6ddb1b1b8f56f1427585bd78a41120cb49257",
+      "title": "Повседневные когнитивные сбои",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "ipip-cognitive-failures-10.01",
+          "text": "Легко теряюсь."
+        },
+        {
+          "id": "ipip-cognitive-failures-10.02",
+          "text": "Часто забываю разные вещи."
+        },
+        {
+          "id": "ipip-cognitive-failures-10.03",
+          "text": "Моё внимание отвлекается."
+        },
+        {
+          "id": "ipip-cognitive-failures-10.04",
+          "text": "Проливаю жидкости."
+        },
+        {
+          "id": "ipip-cognitive-failures-10.05",
+          "text": "Мне трудно удерживать что-либо в памяти."
+        },
+        {
+          "id": "ipip-cognitive-failures-10.06",
+          "text": "Не могу определиться с решением."
+        },
+        {
+          "id": "ipip-cognitive-failures-10.07",
+          "text": "Люблю брать на себя ответственность за принятие решений."
+        },
+        {
+          "id": "ipip-cognitive-failures-10.08",
+          "text": "Всегда знаю, почему поступаю так или иначе."
+        },
+        {
+          "id": "ipip-cognitive-failures-10.09",
+          "text": "Сохраняю спокойствие под давлением."
+        },
+        {
+          "id": "ipip-cognitive-failures-10.10",
+          "text": "Обращаю внимание на детали."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "ipip-locus-of-control-chance-10",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "8dc8c30d-7a4c-59eb-aab8-6ff7eaac9bf0",
+      "sourceContentHash": "sha256:512a1d975a5293c2ae3d62d9249d2ba7d9fb405ed9ecb214b79d7000654ecbb3",
+      "title": "Локус контроля: случайность",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "ipip-locus-of-control-chance-10.01",
+          "text": "Считаю, что неприятности происходят из-за невезения."
+        },
+        {
+          "id": "ipip-locus-of-control-chance-10.02",
+          "text": "Верю, что некоторые люди рождаются везучими."
+        },
+        {
+          "id": "ipip-locus-of-control-chance-10.03",
+          "text": "Верю в силу судьбы."
+        },
+        {
+          "id": "ipip-locus-of-control-chance-10.04",
+          "text": "Чувствую, что моей жизни не хватает направления."
+        },
+        {
+          "id": "ipip-locus-of-control-chance-10.05",
+          "text": "Смиряюсь со своей судьбой."
+        },
+        {
+          "id": "ipip-locus-of-control-chance-10.06",
+          "text": "Не уверен(а), куда движется моя жизнь."
+        },
+        {
+          "id": "ipip-locus-of-control-chance-10.07",
+          "text": "Считаю, что мой успех зависит от способностей, а не от везения."
+        },
+        {
+          "id": "ipip-locus-of-control-chance-10.08",
+          "text": "Мне комфортно с самим (самой) собой."
+        },
+        {
+          "id": "ipip-locus-of-control-chance-10.09",
+          "text": "Просто знаю, что добьюсь успеха."
+        },
+        {
+          "id": "ipip-locus-of-control-chance-10.10",
+          "text": "Нахожу хорошие решения."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "ipip-responsive-joy-10",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "00089afb-3905-5e84-8efb-f0566342aff5",
+      "sourceContentHash": "sha256:191b04f9610931d98dab5270fc733c687a8bd05c5cc21cf052ce5e952397538c",
+      "title": "Эмоциональный отклик на радость",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "ipip-responsive-joy-10.01",
+          "text": "Люблю смотреть, как дети открывают подарки."
+        },
+        {
+          "id": "ipip-responsive-joy-10.02",
+          "text": "Обычно начинаю смеяться, когда смеются окружающие."
+        },
+        {
+          "id": "ipip-responsive-joy-10.03",
+          "text": "Чувствую радость других людей."
+        },
+        {
+          "id": "ipip-responsive-joy-10.04",
+          "text": "Заражаюсь воодушевлением, когда другие что-то празднуют."
+        },
+        {
+          "id": "ipip-responsive-joy-10.05",
+          "text": "Хорошее настроение других людей сильно влияет на меня."
+        },
+        {
+          "id": "ipip-responsive-joy-10.06",
+          "text": "Мне трудно оставаться в плохом настроении, если окружающие счастливы."
+        },
+        {
+          "id": "ipip-responsive-joy-10.07",
+          "text": "Не люблю находиться среди счастливых людей, когда мне грустно."
+        },
+        {
+          "id": "ipip-responsive-joy-10.08",
+          "text": "Счастье других людей на меня не влияет."
+        },
+        {
+          "id": "ipip-responsive-joy-10.09",
+          "text": "Редко заражаюсь общим воодушевлением."
+        },
+        {
+          "id": "ipip-responsive-joy-10.10",
+          "text": "Не люблю детские праздники по случаю дня рождения."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "gad-2",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "6f9c0e14-46f0-5ac9-9b36-a8ad2a7c6675",
+      "sourceContentHash": "sha256:ee059226263689325c949adefcda6e3b7c6f4779218a246c9154e8173e7be878",
+      "title": "GAD-2 · Краткая оценка тревожных симптомов",
+      "timeframe": "past-2-weeks",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Ни разу",
+        "Несколько дней",
+        "Более половины дней",
+        "Почти каждый день"
+      ],
+      "questions": [
+        {
+          "id": "gad2.01",
+          "text": "Чувство нервозности, тревоги или напряжения"
+        },
+        {
+          "id": "gad2.02",
+          "text": "Невозможность остановить или контролировать беспокойство"
+        }
+      ],
+      "reviewNotes": "Reuse existing Russian PHQ-9/GAD-7 item wording by position; verify exact source text, common two-week anchors, rights and clinical safety independently."
+    },
+    {
+      "key": "phq-2",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "3718f80f-470c-5924-88ca-9a973d1d2cbb",
+      "sourceContentHash": "sha256:2cd80bebd2ac1ca94bd435453ce8e21013961e49e9d8998261c37c57030c32a4",
+      "title": "PHQ-2 · Краткая оценка депрессивных симптомов",
+      "timeframe": "past-2-weeks",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Ни разу",
+        "Несколько дней",
+        "Более половины дней",
+        "Почти каждый день"
+      ],
+      "questions": [
+        {
+          "id": "phq2.01",
+          "text": "Вам не хотелось ничего делать"
+        },
+        {
+          "id": "phq2.02",
+          "text": "У Вас было плохое настроение, Вы были подавлены или испытывали чувство безысходности"
+        }
+      ],
+      "reviewNotes": "Reuse existing Russian PHQ-9/GAD-7 item wording by position; verify exact source text, common two-week anchors, rights and clinical safety independently."
+    },
+    {
+      "key": "phq-4",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "2c1c78ad-b4f1-4d15-8b18-37e3f2f55a41",
+      "sourceContentHash": "sha256:a18df8048a4b70fd34ab27e8344efea51e538deab3f1f37219171e34d31d4bcf",
+      "title": "PHQ-4 · Краткая оценка настроения и тревоги",
+      "timeframe": "past-2-weeks",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Ни разу",
+        "Несколько дней",
+        "Более половины дней",
+        "Почти каждый день"
+      ],
+      "questions": [
+        {
+          "id": "phq4.01",
+          "text": "Вам не хотелось ничего делать"
+        },
+        {
+          "id": "phq4.02",
+          "text": "У Вас было плохое настроение, Вы были подавлены или испытывали чувство безысходности"
+        },
+        {
+          "id": "phq4.03",
+          "text": "Чувство нервозности, тревоги или напряжения"
+        },
+        {
+          "id": "phq4.04",
+          "text": "Невозможность остановить или контролировать беспокойство"
+        }
+      ],
+      "reviewNotes": "Reuse existing Russian PHQ-9/GAD-7 item wording by position; verify exact source text, common two-week anchors, rights and clinical safety independently."
+    },
+    {
+      "key": "phq-8",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "d0e6183c-0dbd-50ba-a2a6-81fe3887a677",
+      "sourceContentHash": "sha256:0abed0977cfc5fa7ef2a2ae2064a0147c4ccf66b9b8ae5ba7f5d590f8a553f8f",
+      "title": "PHQ-8 · Депрессивные симптомы",
+      "timeframe": "past-2-weeks",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Ни разу",
+        "Несколько дней",
+        "Более половины дней",
+        "Почти каждый день"
+      ],
+      "questions": [
+        {
+          "id": "phq8.01",
+          "text": "Вам не хотелось ничего делать"
+        },
+        {
+          "id": "phq8.02",
+          "text": "У Вас было плохое настроение, Вы были подавлены или испытывали чувство безысходности"
+        },
+        {
+          "id": "phq8.03",
+          "text": "Вам было трудно заснуть, у Вас был прерывистый сон, или Вы слишком много спали"
+        },
+        {
+          "id": "phq8.04",
+          "text": "Вы были утомлены, или у Вас было мало сил"
+        },
+        {
+          "id": "phq8.05",
+          "text": "У Вас был плохой аппетит, или Вы переедали"
+        },
+        {
+          "id": "phq8.06",
+          "text": "Вы плохо о себе думали: считали себя неудачником (неудачницей), или были в себе разочарованы, или считали, что подвели свою семью"
+        },
+        {
+          "id": "phq8.07",
+          "text": "Вам было трудно сосредоточиться (например, на чтении газеты или на просмотре телепередач)"
+        },
+        {
+          "id": "phq8.08",
+          "text": "Вы двигались или говорили настолько медленно, что окружающие это замечали? Или, наоборот, Вы были настолько суетливы или взбудоражены, что двигались гораздо больше обычного"
+        }
+      ],
+      "reviewNotes": "Reuse existing Russian PHQ-9/GAD-7 item wording by position; verify exact source text, common two-week anchors, rights and clinical safety independently."
+    },
+    {
+      "key": "cbi-client",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "a5cf2148-cec2-5f6a-a91b-0e1427e7cb17",
+      "sourceContentHash": "sha256:0365a10d247c864ade245ed1b2a34f0ac545156eb514d13b5bad66566ce6e616",
+      "title": "Выгорание при работе с клиентами (CBI)",
+      "timeframe": "general",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Никогда или почти никогда",
+        "Редко",
+        "Иногда",
+        "Часто",
+        "Всегда"
+      ],
+      "questions": [
+        {
+          "id": "cbic.01",
+          "text": "Трудно ли вам работать с клиентами?",
+          "responseAnchors": [
+            "В очень малой степени",
+            "В малой степени",
+            "В некоторой степени",
+            "В высокой степени",
+            "В очень высокой степени"
+          ]
+        },
+        {
+          "id": "cbic.02",
+          "text": "Вызывает ли работа с клиентами у вас разочарование?",
+          "responseAnchors": [
+            "В очень малой степени",
+            "В малой степени",
+            "В некоторой степени",
+            "В высокой степени",
+            "В очень высокой степени"
+          ]
+        },
+        {
+          "id": "cbic.03",
+          "text": "Истощает ли работа с клиентами ваши силы?",
+          "responseAnchors": [
+            "В очень малой степени",
+            "В малой степени",
+            "В некоторой степени",
+            "В высокой степени",
+            "В очень высокой степени"
+          ]
+        },
+        {
+          "id": "cbic.04",
+          "text": "Чувствуете ли вы, что отдаёте больше, чем получаете взамен, когда работаете с клиентами?",
+          "responseAnchors": [
+            "В очень малой степени",
+            "В малой степени",
+            "В некоторой степени",
+            "В высокой степени",
+            "В очень высокой степени"
+          ]
+        },
+        {
+          "id": "cbic.05",
+          "text": "Устаёте ли вы от работы с клиентами?"
+        },
+        {
+          "id": "cbic.06",
+          "text": "Задумываетесь ли вы иногда, как долго сможете продолжать работать с клиентами?"
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "cbi-work",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "8126f9c4-3930-5618-a7ad-4d07a14081ce",
+      "sourceContentHash": "sha256:a24afa8d64328d749f6402c59c29422f5149b0f757404e9f1dd8841cf89b897e",
+      "title": "Выгорание, связанное с работой (CBI)",
+      "timeframe": "general",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Никогда или почти никогда",
+        "Редко",
+        "Иногда",
+        "Часто",
+        "Всегда"
+      ],
+      "questions": [
+        {
+          "id": "cbiw.01",
+          "text": "Истощает ли вас работа эмоционально?",
+          "responseAnchors": [
+            "В очень малой степени",
+            "В малой степени",
+            "В некоторой степени",
+            "В высокой степени",
+            "В очень высокой степени"
+          ]
+        },
+        {
+          "id": "cbiw.02",
+          "text": "Чувствуете ли вы выгорание из-за своей работы?",
+          "responseAnchors": [
+            "В очень малой степени",
+            "В малой степени",
+            "В некоторой степени",
+            "В высокой степени",
+            "В очень высокой степени"
+          ]
+        },
+        {
+          "id": "cbiw.03",
+          "text": "Вызывает ли ваша работа у вас разочарование?",
+          "responseAnchors": [
+            "В очень малой степени",
+            "В малой степени",
+            "В некоторой степени",
+            "В высокой степени",
+            "В очень высокой степени"
+          ]
+        },
+        {
+          "id": "cbiw.04",
+          "text": "Чувствуете ли вы себя измотанным (измотанной) к концу рабочего дня?"
+        },
+        {
+          "id": "cbiw.05",
+          "text": "Чувствуете ли вы себя истощённым (истощённой) утром при мысли о ещё одном рабочем дне?"
+        },
+        {
+          "id": "cbiw.06",
+          "text": "Чувствуете ли вы, что каждый час работы утомляет вас?"
+        },
+        {
+          "id": "cbiw.07",
+          "text": "Хватает ли вам сил на семью и друзей в свободное время?"
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "ces-d-20",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "cd9f2026-0006-5bc1-8e42-7a912a620006",
+      "sourceContentHash": "sha256:b81ffa4771939ad5edcca7eb3a52f2b43b11d0aea9376403e862073f4143046d",
+      "title": "Депрессивные симптомы за неделю (CES-D)",
+      "timeframe": "past-7-days",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Редко или никогда (менее одного дня)",
+        "Иногда (1–2 дня)",
+        "Время от времени (3–4 дня)",
+        "Большую часть времени или постоянно (5–7 дней)"
+      ],
+      "questions": [
+        {
+          "id": "cesd20.01",
+          "text": "Меня беспокоило то, что обычно меня не беспокоит."
+        },
+        {
+          "id": "cesd20.02",
+          "text": "Мне не хотелось есть; аппетит был плохим."
+        },
+        {
+          "id": "cesd20.03",
+          "text": "Мне казалось, что я не могу избавиться от тоски даже с помощью семьи или друзей."
+        },
+        {
+          "id": "cesd20.04",
+          "text": "Мне казалось, что я не хуже других людей."
+        },
+        {
+          "id": "cesd20.05",
+          "text": "Мне было трудно сосредоточиться на том, что я делаю."
+        },
+        {
+          "id": "cesd20.06",
+          "text": "Я чувствовал(а) себя подавленно."
+        },
+        {
+          "id": "cesd20.07",
+          "text": "Мне казалось, что всё, что я делаю, требует усилий."
+        },
+        {
+          "id": "cesd20.08",
+          "text": "Я с надеждой смотрел(а) в будущее."
+        },
+        {
+          "id": "cesd20.09",
+          "text": "Мне казалось, что моя жизнь не удалась."
+        },
+        {
+          "id": "cesd20.10",
+          "text": "Я испытывал(а) страх."
+        },
+        {
+          "id": "cesd20.11",
+          "text": "Мой сон был беспокойным."
+        },
+        {
+          "id": "cesd20.12",
+          "text": "Я чувствовал(а) себя счастливым (счастливой)."
+        },
+        {
+          "id": "cesd20.13",
+          "text": "Я говорил(а) меньше обычного."
+        },
+        {
+          "id": "cesd20.14",
+          "text": "Я чувствовал(а) себя одиноко."
+        },
+        {
+          "id": "cesd20.15",
+          "text": "Люди были недружелюбны."
+        },
+        {
+          "id": "cesd20.16",
+          "text": "Я наслаждался (наслаждалась) жизнью."
+        },
+        {
+          "id": "cesd20.17",
+          "text": "У меня бывали приступы плача."
+        },
+        {
+          "id": "cesd20.18",
+          "text": "Мне было грустно."
+        },
+        {
+          "id": "cesd20.19",
+          "text": "Мне казалось, что я не нравлюсь людям."
+        },
+        {
+          "id": "cesd20.20",
+          "text": "Мне трудно было начать что-либо делать."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "cfpb-financial-wellbeing-5",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "2b0e07c9-a9ba-5a39-a111-16927b32299b",
+      "sourceContentHash": "sha256:10b19f9ba9ab5910365d4e41122ee809875b6a9ff55fd664b399c3a99f7a0ed7",
+      "title": "Финансовое благополучие (CFPB)",
+      "timeframe": "current-financial-wellbeing",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "questions": [
+        {
+          "id": "cfpb5.01",
+          "text": "Из-за моего финансового положения мне кажется, что я никогда не смогу иметь то, чего хочу в жизни.",
+          "responseAnchors": [
+            "Полностью",
+            "Очень хорошо",
+            "В некоторой степени",
+            "В очень малой степени",
+            "Совсем нет"
+          ]
+        },
+        {
+          "id": "cfpb5.02",
+          "text": "Я едва свожу концы с концами.",
+          "responseAnchors": [
+            "Полностью",
+            "Очень хорошо",
+            "В некоторой степени",
+            "В очень малой степени",
+            "Совсем нет"
+          ]
+        },
+        {
+          "id": "cfpb5.03",
+          "text": "Меня беспокоит, что имеющихся или будущих накоплений надолго не хватит.",
+          "responseAnchors": [
+            "Полностью",
+            "Очень хорошо",
+            "В некоторой степени",
+            "В очень малой степени",
+            "Совсем нет"
+          ]
+        },
+        {
+          "id": "cfpb5.04",
+          "text": "В конце месяца у меня остаются деньги.",
+          "responseAnchors": [
+            "Всегда",
+            "Часто",
+            "Иногда",
+            "Редко",
+            "Никогда"
+          ]
+        },
+        {
+          "id": "cfpb5.05",
+          "text": "Мои финансы управляют моей жизнью.",
+          "responseAnchors": [
+            "Всегда",
+            "Часто",
+            "Иногда",
+            "Редко",
+            "Никогда"
+          ]
+        },
+        {
+          "id": "cfpb5.06",
+          "text": "Сколько вам лет?",
+          "responseAnchors": [
+            "18–61",
+            "62+"
+          ]
+        },
+        {
+          "id": "cfpb5.07",
+          "text": "Как вы проходили этот опросник?",
+          "responseAnchors": [
+            "Я читал(а) вопросы самостоятельно",
+            "Мне читали вопросы"
+          ]
+        }
+      ],
+      "reviewNotes": "Preserve item-level anchor direction, age/administration questions, original scoring; US calibration must not be represented as local norms."
+    },
+    {
+      "key": "compassion-scale",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "a5cb84ed-75bd-59e0-adba-64bfa1626cca",
+      "sourceContentHash": "sha256:0b77d1eb4e39a6a91eb461447dbec57c4b879ecff2c20e80eec36dd2e04578bb",
+      "title": "Сострадание к другим (CS)",
+      "timeframe": "general",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Почти никогда",
+        "2",
+        "3",
+        "4",
+        "Почти всегда"
+      ],
+      "questions": [
+        {
+          "id": "cs.01",
+          "text": "Я внимательно слушаю, когда другие люди рассказывают мне о своих трудностях."
+        },
+        {
+          "id": "cs.02",
+          "text": "Если вижу, что человек переживает трудное время, стараюсь проявить к нему заботу."
+        },
+        {
+          "id": "cs.03",
+          "text": "Меня не волнуют проблемы других людей."
+        },
+        {
+          "id": "cs.04",
+          "text": "Я понимаю, что каждый иногда испытывает подавленность: это часть человеческой природы."
+        },
+        {
+          "id": "cs.05",
+          "text": "Я замечаю, когда люди расстроены, даже если они ничего не говорят."
+        },
+        {
+          "id": "cs.06",
+          "text": "Мне нравится быть рядом с другими в трудные для них времена."
+        },
+        {
+          "id": "cs.07",
+          "text": "Я мало думаю о том, что беспокоит других."
+        },
+        {
+          "id": "cs.08",
+          "text": "Считаю важным признавать, что у всех есть слабости и никто не совершенен."
+        },
+        {
+          "id": "cs.09",
+          "text": "Я терпеливо слушаю, когда люди рассказывают о своих проблемах."
+        },
+        {
+          "id": "cs.10",
+          "text": "Я всем сердцем сочувствую несчастным людям."
+        },
+        {
+          "id": "cs.11",
+          "text": "Я стараюсь избегать людей, которые испытывают сильную боль."
+        },
+        {
+          "id": "cs.12",
+          "text": "Считаю, что страдание — часть общего человеческого опыта."
+        },
+        {
+          "id": "cs.13",
+          "text": "Когда люди рассказывают мне о проблемах, я стараюсь сохранять взвешенный взгляд на ситуацию."
+        },
+        {
+          "id": "cs.14",
+          "text": "Когда другим грустно, я стараюсь их утешить."
+        },
+        {
+          "id": "cs.15",
+          "text": "Мне трудно почувствовать связь с другими людьми, когда они страдают."
+        },
+        {
+          "id": "cs.16",
+          "text": "Несмотря на различия между мной и другими, я знаю, что каждый испытывает боль, как и я."
+        }
+      ],
+      "reviewNotes": "Compare with any authorized Russian version and independently review linguistic/source parity."
+    },
+    {
+      "key": "k10",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "0fe8f9b7-a114-5808-96b8-922f36ac69d3",
+      "sourceContentHash": "sha256:ef3c5d328e0b3abca3d0a78cd23b4d5a5bfe02605fa99b3a75bcd721108121d5",
+      "title": "Психологический дистресс (K10)",
+      "timeframe": "past-30-days",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Ни разу",
+        "Небольшую часть времени",
+        "Некоторую часть времени",
+        "Большую часть времени",
+        "Всё время"
+      ],
+      "questions": [
+        {
+          "id": "k10.01",
+          "text": "За последние 30 дней как часто вы чувствовали усталость без веской причины?"
+        },
+        {
+          "id": "k10.02",
+          "text": "За последние 30 дней как часто вы нервничали?"
+        },
+        {
+          "id": "k10.03",
+          "text": "За последние 30 дней как часто вы нервничали настолько, что ничто не могло вас успокоить?"
+        },
+        {
+          "id": "k10.04",
+          "text": "За последние 30 дней как часто вы чувствовали безнадёжность?"
+        },
+        {
+          "id": "k10.05",
+          "text": "За последние 30 дней как часто вы чувствовали беспокойство или неусидчивость?"
+        },
+        {
+          "id": "k10.06",
+          "text": "За последние 30 дней как часто вы испытывали такое беспокойство, что не могли усидеть на месте?"
+        },
+        {
+          "id": "k10.07",
+          "text": "За последние 30 дней как часто вы чувствовали подавленность?"
+        },
+        {
+          "id": "k10.08",
+          "text": "За последние 30 дней как часто вы чувствовали такую подавленность, что ничто не могло поднять вам настроение?"
+        },
+        {
+          "id": "k10.09",
+          "text": "За последние 30 дней как часто вам казалось, что всё требует усилий?"
+        },
+        {
+          "id": "k10.10",
+          "text": "За последние 30 дней как часто вы чувствовали собственную никчёмность?"
+        }
+      ],
+      "reviewNotes": "Compare with author-listed K6/K10 translations and preserve copyright and citation."
+    },
+    {
+      "key": "k6",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "531f52bf-39df-4149-a0e1-03b89f90aa85",
+      "sourceContentHash": "sha256:1cdfc9c4f7b67fa0218062a1393b51aa89154f1ef50e3bd02b44336379445f46",
+      "title": "Психологический дистресс (K6)",
+      "timeframe": "past-30-days",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Ни разу",
+        "Небольшую часть времени",
+        "Некоторую часть времени",
+        "Большую часть времени",
+        "Всё время"
+      ],
+      "questions": [
+        {
+          "id": "k6.01",
+          "text": "За последние 30 дней как часто вы нервничали?"
+        },
+        {
+          "id": "k6.02",
+          "text": "За последние 30 дней как часто вы чувствовали безнадёжность?"
+        },
+        {
+          "id": "k6.03",
+          "text": "За последние 30 дней как часто вы чувствовали беспокойство или неусидчивость?"
+        },
+        {
+          "id": "k6.04",
+          "text": "За последние 30 дней как часто вы чувствовали такую подавленность, что ничто не могло поднять вам настроение?"
+        },
+        {
+          "id": "k6.05",
+          "text": "За последние 30 дней как часто вам казалось, что всё требует усилий?"
+        },
+        {
+          "id": "k6.06",
+          "text": "За последние 30 дней как часто вы чувствовали собственную никчёмность?"
+        }
+      ],
+      "reviewNotes": "Compare with author-listed K6/K10 translations and preserve copyright and citation."
+    },
+    {
+      "key": "ipip-via-r-strengths-96",
+      "definitionVersion": "v1",
+      "sourceDefinitionId": "a72fd3a8-343c-5499-a9af-3ab45f1633e6",
+      "sourceContentHash": "sha256:34ea675fe4539c8052bc80c8ec65e65669b98693ec2c450ab70e7c4611d3c37e",
+      "title": "Полный профиль 24 сильных сторон характера (IPIP-VIA-R)",
+      "timeframe": "general-self-description",
+      "translationStatus": "hh-forward-candidate-not-approved",
+      "responseAnchors": [
+        "Совсем не похоже на меня",
+        "Скорее не похоже на меня",
+        "Ни похоже, ни не похоже",
+        "Скорее похоже на меня",
+        "Очень похоже на меня"
+      ],
+      "questions": [
+        {
+          "id": "via.appreciation_beauty.01",
+          "text": "Считаю важным жить в мире, полном красоты."
+        },
+        {
+          "id": "via.appreciation_beauty.02",
+          "text": "Испытываю глубокие чувства, когда вижу что-то красивое."
+        },
+        {
+          "id": "via.appreciation_beauty.03",
+          "text": "Редко замечаю красоту окружающей природы."
+        },
+        {
+          "id": "via.appreciation_beauty.04",
+          "text": "Не замечаю красоту, пока другие не обратят на неё внимание."
+        },
+        {
+          "id": "via.bravery.01",
+          "text": "Я неоднократно отстаивал(-а) свою позицию, сталкиваясь с сильным противодействием."
+        },
+        {
+          "id": "via.bravery.02",
+          "text": "Я не колеблюсь высказывать непопулярное мнение."
+        },
+        {
+          "id": "via.bravery.03",
+          "text": "Я не отстаиваю свои убеждения."
+        },
+        {
+          "id": "via.bravery.04",
+          "text": "Я не высказываю свободно своё мнение, если это может привести к отрицательным последствиям."
+        },
+        {
+          "id": "viar.ipip_via_r_capacity_for_love_4.01",
+          "text": "Я знаю, что в моей жизни есть люди, которые заботятся обо мне так же, как о себе."
+        },
+        {
+          "id": "viar.ipip_via_r_capacity_for_love_4.02",
+          "text": "Я могу выражать любовь к другому человеку."
+        },
+        {
+          "id": "viar.ipip_via_r_capacity_for_love_4.03",
+          "text": "Мне нелегко делиться своими чувствами с другими."
+        },
+        {
+          "id": "viar.ipip_via_r_capacity_for_love_4.04",
+          "text": "Мне трудно принимать любовь от кого бы то ни было."
+        },
+        {
+          "id": "viar.ipip_via_r_creativity_4.01",
+          "text": "Придумываю новые способы делать вещи."
+        },
+        {
+          "id": "viar.ipip_via_r_creativity_4.02",
+          "text": "Мыслю оригинально."
+        },
+        {
+          "id": "viar.ipip_via_r_creativity_4.03",
+          "text": "Окружающие не считают, что у меня новые и необычные идеи."
+        },
+        {
+          "id": "viar.ipip_via_r_creativity_4.04",
+          "text": "Не испытываю особого стремления сделать что-то оригинальное."
+        },
+        {
+          "id": "viar.ipip_via_r_curiosity_4.01",
+          "text": "Меня увлекают самые разные занятия."
+        },
+        {
+          "id": "viar.ipip_via_r_curiosity_4.02",
+          "text": "Могу найти что-то интересное в любой ситуации."
+        },
+        {
+          "id": "viar.ipip_via_r_curiosity_4.03",
+          "text": "Мне не так уж интересно узнавать о мире."
+        },
+        {
+          "id": "viar.ipip_via_r_curiosity_4.04",
+          "text": "У меня мало интересов."
+        },
+        {
+          "id": "via.fairness.01",
+          "text": "Я отношусь ко всем людям одинаково."
+        },
+        {
+          "id": "via.fairness.02",
+          "text": "Я считаю, что права каждого одинаково важны."
+        },
+        {
+          "id": "via.fairness.03",
+          "text": "Я пользуюсь другими людьми в своих интересах."
+        },
+        {
+          "id": "via.fairness.04",
+          "text": "Я отношусь к людям иначе, если они мне не нравятся."
+        },
+        {
+          "id": "viar.ipip_via_r_forgiveness_4.01",
+          "text": "Я стараюсь отвечать с пониманием, когда кто-то плохо ко мне относится."
+        },
+        {
+          "id": "viar.ipip_via_r_forgiveness_4.02",
+          "text": "Я позволяю другим начать с чистого листа."
+        },
+        {
+          "id": "viar.ipip_via_r_forgiveness_4.03",
+          "text": "Я таю обиды."
+        },
+        {
+          "id": "viar.ipip_via_r_forgiveness_4.04",
+          "text": "Мне трудно прощать других."
+        },
+        {
+          "id": "viar.ipip_via_r_gratitude_4.01",
+          "text": "Выражаю благодарность тем, кто обо мне заботится."
+        },
+        {
+          "id": "viar.ipip_via_r_gratitude_4.02",
+          "text": "Я очень благодарный человек."
+        },
+        {
+          "id": "viar.ipip_via_r_gratitude_4.03",
+          "text": "Не испытываю благодарности к другим."
+        },
+        {
+          "id": "viar.ipip_via_r_gratitude_4.04",
+          "text": "Нахожу мало поводов для благодарности в своей жизни."
+        },
+        {
+          "id": "via.honesty.01",
+          "text": "Мне доверяют хранить секреты."
+        },
+        {
+          "id": "via.honesty.02",
+          "text": "Я выполняю свои обещания."
+        },
+        {
+          "id": "via.honesty.03",
+          "text": "Я лгу, чтобы избежать неприятностей."
+        },
+        {
+          "id": "via.honesty.04",
+          "text": "Я обманываю людей, которые мне доверились."
+        },
+        {
+          "id": "viar.ipip_via_r_hope_4.01",
+          "text": "Умею находить положительное в том, что другим кажется отрицательным."
+        },
+        {
+          "id": "viar.ipip_via_r_hope_4.02",
+          "text": "Сохраняю надежду, несмотря на трудности."
+        },
+        {
+          "id": "viar.ipip_via_r_hope_4.03",
+          "text": "Ожидаю худшего."
+        },
+        {
+          "id": "viar.ipip_via_r_hope_4.04",
+          "text": "Часто думаю о возможных неблагоприятных исходах, которые вряд ли произойдут."
+        },
+        {
+          "id": "via.humility.01",
+          "text": "Не хвастаюсь своими достижениями."
+        },
+        {
+          "id": "via.humility.02",
+          "text": "Меня никогда не назвали бы высокомерным человеком."
+        },
+        {
+          "id": "via.humility.03",
+          "text": "Люблю выделяться среди других."
+        },
+        {
+          "id": "via.humility.04",
+          "text": "Люблю рассказывать о себе."
+        },
+        {
+          "id": "viar.ipip_via_r_humor_4.01",
+          "text": "С помощью смеха делаю дни других людей радостнее."
+        },
+        {
+          "id": "viar.ipip_via_r_humor_4.02",
+          "text": "Сохраняю чувство юмора даже в мрачных ситуациях."
+        },
+        {
+          "id": "viar.ipip_via_r_humor_4.03",
+          "text": "Меня не знают как человека с чувством юмора."
+        },
+        {
+          "id": "viar.ipip_via_r_humor_4.04",
+          "text": "Со мной не весело проводить время."
+        },
+        {
+          "id": "via.judgment.01",
+          "text": "Взвешиваю все за и против."
+        },
+        {
+          "id": "via.judgment.02",
+          "text": "Друзья ценят меня за здравые суждения."
+        },
+        {
+          "id": "via.judgment.03",
+          "text": "Не склонен критически обдумывать вещи."
+        },
+        {
+          "id": "via.judgment.04",
+          "text": "При принятии решений не рассматриваю разные возможности."
+        },
+        {
+          "id": "via.kindness.01",
+          "text": "Всегда нахожу время помочь другу, даже если занят(а)."
+        },
+        {
+          "id": "via.kindness.02",
+          "text": "Прилагаю дополнительные усилия, чтобы подбодрить тех, кто выглядит подавленным."
+        },
+        {
+          "id": "via.kindness.03",
+          "text": "Теряю терпение, когда другие рассказывают мне о своих проблемах."
+        },
+        {
+          "id": "via.kindness.04",
+          "text": "Проявляю доброту к другим лишь тогда, когда они были добры ко мне."
+        },
+        {
+          "id": "via.leadership.01",
+          "text": "Умею помогать людям слаженно работать вместе."
+        },
+        {
+          "id": "via.leadership.02",
+          "text": "Мне говорят, что я сильный, но справедливый руководитель."
+        },
+        {
+          "id": "via.leadership.03",
+          "text": "Мне трудно побудить людей работать вместе."
+        },
+        {
+          "id": "via.leadership.04",
+          "text": "Мне плохо удаётся руководить группой."
+        },
+        {
+          "id": "via.love_of_learning.01",
+          "text": "Я по-настоящему учусь всю жизнь."
+        },
+        {
+          "id": "via.love_of_learning.02",
+          "text": "Прихожу в восторг, когда узнаю что-то новое."
+        },
+        {
+          "id": "via.love_of_learning.03",
+          "text": "Не люблю узнавать новое."
+        },
+        {
+          "id": "via.love_of_learning.04",
+          "text": "Не читаю научно-популярные и другие нехудожественные книги ради удовольствия."
+        },
+        {
+          "id": "viar.ipip_via_r_perseverance_4.01",
+          "text": "Не бросаю задачу, пока она не завершена."
+        },
+        {
+          "id": "viar.ipip_via_r_perseverance_4.02",
+          "text": "Довожу дела до конца, несмотря на препятствия."
+        },
+        {
+          "id": "viar.ipip_via_r_perseverance_4.03",
+          "text": "Не заканчиваю начатое."
+        },
+        {
+          "id": "viar.ipip_via_r_perseverance_4.04",
+          "text": "Легко сдаюсь."
+        },
+        {
+          "id": "via.perspective.01",
+          "text": "У меня зрелый взгляд на жизнь."
+        },
+        {
+          "id": "via.perspective.02",
+          "text": "Меня считают мудрым человеком."
+        },
+        {
+          "id": "via.perspective.03",
+          "text": "Мне трудно разобраться в том, что действительно важно."
+        },
+        {
+          "id": "via.perspective.04",
+          "text": "Другие редко обращаются ко мне за советом."
+        },
+        {
+          "id": "via.prudence.01",
+          "text": "Считаю, что всегда лучше перестраховаться, чем потом сожалеть."
+        },
+        {
+          "id": "via.prudence.02",
+          "text": "Тщательно обдумываю свой выбор."
+        },
+        {
+          "id": "via.prudence.03",
+          "text": "Действую, прежде чем обдумать последствия."
+        },
+        {
+          "id": "via.prudence.04",
+          "text": "Люблю рисковать."
+        },
+        {
+          "id": "via.self_regulation.01",
+          "text": "Я очень дисциплинированный человек."
+        },
+        {
+          "id": "via.self_regulation.02",
+          "text": "Я отказываюсь от того, что вредит мне в долгосрочной перспективе, даже если это доставляет удовольствие в данный момент."
+        },
+        {
+          "id": "via.self_regulation.03",
+          "text": "Я позволяю импульсам чрезмерно тратить деньги или есть слишком много овладевать мной."
+        },
+        {
+          "id": "via.self_regulation.04",
+          "text": "Я поддаюсь своим импульсам."
+        },
+        {
+          "id": "viar.ipip_via_r_social_intelligence_4.01",
+          "text": "Я хорошо чувствую, что испытывают другие."
+        },
+        {
+          "id": "viar.ipip_via_r_social_intelligence_4.02",
+          "text": "Я знаю, что сказать, чтобы людям стало хорошо."
+        },
+        {
+          "id": "viar.ipip_via_r_social_intelligence_4.03",
+          "text": "Я не знаю, как вести себя в новой социальной ситуации."
+        },
+        {
+          "id": "viar.ipip_via_r_social_intelligence_4.04",
+          "text": "Мне трудно предугадать, как отреагируют другие."
+        },
+        {
+          "id": "via.spirituality.01",
+          "text": "Считаю себя духовным человеком."
+        },
+        {
+          "id": "via.spirituality.02",
+          "text": "Верю, что у каждого человека есть предназначение в жизни."
+        },
+        {
+          "id": "via.spirituality.03",
+          "text": "Чувствую, что жизнь не имеет смысла."
+        },
+        {
+          "id": "via.spirituality.04",
+          "text": "Не верю ни во вселенскую силу, ни в Бога."
+        },
+        {
+          "id": "via.teamwork.01",
+          "text": "Я очень преданный человек."
+        },
+        {
+          "id": "via.teamwork.02",
+          "text": "Поддерживаю товарищей по команде или членов своей группы."
+        },
+        {
+          "id": "via.teamwork.03",
+          "text": "У меня плохо получается работать в группе."
+        },
+        {
+          "id": "via.teamwork.04",
+          "text": "Предпочитаю делать всё в одиночку."
+        },
+        {
+          "id": "viar.ipip_via_r_zest_4.01",
+          "text": "Просыпаюсь с воодушевлением от возможностей нового дня."
+        },
+        {
+          "id": "viar.ipip_via_r_zest_4.02",
+          "text": "С нетерпением жду каждого нового дня."
+        },
+        {
+          "id": "viar.ipip_via_r_zest_4.03",
+          "text": "Меня описывают как ворчливого человека."
+        },
+        {
+          "id": "viar.ipip_via_r_zest_4.04",
+          "text": "У меня мало энергии."
+        }
+      ],
+      "reviewNotes": "Reuse exact source IDs from 24 short scales and existing seed candidates; verify shared English item text against individual source editions."
+    }
+  ],
+  "followup20261210": {
+    "status": "REVIEW_ONLY_NOT_APPROVED_NOT_LIVE",
+    "verifiedSnapshot": {
+      "total": 164,
+      "matched": 125,
+      "missing": [
+        "brief-maia-2",
+        "cbi-client",
+        "cbi-work",
+        "ces-d-20",
+        "cfpb-financial-wellbeing-5",
+        "compassion-scale",
+        "erq",
+        "gad-2",
+        "ipip-aspect-compassion-10",
+        "ipip-aspect-intellect-10",
+        "ipip-aspect-volatility-10",
+        "ipip-big-five-50",
+        "ipip-cognitive-failures-10",
+        "ipip-locus-of-control-chance-10",
+        "ipip-responsive-joy-10",
+        "ipip-via-r-appreciation-beauty-4",
+        "ipip-via-r-core-dependability-6",
+        "ipip-via-r-core-mastery-6",
+        "ipip-via-r-core-positivity-6",
+        "ipip-via-r-gratitude-4",
+        "ipip-via-r-hope-4",
+        "ipip-via-r-humility-4",
+        "ipip-via-r-humor-4",
+        "ipip-via-r-kindness-4",
+        "ipip-via-r-leadership-4",
+        "ipip-via-r-prudence-4",
+        "ipip-via-r-spirituality-4",
+        "ipip-via-r-strengths-96",
+        "itq-adult",
+        "k10",
+        "k6",
+        "mhc-sf",
+        "mspss",
+        "pcl-5",
+        "phq-2",
+        "phq-4",
+        "phq-8",
+        "scs-sf",
+        "tipi-10"
+      ],
+      "existingSeedCandidates": [
+        "erq"
+      ],
+      "forwardDraftCandidates": [
+        "brief-maia-2",
+        "cbi-client",
+        "cbi-work",
+        "ces-d-20",
+        "cfpb-financial-wellbeing-5",
+        "compassion-scale",
+        "gad-2",
+        "ipip-aspect-compassion-10",
+        "ipip-aspect-intellect-10",
+        "ipip-aspect-volatility-10",
+        "ipip-big-five-50",
+        "ipip-cognitive-failures-10",
+        "ipip-locus-of-control-chance-10",
+        "ipip-responsive-joy-10",
+        "ipip-via-r-appreciation-beauty-4",
+        "ipip-via-r-core-dependability-6",
+        "ipip-via-r-core-mastery-6",
+        "ipip-via-r-core-positivity-6",
+        "ipip-via-r-gratitude-4",
+        "ipip-via-r-hope-4",
+        "ipip-via-r-humility-4",
+        "ipip-via-r-humor-4",
+        "ipip-via-r-kindness-4",
+        "ipip-via-r-leadership-4",
+        "ipip-via-r-prudence-4",
+        "ipip-via-r-spirituality-4",
+        "ipip-via-r-strengths-96",
+        "itq-adult",
+        "k10",
+        "k6",
+        "mspss",
+        "pcl-5",
+        "phq-2",
+        "phq-4",
+        "phq-8",
+        "scs-sf",
+        "tipi-10"
+      ],
+      "unresolved": [
+        "mhc-sf"
+      ]
+    },
+    "sourceReview": [
+      {
+        "key": "mhc-sf",
+        "definitionVersion": "v1",
+        "sourceDefinitionId": "fe2feb75-6428-52a1-a9a6-ea45f0e43242",
+        "sourceContentHash": "sha256:c70b5b61ad92d2daad15dbaf4e145d27262abe94cc9f2a64eda275c257b6a853",
+        "title": "Краткая шкала континуума психического здоровья (MHC-SF), взрослая версия",
+        "timeframe": "past-month",
+        "responseAnchors": [
+          "Никогда",
+          "Один или два раза",
+          "Примерно раз в неделю",
+          "Примерно два или три раза в неделю",
+          "Почти каждый день",
+          "Каждый день"
+        ],
+        "sourceRefs": [
+          "https://pmc.ncbi.nlm.nih.gov/articles/PMC8548629/",
+          "https://peplab.web.unc.edu/wp-content/uploads/sites/18901/2018/11/MHC-SFoverview.pdf"
+        ],
+        "reviewNotes": "Russian/Kazakh MHC-SF validation with back-translation is documented; current HH English author grant covers use with citation, not demonstrably a new commercial translation. Do not publish a derivative questionnaire before obtaining exact authorized RU form and rights. Link only; no draft item copy. Keep source-review hold.",
+        "releaseDisposition": "HOLD_NOT_APPROVED",
+        "questionCount": 14,
+        "reason": "No Russian wording reproduced until translation rights and exact form verified."
+      }
+    ],
+    "supplementalCandidates": [
+      {
+        "key": "brief-maia-2",
+        "definitionVersion": "v1",
+        "sourceDefinitionId": "a4b6a1c9-78de-4c57-a98b-52dd2e9f8190",
+        "sourceContentHash": "sha256:d71fbd1aa17fb30ec4481dd81b51114255931f1618c9c4a5e7887b9cec0d0e22",
+        "title": "Краткая многомерная оценка интероцептивной осведомлённости, версия 2 (Brief MAIA-2, 24 пункта)",
+        "timeframe": "general-daily-life",
+        "responseAnchors": [
+          "Никогда",
+          "1",
+          "2",
+          "3",
+          "4",
+          "Всегда"
+        ],
+        "sourceRefs": [
+          "https://osher.ucsf.edu/research/maia",
+          "https://osher.ucsf.edu/sites/osher.ucsf.edu/files/inline-files/MAIA-2_RUS.pdf",
+          "https://www.nature.com/articles/s41598-023-48536-0"
+        ],
+        "reviewNotes": "Official full Russian MAIA-2 exists; the 24-item selection is a distinct Polish-study short form. Compare all 24 exact original positions with official RU full form; attribute translators and selection article, identify modifications, notify UCSF. No claim of independently validated RU short form.",
+        "releaseDisposition": "HOLD_NOT_APPROVED",
+        "translationStatus": "hh-forward-candidate-not-approved",
+        "questions": [
+          {
+            "id": "brief-maia2.02",
+            "text": "Замечаю, когда мне некомфортно в собственном теле."
+          },
+          {
+            "id": "brief-maia2.03",
+            "text": "Замечаю, в каких частях тела мне комфортно."
+          },
+          {
+            "id": "brief-maia2.04",
+            "text": "Замечаю изменения дыхания, например, когда оно замедляется или учащается."
+          },
+          {
+            "id": "brief-maia2.06",
+            "text": "Отвлекаюсь от ощущений дискомфорта."
+          },
+          {
+            "id": "brief-maia2.09",
+            "text": "Отгоняю неприятные ощущения, сосредоточиваясь на чём-нибудь другом."
+          },
+          {
+            "id": "brief-maia2.10",
+            "text": "Когда испытываю неприятные телесные ощущения, занимаю себя чем-нибудь другим, чтобы их не чувствовать."
+          },
+          {
+            "id": "brief-maia2.11",
+            "text": "Когда чувствую физическую боль, я расстраиваюсь."
+          },
+          {
+            "id": "brief-maia2.12",
+            "text": "Если испытываю какой-либо дискомфорт, начинаю беспокоиться, что что-то не так."
+          },
+          {
+            "id": "brief-maia2.15",
+            "text": "Когда испытываю дискомфорт или боль, не могу перестать об этом думать."
+          },
+          {
+            "id": "brief-maia2.17",
+            "text": "Могу сохранять осознавание внутренних телесных ощущений, даже когда вокруг много всего происходит."
+          },
+          {
+            "id": "brief-maia2.19",
+            "text": "Могу вернуть внимание к телу, если отвлекаюсь."
+          },
+          {
+            "id": "brief-maia2.20",
+            "text": "Могу переключить внимание с мыслей на ощущения в теле."
+          },
+          {
+            "id": "brief-maia2.25",
+            "text": "Замечаю, что после спокойного переживания моё тело ощущается иначе."
+          },
+          {
+            "id": "brief-maia2.26",
+            "text": "Замечаю, что моё дыхание становится свободным и лёгким, когда мне комфортно."
+          },
+          {
+            "id": "brief-maia2.27",
+            "text": "Замечаю, как изменяется моё тело, когда я испытываю счастье или радость."
+          },
+          {
+            "id": "brief-maia2.29",
+            "text": "Когда направляю внимание на тело, чувствую спокойствие."
+          },
+          {
+            "id": "brief-maia2.30",
+            "text": "Могу использовать дыхание для уменьшения напряжения."
+          },
+          {
+            "id": "brief-maia2.31",
+            "text": "Когда поглощён(а) мыслями, могу успокоить ум, сосредоточившись на теле или дыхании."
+          },
+          {
+            "id": "brief-maia2.32",
+            "text": "Прислушиваюсь к телу, чтобы понять своё эмоциональное состояние."
+          },
+          {
+            "id": "brief-maia2.33",
+            "text": "Когда расстроен(а), уделяю время исследованию своих телесных ощущений."
+          },
+          {
+            "id": "brief-maia2.34",
+            "text": "Прислушиваюсь к телу, чтобы понять, как поступить."
+          },
+          {
+            "id": "brief-maia2.35",
+            "text": "Чувствую себя в своём теле как дома."
+          },
+          {
+            "id": "brief-maia2.36",
+            "text": "Чувствую, что моё тело — безопасное место."
+          },
+          {
+            "id": "brief-maia2.37",
+            "text": "Доверяю своим телесным ощущениям."
+          }
+        ],
+        "clinicalValidation": "not-established-for-this-draft"
+      },
+      {
+        "key": "itq-adult",
+        "definitionVersion": "v1",
+        "sourceDefinitionId": "f2cfbc16-58ea-59fb-806c-530c098a9de8",
+        "sourceContentHash": "sha256:edd79b107e8d17568534c1226df5dd6cf4360c25ba9749f763ae7605f20840e9",
+        "title": "Международный опросник травмы (ITQ), взрослая версия",
+        "timeframe": "section-specific",
+        "responseAnchors": [
+          "Совсем нет",
+          "Немного",
+          "Умеренно",
+          "В значительной степени",
+          "Чрезвычайно сильно"
+        ],
+        "sourceRefs": [
+          "https://psyjournals.ru/journals/cpp/archive/2022_n3/Padun_et_al",
+          "https://doi.org/10.17759/cpp.2022300304",
+          "https://www.traumameasuresglobal.com/"
+        ],
+        "reviewNotes": "Published validated Russian adaptation Padun et al. (2022) is explicitly CC BY-NC 4.0; not commercially cleared by article license. Own draft from public-domain English only; obtain author permission for exact adaptation or qualified bilingual clinical review. Preserve section-specific timing and event/consent requirements; no standalone clinical diagnosis or unrestricted public launch.",
+        "releaseDisposition": "HOLD_NOT_APPROVED",
+        "translationStatus": "hh-forward-candidate-not-approved",
+        "questions": [
+          {
+            "id": "P1",
+            "text": "Тревожные сны, в которых повторяется часть пережитого или которые явно с ним связаны?"
+          },
+          {
+            "id": "P2",
+            "text": "Яркие образы или воспоминания, которые иногда возникают в сознании и при которых кажется, что пережитое повторяется здесь и сейчас?"
+          },
+          {
+            "id": "P3",
+            "text": "Избегание внутренних напоминаний о пережитом, например мыслей, чувств или физических ощущений?"
+          },
+          {
+            "id": "P4",
+            "text": "Избегание внешних напоминаний о пережитом, например людей, мест, разговоров, предметов, занятий или ситуаций?"
+          },
+          {
+            "id": "P5",
+            "text": "Чрезмерная настороженность, бдительность или постоянная готовность к опасности?"
+          },
+          {
+            "id": "P6",
+            "text": "Ощущение взвинченности или склонность легко вздрагивать?"
+          },
+          {
+            "id": "P7",
+            "text": "Повлияло ли это на ваши отношения или социальную жизнь?"
+          },
+          {
+            "id": "P8",
+            "text": "Повлияло ли это на вашу работу или способность работать?"
+          },
+          {
+            "id": "P9",
+            "text": "Повлияло ли это на другие важные области вашей жизни, например воспитание детей, учёбу или другие значимые занятия?"
+          },
+          {
+            "id": "C1",
+            "text": "Когда расстраиваюсь, мне требуется много времени, чтобы успокоиться."
+          },
+          {
+            "id": "C2",
+            "text": "Чувствую эмоциональное онемение или отстранённость от своих эмоций."
+          },
+          {
+            "id": "C3",
+            "text": "Чувствую себя неудачником (неудачницей)."
+          },
+          {
+            "id": "C4",
+            "text": "Чувствую себя никчёмным (никчёмной)."
+          },
+          {
+            "id": "C5",
+            "text": "Чувствую себя отдалённым (отдалённой) или отрезанным (отрезанной) от других людей."
+          },
+          {
+            "id": "C6",
+            "text": "Мне трудно сохранять эмоциональную близость с людьми."
+          },
+          {
+            "id": "C7",
+            "text": "Вызывало ли это беспокойство или дистресс по поводу ваших отношений или социальной жизни?"
+          },
+          {
+            "id": "C8",
+            "text": "Повлияло ли это на вашу работу или способность работать?"
+          },
+          {
+            "id": "C9",
+            "text": "Повлияло ли это на другие важные области вашей жизни, например воспитание детей, учёбу или другие значимые занятия?"
+          }
+        ],
+        "administrationDisplayDraft": {
+          "intro": [
+            "Пожалуйста, определите переживание, которое беспокоит вас больше всего, и отвечайте на вопросы применительно к этому переживанию."
+          ],
+          "fields": {
+            "event_description": {
+              "label": "Краткое описание переживания"
+            },
+            "event_timing": {
+              "label": "Когда произошло это событие? (Выберите один вариант.)",
+              "options": [
+                "Менее 6 месяцев назад",
+                "От 6 до 12 месяцев назад",
+                "От 1 года до 5 лет назад",
+                "От 5 до 10 лет назад",
+                "От 10 до 20 лет назад",
+                "Более 20 лет назад"
+              ]
+            }
+          },
+          "acknowledgements": {
+            "adult_confirmed": {
+              "label": "Мне 18 лет или больше.",
+              "options": [
+                "Да"
+              ]
+            },
+            "event_anchored": {
+              "label": "Я мысленно определил(а) переживание и буду отвечать применительно к нему. Мне не обязательно вводить личное описание.",
+              "options": [
+                "Да"
+              ]
+            }
+          }
+        },
+        "clinicalValidation": "not-established-for-this-draft"
+      },
+      {
+        "key": "mspss",
+        "definitionVersion": "v1",
+        "sourceDefinitionId": "dad93d2a-d4b3-570c-baa1-f509e854a542",
+        "sourceContentHash": "sha256:8be799e2ccc49824968be3f56cd9200cd881a2c19276754b4bc7c85c025a8fbc",
+        "title": "Многомерная шкала воспринимаемой социальной поддержки (MSPSS)",
+        "timeframe": "general",
+        "responseAnchors": [
+          "Категорически не согласен (не согласна)",
+          "Не согласен (не согласна)",
+          "Скорее не согласен (не согласна)",
+          "Нейтрально",
+          "Скорее согласен (согласна)",
+          "Согласен (согласна)",
+          "Полностью согласен (согласна)"
+        ],
+        "sourceRefs": [
+          "https://gzimet.wixsite.com/mspss",
+          "https://pubmed.ncbi.nlm.nih.gov/30587089/"
+        ],
+        "reviewNotes": "Author permits free use with attribution. Published Russian validation (Pushkarev et al., 2020, DOI 10.1080/07317115.2018.1558325) in cardiac patients; obtain exact Russian text and translation permission. Preserve separate family, friends and significant-other constructs; do not call this forward draft the validated adaptation.",
+        "releaseDisposition": "HOLD_NOT_APPROVED",
+        "translationStatus": "hh-forward-candidate-not-approved",
+        "questions": [
+          {
+            "id": "mspss.01",
+            "text": "Есть особенный для меня человек, который рядом, когда мне нужна помощь."
+          },
+          {
+            "id": "mspss.02",
+            "text": "Есть особенный для меня человек, с которым я могу разделить радости и печали."
+          },
+          {
+            "id": "mspss.03",
+            "text": "Моя семья действительно старается мне помочь."
+          },
+          {
+            "id": "mspss.04",
+            "text": "Моя семья даёт мне необходимую эмоциональную помощь и поддержку."
+          },
+          {
+            "id": "mspss.05",
+            "text": "У меня есть особенный для меня человек, который по-настоящему меня утешает."
+          },
+          {
+            "id": "mspss.06",
+            "text": "Мои друзья действительно стараются мне помочь."
+          },
+          {
+            "id": "mspss.07",
+            "text": "Могу рассчитывать на друзей, когда что-то идёт не так."
+          },
+          {
+            "id": "mspss.08",
+            "text": "Могу обсуждать свои проблемы с семьёй."
+          },
+          {
+            "id": "mspss.09",
+            "text": "У меня есть друзья, с которыми могу разделить свои радости и печали."
+          },
+          {
+            "id": "mspss.10",
+            "text": "В моей жизни есть особенный для меня человек, которому небезразличны мои чувства."
+          },
+          {
+            "id": "mspss.11",
+            "text": "Моя семья готова помочь мне принимать решения."
+          },
+          {
+            "id": "mspss.12",
+            "text": "Могу обсуждать свои проблемы с друзьями."
+          }
+        ],
+        "clinicalValidation": "not-established-for-this-draft"
+      },
+      {
+        "key": "pcl-5",
+        "definitionVersion": "v1",
+        "sourceDefinitionId": "c835a434-d165-52a2-931e-bcd307f55c71",
+        "sourceContentHash": "sha256:a1102890605de94f0ecccee0a68e02535d37c4601d04089d75d108c5fa286c12",
+        "title": "Контрольный перечень симптомов ПТСР по DSM-5 (PCL-5), с критерием A",
+        "timeframe": "past-month",
+        "responseAnchors": [
+          "Совсем нет",
+          "Немного",
+          "Умеренно",
+          "В значительной степени",
+          "Чрезвычайно сильно"
+        ],
+        "sourceRefs": [
+          "https://www.ptsd.va.gov/professional/assessment/measures_translations.asp",
+          "https://www.ptsd.va.gov/professional/assessment/adult-sr/ptsd-checklist.asp",
+          "https://dmh.lacounty.gov/outcomes/pcl-5/",
+          "https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2025.1659301/full"
+        ],
+        "reviewNotes": "VA declares original public domain but lists no official Russian translation; LA County lists RU standard symptom form, not RU extended Criterion A. A 2025 study found translation limitations. HH current definition includes Criterion A. Draft symptom translation only, retain clinician-only restriction and all existing administration, explicit event/consent semantics. Do not activate or use as a diagnosed PTSD classification. Complete independent review of localized administration before admission.",
+        "releaseDisposition": "HOLD_NOT_APPROVED",
+        "translationStatus": "hh-forward-candidate-not-approved",
+        "questions": [
+          {
+            "id": "PCL1",
+            "text": "Повторяющиеся, тревожащие и нежелательные воспоминания о стрессовом переживании?"
+          },
+          {
+            "id": "PCL2",
+            "text": "Повторяющиеся тревожные сны о стрессовом переживании?"
+          },
+          {
+            "id": "PCL3",
+            "text": "Внезапное ощущение или поведение, как будто стрессовое переживание действительно повторяется (будто вы снова там и заново его переживаете)?"
+          },
+          {
+            "id": "PCL4",
+            "text": "Сильное расстройство, когда что-либо напоминало о стрессовом переживании?"
+          },
+          {
+            "id": "PCL5",
+            "text": "Сильные физические реакции на напоминания о стрессовом переживании, например учащённое сердцебиение, затруднённое дыхание, потливость?"
+          },
+          {
+            "id": "PCL6",
+            "text": "Избегание воспоминаний, мыслей или чувств, связанных со стрессовым переживанием?"
+          },
+          {
+            "id": "PCL7",
+            "text": "Избегание внешних напоминаний о стрессовом переживании, например людей, мест, разговоров, занятий, предметов или ситуаций?"
+          },
+          {
+            "id": "PCL8",
+            "text": "Трудности с воспоминанием важных частей стрессового переживания?"
+          },
+          {
+            "id": "PCL9",
+            "text": "Сильные негативные убеждения о себе, других людях или мире, например: я плохой человек, со мной что-то серьёзно не так, никому нельзя доверять, мир совершенно опасен?"
+          },
+          {
+            "id": "PCL10",
+            "text": "Обвинение себя или кого-то другого в стрессовом переживании или в том, что произошло после него?"
+          },
+          {
+            "id": "PCL11",
+            "text": "Сильные отрицательные чувства, например страх, ужас, гнев, вина или стыд?"
+          },
+          {
+            "id": "PCL12",
+            "text": "Потеря интереса к занятиям, которые раньше доставляли удовольствие?"
+          },
+          {
+            "id": "PCL13",
+            "text": "Ощущение отдалённости или оторванности от других людей?"
+          },
+          {
+            "id": "PCL14",
+            "text": "Трудности с переживанием положительных чувств, например невозможность почувствовать счастье или любовь к близким людям?"
+          },
+          {
+            "id": "PCL15",
+            "text": "Раздражительное поведение, вспышки гнева или агрессивные действия?"
+          },
+          {
+            "id": "PCL16",
+            "text": "Чрезмерный риск или действия, которые могут причинить вам вред?"
+          },
+          {
+            "id": "PCL17",
+            "text": "Чрезмерная настороженность, бдительность или постоянная готовность к опасности?"
+          },
+          {
+            "id": "PCL18",
+            "text": "Ощущение взвинченности или склонность легко вздрагивать?"
+          },
+          {
+            "id": "PCL19",
+            "text": "Трудности с сосредоточением внимания?"
+          },
+          {
+            "id": "PCL20",
+            "text": "Трудности с засыпанием или поддержанием сна?"
+          }
+        ],
+        "administrationDisplayDraftPending": true,
+        "clinicalValidation": "not-established-for-this-draft"
+      },
+      {
+        "key": "scs-sf",
+        "definitionVersion": "v1",
+        "sourceDefinitionId": "c2506513-5f3c-599f-a790-506411bc2c05",
+        "sourceContentHash": "sha256:3275b6aaaa19c8f52a2f892ac94384626984d50f561f404fda9cbee3d912503f",
+        "title": "Краткая шкала сострадания к себе (SCS-SF)",
+        "timeframe": "general",
+        "responseAnchors": [
+          "Почти никогда",
+          "2",
+          "3",
+          "4",
+          "Почти всегда"
+        ],
+        "sourceRefs": [
+          "https://self-compassion.org/self-compassion-scales-for-researchers/",
+          "https://self-compassion.org/wp-content/uploads/2021/03/SCS-SF-information.pdf"
+        ],
+        "reviewNotes": "Author page distinguishes 12-item short form and 26-item full form. Verify exact short-form permission/translation guidelines and any authorized RU short form; do not reuse full-form validation or NC-only third-party text. Keep original reverse items and global score.",
+        "releaseDisposition": "HOLD_NOT_APPROVED",
+        "translationStatus": "hh-forward-candidate-not-approved",
+        "questions": [
+          {
+            "id": "scs_sf.01",
+            "text": "Когда терплю неудачу в чём-то важном для меня, меня захватывает чувство собственной несостоятельности."
+          },
+          {
+            "id": "scs_sf.02",
+            "text": "Стараюсь с пониманием и терпением относиться к тем чертам своей личности, которые мне не нравятся."
+          },
+          {
+            "id": "scs_sf.03",
+            "text": "Когда происходит что-то болезненное для меня, стараюсь смотреть на ситуацию взвешенно."
+          },
+          {
+            "id": "scs_sf.04",
+            "text": "Когда чувствую подавленность, мне кажется, что большинство других людей, вероятно, счастливее меня."
+          },
+          {
+            "id": "scs_sf.05",
+            "text": "Стараюсь воспринимать собственные неудачи как часть человеческого опыта."
+          },
+          {
+            "id": "scs_sf.06",
+            "text": "Когда переживаю очень трудное время, проявляю к себе необходимую заботу и нежность."
+          },
+          {
+            "id": "scs_sf.07",
+            "text": "Когда что-то меня расстраивает, стараюсь сохранять эмоциональное равновесие."
+          },
+          {
+            "id": "scs_sf.08",
+            "text": "Когда терплю неудачу в чём-то важном для меня, склонен (склонна) чувствовать себя одиноким (одинокой) в этой неудаче."
+          },
+          {
+            "id": "scs_sf.09",
+            "text": "Когда чувствую подавленность, зацикливаюсь на всём, что идёт не так."
+          },
+          {
+            "id": "scs_sf.10",
+            "text": "Когда чувствую себя в чём-то несостоятельным (несостоятельной), стараюсь напомнить себе, что большинство людей тоже знакомы с этим чувством."
+          },
+          {
+            "id": "scs_sf.11",
+            "text": "Осуждаю и критически оцениваю собственные недостатки и несовершенства."
+          },
+          {
+            "id": "scs_sf.12",
+            "text": "Нетерпим(а) и нетерпелив(а) к тем чертам своей личности, которые мне не нравятся."
+          }
+        ],
+        "clinicalValidation": "not-established-for-this-draft"
+      },
+      {
+        "key": "tipi-10",
+        "definitionVersion": "v1",
+        "sourceDefinitionId": "6fa6fd5a-0e86-5164-a898-3674a54435e1",
+        "sourceContentHash": "sha256:6f06f6388d14f825d708dff59421e36645198ad2aca4f4e53dba9153c39af834",
+        "title": "Краткий десятипунктовый личностный опросник (TIPI)",
+        "timeframe": "general-self-description",
+        "responseAnchors": [
+          "Категорически не согласен (не согласна)",
+          "В основном не согласен (не согласна)",
+          "Скорее не согласен (не согласна)",
+          "Ни согласен (согласна), ни не согласен (не согласна)",
+          "Скорее согласен (согласна)",
+          "В основном согласен (согласна)",
+          "Полностью согласен (согласна)"
+        ],
+        "sourceRefs": [
+          "https://gosling.psy.utexas.edu/scales-weve-developed/ten-item-personality-measure-tipi/",
+          "https://doi.org/10.17759/exppsy.2016090311"
+        ],
+        "reviewNotes": "Original freely usable. Author lists Sergeeva/Kirillov/Dzhumagulova (2016) and Kornilova/Chumakova (2016) Russian adaptations; prefer exact permitted Sergeeva form, contact translation authors per site courtesy. This fallback is not TIPI-RU validated wording.",
+        "releaseDisposition": "HOLD_NOT_APPROVED",
+        "translationStatus": "hh-forward-candidate-not-approved",
+        "questions": [
+          {
+            "id": "tipi.tipi_10.01",
+            "text": "Общительный(ая), увлечённый(ая)."
+          },
+          {
+            "id": "tipi.tipi_10.02",
+            "text": "Критичный(ая), склонный(ая) к спорам."
+          },
+          {
+            "id": "tipi.tipi_10.03",
+            "text": "Надёжный(ая), дисциплинированный(ая)."
+          },
+          {
+            "id": "tipi.tipi_10.04",
+            "text": "Тревожный(ая), легко расстраивающийся (расстраивающаяся)."
+          },
+          {
+            "id": "tipi.tipi_10.05",
+            "text": "Открытый(ая) новому опыту, многогранный(ая)."
+          },
+          {
+            "id": "tipi.tipi_10.06",
+            "text": "Сдержанный(ая), тихий(ая)."
+          },
+          {
+            "id": "tipi.tipi_10.07",
+            "text": "Сочувствующий(ая), сердечный(ая)."
+          },
+          {
+            "id": "tipi.tipi_10.08",
+            "text": "Неорганизованный(ая), небрежный(ая)."
+          },
+          {
+            "id": "tipi.tipi_10.09",
+            "text": "Спокойный(ая), эмоционально устойчивый(ая)."
+          },
+          {
+            "id": "tipi.tipi_10.10",
+            "text": "Придерживающийся (придерживающаяся) традиционных взглядов, не склонный (не склонная) к творчеству."
+          }
+        ],
+        "clinicalValidation": "not-established-for-this-draft"
+      }
+    ],
+    "supplementalQuestionCount": 96,
+    "notes": [
+      "Independent HH forward drafts from the existing English DB definition, not copied from third-party Russian adaptations. No clinical validation or rights approval asserted.",
+      "Question IDs/order, anchor count and exact source pins verified against DB. No scoring modifications; drafts are not registered and cannot be selected.",
+      "Keep source-specific clinical and licensing holds, including ITQ and PCL-5, until authorization and all administration fields are independently reviewed. Display labels must be decoupled from stored English option values; do not change stored context semantics.",
+      "Correct ITQ article DOI: 10.17759/cpp.2022300304; PDF/legacy alternate DOI spelling must not replace journal record.",
+      "Prior databaseSnapshot retained as historical checkpoint. Recheck current registry, not historical counts, immediately before release."
+    ]
+  }
+}

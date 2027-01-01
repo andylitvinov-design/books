@@ -1,8 +1,8 @@
 # Holistic House design
 
-Design version **1** · Pilot **My Coach** · Source and production reference `37440fa69853f4c317adc608ca59a84d37a75518`.
+Design version **4** · Pilot **My Coach** · Render source `0cf32688207e63e1eba83007a722df2d2af3cf12` · [Combined change #6466](https://github.com/andylitvinov-design/books/pull/6466).
 
-This is a record of the shipped design. Use the existing components and their responsive rules. The [Holistic Light Design Bible](docs/design/HOLISTIC_LIGHT_DESIGN_BIBLE.md) defines shared conventions. Its semantic primitives are opt-in.
+This records the versioned design reference selected by `docs/design/my-coach/current.json`. A reference is distinct from deployment evidence; confirm the serving release through `/api/public/release-evidence`. Use the existing components and their responsive rules. The [Holistic Light Design Bible](docs/design/HOLISTIC_LIGHT_DESIGN_BIBLE.md) defines shared conventions. Its semantic primitives are opt-in.
 
 ## Color and form
 
@@ -12,12 +12,13 @@ This is a record of the shipped design. Use the existing components and their re
 | Shared action and focus | `#067a67`, `#176e6e` | [Holistic Light tokens](app/holistic-light-tokens.css) |
 | Shared chip, control, card and hero radius | `14px`, `18px`, `22px`, `28px` | [Holistic Light tokens](app/holistic-light-tokens.css) |
 | Public My Coach page canvas | `#f8f5ef` | [My Coach page CSS](app/%5Blocale%5D/my-coach/page.module.css) |
-| My Coach catalog canvas and ink | `#faf6ef` with a `#f7f0e6` radial wash, `#123f34` | [Catalog CSS](components/my-coach-catalog.module.css) |
-| My Coach landing hero | `#20392e` with a `#ddbd76` border, `28px` radius on desktop and `24px` on mobile | [Landing CSS](components/my-coach-mira-landing.module.css) |
-| Hero action and programs link | Hero action ink `#fffdf4`. Programs surface `#fffaf2` with ink `#103e31`. Both use `999px` radius. | [Landing CSS](components/my-coach-mira-landing.module.css), [rendered baseline](docs/design/my-coach/v1/manifest.json) |
+| My Coach header, canvas and ink | Chocolate `#23170f`, cream `#f8efdd`, cream header ink `#fff5df`, green body ink `#123f34` | [Landing CSS](components/my-coach-mira-landing.module.css) |
+| My Coach landing hero | `#20392e` with a `#e2c17a` border and cream frame, `28px` radius on desktop and `24px` on mobile | [Landing CSS](components/my-coach-mira-landing.module.css) |
+| Hero action and course cards | Gold action gradient `#ffe999` → `#ffba25`, ink `#281d0b`, `999px` radius. Course surface `#fff5e3`, green border and ink, `12px` radius. | [Landing CSS](components/my-coach-mira-landing.module.css), [rendered baseline](docs/design/my-coach/v4/manifest.json) |
+| Shared mobile dock | Emerald surface, cream single-line labels at least `10px`, gold border, seven existing destinations and raised Tests action | [Unified dock CSS](app/unified-mobile-dock.css) |
 | Course comparison cards | `#fffcf7` and `#dfc69a` border in the shared card rule | [Program comparison CSS](components/my-coach-program-comparison.module.css) |
 
-The landing uses the existing shell, full-width hero, separate programs action and horizontally scrollable coach portrait rail. The hero uses white copy and localized controls. The primary action is 14px at the 390px baseline and 19px at 1440px. The programs action is 12.48px and 15px respectively. Preserve the per-surface CSS and check longer RU and ES labels at the same viewport. Keep controls discoverable by role, name and keyboard, and keep horizontal scrolling confined to its intended region.
+The landing uses the existing shell, four course directions, a full-width portrait with a separate 44px conversation action, two canonical course cards below it, and the horizontally scrollable coach rail. Six original portraits and names fit before the raised mobile dock; short phones reduce portrait height without shrinking the action targets. The primary action is 14.43px at the 390px baseline and 19px at 1440px. The mobile header retains the wordmark, language, iHelp and compact account menu, including balance and cabinet access. Preserve the per-surface CSS and check longer RU and ES labels at the same viewport. Keep controls discoverable by role, name and keyboard, and keep horizontal scrolling confined to its intended region.
 
 ## Routes and component ownership
 
@@ -33,6 +34,8 @@ All public paths below support `{locale}` = `en`, `ru` or `es`. Keep existing lo
 | Tests | `/{locale}/tests` | [Public tests entry](app/%5Blocale%5D/tests/page.tsx) and [FreeEntryLanding](components/free-entry-landing.tsx). Assessment results and account data stay in their existing protected flow. |
 
 ## Design Guard and version history
+
+Version 4 records the complete mobile reference and shared dock together, captured from the exact render source above in fresh EN/RU/ES guest sessions, with Mira and All selected. Its [six fixtures and manifest](docs/design/my-coach/v4/) retain the 4% threshold. The existing guard also verifies 320×568, 354×655, 390×680 and 430×740 geometry, the real compact account menu and direction changes. V1–V3 remain immutable. The precise owner approval is bound to the V4 subtree through `approvalCommentId`, never inferred from a previous dock-only candidate.
 
 Version 1 records the public guest landing in EN/RU/ES at 390×844 and 1440×1000. The [versioned manifest and PNGs](docs/design/my-coach/v1/) capture production project `prj_4jAwcx6lrKyUKZ3R9vgC5xwwyC0b` at deployment `dpl_J9356iZT2AqjyWJGBAPLqbZWRdPE` under the [issue #6012 scope](https://github.com/andylitvinov-design/books/issues/6012). The guard checks approved computed styles, screenshot differences, document overflow, accessible names, selection semantics and keyboard focus. The raw screenshots preserve the rendered site styles. CI compares the paired `-fixture.png` images with the repository’s Noto Sans test font and 8px sampling to eliminate system-font wrapping differences between macOS and Linux. The CSS font family, color, radius and size are checked before the test font is applied. It masks moving video and the production-generated Samir poster and uses fresh guest contexts with synthetic signed-out API responses.
 

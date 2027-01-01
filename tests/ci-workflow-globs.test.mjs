@@ -720,6 +720,25 @@ test('Home first-click PR source tests use one runner; full browsers remain afte
   assert.doesNotMatch(s,/continue-on-error:\s*true/);
 });
 
+test('Home post-merge and manual QA use one build and reuse the successful source job',()=>{
+  const s=workflow('home-locale-switch.yml');
+  const [core,browser]=s.slice(s.indexOf('  core-methods:')).split('  first-click:');
+  assert.match(browser,/^    needs: core-methods$/m);
+  assert.doesNotMatch(browser,/always\(\).*needs:|continue-on-error:\s*true/);
+  assert.equal((s.match(/^\s*run: npm run build$/gm)||[]).length,1);
+  assert.doesNotMatch(core,/npm run build/);
+  assert.match(browser,/run: npm run build/);
+  assert.equal((s.match(/npx tsc --noEmit/g)||[]).length,1);
+  for(const file of ['home-locale-menu-state','home-core-methods','navigation-cabinet','page-video-release']){
+    const token='tests/'+file+'.test.mjs';
+    assert.ok(core.includes(token));
+    assert.ok(!browser.includes(token));
+  }
+  assert.match(browser,/playwright install --with-deps chromium webkit/);
+  assert.match(browser,/run: node scripts\/verify-home-locale-switch\.mjs$/m);
+  assert.match(browser,/if: github.event_name == 'push'\n\s*run: node scripts\/verify-home-locale-switch\.mjs --live/);
+});
+
 test('client Live Photo APIs do not fan out into unrelated coaching, course, Practice, interpretation or session-audio specialists', () => {
   const target = 'codex/public-book-library';
   const photoApi = [
@@ -1064,6 +1083,24 @@ test('performance audit resolves Lighthouse once and retains all twelve matched 
   assert.ok(perf.includes('Restore production-owned scenario audio for build-required audits'));
 });
 
+test('Public Performance retains independent snapshots and a real fallback for unproven coaching tests',()=>{
+ const y=workflow('hh-public-performance-audit.yml');
+ const step=name=>y.split('- name: '+name)[1]?.split('\n      - name:')[0];
+ const owner=step('Resolve protected Core ownership');
+ assert.match(owner,/git show "\$tested_base:scripts\/ci-site-video-scope\.mjs"/);
+ assert.match(owner,/--prebuild-owner-proof/);
+ const regular=step('Actual Next production build and public document generation');
+ assert.match(regular,/tested_base == ''/);
+ assert.match(regular,/npm run build && node scripts\/build-public-html-snapshots\.mjs/);
+ const delegated=step('Build public documents while Core runs the identical coaching suite');
+ assert.match(delegated,/tested_base != ''/);
+ assert.match(delegated,/--prepare[\s\S]+npm --ignore-scripts run build[\s\S]+node scripts\/build-public-html-snapshots\.mjs/);
+ assert.match(step('Verify completed Core coaching evidence'),/--completed-core-proof/);
+ const fallback=step('Run deferred coaching tests locally');
+ assert.match(fallback,/steps\.coaching_core\.outputs\.verified != 'true'/);
+ assert.match(fallback,/git worktree add --detach[\s\S]+npm run test:coaching:release/);
+});
+
 test('Release re-audit retains browser, generated assets and real compilation when Core owns duplicate prebuild tests',()=>{
  const y=workflow('release-reaudit.yml');
  assert.match(y,/git show "\$tested_base:scripts\/ci-site-video-scope\.mjs"/);
@@ -1108,4 +1145,30 @@ test('IA shallow checkout and specialist static media reuse are pinned and fail 
     assert.ok(restore.includes(key));
     assert.ok(s.includes("HH_CI_STATIC_MEDIA_CACHE: '1'"));
   }
+});
+
+
+test('Owner Telegram media CI isolates signed Ubuntu archives and defers draft-only work',()=>{
+ const y=workflow('hh-owner-telegram-video.yml');
+ const install=y.split('- name: Install FFmpeg and FFprobe on the existing runner for real media acceptance')[1]?.split('\n      - name:')[0];
+ assert.ok(install);
+ assert.match(y,/^    types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft\]$/m);
+ assert.match(y,/^  owner-video:\n    if: \$\{\{ github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.draft == false \}\}$/m);
+ assert.match(y,/^  workflow_dispatch:/m);
+ assert.match(install,/shell: bash/);
+ assert.match(install,/timeout-minutes: 5/);
+ assert.match(install,/set -euo pipefail/);
+ assert.match(install,/test -r "\$keyring"/);
+ assert.match(install,/keyring=\/usr\/share\/keyrings\/ubuntu-archive-keyring\.gpg/);
+ assert.equal((install.match(/deb \[signed-by=\$keyring\] https:\/\/(?:archive|security)\.ubuntu\.com\/ubuntu noble(?:-updates|-security)? /g)||[]).length,3);
+ for(const suite of ['noble','noble-updates','noble-security']) assert.ok(install.includes('/ubuntu '+suite+' main'),suite);
+ assert.match(install,/Dir::Etc::sourcelist=\$source_list/);
+ assert.match(install,/Dir::Etc::sourceparts=-/);
+ assert.match(install,/APT::Update::Error-Mode=any/);
+ assert.match(install,/sudo apt-get "\$\{apt_options\[@\]\}" update -qq/);
+ assert.match(install,/sudo apt-get "\$\{apt_options\[@\]\}" install -y -qq ffmpeg/);
+ assert.doesNotMatch(install,/trusted=yes|--allow-unauthenticated|AllowInsecureRepositories|packages\.microsoft\.com/);
+ assert.match(install,/ffmpeg -version >\/dev\/null\n\s+ffprobe -version >\/dev\/null/);
+ assert.doesNotMatch(y,/continue-on-error:\s*true/);
+ for(const retained of ['ci-ffmpeg-static','tests/dot-story-ffmpeg-integration.test.mjs','scripts/verify-telegram-owner-video-media.mjs','npm run build','scripts/ensure-owner-video-renderer.mjs --verify-trace']) assert.ok(y.includes(retained),retained);
 });

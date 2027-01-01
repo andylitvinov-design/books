@@ -141,6 +141,11 @@ async function verify(engine, browser, locale, width) {
     await root.locator("[data-direction-wish-submit]").click();
     const guide = root.locator('[data-direction-dialogue][data-dialog-topic="money-beliefs"][data-dialog-intent="session"]');
     await guide.waitFor({state:"visible",timeout:12000});
+    const clarification = guide.locator('[data-business-clarification]');
+    await clarification.waitFor({state:"visible"});
+    assert.equal(await clarification.locator('[data-business-clarification-choice]').count(),3);
+    await clarification.locator('[data-business-clarification-choice="stability"]').click();
+    await clarification.locator('[data-business-clarification-tip]').waitFor({state:"visible"});
     const suggested = guide.locator('[data-dialog-offer="primary-session"]');
     await suggested.waitFor({state:"visible"});
     assert.equal(new URL(await suggested.getAttribute("href"),origin).pathname,
@@ -215,8 +220,11 @@ async function verify(engine, browser, locale, width) {
       url.hash==="#business-direct-request",{waitUntil:"domcontentloaded",timeout:15000});
     await page.locator('[data-business-offer="express"] [data-business-direct-option="express"]').click();
     await directNavigation;
-    assert.equal(await enquiry.locator('[data-business-field="format"]').inputValue(),"express",
+    assert.equal(await enquiry.locator('[data-business-option="express"]').getAttribute("aria-pressed"),"true",
       label+": express format retained when opening the handoff");
+    const options = enquiry.locator('[data-business-option]');
+    assert.equal(await options.count(),4,label+': free, express, full and mentoring');
+    assert.equal(await options.locator('img').count(),4,label+': the existing images illustrate the choices');
     const messenger=enquiry.locator('[data-messenger-only-contact]');
     const details=messenger.locator('details');
     if(await details.count())await details.locator(':scope > summary').click();

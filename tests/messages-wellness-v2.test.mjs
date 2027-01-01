@@ -27,8 +27,8 @@ test('EN/RU/ES orders and clients are actual account-scoped tabs and never synth
  for(const word of ['Мои заказы','Мои клиенты','My orders','My clients','Mis pedidos','Mis clientes'])
    assert.ok(ui.includes(word),word)
  for(const required of ['data-orders-clients-hub','data-section={section}',
-   "role=\"tablist\"","aria-selected={section==='orders'}","aria-selected={section==='clients'}",
-   "requested==='clients'","requested==='orders'","q.get('order')","chooseOrder(order.id)",
+   "role=\"tablist\"","aria-selected={chatsOpen}","aria-selected={section==='clients'}",
+   "messengerSection(searchParams)","messengerSection(q)","q.get('order')","chooseOrder(order.id)",
    'cloneElement(children,','onClientsCount:setClientCount','onDetailChange:setClientDetailOpen',
    'search.trim().toLocaleLowerCase()','filter===key','PracticeRequestConversation key={selected.id}'])
    assert.ok(ui.includes(required),required)
@@ -157,7 +157,11 @@ test('CSP class is identical on Spanish app routes in server and client',()=>{
 test('owner-approved Messenger restores truthful compact empty Orders art and copy',()=>{
  const ui=source('components/app/messages-orders-clients.jsx')
  const css=source('components/app/messages-orders-clients.module.css')
- assert.match(ui,/const listHelper=section!=='ai'&&section!=='news'&&!detailMode&&!loading&&!error&&Boolean\(ordersData\)/)
+ assert.match(ui,/const listHelper=section!=='ai'&&section!=='news'&&section!=='chats'&&!detailMode&&!loading&&!error&&Boolean\(ordersData\)/)
+ assert.match(ui,/<div id="hh-personal-chats-panel"[^>]*hidden=\{!chatsOpen\}/)
+ const personalPanel=ui.slice(ui.indexOf('<div id="hh-personal-chats-panel"'),ui.indexOf('<div id="hh-orders-panel"'))
+ assert.match(personalPanel,/chatsOpen&&<PersonalChats/)
+ assert.doesNotMatch(personalPanel,/\{listHelper\}|data-free-order-offers/)
  assert.match(ui,/<div id="hh-news-panel"[^>]*hidden=\{section!=='news'\}/)
  assert.match(ui,/data-messenger-list-helper/)
  assert.match(ui,/<div id="hh-orders-panel"[^>]*>/)

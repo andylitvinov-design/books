@@ -11,15 +11,15 @@ test("community reuses approved public practitioner and article sources", async 
     read("lib/practitioners/article-repository.js"),
   ]);
   assert.match(page, /listPublicPractitioners\(locale\)/);
-  assert.match(page, /publicList\(locale\)/);
+  assert.match(page, /publicFeed\(\)/);
   assert.match(page, /<MarketplaceMasterFinder practitioners=/);
-  assert.match(page, /<ArticleDirectory locale=\{locale\} preview articles=/);
+  assert.match(page, /<ArticleDirectory locale=\{locale\} preview social=\{social\} socialAvailable=\{socialAvailable\} articles=/);
   assert.match(page, /<MentorCommunitySwitch/);
   assert.match(page, /requestedView === "articles" \? "articles" : "mentors"/);
   assert.match(page, /articles\.length > 0/);
   assert.match(articlesRepo, /a\.published<>'\{\}'::jsonb/);
   assert.match(articlesRepo, /p\.status in\('approved','submitted','changes_requested'\)/);
-  assert.match(articlesRepo, /a\.published->>'locale'=\$1/);
+  assert.match(articlesRepo, /a\.published->>'locale' in \('en','ru','es'\)/);
   assert.doesNotMatch(page, /assessment_results|private_client|crm_contacts/);
 });
 
@@ -56,7 +56,7 @@ test("article feed uses only persisted authors, published tags and in-site desti
   assert.match(feed, /\/articles\//);
   assert.match(feed, /article\.coverPath/);
   assert.match(feed, /preview \? filtered\.slice\(0, 6\)/);
-  assert.match(articleIndex, /publicList\(locale\)/);
+  assert.match(articleIndex, /publicFeed\(\)/);
   assert.match(articleIndex, /practitionerSlug: a\.practitionerSlug/);
   assert.match(masters, /practitionerSlug: a\.practitionerSlug/);
   assert.doesNotMatch(feed, /dangerouslySetInnerHTML|\.draft\.|fakeLikes|fakeRatings/);
@@ -130,7 +130,7 @@ test("approved services fill the community alongside moderated articles without 
   assert.match(repository, /async listPublicServices/);
   assert.match(journal, /listPublicServices\(locale\)/);
   assert.match(journal, /articleResult\.status === "rejected"/);
-  assert.match(switcher, /Services & articles/);
+  assert.match(switcher, /Services & news/);
   assert.match(switcher, /\/services\/catalog/);
   assert.match(switcher, /communityFooter/);
   assert.match(switcher, /materialTab=services/);

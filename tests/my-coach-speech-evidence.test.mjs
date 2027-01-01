@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {speechEvidenceLanguage,isSuspectShortRussianSpeech,speechEvidenceCandidate,speechWordErrors,shouldReviewSpeech,speechReviewCandidateText} from '../lib/coaching/coach-speech-evidence.mjs'
+import {suspectSpokenLanguage,speechEvidenceLanguage,isSuspectShortRussianSpeech,speechEvidenceCandidate,speechWordErrors,shouldReviewSpeech,speechReviewCandidateText} from '../lib/coaching/coach-speech-evidence.mjs'
 test('reported short wrong-script token is review-only, not a guessed correction',()=>{
   assert.equal(isSuspectShortRussianSpeech('postawszym','ru'),true)
   for(const text of ['уставшим','Whisper','GPT','business','stop','нет','не хочу','Я использую Whisper','postawszym and other words'])assert.equal(isSuspectShortRussianSpeech(text,'ru'),false,text)
@@ -39,3 +39,8 @@ test('expanded review is optional and candidate output stays unverified',()=>{
  assert.equal(speechReviewCandidateText('Уставшим','postawszym','ru'),'Уставшим')
  assert.equal(speechReviewCandidateText('bad\u0000text','postawszym','ru'),'')
 })
+
+test('distinct short Portuguese captions cannot be silently accepted in English',()=>{
+ for(const text of ['Errei. Tá bom.','Errei. Ta bom.','Tá bom.','Está bom.'])assert.equal(suspectSpokenLanguage(text,'en'),true,text);
+ for(const text of ["I'm good.","I'm okay.",'Fine.','Tom','I feel good'])assert.equal(suspectSpokenLanguage(text,'en'),false,text);
+});

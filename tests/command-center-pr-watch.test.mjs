@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PR_WATCH_MAX_ACTIVE,PR_WATCH_PER_TICK,PR_WATCH_INTERVAL_MINUTES,
- classifyPrWatchProof,setCommandPrWatch,claimCommandPrWatches,settleCommandPrWatch,
+ classifyPrWatchProof,readCommandPrWatches,setCommandPrWatch,claimCommandPrWatches,settleCommandPrWatch,
  checkCommandPrWatches} from '../lib/command-center/pr-watch.mjs';
 import {inspectCommandTaskDelivery} from '../lib/command-center/release-proof.mjs';
 
@@ -20,7 +20,7 @@ test('truthful statuses differentiate repair, green, merge and actual code-on-pr
  assert.equal(classifyPrWatchProof(proof({ci:'passed'})),'ready_for_merge');
  assert.equal(classifyPrWatchProof(proof({prState:'closed'})),'closed_without_merge');
  assert.equal(classifyPrWatchProof(proof({prState:'merged'})),'merged_waiting_live');
- assert.equal(classifyPrWatchProof(proof({prState:'merged',codeOnProduction:true})),'on_live_unverified');
+ assert.equal(classifyPrWatchProof(proof({prState:'merged',codeOnProduction:true,deploymentEvidence:'responding_instance'})),'merged_waiting_live');
  assert.equal(classifyPrWatchProof(proof({prState:'merged',targetBranch:'codex/bootstrap-books',codeOnProduction:true})),'merged_control');
  assert.equal(classifyPrWatchProof(null),'unknown');
  assert.equal(classifyPrWatchProof(proof({prState:'unknown',ci:'passed'})),'unknown');
@@ -114,7 +114,7 @@ test('owner API and mobile Agents panel share the same authenticated entrypoint'
  assert.match(parent,/CommandCenterPrWatch/);
  assert.match(ui,/onCheck\?\.\(w\.task_id\)/);
  assert.match(ui,/stage_needs_fix:'Требует исправления CI'/);
- assert.match(ui,/stage_on_live_unverified:'Код на LIVE · нужна проверка функции'/);
+ assert.doesNotMatch(ui,/Код на LIVE/);
  assert.match(migration,/FORCE ROW LEVEL SECURITY/);
  assert.match(migration,/REVOKE ALL ON app_private\.cc_pr_watch/);
  assert.doesNotMatch(migration,/GRANT\s+.*\s+TO\s+anon\b/i);
@@ -134,4 +134,17 @@ test('scheduled monitor is read-only even when GitHub fails or DB race loses its
  assert.equal(r.status,'partial_unconfirmed');
  assert.equal(r.checked,0);
  assert.ok(queries.every(x=>!x.q.includes('UPDATE app_private.cc_tasks')));
+});
+
+test('legacy instance observations are downgraded on read without rewriting the journal',async()=>{
+ const row={stage:'on_live_unverified',pr_number:3860};
+ const calls=[];
+ const result=await readCommandPrWatches({query:async(sql)=>{
+  calls.push(sql);
+  return {rows:[row]};
+ }});
+ assert.deepEqual(calls.map(stmt=>stmt.split(' ')[0]),['SELECT','SELECT']);
+ assert.equal(result.items[0].stage,'merged_waiting_live');
+ assert.equal(result.history[0].stage,'merged_waiting_live');
+ assert.equal(row.stage,'on_live_unverified');
 });

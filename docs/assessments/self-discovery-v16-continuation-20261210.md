@@ -1,0 +1,7 @@
+# V16 continuation correction — 10 December 2026
+
+The prior hub selected the first lesson containing an interrupted run but discarded its placement ID. This could surface a different unanswered test, including when the interrupted run was a retake. An explicit deep link could also receive the welcome state of a different lesson. The hub now resumes a server-admitted exact placement within the requested lesson, preserves the current lesson on runner return, clears transient selection and consent when the owner changes, and offers a direct next-lesson action from the results stage. The canonical server launch and run ownership checks remain authoritative. No new database storage or result projection.
+
+Validation: eight pure fixture cases executed in the authoring isolate, with node:test cases committed. Full Next, CI, authenticated browser, and database integration gates remain required.
+
+Release dependencies: production read-only check on 10 December found 1/48 exact RU editions and no conflicting key/version among the 43 staged non-held RU editions; the V16 revision table remains absent. The four source-review-held methods remain held. Use existing V14/V16 seed artifacts only after canonical/linguistic/source review and isolated DB verification; use the normal reviewed migration process for the revision schema. Do not turn on the release flag or bypass the approval gates. No production data changes.

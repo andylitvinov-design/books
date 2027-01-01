@@ -138,10 +138,12 @@ test("required Hypno three tabs, relocated effects and guided kind remain browse
 
 test("macOS same-runner heap permits the existing real WebKit movie and voice gate",()=>{
   const workflow=readFileSync(new URL("../.github/workflows/holistic-support-mandala.yml",import.meta.url),"utf8");
-  assert.match(workflow,/voice-webkit-macos:[\s\S]*?runs-on: macos-15/);
-  assert.match(workflow,/NODE_OPTIONS=--max-old-space-size=3072 npm run build/);
-  assert.match(workflow,/node scripts\/verify-affirmation-voice-browser\.mjs/);
-  assert.match(workflow,/node scripts\/benchmarking\/first-video-live-export\.mjs/);
+  const voiceJob=workflow.split(/^  voice-webkit-macos:\s*$/m)[1]?.split(/^  [\w-]+:\s*$/m)[0];
+  assert.ok(voiceJob);
+  assert.match(voiceJob,/runs-on: macos-15/);
+  assert.match(voiceJob,/NODE_OPTIONS=--max-old-space-size=4096 npm run build/);
+  assert.match(voiceJob,/node scripts\/verify-affirmation-voice-browser\.mjs/);
+  assert.match(voiceJob,/node scripts\/benchmarking\/first-video-live-export\.mjs/);
 });
 
 test("Ideas keeps production's one-click Safari disclosure with ref persistence",()=>{
