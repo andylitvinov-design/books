@@ -45,6 +45,8 @@ export async function POST(request){
       readChannel:signal=>readSimliChannel({apiKey:process.env.SIMLI_API_KEY,signal}),
       mint:(body,signal)=>startOwnerNativeCaesarDialogue(body,{signal,videoSeconds})
     })
+    if(result.status===200&&body.action==='start-dialogue'&&videoSeconds>0)
+      return json({...result.data,videoSeconds},result.status)
     return json(result.data,result.status)
   }catch{return json({error:'AVATAR_UNAVAILABLE'},503)}
 }

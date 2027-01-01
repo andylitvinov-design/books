@@ -123,7 +123,7 @@ test('closed native Caesar test is confined to a fresh exact synthetic owner run
  assert.match(pilot,/current\.tokenRequested&&!current\.renderer\)current\.cleanupUnconfirmed=true/)
 })
 
-import {ownerSimliDialogueReady,ownerSimliStartBudget,OWNER_SIMLI_REUSE_HOLD_SECONDS,OWNER_NATIVE_CAESAR_VIDEO_SECONDS,ownerNativeCaesarSimliTokenBody,simliTokenBody,SIMLI_ROLE_PRESETS} from '../lib/coaching/live-avatar-pilot.mjs'
+import {remainingCaesarVideoMs,ownerSimliDialogueReady,ownerSimliStartBudget,OWNER_SIMLI_REUSE_HOLD_SECONDS,OWNER_NATIVE_CAESAR_VIDEO_SECONDS,ownerNativeCaesarSimliTokenBody,simliTokenBody,SIMLI_ROLE_PRESETS} from '../lib/coaching/live-avatar-pilot.mjs'
 test('Caesar-only owner permission never enables Ali; all owner paths share the reusable-token hold',()=>{
  const configured={NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true',SIMLI_API_KEY:'synthetic'}
  assert.equal(ownerSimliDialogueReady(configured,'coach'),true)
@@ -185,6 +185,13 @@ test('native owner Caesar covers full Mini without changing generic pilots or mi
  const env={VERCEL_ENV:'production',NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true',SIMLI_API_KEY:'synthetic'}
  const body={action:'start-dialogue',provider:'simli',target:'coach',freeOnly:true,nonSensitiveTest:true,privacyConsent:true}
  assert.equal(OWNER_NATIVE_CAESAR_VIDEO_SECONDS,480)
+ for(const seconds of [180,300,480]){
+  assert.equal(remainingCaesarVideoMs(seconds,6500.3),seconds*1000-6501)
+  assert.equal(remainingCaesarVideoMs(seconds,seconds*1000+1),0)
+ }
+ for(const seconds of [null,undefined,60,900,'480'])assert.equal(remainingCaesarVideoMs(seconds,0),0)
+ assert.equal(remainingCaesarVideoMs(480,-1),0)
+ assert.equal(remainingCaesarVideoMs(480,NaN),0)
  assert.deepEqual(ownerNativeCaesarSimliTokenBody(),{faceId:SIMLI_ROLE_PRESETS.coach.faceId,maxSessionLength:180,maxIdleTime:180,streaming_width:768,streaming_height:1366})
  assert.equal(simliTokenBody(SIMLI_ROLE_PRESETS.chatbot.faceId).maxSessionLength,60)
  let calls=0

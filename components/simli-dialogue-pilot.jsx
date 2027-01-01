@@ -5,7 +5,7 @@ import {connectSimliAvatar} from '@/lib/coaching/live-avatar-renderers.mjs'
 import {watchLukasVideo} from '@/lib/coaching/lukas-video-evidence.mjs'
 import {createSimliSpeechRelay,ownerSimliPhaseAllowsConnection} from '@/lib/coaching/simli-speech-relay.mjs'
 import {GeminiLivePcmResampler} from '@/lib/coaching/gemini-live-transport.mjs'
-import {OWNER_NATIVE_CAESAR_VIDEO_SECONDS} from '@/lib/coaching/live-avatar-pilot.mjs'
+import {OWNER_NATIVE_CAESAR_VIDEO_SECONDS,remainingCaesarVideoMs} from '@/lib/coaching/live-avatar-pilot.mjs'
 import {watchNativeCaesarStartup} from '@/lib/coaching/native-caesar-video-opening.mjs'
 import {createNativeCaesarMediaReceipt} from '@/lib/coaching/native-caesar-media-receipt.mjs'
 const adminEndpoint='/api/admin/coach-live-avatar'
@@ -133,6 +133,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
     // startup. The relay rechecks the exact run again when media is ready.
     if(target==='coach')current.relay=createSimliSpeechRelay(null,{recoverLatePackets:automatic,onFailure:reason=>{if(mounted.current)setFailure(reason);stop(current,'failed',reason)}})
     // Count startup time against the browser budget, not only playback.
+    const videoStartedAt=performance.now()
     current.timer=setTimeout(()=>stop(current),automatic?OWNER_NATIVE_CAESAR_VIDEO_SECONDS*1000:55000)
     try{
       const signal=current.controller.signal
@@ -154,6 +155,13 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       const session=await response.json()
       if(session.target!==target||typeof session.sessionToken!=='string')throw Error('AVATAR_ROLE_MISMATCH')
       if(current.stopped)return
+      if(directOwnerStart){
+        // Shorter sessions keep their own cutoff even if the provider's stop is delayed.
+        const remaining=remainingCaesarVideoMs(session.videoSeconds,performance.now()-videoStartedAt)
+        if(!remaining)throw Error('AVATAR_WINDOW_EXPIRED')
+        clearTimeout(current.timer)
+        current.timer=setTimeout(()=>stop(current),remaining)
+      }
       stamp('token')
       const renderer=await connectSimliAvatar({sdk,sessionToken:session.sessionToken,video:video.current,audio:audio.current,signal,silentOutput:target==='coach',onSpeaking:()=>current.receipt?.mark('simliSpeaking'),onDisconnect:()=>{if(mounted.current)setFailure('SIMLI_TRANSPORT_CLOSED');stop(current,'failed','SIMLI_TRANSPORT_CLOSED')}})
       current.renderer=renderer
