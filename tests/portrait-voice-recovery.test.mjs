@@ -18,7 +18,7 @@ function tap(id,overrides={}){
 for(const id of ['module_tarot_session_v1','module_new_year_dream_live_v1']){
  test(id+' routes a failed archive lookup to scoped voice recovery',()=>{
    assert.deepEqual(tap(id),[[id,{autoEnterModule:true,startVoice:true},{kind:'new'}]])
-   assert.deepEqual(tap(id,{resumeError:false,resumeLookupReady:true}),[[id,{autoEnterModule:true,startVoice:true},undefined]])
+   assert.deepEqual(tap(id,{resumeError:false,resumeLookupReady:true}),[[id,{autoEnterModule:true,startVoice:true}]])
    for(const stop of [{trusted:false},{resumeBusy:true},{courseRunId:'bound'},{standardVoiceNoticeVisible:()=>false},{accountId:null}]){
      assert.deepEqual(tap(id,stop),[])
    }

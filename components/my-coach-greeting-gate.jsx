@@ -1017,7 +1017,8 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    setPrimaryNotice('')
    // The archive list is optional here. The exact session still requires
    // server recovery, confirmation and a matching template before entry.
-   chooseSession(session.id,{autoEnterModule:true,startVoice:true},portraitRecovery?{kind:'new'}:undefined)
+   if(portraitRecovery)return chooseSession(session.id,{autoEnterModule:true,startVoice:true},{kind:'new'})
+   chooseSession(session.id,{autoEnterModule:true,startVoice:true})
  }
  function startQuickFormat(trusted){
    if(!trusted||!quickHref||entryPending||gate.busy||chosen.current||switching.current)return
@@ -1132,7 +1133,9 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
          {practiceMode&&['loading','blocked','unavailable'].includes(practice.status)&&<div className={styles.practicePanel} role="status">{feedText[practice.status]}</div>}
          {quickLanding&&!practiceMode&&<>
            {smartStartSelected&&smartStartVoiceAllowed&&<p className={styles.moduleConsent} id="hh-profile-smart-start-voice">{smartGuideLabels(lang).voiceNotice}</p>}
-           {disclosedModuleId&&<p className={styles.moduleConsent} id="hh-profile-live-voice-notice">{standardVoiceNotice}</p>}
+           {disclosedModuleId&&<p className={styles.moduleConsent} id="hh-profile-live-voice-notice">{lang==='ru'?
+             '«Чат» включает микрофон. Gemini Free может использовать аудио для обучения. Без личных данных.':
+             'Tap Chat to enable the microphone. Gemini Free may use audio for training. Avoid personal data.'}</p>}
            {retryPortraitVoice&&!accessError&&
              <p className={styles.moduleConsent} role="status" data-coach-portrait-voice-status>{resumeError?retryLabel:standardVoiceUnavailable||quickUnavailable}</p>}
            <div className={styles.profileBottom} data-coach-profile-bottom>
