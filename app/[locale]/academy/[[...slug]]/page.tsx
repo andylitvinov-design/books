@@ -7,7 +7,7 @@ import { notFound, permanentRedirect, redirect } from "next/navigation";
 
 import { AcademyDirection, AcademyHub } from "@/components/academy-hub";
 import { AcademySectionPage } from "@/components/academy-section-page";
-import { resolveAcademySection, resolveMysterySection, resourcesArtifactsHref, academyVideoSelection } from "@/lib/academy-navigation.mjs";
+import { academyHref, resolveAcademySection, resolveMysterySection, resourcesArtifactsHref, academyVideoSelection } from "@/lib/academy-navigation.mjs";
 import { AcademyTraditionCoachingLanding } from "@/components/academy-tradition-coaching-landing";
 import { traditionBySlug } from "@/lib/personal-coaching/traditions";
 import { PublicGrowthCourses } from "@/components/public-growth-courses";
@@ -91,10 +91,25 @@ function pageTitle(locale: PublicLocale, slug: string[] | undefined) {
   return academyCopy[locale].title;
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale: rawLocale, slug } = await params;
   if (!isPublicLocale(rawLocale)) return { title: "Not found" };
   const locale = rawLocale;
+  if (routeKey(slug) === "principles-of-energywork" && (await searchParams).section === "free-reading") {
+    const href = (language: PublicLocale) => academyHref(language, "free-reading");
+    const title = {en: "Free Reading", ru: "Бесплатный разбор", es: "Lectura gratuita"}[locale];
+    const description = {
+      en: "Get a free written reply from Andrey about one situation and a practical step to try. Request your reading on Telegram or WhatsApp.",
+      ru: "Бесплатная письменная диагностика одной ситуации с Андреем. Узнайте, что мешает и с чего начать. Закажите разбор в Telegram или WhatsApp.",
+      es: "Recibe una respuesta escrita gratuita de Andrey sobre tu situación y un paso concreto que puedes dar. Solicítala por Telegram o WhatsApp.",
+    }[locale];
+    return {
+      metadataBase: metadataBaseFor(),
+      title: title + " — Holistic House",
+      description,
+      alternates: { canonical: href(locale), languages: { en: href("en"), ru: href("ru"), es: href("es"), "x-default": href("en") } },
+    };
+  }
   const path = canonicalPath(locale, slug);
   const title = pageTitle(locale, slug);
   const languageSuffix = slug?.length ? "/" + slug.join("/") : "";
