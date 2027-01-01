@@ -19,7 +19,11 @@ export default function MyCoachExpressStart({locale='en',embedded=false,href,chi
  const target=href||introductoryCoachHref(coachSessionHref(lang,'mira'))
  const {busy,error,open,begin,signIn,dismiss}=useGooglePageAction({
   locale:lang,continuation:'my-coach-action',kind:'coach-link',
-  onAuthorized:action=>window.location.assign(action.href),
+  onAuthorized:(action,_verified,resumed)=>{
+   const {pathname,search}=window.location
+   if(resumed&&pathname+search===action.href&&new URLSearchParams(search).get('entry')==='written-chat')return
+   window.location.assign(action.href)
+  },
  })
  function start(event){
   if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return
