@@ -37,7 +37,7 @@ function api({owner=true,practitioner=true,origins=[legacy,pro,preview]}={}){
   },
   transaction:()=>{throw Error('unexpected database operation')},
   consumeRateBatch:()=>{throw Error('unexpected quota operation')},
-  verifyCaesarVideoGrant:()=>{throw Error('unexpected grant operation')},
+  verifiedCaesarVideoSeconds:()=>{throw Error('unexpected grant operation')},
   readSimliChannel:()=>{throw Error('unexpected provider operation')},
   startOwnerNativeCaesarDialogue:()=>{throw Error('unexpected provider mint')}
  }
