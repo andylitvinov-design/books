@@ -198,7 +198,7 @@ test('a slow draft lookup keeps the module Chat gesture on the current portrait'
 })
 
 test('every public portrait uses the same in-place live tap and keeps guest access, voice and retry separate',async()=>{
- const select=gate.slice(gate.indexOf(' function selectModule('),gate.indexOf(' function startQuickFormat('))
+ const select=gate.slice(gate.indexOf(' const portraitRecovery='),gate.indexOf(' const retryPortraitVoice='))+gate.slice(gate.indexOf(' function selectModule('),gate.indexOf(' function startQuickFormat('))
  const {PUBLIC_COACH_PERSONA_IDS}=await import('../lib/coaching/public-persona-ids.mjs')
  const {standardCoachPortraitHref,resolveCoachPresentationFormat}=await import('../lib/coaching/coach-profile-navigation.mjs')
  const {coachCourseMenuEntries}=await import('../lib/coaching/my-coach-course-menu.mjs')
@@ -217,7 +217,7 @@ test('every public portrait uses the same in-place live tap and keeps guest acce
  }
  for(const {id} of STANDARD_SCENARIO_TOPICS){
   const effects=[]
-  const scope={standardScenarioTopic,accountSaving:true,accountId:'fixture',entryPending:false,entryRecoveryVisible:false,
+  const scope={standardScenarioTopic,portraitModule:{id},quickVoiceModule:{id},nativeOwnerPending:false,accessError:false,accountSaving:true,accountId:'fixture',entryPending:false,entryRecoveryVisible:false,
    gate:{busy:false,begin:action=>effects.push(['login',action.id])},
    resumeLookupReady:true,resumeBusy:false,resumeError:false,goalTopic:null,clarityDay:null,courseRunId:null,businessRunId:null,initialBusinessCourseId:null,
    disclosedModuleId:id,nativePracticeAccess:true,lang:'ru',document:{getElementById:()=>({scrollIntoView:()=>effects.push('reveal')})},
@@ -231,7 +231,8 @@ test('every public portrait uses the same in-place live tap and keeps guest acce
   }
   assert.deepEqual(tap({},false),[])
   assert.deepEqual(tap({accountSaving:false,accountId:null}),[['login',id]])
-  assert.deepEqual(tap({resumeError:true}),['reload'])
+  assert.deepEqual(tap({resumeError:true}),[['voice',id,true,true]])
+  assert.deepEqual(tap({resumeError:true,disclosedModuleId:null}),['reload'])
   assert.deepEqual(tap({disclosedModuleId:null}),['retry'])
   assert.deepEqual(tap({disclosedModuleId:null,nativePracticeAccess:false}),['identify'])
   assert.deepEqual(tap({standardVoiceNoticeVisible:()=>false}),['reveal'])

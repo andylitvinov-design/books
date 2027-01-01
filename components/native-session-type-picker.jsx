@@ -20,6 +20,9 @@ export default function NativeSessionTypePicker({locale,personaId,currentName,cu
  // Reuse the current offers, including unavailable/closed states.
  // A published, coach-specific Express Relax entry is preferred to its course landing.
  const entries=choices??coachCourseMenuEntries(locale,personaId,getVisibleCoachPrograms(locale).programs).map(row=>row.id==='express-relax'?{...row,href:expressRelaxSessionHref(locale,personaId)||row.href}:nativeVoicePickerEntry(row,locale,personaId))
+ // Rebuild from the latest coach and offers on every render, including
+ // while the modal is open. A withdrawn lesson must not end the current call.
+ const options=entries.map(row=>({row,lessons:standardProgramChoices(row,locale,personaId)}))
  const current=entries.find(row=>row.id===currentId)?.title||currentName
  useEffect(()=>{
   if(!open)return
@@ -45,7 +48,14 @@ export default function NativeSessionTypePicker({locale,personaId,currentName,cu
  }
  function confirm(event){
   if(disabled||!target)return
-  const selected=target
+  const matches=options.flatMap(({row,lessons})=>lessons??[row]).filter(item=>item.id===target.id)
+  const selected=matches[0]
+  if(matches.length!==1||selected.id===currentId||!selected.href||selected.href!==target.href||
+     selected.available===false||selected.program?.available===false||selected.status!==target.status||
+     selected.title!==target.title||selected.priceLabel!==target.priceLabel){
+   dismiss()
+   return
+  }
   // Close confirmation before transport teardown; cancel never invokes the callback.
   dismiss()
   onConfirm(selected,event)
@@ -55,8 +65,8 @@ export default function NativeSessionTypePicker({locale,personaId,currentName,cu
    <span>{current}</span><i data-live={live?'true':'false'} aria-hidden="true"/><ChevronDown size={17} aria-hidden="true" className={open?styles.up:undefined}/>
   </button>
   {open&&<div id={menuId} className={styles.menu} role="group" aria-label={t.choose}>
-   {entries.map(row=>{
-    const lessons=standardProgramChoices(row,locale,personaId),grouped=Boolean(lessons?.length)
+   {options.map(({row,lessons})=>{
+    const grouped=Boolean(lessons?.length)
     const expanded=grouped&&expandedGroup===row.id
     return <Fragment key={row.id}>
      <button type="button" data-native-session-type-option={row.id} className={styles.option} disabled={disabled||(!grouped&&(!row.href||lessons!==null))||row.id===currentId} aria-expanded={grouped?expanded:undefined} onClick={()=>grouped?setExpandedGroup(expanded?null:row.id):select(row)}>
