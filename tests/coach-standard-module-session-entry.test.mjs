@@ -428,3 +428,63 @@ test('standard relay honors the S00 durable owner protocol binding, not the muta
  assert.equal(transactions,before,'invalid bearer cannot reach the database')
  assert.ok(!queries.some(sql=>/^(insert|update|delete)\b/i.test(sql)),'voice admission never creates or rewrites the pin')
 })
+
+// Drive the actual standardModuleLive descriptor, including an asynchronous
+// S00 header read and late relay termination, without opening media or network.
+test('standard relay receipts belong to one exact current owner, protocol, selection and attempt',async()=>{
+ const marker='standardModuleLive={standardModuleVoiceAdmitted?'
+ const from=host.indexOf(marker)+marker.length,to=host.indexOf(':null}',from)
+ assert.ok(from>=marker.length&&to>from)
+ const descriptor=host.slice(from,to)
+ const build=new Function('bindings',`const {protocolOwnerRef,protocolIdRef,directRecoveryOrigin,standardRelayScopeRef,standardRelayAttemptRef,draftMountedRef,autoSaveQueueRef,personaId,conversationLang,selectedCourseId,sessionContract,restoredDraft,directRecovery,standardVoiceNotice,moduleVoiceNotice,setPlaybackNotice}=bindings;return (${descriptor})`)
+ const setup=()=>{
+   const calls=[],owner='owner-a',protocol='protocol-a',origin={protocolId:protocol},scope={personaId:'mira',locale:'ru',courseSessionId:'module_tarot_session_v1'}
+   const bindings={protocolOwnerRef:{current:owner},protocolIdRef:{current:protocol},directRecoveryOrigin:{current:origin},standardRelayScopeRef:{current:scope},standardRelayAttemptRef:{current:null},draftMountedRef:{current:true},
+     autoSaveQueueRef:{current:{flush:()=>calls.push('flush')}},personaId:scope.personaId,conversationLang:scope.locale,selectedCourseId:scope.courseSessionId,sessionContract:{scenarioVersion:'scenario',template:{templateVersion:'v1'}},restoredDraft:false,
+     directRecovery:{current:{authorizedHeaders:async()=>({'X-HH-Coach-Session-ID':'session','X-HH-Coach-Recovery':'proof'})}},standardVoiceNotice:reason=>reason||'',moduleVoiceNotice:'unavailable',setPlaybackNotice:notice=>calls.push(notice)}
+   return {bindings,calls,make:()=>build(bindings)}
+ }
+ const close={terminalVerified:false,reason:'connection'}
+ for(const mutation of [
+   s=>{s.protocolOwnerRef.current='owner-b'},
+   s=>{s.protocolIdRef.current='protocol-b'},
+   s=>{s.directRecoveryOrigin.current={protocolId:'protocol-a'}},
+   s=>{s.draftMountedRef.current=false},
+   s=>{s.standardRelayScopeRef.current=null},
+   s=>{s.standardRelayScopeRef.current={...s.standardRelayScopeRef.current,personaId:'harry'}},
+   s=>{s.standardRelayScopeRef.current={...s.standardRelayScopeRef.current,locale:'en'}},
+   s=>{s.standardRelayScopeRef.current={...s.standardRelayScopeRef.current,courseSessionId:'module_new_year_dream_live_v1'}},
+ ]){
+   const {bindings,calls,make}=setup(),live=make()
+   const entry=await live.prepare(new AbortController().signal);mutation(bindings)
+   bindings.autoSaveQueueRef.current={flush:()=>calls.push('wrong-draft')}
+   live.onClose(close,entry);assert.deepEqual(calls,[])
+ }
+ {const {calls,make}=setup(),live=make();const entry=await live.prepare(new AbortController().signal);live.onClose(close,entry);live.onClose(close,entry);assert.deepEqual(calls,['connection','flush'])}
+ {const {calls,make}=setup(),old=make(),next=make();const oldEntry=await old.prepare(new AbortController().signal),nextEntry=await next.prepare(new AbortController().signal);old.onClose(close,oldEntry);assert.deepEqual(calls,[]);next.onClose({terminalVerified:true},nextEntry);assert.deepEqual(calls,['flush'])}
+ {const {bindings,calls,make}=setup(),old=make(),next=make();let release;bindings.directRecovery.current.authorizedHeaders=()=>new Promise(resolve=>{release=resolve})
+   const pending=old.prepare(new AbortController().signal);const headers={'X-HH-Coach-Session-ID':'session','X-HH-Coach-Recovery':'proof'};bindings.directRecovery.current.authorizedHeaders=async()=>headers;const nextEntry=await next.prepare(new AbortController().signal);release(headers)
+   await assert.rejects(pending,/COACH_RECOVERY_REQUIRED/);old.onClose(close,{});assert.deepEqual(calls,[]);next.onClose({terminalVerified:true},nextEntry);assert.deepEqual(calls,['flush'])
+ }
+ {const {calls,make}=setup(),live=make();const old=await live.prepare(new AbortController().signal),next=await live.prepare(new AbortController().signal)
+   live.onClose(close,old);assert.deepEqual(calls,[]);live.onClose({terminalVerified:true},next);assert.deepEqual(calls,['flush'])
+ }
+ {const {bindings,calls,make}=setup(),stale=make();bindings.protocolOwnerRef.current='owner-b';bindings.protocolIdRef.current='protocol-b';let reads=0
+   bindings.directRecovery.current.authorizedHeaders=async()=>{reads++;return {}}
+   await assert.rejects(stale.prepare(new AbortController().signal),/COACH_RECOVERY_REQUIRED/);assert.equal(reads,0);assert.deepEqual(calls,[])
+ }
+ const child=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ const start=child.indexOf('async function connectAcquaintanceRelay(r){')
+ const end=child.indexOf('    r.clarityRelay=connectClarityBrowserRelay',start)
+ assert.ok(start>=0&&end>start)
+ // Execute the actual child relay setup through its real terminal callback.
+ // Only local mocks: no provider, microphone or credentials.
+ const {calls,make}=setup(),live=make(),r={nativeAcquaintance:live,abort:new AbortController()}
+ let callbacks
+ const connect=new Function('runtime','connectSmartStartRelay','finishCourseMedia','notify','t','document',child.slice(start,end)+'}\nreturn connectAcquaintanceRelay')(
+   {current:r},options=>{callbacks=options;return {}},value=>{value.ended=true},()=>{},{connection:'connection'},{visibilityState:'visible'})
+ await connect(r)
+ assert.ok(callbacks?.entry)
+ callbacks.onClosed({terminalVerified:true});assert.deepEqual(calls,['flush'])
+ callbacks.onClosed({terminalVerified:true});assert.deepEqual(calls,['flush'])
+})
