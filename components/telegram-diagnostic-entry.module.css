@@ -102,3 +102,13 @@
   :global([data-personal-express-enquiry]) .entry { padding: 11px; }
   :global([data-personal-express-enquiry]) .channels { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Keep the two channels together immediately below the expanded Order button. */
+.entry.compact { grid-template-columns:minmax(0,1fr); padding:10px; margin:8px 0; gap:6px; background:var(--hh-light-surface); }
+.compact .channels { grid-row:1; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.compact .manualNote { grid-column:1 / -1; }
+.compact :is(.action,.manualAction) { min-height:48px; justify-content:center; gap:6px; padding:8px 4px; }
+.compact .action { background:#086e99; }
+.compact .actionText strong { font-size:clamp(13px,3.8vw,16px); }
+.compact .icon { width:18px; height:18px; background:none; }
+.compact .icon svg { width:100%; height:100%; }

@@ -4,9 +4,11 @@ import {readFileSync} from "node:fs";
 import {academyGroups,academyHref,academySelection,resolveAcademySection,resourcesArtifactsHref} from "../lib/academy-navigation.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 test("Academy has 4 groups with 3/4/8/0 children and stable locale URLs",()=>{
- assert.deepEqual(academyGroups.map(g=>[g.id,g.children.map(c=>c.id)]),[["diagnostics",["tao-advice","free-reading","deep-analyses"]],["study",["free","master","pro","special"]],["mysteries",["mysteries","mysteries-love","mysteries-business","mysteries-egyptian","mysteries-greek","mysteries-tantra","mysteries-norse","mysteries-energy"]],["myvideo",[]]]);
+ assert.deepEqual(academyGroups.map(g=>[g.id,g.children.map(c=>c.id)]),[["diagnostics",["free-reading","tao-advice","deep-analyses"]],["study",["free","master","pro","special"]],["mysteries",["mysteries","mysteries-love","mysteries-business","mysteries-egyptian","mysteries-greek","mysteries-tantra","mysteries-norse","mysteries-energy"]],["myvideo",[]]]);
  for(const locale of ["en","ru","es"]){
   const root="/"+locale+"/academy/principles-of-energywork";
+  assert.equal(academyHref(locale,academyGroups[0].children[0].id),root+"?section=free-reading");
+  assert.deepEqual(academySelection("free","free-reading"),{group:"diagnostics",child:"free-reading"});
   assert.equal(academyHref(locale,"tao-advice"),"/"+locale+"/shamanica/guidance");
   assert.equal(academyHref(locale,"free"),root);
   for(const id of ["master","pro"])assert.equal(academyHref(locale,id),root+"?program="+id);

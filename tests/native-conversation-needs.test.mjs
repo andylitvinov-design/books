@@ -9,7 +9,7 @@ import {createAntiStressObservedTranscript} from '../lib/coaching/anti-stress-ob
 import {antiStressNativeSetup} from '../lib/coaching/anti-stress-free-native.mjs'
 import {PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import {protocolAnswerClass} from '../lib/coaching/coach-protocol-validation-gate.mjs'
-import {chooseResume} from '../lib/coaching/native-resume-voice-choice.mjs'
+import {chooseResume,resumeChoiceText,resumeContinueQuestion} from '../lib/coaching/native-resume-voice-choice.mjs'
 
 function directorFixture(){
  const plans=[],verified=[]
@@ -223,7 +223,7 @@ test('native recovery never extracts navigation from quotations, reports, condit
   assert.equal(chooseResume(phrase,locale,{humanSpeech:true,allowContinue}),null,locale+': '+phrase)
 })
 
-test('native recovery retains explicit Continue and the existing expired-checkpoint confirmation boundary',()=>{
+test('native recovery retains explicit Continue and requires explicit restart at the expired-checkpoint boundary',()=>{
  for(const [locale,phrase,action] of [
   ['ru','Да, продолжим!','continue'],['ru','Давай заново','restart'],
   ['en',"Let's continue",'continue'],['en','Let’s continue with you','continue'],
@@ -234,8 +234,13 @@ test('native recovery retains explicit Continue and the existing expired-checkpo
  }
  for(const [locale,yes] of [['ru','Да'],['en','Yes']]){
   assert.equal(chooseResume(yes,locale,{humanSpeech:true,allowContinue:true}),null,'yes never chooses between Continue and Restart')
-  // Existing transport contract: an expired checkpoint offers only a new attempt.
-  assert.equal(chooseResume(yes,locale,{humanSpeech:true,allowContinue:false}),'restart')
+  // The actual expired invitation names the new-session command, not a yes/no question.
+  const invitation=resumeChoiceText(locale,'merlin',false,false,null)
+  assert.match(invitation,locale==='ru'?/новая сессия/:/new session/i)
+  assert.equal(resumeContinueQuestion(invitation,locale),false)
+  assert.equal(chooseResume(yes,locale,{humanSpeech:true,allowContinue:false}),null,'unbound yes cannot restart')
+  assert.equal(chooseResume(yes,locale,{humanSpeech:true,allowContinue:false,continueOffered:true}),null,'stale continuation invitation cannot restart')
+  assert.equal(chooseResume(locale==='ru'?'новая сессия':'new session',locale,{humanSpeech:true,allowContinue:false}),'restart')
   assert.equal(chooseResume(yes,locale,{allowContinue:false}),null)
   assert.equal(chooseResume(yes,locale,{humanSpeech:true,rejected:true,allowContinue:false}),null)
   assert.equal(chooseResume('"'+yes+'"',locale,{humanSpeech:true,allowContinue:false}),null)

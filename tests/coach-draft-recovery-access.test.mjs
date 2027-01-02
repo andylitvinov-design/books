@@ -33,3 +33,20 @@ test('a record conflict still allows an unrelated authorized operation to replay
  }})
  assert.deepEqual(calls,[first,second]);assert.equal(result.recovered,1);assert.equal(result.blocked.length,1);assert.equal(outbox.rows.length,1)
 })
+
+test('recovery cancelled in the dispatch microtask does not invoke the old-account transcript sender',async()=>{
+ const outbox=fixture([operation(first),operation(second)]),controller=new AbortController(),calls=[]
+ const pending=recoverCoachDraftOutbox({ownerId,outbox,signal:controller.signal,send:async(revision,value)=>{calls.push(value.protocol.id);return {saved:true,id:value.protocol.id,revision}}})
+ queueMicrotask(()=>controller.abort())
+ await assert.rejects(pending,/DRAFT_OUTBOX_CANCELLED/)
+ await Promise.resolve()
+ assert.deepEqual(calls,[]);assert.equal(outbox.rows.length,2)
+})
+test('discard recovery cancelled before dispatch preserves intent and never invokes either sender',async()=>{
+ const outbox=fixture([operation(first),operation(second)]),discardOutbox=fixture([{identity:first,revision:0,value:{id:first}}]),controller=new AbortController(),calls=[]
+ const pending=recoverCoachDraftOutbox({ownerId,outbox,discardOutbox,signal:controller.signal,send:()=>{calls.push('save')},sendDiscard:async id=>{calls.push('discard');return {deleted:true,id}}})
+ queueMicrotask(()=>queueMicrotask(()=>controller.abort()))
+ await assert.rejects(pending,/DRAFT_OUTBOX_CANCELLED/)
+ await Promise.resolve()
+ assert.deepEqual(calls,[]);assert.equal(outbox.rows.length,2);assert.equal(discardOutbox.rows.length,1)
+})

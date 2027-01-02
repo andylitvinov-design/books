@@ -81,11 +81,11 @@ test('Caesar EN PCM pacing is packet-independent, bounded, resettable and isolat
  const input=Float32Array.from({length:2400},(_,i)=>Math.sin(i/12)*.1)
  const whole=new CaesarEnglishLivePace().push(input)
  const split=new CaesarEnglishLivePace(),first=split.push(input.subarray(0,733)),rest=split.push(input.subarray(733))
- assert.deepEqual([...first,...rest],[...whole]);assert.equal(whole.length,Math.ceil(input.length*25/21))
+ assert.deepEqual([...first,...rest],[...whole]);assert.equal(whole.length,Math.ceil(input.length*100/94))
  assert.ok(whole.every(Number.isFinite));split.reset();assert.deepEqual(split.push(input),whole)
  const bytes=new Uint8Array(960),view=new DataView(bytes.buffer)
  for(let i=0;i<480;i++)view.setInt16(i*2,Math.round(Math.sin(i/12)*4000),true)
- for(const [personaId,locale,expected] of [['caesar','en',Math.ceil(480*25/21)],['caesar','ru',480],['alex','en',480],['merlin','ru',Math.ceil(480*25/23)]]){
+ for(const [personaId,locale,expected] of [['caesar','en',Math.ceil(480*100/94)],['caesar','ru',480],['alex','en',480],['merlin','ru',Math.ceil(480*25/23)]]){
   let buffer,echo,mirror,rate,start,clears=0
   const ctx={state:'running',currentTime:0,destination:{},createGain:()=>({gain:{value:1},connect(){}}),createBuffer:(_ch,n,hz)=>{rate=hz;buffer=new Float32Array(n);return {duration:n/hz,getChannelData:()=>buffer}},createBufferSource:()=>({connect(){},disconnect(){},start(t){start=t},stop(){}})}
   const player=new GeminiLivePcmPlayer(ctx,{personaId,locale,onScheduledPcm:(samples,t)=>{mirror=samples.slice();assert.equal(t,start)},onPlaybackClear:()=>clears++})

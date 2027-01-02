@@ -93,12 +93,14 @@ export function useCoachPortraitPractice(enabled,personaId,locale){
  const ownedEvent=event=>active&&source.current===src&&Boolean(src)&&event.currentTarget===video.current&&
   (!event.currentTarget.currentSrc||event.currentTarget.currentSrc===src)
  const events={
-  onPlaying:event=>{if(ownedEvent(event)){clearLoad();setStatus('playing')}},
+  // A retry of the same immutable URL can still receive a queued media event.
+  // Require the actual element state, not just its matching source.
+  onPlaying:event=>{if(ownedEvent(event)&&!event.currentTarget.paused){clearLoad();setStatus('playing')}},
   // OS audio focus, hardware controls and Safari can pause playback.
   // Never auto-start sound. Reflect the real state and let a single tap resume.
   onPause:event=>{if(ownedEvent(event)&&status==='playing'&&event.currentTarget.paused&&!event.currentTarget.ended)setStatus('paused')},
-  onEnded:event=>{if(ownedEvent(event)){clearLoad();setStatus('ended')}},
-  onError:event=>{if(ownedEvent(event)){stop();setStatus('unavailable')}},
+  onEnded:event=>{if(ownedEvent(event)&&event.currentTarget.ended){clearLoad();setStatus('ended')}},
+  onError:event=>{if(ownedEvent(event)&&event.currentTarget.error){stop();setStatus('unavailable')}},
  }
  return {active,mode,category,track,trackIndex,trackCount:tracks.length,status,video,events,choose,chooseCategory,nextHref,moveTrack,toggle,stop}
 }

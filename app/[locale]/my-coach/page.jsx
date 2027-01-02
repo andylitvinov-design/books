@@ -40,5 +40,8 @@ export default async function MyCoachPage({ params, searchParams }) {
   return <div className={styles.page} lang={locale} data-my-coach-page>
     <MyCoachCatalog studioCardsEnabled={coachStudioCardsApproved()} clientCoachEnabled={process.env.HH_CLIENT_COACH_DRAFTS_ENABLED==='true'&&['ru','en'].includes(locale)} locale={locale} goalCourseId={goalCourseId} clarityDay={day} courseRunId={clarityResumeRunId(query?.courseRunId)}
       catalogData={getMyCoachCatalogData(locale,goalCourseId?'goal':day?'clarity':null)} />
+    <nav className={styles.header} aria-label={{en:'Free self-checks',ru:'Бесплатные тесты',es:'Pruebas gratuitas'}[locale]}>
+      <a href={'/'+locale+'/tests'} data-my-coach-test-guide style={{display:'inline-flex',alignItems:'center',minHeight:44,padding:'0 6px'}}>{{en:'How free self-checks work',ru:'Как работают бесплатные тесты',es:'Cómo funcionan las pruebas gratuitas'}[locale]}</a>
+    </nav>
   </div>
 }

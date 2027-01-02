@@ -15,6 +15,7 @@ import { englishGuidedMeditations } from "@/data/academy/english-guided-meditati
 import { academyDisplayTitle, mediaForRecord, preferredAcademyRecords, youtubeIdFromUrl } from "@/data/academy/catalog";
 import { VideoDiscovery } from "@/components/video-discovery";
 import { buildPublishedVideoIndex } from "@/lib/video-discovery/catalog.mjs";
+import { publicAataPractices } from "@/lib/video-discovery/aata-practices.mjs";
 import { classifyMyTubeFormat } from "@/lib/video-discovery/mytube-duration.mjs";
 import { originalPsiMasterPracticeMetadata } from "@/lib/video-discovery/mytube-practice-collections.mjs";
 import { getMyVideoCategoryTags } from "@/lib/video-discovery/myvideo-category-tags.mjs";
@@ -244,7 +245,7 @@ const discoveryTags: Record<string,string[]>={
 };
 function approvedAcademyDiscoveryVideos():LibraryFeedItem[]{
   const english:LibraryFeedItem[]=englishGuidedMeditations.flatMap(video=>{
-    // Do not promote Sun Flight until the original recorded playback is verified.
+    // Sun Flight is approved for the Academy practice selection only.
     if(video.key==="flight-to-sun" || !video.youtubeId || !/^[A-Za-z0-9_-]{11}$/.test(video.youtubeId))return [];
     return [{
       id:"academy-en-"+video.key,kind:"video" as const,title:video.title,
@@ -401,6 +402,7 @@ export function buildPublicVideoDiscoveryItems(
   locale: PublicLocale,
   publishedVideos: LibraryPublicVideo[] = [],
   approvedMeditations: LibraryFeedItem[] = [],
+  scope: "library" | "academy" = "library",
 ): LibraryFeedItem[] {
   const {feedItems}=buildLibraryFeedItems(locale,publishedVideos,[]);
   // Existing owner-approved site introductions are displayed in their ORIGINAL
@@ -491,6 +493,8 @@ export function buildPublicVideoDiscoveryItems(
   const indexedVideos = buildPublishedVideoIndex([
     ...additionalOwnerPractices,
     ...originalPsiMasterPractices,
+    // Use the owner-selected practice metadata before deduplicating course copies.
+    ...(scope==="academy" ? publicAataPractices() : []),
     ...siteIntroductions,
     ...seriesItems,
     ...approvedAcademyDiscoveryVideos(),

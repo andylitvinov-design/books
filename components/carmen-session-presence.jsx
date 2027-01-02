@@ -1,23 +1,24 @@
 'use client'
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useMemo,useRef,useState} from 'react'
 import {createCarmenAnchorHandoff} from '@/lib/coaching/carmen-anchor-handoff.mjs'
 import {coachPresentationMetadataMatches} from '@/lib/coaching/coach-reaction-v4-registry.mjs'
 import {coachVideoSourceMatches} from '@/lib/coaching/coach-video-sources.mjs'
 import styles from './my-coach-motion-media.module.css'
 
-// A single Carmen-only stage with two permanently bound, silent 3:4 clips.
+// Original two-layer stage and same-camera contextual packs use the same
+// anchor controller. Each layer is permanently bound to one silent file.
 // No microphone, audio, dialogue, camera selection or turn timing dependency.
-export default function CarmenSessionPresence({idle,listening,desired,enabled,onReady,onVisible}){
-  const idleRef=useRef(null),listeningRef=useRef(null),controllerRef=useRef(null)
+export default function CarmenSessionPresence({idle,listening,clips:contextualClips,metadataMatches=coachPresentationMetadataMatches,desired,enabled,onReady,onVisible}){
+  const refs=useRef({}),controllerRef=useRef(null)
+  const clips=useMemo(()=>contextualClips||{idle,listening},[contextualClips,idle,listening])
   const latest=useRef({onReady,onVisible,desired,enabled})
   latest.current={onReady,onVisible,desired,enabled}
   const [paint,setPaint]=useState({active:null,outgoing:null})
   useEffect(()=>{
-    const videos={idle:idleRef.current,listening:listeningRef.current}
-    const clips={idle,listening}
+    const videos=Object.fromEntries(Object.keys(clips).map(role=>[role,refs.current[role]]))
     const tokens={},frameCallbacks={},retried=new Set()
     let dead=false,fadeTimer=null
-    const valid=role=>coachVideoSourceMatches(videos[role],clips[role].src)&&coachPresentationMetadataMatches(clips[role],videos[role])
+    const valid=role=>coachVideoSourceMatches(videos[role],clips[role].src)&&metadataMatches(clips[role],videos[role])
     const tryPlay=role=>{
       const v=videos[role]
       if(dead||!latest.current.enabled||!tokens[role]||v.readyState<1||v.seeking||!valid(role))return
@@ -94,16 +95,16 @@ export default function CarmenSessionPresence({idle,listening,desired,enabled,on
         v.pause()
       }
     }
-  },[idle,listening])
+  },[clips,metadataMatches])
   useEffect(()=>{
     const controller=controllerRef.current
     if(!controller)return
     controller.request(desired);controller.enable(enabled)
   },[enabled,desired])
   return <>
-    {[[idle,idleRef,'idle'],[listening,listeningRef,'listening']].map(([clip,ref,role])=>
-      <video key={role} ref={ref} className={[styles.video,styles.carmenLayer].join(' ')} src={clip.src}
-        muted loop playsInline preload={enabled?'auto':'none'} controls={false} disablePictureInPicture
+    {Object.entries(clips).map(([role,clip])=>
+      <video key={role} ref={node=>{refs.current[role]=node}} className={[styles.video,styles.carmenLayer].join(' ')} src={clip.src}
+        muted loop playsInline preload={enabled?(!contextualClips||role===desired||role==='idle'||role===paint.active||role===paint.outgoing?'auto':'metadata'):'none'} controls={false} disablePictureInPicture
         data-carmen-layer={role} data-carmen-active={enabled&&paint.active===role?'true':'false'} data-carmen-outgoing={enabled&&paint.outgoing===role?'true':'false'}/>)}
   </>
 }

@@ -32,3 +32,31 @@ test('missing module recording fails closed, without legacy request or synthesis
  assert.equal(await findAcquaintanceGreeting('dion','ru',new AbortController().signal,async target=>{calls.push(target);return missing()}),null)
  assert.deepEqual(calls,[path+'&archive=1'])
 })
+
+test('archive preflight rejects partial/empty/non-MP3 metadata rather than reporting a playable greeting',async()=>{
+ const bad=[
+  {status:204,headers:{'content-type':'audio/mpeg'}},
+  {status:206,headers:{'content-type':'audio/mpeg','content-length':'1','content-range':'bytes 0-0/1024'}},
+  {status:200,headers:{'content-type':'audio/mpeg-invalid','content-length':'1024'}},
+  {status:200,headers:{'content-type':'audio/mpeg','content-length':'00'}},
+  {status:200,headers:{'content-type':'audio/mpeg','content-length':'invalid'}},
+ ]
+ for(const metadata of bad){
+  const calls=[]
+  const actual=await findAcquaintanceGreeting('mira','ru',new AbortController().signal,async(path,opts)=>{
+   calls.push(path);assert.equal(opts.method,'HEAD');assert.ok(path.endsWith('&archive=1'))
+   return calls.length===1?new Response(null,metadata):new Response(null,{status:200,headers:{'content-type':'audio/mpeg','content-length':'1024'}})
+  })
+  assert.equal(actual,coachIntroAudioPath('mira','ru'))
+  assert.equal(calls.length,2)
+ }
+})
+test('valid fixed archive metadata retains streaming-compatible headers without generating audio',async()=>{
+ for(const headers of [{'content-type':'audio/mpeg; charset=binary','content-length':'1024'},{'content-type':'audio/mpeg'}]){
+  const found=await findAcquaintanceGreeting('mira','ru',new AbortController().signal,async(path,opts)=>{
+   assert.equal(opts.method,'HEAD');assert.ok(path.endsWith('&archive=1'))
+   return new Response(null,{status:200,headers})
+  })
+  assert.equal(found,'/api/coaching/intro/ru/mira?v=8')
+ }
+})

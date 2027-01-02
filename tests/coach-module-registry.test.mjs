@@ -27,3 +27,14 @@ test('owner voice-only release admits exact voices without inventing motion or d
  assert.equal(createCoachModuleRegistry([held]).isAdmitted(d.id),false)
  for(const invalid of [{...voiceRelease,presentationVersion:'v2'},{...voiceRelease,approvedBy:'client'},{...voiceRelease,voices:{...d.voices,es:'Kore'}},{...voiceRelease,voices:{...d.voices,ru:'Kore'}}])assert.throws(()=>createCoachModuleRegistry([{...held,voiceRelease:invalid}]),/VOICE_RELEASE_INVALID/)
 })
+
+test('voice-only owner release needs a valid civil date, not a date-shaped string',()=>{
+ const d=definition(),held={...d,gates:Object.fromEntries(Object.keys(d.gates).map(k=>[k,false]))}
+ const receipt=date=>({approvedBy:'owner',approvedOn:date,presentationVersion:'v1',voices:{...d.voices}})
+ for(const date of ['2026-02-30','2025-02-29','2026-00-01','2026-13-01','2026-12-00','0000-01-01','2026-04-31'])assert.throws(()=>createCoachModuleRegistry([{...held,voiceRelease:receipt(date)}]),/VOICE_RELEASE_INVALID/,date)
+ for(const date of ['2024-02-29','2026-12-12','2000-02-29'])assert.equal(createCoachModuleRegistry([{...held,voiceRelease:receipt(date)}]).isAdmitted(d.id),true,date)
+})
+test('an owner voice-only receipt cannot claim release when every locale is unapproved',()=>{
+ const d=definition('held',{voices:{ru:null,en:null,es:null}})
+ assert.throws(()=>createCoachModuleRegistry([{...d,voiceRelease:{approvedBy:'owner',approvedOn:'2026-12-12',presentationVersion:'v1',voices:{...d.voices}}}]),/VOICE_RELEASE_INVALID/)
+})

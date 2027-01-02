@@ -277,7 +277,10 @@ test('private microphone gate precedes sending PCM and both views offer exactly 
  assert.match(host,/liveRating&&!chatOpen&&[^\n]+renderLiveRating\('portrait',true\)/)
  assert.match(host,/liveRating&&[^\n]+renderLiveRating\('chat',true\)/)
  assert.match(rating,/choosePrivateTensionVoice\(\{Speech:localTensionRecognition\(window\)/)
- assert.match(rating,/voiceDraft!==null&&voiceState==='confirm'/)
+ assert.match(rating,/const scopedVoiceDraft=voiceScope!==null&&voiceDraft\?\.scope===voiceScope&&validTensionRating\(voiceDraft.value\)\?voiceDraft.value:null/)
+ assert.match(rating,/scopedVoiceDraft!==null&&voiceState==='confirm'/)
+ assert.match(rating,/if\(voiceScopeRef.current===voiceScope\)submit\(when,scopedVoiceDraft\)/)
+ assert.doesNotMatch(rating,/voiceDraft!==null&&voiceState==='confirm'/)
  assert.match(rating,/Array\.from\(\{length:11\}/)
 })
 

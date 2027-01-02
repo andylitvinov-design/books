@@ -60,8 +60,8 @@ test('calls use the same verified silent portrait only for its own admitted coac
 test('session portrait stays behind the camera lock and uses the muted presence player',()=>{
  const source=readFileSync(new URL('../components/my-coach-motion-media.jsx',import.meta.url),'utf8')
  const player=readFileSync(new URL('../components/coach-presentation-layers.jsx',import.meta.url),'utf8')
- assert.match(source,/if\(cameraGroup\)return null\s+return qualityScreenedPublicPresence[^\n]+\?\?sessionPortrait/)
- assert.match(source,/reserveActive=sessionContext&&!protectedHold&&Boolean\(sessionReserve\)/)
+ assert.match(source,/if\(cameraGroup\)return null\s+if\(personaId==='carmen'&&sessionPortrait\)return sessionPortrait\s+return qualityScreenedPublicPresence[^\n]+\?\?sessionPortrait/)
+ assert.match(source,/reserveActive=sessionContext&&!protectedHold&&Boolean\(sessionReserve\|\|contextualPack\)/)
  assert.match(source,/reserveActive\?<CoachPresentationLayers[^>]+presence=\{sessionReserve\}[^>]+enabled=\{shouldPlay\}/)
  assert.match(player,/muted loop=\{videoRole==='presence'\} playsInline/)
 })

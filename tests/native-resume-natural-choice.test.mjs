@@ -190,3 +190,38 @@ test('a verified restart suppresses the repeated provider question instead of pl
  assert.equal(result.delivered,false)
  assert.equal(select(text),'restart')
 })
+
+test('expired recovery asks for an explicit restart command, not an unbound yes',()=>{
+ for(const [locale,affirmatives,explicit] of [
+  ['ru',['да','да пожалуйста','да конечно','yes','yes please'],'новая сессия'],
+  ['en',['yes','yes please','yes of course','да','да конечно'],'start a new session']
+ ]){
+  const context={humanSpeech:true,allowContinue:false,allowBilingual:true}
+  for(const phrase of affirmatives){
+   assert.equal(chooseResume(phrase,locale,context),null,locale+' '+phrase)
+   assert.equal(chooseResume(phrase,locale,{...context,continueOffered:true}),null,'stale continuation invitation '+phrase)
+  }
+  assert.equal(chooseResume(explicit,locale,context),'restart')
+  assert.equal(chooseResume(explicit,locale,{...context,humanSpeech:false}),null)
+  assert.equal(chooseResume(explicit,locale,{...context,rejected:true}),null)
+ }
+ assert.equal(chooseResume('yes','en',{humanSpeech:true,allowContinue:true,continueOffered:true}),'continue')
+ assert.equal(chooseResume('да','ru',{humanSpeech:true,allowContinue:true,continueOffered:true}),'continue')
+})
+
+test('expired Phase 0 never emits restart on an acknowledgement-like bare yes',async()=>{
+ const {createNativePhaseZeroSpeechGate}=await import('../lib/coaching/native-phase-zero-speech.mjs')
+ const {resumeChoiceText,directResumeAcknowledgementText}=await import('../lib/coaching/native-resume-voice-choice.mjs')
+ for(const [locale,yes,command] of [['ru','Да','Новая сессия'],['en','Yes','New session']]){
+  const invitation=resumeChoiceText(locale,'merlin',false,false,null)
+  const ack=directResumeAcknowledgementText(locale,'restart')
+  const gate=createNativePhaseZeroSpeechGate()
+  const send=(content,audio,mode)=>gate.filter({content,audio},{locale,invitation,mode,select:row=>chooseResume(row.text,locale,{humanSpeech:true,allowContinue:false,allowBilingual:true}),now:1})
+  assert.deepEqual(send({turnComplete:true,outputTranscription:{text:invitation}},['intro'],'invite').audio,['intro'])
+  const uncertain=send({turnComplete:true,inputTranscription:{text:yes,finished:true},outputTranscription:{text:ack}},['false-ack'],'reply')
+  assert.equal(uncertain.action,null)
+  assert.deepEqual(uncertain.audio,[])
+  const valid=send({turnComplete:true,inputTranscription:{text:command,finished:true},outputTranscription:{text:ack}},['valid-ack'],'reply')
+  assert.equal(valid.action,'restart');assert.deepEqual(valid.audio,['valid-ack'])
+ }
+})

@@ -190,3 +190,16 @@ test('ordinary archive permission is bound to its owner, recipient and settings 
  assert.equal(verifyCoachMemoryTicket(legacy,at),false)
  assert.equal(verifyCoachMemoryTicket(legacy,{...args,now:args.now+1}),true)
 })
+
+test('legacy reviewed opening must not restore speech controls, topics or raw statements as a client name',()=>{
+ const earlier={...protocol,completedAt:'2026-11-21T10:00:00.000Z',opening:{name:'María José'}}
+ for(const name of ['yes','Not today','work','отношения','sí','dinero','Say again','не сейчас','my name is Alex','I need support','12345','A'.repeat(60)+' extra']){
+  const newer={...protocol,opening:{name}}
+  assert.equal(projectCoachPriorSessions([newer,earlier],'Profile Name').preferredName,'María José',name)
+  assert.equal(projectCoachPriorSessions([newer],'Profile Name').preferredName,'Profile Name',name)
+  assert.equal(projectCoachPriorSessions([],'Profile Name',newer).preferredName,'Profile Name',name)
+ }
+ const valid={...protocol,opening:{name:'Анна'}}
+ assert.equal(projectCoachPriorSessions([valid,earlier],'Profile Name').preferredName,'Анна')
+ assert.equal(projectCoachPriorSessions([valid],'Profile Name',null,{source:'confirmed_preference',preferredName:'Anya'}).preferredName,'Anya')
+})

@@ -1,3 +1,4 @@
+import {standardCoachPortraitHref} from '@/lib/coaching/coach-profile-navigation.mjs'
 import EroticFantasiesLanding from '@/components/erotic-fantasies-landing'
 import {resolveScenarioModuleRenderer} from '@/components/scenario-module-renderers'
 import {getScenarioModule,scenarioModuleIds} from '@/lib/coaching/scenario-module-catalog.mjs'
@@ -23,8 +24,8 @@ export async function generateMetadata({params}){
  const {locale,program}=await params
  const scenario=getScenarioModule(program)
  if(scenario&&COACH_COMPARISON_LOCALES.includes(locale)){const card=scenario.card(locale);return {title:card.cta+' | Holistic House',description:card.description,robots:{index:false}}}
- const module=standardScenarioTopic(program)||(program==='tarot-session'?standardScenarioTopic(TAROT_SESSION_ID):null)
- if(module&&COACH_COMPARISON_LOCALES.includes(locale))return {title:module.title[locale]+' | Holistic House',description:module.description[locale],robots:{index:false}}
+ const topic=standardScenarioTopic(program)||(program==='tarot-session'?standardScenarioTopic(TAROT_SESSION_ID):null)
+ if(topic&&COACH_COMPARISON_LOCALES.includes(locale))return {title:topic.title[locale]+' | Holistic House',description:topic.description[locale],robots:{index:false}}
  const launch=getCoachCourseLaunch(locale,program)
  if(!launch)return {title:'Not found',robots:{index:false}}
  return {metadataBase:metadataBaseFor(),title:launch.course.title+' | Holistic House',description:launch.intro,
@@ -38,9 +39,9 @@ export default async function CoachCourseLaunchPage({params,searchParams}){
   if(!COACH_COMPARISON_LOCALES.includes(locale)||query?.coach!==undefined&&query.coach!==coach)notFound()
   const live=meditationLiveEntry(program,locale,coach)
   // Historical local entries remain reachable only by an explicit archive
-  // link. The ordinary route goes to the shared voice admission screen.
+  // link for a saved draft. New starts go straight to the coach portrait.
   if(live&&(!scenario||query?.view!=='archive')){
-   if(live.href)redirect(live.href)
+   if(live.href)redirect(standardCoachPortraitHref(locale,coach,live.target)||live.href)
    return <main data-coach-module-voice-unavailable lang={locale} style={{maxWidth:620,margin:'32px auto',padding:16}}>
     <h1>La sesión de voz aún no está disponible en español</h1>
     <p>Puedes abrir la misma sesión con el mismo coach en inglés o ruso.</p>

@@ -16,13 +16,14 @@ test('signed-in presentation requires the requested account and a valid server s
 })
 
 test('present the exact balance with localized reset time in the ledger timezone',()=>{
- for(const [lang,label,empty] of [['en','Free time today','Daily free time used'],['ru','Бесплатное время сегодня','Бесплатное время на сегодня закончилось'],['es','Tiempo gratuito hoy','Tiempo gratuito diario agotado']]){
+ for(const [lang,label,empty,busy] of [['en','Gemini Live Free today','Gemini Live Free allowance used today','Gemini Live Free is using this allowance'],['ru','Gemini Live Free сегодня','Лимит Gemini Live Free на сегодня исчерпан','Gemini Live Free использует этот лимит'],['es','Gemini Live Free hoy','Cupo diario de Gemini Live Free agotado','Gemini Live Free está utilizando este cupo']]){
   const view=coachingAllowancePresentation(snapshot,accountId,lang)
   assert.equal(view.label,label)
   assert.equal(view.remaining,'5:01')
   assert.equal(view.resetAt,snapshot.resetAt)
   assert.match(view.resetLabel,/00:00/)
   assert.equal(coachingAllowancePresentation({...snapshot,remainingSeconds:0},accountId,lang).notice,empty)
+  assert.equal(coachingAllowancePresentation({...snapshot,remainingSeconds:0,busy:true},accountId,lang).notice,busy)
  }
 })
 
@@ -32,5 +33,5 @@ test('show one- and five-minute warning thresholds and distinguish a pending res
  }
  const pending=coachingAllowancePresentation({...snapshot,remainingSeconds:0,busy:true},accountId,'en')
  assert.equal(pending.level,'busy')
- assert.notEqual(pending.notice,'Daily free time used')
+ assert.equal(pending.notice,'Gemini Live Free is using this allowance')
 })
