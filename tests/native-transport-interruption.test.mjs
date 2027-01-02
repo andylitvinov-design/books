@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createNativeRecoveryFence,nativeInterruptedAttemptId,nativePendingChoiceAction,nativeParkedEntryEligible,nativeParkedCheckpointMatches} from '../lib/coaching/native-practice-resume.mjs'
-import {chooseResume,sameResume,nativeEditionChoiceRequired} from '../lib/coaching/native-resume-voice-choice.mjs'
+import {chooseResume,sameResume,nativeEditionChoiceRequired,resumeChoiceText,resumeContinueQuestion} from '../lib/coaching/native-resume-voice-choice.mjs'
 const scope={accountId:'owner',personaId:'sofia',locale:'ru',program:'anti-stress',courseSessionId:'anti_stress_mini',captureSpec:{version:4,releaseId:'original'}}
 test('interruption cannot silently bind a new or different attempt',()=>{
  const fence=createNativeRecoveryFence()
@@ -33,12 +33,20 @@ test('pending voice choice resumes without replaying a completed question or re-
  assert.equal(nativePendingChoiceAction({...r,recoveryAction:'continue'}),'resolve')
  assert.equal(nativePendingChoiceAction({...r,recoveryAction:'restart'}),'resolve')
 })
-test('yes is restart only for an expired single-choice checkpoint, never a two-way choice or without mic evidence',()=>{
- for(const [locale,yes] of [['ru','Да'],['en','Yes']]){
-  assert.equal(chooseResume(yes,locale,{humanSpeech:true,allowContinue:false}),'restart')
+test('expired transport checkpoint requires the explicit restart command; yes is never restart',()=>{
+ for(const [locale,yes,command] of [['ru','Да','Новая сессия'],['en','Yes','New session']]){
+  const invitation=resumeChoiceText(locale,'sofia',false)
+  assert.match(invitation,locale==='ru'?/новая сессия/:/new session/i)
+  assert.equal(resumeContinueQuestion(invitation,locale),false)
+  assert.equal(chooseResume(yes,locale,{humanSpeech:true,allowContinue:false}),null)
+  assert.equal(chooseResume(yes,locale,{humanSpeech:true,allowContinue:false,continueOffered:true}),null)
   assert.equal(chooseResume(yes,locale,{humanSpeech:true,allowContinue:true}),null)
   assert.equal(chooseResume(yes,locale,{allowContinue:false}),null)
   assert.equal(chooseResume(yes,locale,{humanSpeech:true,allowContinue:false,rejected:true}),null)
+  assert.equal(chooseResume(command,locale,{humanSpeech:true,allowContinue:false}),'restart')
+  assert.equal(chooseResume(command,locale,{allowContinue:false}),null)
+  assert.equal(chooseResume(command,locale,{humanSpeech:true,allowContinue:false,rejected:true}),null)
+  assert.equal(chooseResume(yes,locale,{humanSpeech:true,allowContinue:true,continueOffered:true}),'continue')
  }
 })
 test('real native component routes transport failure and expiry through recovery without cold mint',()=>{

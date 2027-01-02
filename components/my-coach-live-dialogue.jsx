@@ -4963,7 +4963,9 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       <details ref={composerDetailsRef} className={styles.textComposer} open>
         <summary>{ui.type}</summary>
         {authRequired?<div className={styles.auth} role="status"><LockKeyhole size={20} aria-hidden="true"/>
-          <span>{t.login}</span><Link href={'/'+lang+'/my-coach'} onClick={interceptSessionExit}>{t.loginLink}<ArrowRight size={16}/></Link></div>:null}
+          <span>{t.login}</span>{writtenChatEntry?
+            <MyCoachExpressStart locale={lang} className="" href={channelHref('written-chat',exactChannelDraftId)}>{t.loginLink}<ArrowRight size={16}/></MyCoachExpressStart>:
+            <Link href={'/'+lang+'/my-coach'} onClick={interceptSessionExit}>{t.loginLink}<ArrowRight size={16}/></Link>}</div>:null}
         {privateTextOnly&&(profileV3Active||profileV3Fault||freshProfileAwaiting||(profileV3Enabled&&structuredProfileCanStart&&profileSelected&&!profileProgress?.ratings?.length))&&
           <section className={styles.protocolReview} data-coach-private-profile-v3>
             <strong>{({ru:'Приватное исследование профиля',en:'Private profile check-in',es:'Revisión privada del perfil'})[lang]}</strong>
