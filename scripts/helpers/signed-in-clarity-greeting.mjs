@@ -401,16 +401,29 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   }
   assert.equal((await db.query('select 1 from app_private.clarity_course_runs where account_id=$1',[ownerId])).rowCount,0)
 
-  // Retain the original private-client regression assertions below. Only the
-  // presentation flag is overridden in this isolated browser; the verified
-  // owner session, real catalog, real DB and all write/voice guards stay intact.
+  // Change only the capabilities displayed in this isolated browser. Keep
+  // real auth, account-scoped reads and provider denial in both cases.
+  let publicPractice=true
   await coachPage.route('**/api/app/my-coach/engines',async route=>{
    const response=await route.fetch()
    assert.equal(response.status(),200)
    const data=await response.json()
    assert.equal(data.native_free_owner,true)
-   return route.fulfill({response,json:{...data,native_free_owner:false}})
+   assert.equal(data.native_practice_access,true)
+   return route.fulfill({response,json:{...data,native_free_owner:false,native_practice_access:publicPractice}})
   })
+  await coachPage.goto(originalUrl,{waitUntil:'domcontentloaded',timeout:90000})
+  await playArchivedGreeting()
+  await expect(session).toBeEnabled()
+  await session.click()
+  const memberEntry=nativePanel.locator('[data-coach-native-rehearsal="clarity"]')
+  await expect(memberEntry).toBeVisible({timeout:15000})
+  await expect(memberEntry.getByRole('status')).toHaveText('The shared Free Live allowance is unavailable.')
+  assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
+  assert.deepEqual(unexpectedVoice,[])
+
+  // Exercise the existing private-client fallback with public voice disabled.
+  publicPractice=false
   await coachPage.goto(origin+'/en/coaching/sessions?coach=merlin&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
   await playArchivedGreeting()
   await expect(session).toBeVisible({timeout:30000})

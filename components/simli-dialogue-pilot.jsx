@@ -3,9 +3,10 @@ import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {connectSimliAvatar} from '@/lib/coaching/live-avatar-renderers.mjs'
 import {watchLukasVideo} from '@/lib/coaching/lukas-video-evidence.mjs'
+import {motionEncoder,motionFrame} from '@/lib/coaching/caesar-mouth-shapes.mjs'
 import {createSimliSpeechRelay,ownerSimliPhaseAllowsConnection} from '@/lib/coaching/simli-speech-relay.mjs'
 import {GeminiLivePcmResampler} from '@/lib/coaching/gemini-live-transport.mjs'
-import {OWNER_NATIVE_CAESAR_VIDEO_SECONDS} from '@/lib/coaching/live-avatar-pilot.mjs'
+import {OWNER_NATIVE_CAESAR_VIDEO_SECONDS,remainingCaesarVideoMs} from '@/lib/coaching/live-avatar-pilot.mjs'
 import {watchNativeCaesarStartup} from '@/lib/coaching/native-caesar-video-opening.mjs'
 import {createNativeCaesarMediaReceipt} from '@/lib/coaching/native-caesar-media-receipt.mjs'
 const adminEndpoint='/api/admin/coach-live-avatar'
@@ -133,6 +134,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
     // startup. The relay rechecks the exact run again when media is ready.
     if(target==='coach')current.relay=createSimliSpeechRelay(null,{recoverLatePackets:automatic,onFailure:reason=>{if(mounted.current)setFailure(reason);stop(current,'failed',reason)}})
     // Count startup time against the browser budget, not only playback.
+    const videoStartedAt=performance.now()
     current.timer=setTimeout(()=>stop(current),automatic?OWNER_NATIVE_CAESAR_VIDEO_SECONDS*1000:55000)
     try{
       const signal=current.controller.signal
@@ -154,6 +156,13 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       const session=await response.json()
       if(session.target!==target||typeof session.sessionToken!=='string')throw Error('AVATAR_ROLE_MISMATCH')
       if(current.stopped)return
+      if(directOwnerStart){
+        // Shorter sessions keep their own cutoff even if the provider's stop is delayed.
+        const remaining=remainingCaesarVideoMs(session.videoSeconds,performance.now()-videoStartedAt)
+        if(!remaining)throw Error('AVATAR_WINDOW_EXPIRED')
+        clearTimeout(current.timer)
+        current.timer=setTimeout(()=>stop(current),remaining)
+      }
       stamp('token')
       const renderer=await connectSimliAvatar({sdk,sessionToken:session.sessionToken,video:video.current,audio:audio.current,signal,silentOutput:target==='coach',onSpeaking:()=>current.receipt?.mark('simliSpeaking'),onDisconnect:()=>{if(mounted.current)setFailure('SIMLI_TRANSPORT_CLOSED');stop(current,'failed','SIMLI_TRANSPORT_CLOSED')}})
       current.renderer=renderer
@@ -161,7 +170,14 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       stamp('transport')
       if(target==='coach'){
         // A token and SDK connection are not evidence of moving video frames.
-        const relayRenderer=current.receipt?{sendPcm16(bytes){renderer.sendPcm16(bytes);stamp('simliSent')},interrupt:()=>renderer.interrupt()}:renderer
+        // The coach's original voice stays on the local speaker. Only
+        // fixed synthetic frames reach this renderer, even for the owner.
+        const shape=motionEncoder(code=>{
+          if(current.stopped||run.current!==current)return
+          const bytes=motionFrame(code)
+          renderer.sendPcm16(bytes);stamp('simliSent')
+        })
+        const relayRenderer={sendPcm16:shape.push,interrupt(){shape.reset();renderer.interrupt()}}
         if(!current.relay.attach(relayRenderer)||current.stopped)return
         // Safari may suspend a completely transparent inline video. Keep the
         // pending layer on screen and explicitly request muted playback.
@@ -208,7 +224,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
     }
   }
   const videoStatus=state==='playing'?'live':state==='recovering'?'recovering':state==='ended'?'ended':failure==='RATE_LIMITED'?'rate':state==='unconfirmed'?'unconfirmed':failure==='OWNER_VOICE_WINDOW_REQUIRED'?'window':failure==='ACCESS_DENIED'||failure==='FREE_PILOT_DISABLED'?'unavailable':failure||state==='failed'||checked&&!available?'failed':'connecting'
-  const statusCopy={ru:{live:'Живое видео · Simli · до 3 мин',recovering:'Восстанавливаем видео · голос продолжается',ended:'Видеотест завершён · голос продолжается',unconfirmed:'Видео остановлено · повтор пока недоступен',rate:'Лимит видеотеста · продолжаем голосом',window:'Видеотесту требуется новая допустимая сессия',unavailable:'Видеотест недоступен для этого аккаунта',failed:'Не удалось подключить видео · только голос',connecting:'Подключаем живое видео…'},en:{live:'Live video · Simli · up to 3 min',recovering:'Recovering video · voice continues',ended:'Video test ended · voice continues',unconfirmed:'Video stopped · retry unavailable',rate:'Video test limit · voice continues',window:'Video requires a new eligible session',unavailable:'Video test unavailable for this account',failed:'Could not connect video · voice only',connecting:'Connecting live video…'},es:{live:'Vídeo en directo · Simli',recovering:'Recuperando vídeo · continúa la voz',ended:'Prueba finalizada · continúa la voz',unconfirmed:'Vídeo detenido · reintento no disponible',rate:'Límite de prueba · continúa la voz',window:'El vídeo requiere una sesión nueva elegible',unavailable:'Prueba no disponible para esta cuenta',failed:'No se pudo conectar el vídeo · solo voz',connecting:'Conectando vídeo en directo…'}}
+  const statusCopy={ru:{live:'Живое видео · Simli',recovering:'Восстанавливаем видео · голос продолжается',ended:'Видеотест завершён · голос продолжается',unconfirmed:'Видео остановлено · повтор пока недоступен',rate:'Лимит видеотеста · продолжаем голосом',window:'Видеотесту требуется новая допустимая сессия',unavailable:'Видеотест недоступен для этого аккаунта',failed:'Не удалось подключить видео · только голос',connecting:'Подключаем живое видео…'},en:{live:'Live video · Simli',recovering:'Recovering video · voice continues',ended:'Video test ended · voice continues',unconfirmed:'Video stopped · retry unavailable',rate:'Video test limit · voice continues',window:'Video requires a new eligible session',unavailable:'Video test unavailable for this account',failed:'Could not connect video · voice only',connecting:'Connecting live video…'},es:{live:'Vídeo en directo · Simli',recovering:'Recuperando vídeo · continúa la voz',ended:'Prueba finalizada · continúa la voz',unconfirmed:'Vídeo detenido · reintento no disponible',rate:'Límite de prueba · continúa la voz',window:'El vídeo requiere una sesión nueva elegible',unavailable:'Prueba no disponible para esta cuenta',failed:'No se pudo conectar el vídeo · solo voz',connecting:'Conectando vídeo en directo…'}}
   const statusElement=automatic?createPortal(<small role="status" data-owner-simli-dialogue="coach" data-caesar-video-status={videoStatus} data-caesar-sdk-ms={startupTiming?.sdk} data-caesar-token-ms={startupTiming?.token} data-caesar-transport-ms={startupTiming?.transport} data-caesar-frame-ms={startupTiming?.frame} data-caesar-video-failure={['SIMLI_SDK_TIMEOUT','SIMLI_ADMISSION_TIMEOUT','SIMLI_FIRST_FRAME_TIMEOUT','SIMLI_MUTE_LOCK_UNAVAILABLE','SIMLI_TRANSPORT_CLOSED','SIMLI_PCM_CLOCK','SIMLI_PCM_SCOPE_LOST','SIMLI_PCM_QUEUE','SIMLI_PCM_SEND_FAILED','VIDEO_FRAME_UNAVAILABLE','RATE_LIMITED','OWNER_VOICE_WINDOW_REQUIRED','ACCESS_DENIED','FREE_PILOT_DISABLED','AVATAR_UNAVAILABLE'].includes(failure)?failure:undefined} style={{position:'absolute',top:66,left:12,right:12,zIndex:2,color:'white',textShadow:'0 1px 4px #000',fontSize:12}}>{(statusCopy[locale]||statusCopy.en)[videoStatus]}</small>,portraitTarget):null
   if(!available)return statusElement
   const busy=['connecting','playing','recovering','stopping','unconfirmed'].includes(state)

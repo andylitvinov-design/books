@@ -713,6 +713,2449 @@ type SpanishEditorialEntry = {
   blocks: readonly { type: AcademyBlock["type"]; source: string; translation: string }[];
 };
 const spanishAcademyEditorial: Readonly<Record<string, SpanishEditorialEntry>> = {
+  "archive/events": {
+    "sourceLocale": "en",
+    "sourceUrl": "https://psitrends.com/stud-prog/trpy-events",
+    "notice": "Traducción al español del original inglés de PsiTrends. Archivo histórico; no es una convocatoria actual, no confirma precios, contactos ni efectos actuales.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "ARCHETYPAL THERAPY ACADEMY NEAREST EVENTS",
+        "translation": "Academia de Terapia Arquetípica — eventos históricos"
+      },
+      {
+        "type": "p",
+        "source": "August 2023 London",
+        "translation": "Londres, agosto de 2023"
+      },
+      {
+        "type": "p",
+        "source": "London",
+        "translation": "Londres"
+      },
+      {
+        "type": "p",
+        "source": "9.08 Money & Business consulting (business constellations)",
+        "translation": "9 de agosto: consultoría sobre dinero y negocios (constelaciones empresariales)."
+      },
+      {
+        "type": "p",
+        "source": "10.08 Body & Energy Therapy class (Runic Reiki Circle).",
+        "translation": "10 de agosto: clase de trabajo corporal y energético (círculo de Reiki rúnico)."
+      },
+      {
+        "type": "p",
+        "source": "11.08 Friday - Tarot Ritual (Shamanic Mysteries).",
+        "translation": "Viernes 11 de agosto: ritual del tarot (misterios chamánicos)."
+      },
+      {
+        "type": "p",
+        "source": "- TIME: 7.00-9.45 pm.",
+        "translation": "Horario anunciado entonces: de 19:00 a 21:45."
+      },
+      {
+        "type": "p",
+        "source": "- London Center. Theatre Deli, 107 Leadenhall St, London EC3A 4AF",
+        "translation": "Lugar histórico: London Center, Theatre Deli, 107 Leadenhall St, Londres EC3A 4AF."
+      },
+      {
+        "type": "p",
+        "source": "* FREE for the newcomers & volunteers. * 20£ recommended donation for any group class. * 50-100£ for the personal session within a class.",
+        "translation": "Condiciones anunciadas en 2023: gratis para participantes nuevos y voluntarios; donación recomendada de 20 £ por clase grupal; 50–100 £ por sesión individual dentro de una clase. No son precios actuales."
+      },
+      {
+        "type": "p",
+        "source": "* 20£ recommended donation for any group class.",
+        "translation": "Donación recomendada entonces: 20 £ por clase de grupo."
+      },
+      {
+        "type": "p",
+        "source": "* 50-100£ for the personal session within a class.",
+        "translation": "Tarifa histórica anunciada: 50–100 £ por sesión individual dentro de una clase."
+      },
+      {
+        "type": "p",
+        "source": "Tantric Antique Mysteries School. Tantra is the Cosmic Dance of Masculine & Feminine. Tantric men and women - are the one that are able to combine the Universe of the Power and Beauty within. We study how to accept your power and face your weaknesses, to erose & balance your desires. The first level of our school is the self exploration and tantric therapy: - Tantric Family Constellations, - Body psychotherapy, - Imagerial hypnotherapy, - Archetypal Reiki energy therapy. At the second level of study we are discovering - Archetypal shamanic technologies - Ancient Greek & Egyptian Mysteries & attunements to embody the powers of transcedental Archetypes of Humanity for your clarity and realization. That is the brief study plan of the Archetypal Therapy Academy.",
+        "translation": "Escuela de misterios tántricos antiguos. El archivo describe el Tantra como una danza cósmica de lo masculino y lo femenino. Según el texto, la persona tántrica integra dentro de sí los ideales de poder y belleza. El programa estudiaba cómo aceptar la propia fuerza, afrontar las dificultades y explorar y equilibrar los deseos. El primer nivel se centraba en la autoexploración y las prácticas tántricas: constelaciones familiares tántricas, psicoterapia corporal, hipnoterapia mediante imágenes y trabajo energético con Reiki arquetípico. El segundo nivel abordaba técnicas chamánicas arquetípicas, misterios griegos y egipcios antiguos y sintonizaciones simbólicas con arquetipos trascendentales de la humanidad. Esta es la descripción histórica del plan de estudios de la Academia de Terapia Arquetípica, no una afirmación de eficacia médica."
+      },
+      {
+        "type": "p",
+        "source": "Tantra is the Cosmic Dance of Masculine & Feminine.",
+        "translation": "El archivo describe el Tantra como la danza cósmica de lo masculino y lo femenino."
+      },
+      {
+        "type": "p",
+        "source": "Tantric men and women - are the one that are able to combine the Universe of the Power and Beauty within.",
+        "translation": "Según el texto, la persona tántrica puede integrar dentro de sí los ideales de poder y belleza."
+      },
+      {
+        "type": "p",
+        "source": "We study how to accept your power and face your weaknesses, to erose & balance your desires.",
+        "translation": "El programa estudiaba cómo aceptar la propia fuerza, afrontar las dificultades y explorar y equilibrar los deseos."
+      },
+      {
+        "type": "p",
+        "source": "The first level of our school is the self exploration and tantric therapy:",
+        "translation": "El primer nivel de la escuela se centraba en la autoexploración y las prácticas tántricas:"
+      },
+      {
+        "type": "p",
+        "source": "- Tantric Family Constellations,",
+        "translation": "— Constelaciones familiares tántricas,"
+      },
+      {
+        "type": "p",
+        "source": "- Body psychotherapy,",
+        "translation": "— Psicoterapia corporal,"
+      },
+      {
+        "type": "p",
+        "source": "- Imagerial hypnotherapy,",
+        "translation": "— Hipnoterapia mediante imágenes,"
+      },
+      {
+        "type": "p",
+        "source": "- Archetypal Reiki energy therapy.",
+        "translation": "— Trabajo energético con Reiki arquetípico."
+      },
+      {
+        "type": "p",
+        "source": "At the second level of study we are discovering",
+        "translation": "El segundo nivel del programa abordaba:"
+      },
+      {
+        "type": "p",
+        "source": "- Archetypal shamanic technologies",
+        "translation": "— Técnicas chamánicas arquetípicas,"
+      },
+      {
+        "type": "p",
+        "source": "- Ancient Greek & Egyptian Mysteries & attunements",
+        "translation": "— Misterios y sintonizaciones simbólicas de la Grecia y el Egipto antiguos,"
+      },
+      {
+        "type": "p",
+        "source": "to embody the powers of transcedental Archetypes of Humanity for your clarity and realization.",
+        "translation": "Con el propósito expresado en el archivo de explorar arquetipos trascendentales de la humanidad como símbolos de claridad y realización."
+      },
+      {
+        "type": "p",
+        "source": "That is the brief study plan of the Archetypal Therapy Academy.",
+        "translation": "Este era el plan de estudios resumido de la Academia de Terapia Arquetípica."
+      },
+      {
+        "type": "p",
+        "source": "To get more details, news you can join our whatsapp group:",
+        "translation": "La convocatoria original remitía a un antiguo grupo de WhatsApp para información; no se confirma que siga activo."
+      },
+      {
+        "type": "h2",
+        "source": "THE LIST OF EVENTS:",
+        "translation": "Lista histórica de eventos:"
+      },
+      {
+        "type": "p",
+        "source": "Everybody will get personal exploration.",
+        "translation": "El anuncio indicaba que cada participante tendría un espacio de exploración personal."
+      },
+      {
+        "type": "p",
+        "source": "You will find new ideas how to grow you projects.",
+        "translation": "El programa proponía buscar ideas para desarrollar proyectos."
+      },
+      {
+        "type": "p",
+        "source": "You can visit all classes or the one that you prefer. For every event: - Time: 7.00-9.30 p.m. You are welcome!",
+        "translation": "El anuncio permitía asistir a todas las clases o elegir una. Indicaba el horario de 19:00 a 21:30 y daba la bienvenida a los asistentes. No es una convocatoria actual."
+      },
+      {
+        "type": "p",
+        "source": "For every event:",
+        "translation": "Horario anunciado para cada evento:"
+      },
+      {
+        "type": "p",
+        "source": "- Time: 7.00-9.30 p.m.",
+        "translation": "— De 19:00 a 21:30."
+      },
+      {
+        "type": "p",
+        "source": "You are welcome!",
+        "translation": "Saludo de bienvenida de la convocatoria histórica."
+      },
+      {
+        "type": "h2",
+        "source": "A few words of the therapies I like doing worldwide.",
+        "translation": "Descripción histórica de las prácticas del facilitador"
+      },
+      {
+        "type": "p",
+        "source": "It is totally free.",
+        "translation": "El archivo presentaba este servicio como gratuito en aquel momento."
+      },
+      {
+        "type": "p",
+        "source": "To get the diagnistics all you need is to fill in the request form and send a photo. No online participation required.",
+        "translation": "La antigua convocatoria pedía completar una solicitud y enviar una fotografía para una evaluación sin participación en línea. No era un diagnóstico clínico y no se debe utilizar el enlace histórico para transmitir datos personales."
+      },
+      {
+        "type": "p",
+        "source": "You will get the answer in text or audio format within a few days after the request.",
+        "translation": "El anuncio antiguo indicaba que se enviaría una respuesta en texto o audio unos días después de la solicitud. No se confirma ningún servicio actual."
+      },
+      {
+        "type": "p",
+        "source": "Tantric Family Constellation program usually includes topics:",
+        "translation": "El programa histórico de constelaciones familiares tántricas solía incluir los temas siguientes:"
+      },
+      {
+        "type": "p",
+        "source": "Session 1. 3 stages of Love & Eros in your life.",
+        "translation": "Sesión 1. Tres etapas del amor y Eros en la vida."
+      },
+      {
+        "type": "p",
+        "source": "Session 2. Balance of Love & Sex Constellation",
+        "translation": "Sesión 2. Constelación del equilibrio entre el amor y el sexo."
+      },
+      {
+        "type": "p",
+        "source": "Session 3. Yin & Yang.",
+        "translation": "Sesión 3. Yin y Yang."
+      },
+      {
+        "type": "p",
+        "source": "Session 4. Love & Rejection",
+        "translation": "Sesión 4. Amor y rechazo."
+      },
+      {
+        "type": "p",
+        "source": "Session 5. Freedom & Connection",
+        "translation": "Sesión 5. Libertad y conexión."
+      },
+      {
+        "type": "p",
+        "source": "Session 6. The Hidden Desires.",
+        "translation": "Sesión 6. Los deseos ocultos."
+      },
+      {
+        "type": "p",
+        "source": "Sessions are held online individually and offline in groups.",
+        "translation": "En aquella convocatoria, las sesiones se describían como individuales en línea y grupales presenciales."
+      },
+      {
+        "type": "p",
+        "source": "In August: 50% discount.",
+        "translation": "Descuento histórico anunciado para agosto de 2023: 50 %. No es una oferta actual."
+      },
+      {
+        "type": "p",
+        "source": "Its amazingly to see when the clients are opening up the direction of their real predestination. They find out the true perspective directions in their life, business, career, self realization etc. They start moving towards it and achieve the outstanding results. At the beginning my clients are afraid of their true potential. But eventually they start moving towards it, increase their financial potential in a few times and open up the new streams in their life. I love this method. And are proud to share it. The first class in this direction we gonna held on 9.08. Usually personal support program consists of 8 sessions (online) or group sessions offline.",
+        "translation": "El facilitador describía su experiencia con participantes que exploraban posibles direcciones en su vida, trabajo, negocios y desarrollo personal. Atribuía a este método resultados destacados, un mayor potencial económico y nuevas posibilidades; esas afirmaciones son testimonios/promesas históricas del autor y no resultados verificados ni garantías. La primera clase de esa línea estaba prevista para el 9 de agosto. El acompañamiento individual se describía como un programa de ocho sesiones en línea o encuentros grupales presenciales."
+      },
+      {
+        "type": "p",
+        "source": "At the beginning my clients are afraid of their true potential. But eventually they start moving towards it, increase their financial potential in a few times and open up the new streams in their life.",
+        "translation": "El autor afirmaba que sus participantes podían superar el temor a sus posibilidades e incrementar su potencial económico. Se conserva como relato histórico del autor, no como promesa financiera."
+      },
+      {
+        "type": "p",
+        "source": "I love this method.",
+        "translation": "El autor expresaba su aprecio por este método."
+      },
+      {
+        "type": "p",
+        "source": "And are proud to share it.",
+        "translation": "Y decía estar orgulloso de compartirlo."
+      },
+      {
+        "type": "p",
+        "source": "The first class in this direction we gonna held on 9.08.",
+        "translation": "La primera clase de esta área estaba prevista para el 9 de agosto de 2023."
+      },
+      {
+        "type": "p",
+        "source": "Usually personal support program consists of 8 sessions (online) or group sessions offline.",
+        "translation": "El acompañamiento individual se describía como un programa de ocho sesiones en línea o encuentros grupales presenciales."
+      },
+      {
+        "type": "p",
+        "source": "More information:",
+        "translation": "Información adicional del archivo:"
+      },
+      {
+        "type": "p",
+        "source": "Inner power and balance gives to my clients the sense of harmony and happiness, their relationships flourish and realization growth.",
+        "translation": "El facilitador atribuía a la fuerza interior y al equilibrio una sensación de armonía y bienestar, relaciones florecientes y crecimiento personal. Es una opinión histórica, no una garantía."
+      },
+      {
+        "type": "p",
+        "source": "How do I work:",
+        "translation": "Descripción del trabajo según el facilitador:"
+      },
+      {
+        "type": "p",
+        "source": "- usually our sessions are based on imagerial psychotherapy (dreams alive),",
+        "translation": "— Las sesiones se basaban habitualmente en la psicoterapia mediante imágenes (sueños vivos)."
+      },
+      {
+        "type": "p",
+        "source": "These sessions help to get your power back and realise your dreams.",
+        "translation": "El autor decía que estas sesiones ayudaban a recuperar la fuerza personal y realizar los sueños; no se afirma una eficacia garantizada."
+      },
+      {
+        "type": "p",
+        "source": "- Body therapy session",
+        "translation": "— Sesión de trabajo corporal."
+      },
+      {
+        "type": "p",
+        "source": "- Imagery therapy",
+        "translation": "— Trabajo mediante imágenes."
+      },
+      {
+        "type": "p",
+        "source": "- Plus the energy therapy session through Runic Reiki or Tantra Reiki flow.",
+        "translation": "— Además, una sesión de trabajo energético mediante Reiki rúnico o Tantra Reiki."
+      },
+      {
+        "type": "p",
+        "source": "I like this type of body & energy therapy classes, because they allow you to revitalize your body and soul and activate your goals.",
+        "translation": "El facilitador decía que apreciaba estas clases corporales y energéticas porque les atribuía efectos revitalizantes y apoyo a las metas personales. Son afirmaciones del archivo, no efectos clínicos comprobados."
+      },
+      {
+        "type": "p",
+        "source": "More information:",
+        "translation": "Información adicional del archivo:"
+      },
+      {
+        "type": "p",
+        "source": "This is the most profound and advanced program. Why do I like it? 1) It's highly practical. Tunings into the ancient archetypes activates your mental potential. Your desires, goals start realizing much faster comparing to other technologies. 2) It's beautiful. Ancient archetypes possess the ideals of power and beauty of the Humanity. 3) It is the Path of spiritual growth. By Synchronizing with the Temple and shamanic archetypes we activate our potential and harmonize our life and soul. Archetypal Therapy - is the main Study Program of our Academy. We deeply study archetypes it through Egypt, Greece attunements, Runes & Tarot. The Class on 11.08 will be dedicated to the Tarot Mysteries & Technologies to attract any goals to your life.",
+        "translation": "El autor presentaba este programa como especialmente profundo y avanzado. 1) Lo consideraba práctico y atribuía a las sintonizaciones arquetípicas un aumento del potencial mental y una realización más rápida de los deseos y las metas; no hay garantía de tales resultados. 2) Lo consideraba bello, por los ideales humanos de poder y belleza representados en los arquetipos antiguos. 3) Lo describía como un camino de crecimiento espiritual y atribuía a la sincronización con arquetipos de los templos y chamánicos una armonización personal. La terapia arquetípica constituía, según el archivo, el programa principal de la Academia; incluía el estudio de las tradiciones de Egipto y Grecia, las runas y el tarot. La clase del 11 de agosto de 2023 iba a tratar los misterios del tarot y su uso simbólico en relación con las metas personales."
+      },
+      {
+        "type": "p",
+        "source": "Why do I like it?",
+        "translation": "¿Por qué apreciaba el autor este programa?"
+      },
+      {
+        "type": "p",
+        "source": "1) It's highly practical. Tunings into the ancient archetypes activates your mental potential. Your desires, goals start realizing much faster comparing to other technologies.",
+        "translation": "1) Lo consideraba práctico y atribuía a las sintonizaciones con arquetipos antiguos un aumento del potencial mental y una consecución más rápida de las metas. Es una afirmación histórica no verificada."
+      },
+      {
+        "type": "p",
+        "source": "2) It's beautiful. Ancient archetypes possess the ideals of power and beauty of the Humanity.",
+        "translation": "2) Lo consideraba bello porque los arquetipos antiguos representaban ideales humanos de poder y belleza."
+      },
+      {
+        "type": "p",
+        "source": "3) It is the Path of spiritual growth. By Synchronizing with the Temple and shamanic archetypes we activate our potential and harmonize our life and soul.",
+        "translation": "3) Lo describía como un camino de crecimiento espiritual: atribuía a la sincronización con arquetipos de los templos y chamánicos la activación del potencial personal y la armonía vital. No es una garantía ni un resultado clínico."
+      },
+      {
+        "type": "p",
+        "source": "Archetypal Therapy - is the main Study Program of our Academy.",
+        "translation": "La terapia arquetípica era el programa principal de estudios de la Academia, según el anuncio."
+      },
+      {
+        "type": "p",
+        "source": "We deeply study archetypes it through Egypt, Greece attunements, Runes & Tarot.",
+        "translation": "En él se estudiaban los arquetipos de Egipto y Grecia, las runas y el tarot."
+      },
+      {
+        "type": "p",
+        "source": "The Class on 11.08 will be dedicated to the Tarot Mysteries & Technologies to attract any goals to your life.",
+        "translation": "La clase del 11 de agosto de 2023 iba a estar dedicada a los misterios del tarot y al uso simbólico de sus temas en relación con las metas."
+      },
+      {
+        "type": "h2",
+        "source": "Facilitator:",
+        "translation": "Facilitador anunciado en 2023:"
+      },
+      {
+        "type": "h3",
+        "source": "Andy Li",
+        "translation": "Andy Li"
+      },
+      {
+        "type": "p",
+        "source": "Hypnotherapist, psychologist,",
+        "translation": "Descrito en la fuente como hipnoterapeuta y psicólogo,"
+      },
+      {
+        "type": "p",
+        "source": "Instructor of System & Business Constellations,",
+        "translation": "instructor de constelaciones sistémicas y empresariales,"
+      },
+      {
+        "type": "p",
+        "source": "Master of Reiki, Magister of Egypt & Greece Sacral Temple Mysteries.)",
+        "translation": "maestro de Reiki y magíster de misterios sagrados de los templos de Egipto y Grecia. Son las descripciones históricas de la convocatoria, no una verificación de credenciales actuales."
+      },
+      {
+        "type": "p",
+        "source": "See you soon!",
+        "translation": "Despedida de la convocatoria histórica."
+      },
+      {
+        "type": "h2",
+        "source": "COSTS",
+        "translation": "Costes históricos"
+      },
+      {
+        "type": "p",
+        "source": "Recommended donation: 20£. Free Participation for volunteers.",
+        "translation": "Donación recomendada entonces: 20 £. Participación gratuita para los voluntarios."
+      },
+      {
+        "type": "p",
+        "source": "Free Participation for volunteers.",
+        "translation": "En el anuncio de 2023, participación gratuita para voluntarios."
+      },
+      {
+        "type": "p",
+        "source": "Or email your name, contact and what events you would like to visit to This email address is being protected from spambots. You need JavaScript enabled to view it. or message to WhatsApp 07858362877 (Olha)",
+        "translation": "La convocatoria antigua incluía instrucciones para proporcionar nombre, contacto y eventos elegidos por correo electrónico o WhatsApp. No se confirma que los contactos sigan activos; no envíe información personal mediante datos de contacto históricos."
+      },
+      {
+        "type": "p",
+        "source": "contact and what events you would like",
+        "translation": "Los datos de contacto mencionados pertenecían a la inscripción histórica."
+      },
+      {
+        "type": "p",
+        "source": "to visit to",
+        "translation": "La inscripción se refería a los eventos de esa convocatoria antigua."
+      },
+      {
+        "type": "p",
+        "source": "or message to WhatsApp 07858362877 (Olha)",
+        "translation": "El anuncio indicaba un número de WhatsApp con una persona de contacto; no se publica aquí como contacto actual."
+      },
+      {
+        "type": "p",
+        "source": "To get more details, news you can join our whatsapp group:",
+        "translation": "El anuncio remitía a un antiguo grupo de WhatsApp para noticias; no se confirma su vigencia."
+      },
+      {
+        "type": "h2",
+        "source": "Recovered historical event themes",
+        "translation": "Temas de eventos históricos recuperados"
+      },
+      {
+        "type": "p",
+        "source": "Additional event notes that survived on the live PsiTrends archive but were dropped from the migration include Family & Love Healing / constellations, money and business-project exploration, Runic Reiki bodywork, Tarot-archetype sessions and Tantra-themed exploration of love and sexuality.",
+        "translation": "Las notas adicionales de eventos conservadas en el archivo de PsiTrends, que no se habían trasladado en la migración, incluían sanación familiar y del amor / constelaciones, exploración del dinero y los proyectos empresariales, trabajo corporal con Reiki rúnico, sesiones sobre los arquetipos del tarot y exploración tántrica de temas de amor y sexualidad."
+      }
+    ]
+  },
+  "history/student-experiences": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/cat-train-ru/advanced-ru/review-maat-ru",
+    "notice": "Traducción al español del original ruso de PsiTrends. Archivo histórico; no es una convocatoria actual, no confirma precios, contactos ni efectos actuales.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Исторические отзывы студентов",
+        "translation": "Testimonios históricos de estudiantes"
+      },
+      {
+        "type": "p",
+        "source": "Текстовая часть старой страницы PsiTrends сейчас практически не сохранилась, однако в архиве миграции подтверждены три публичных видео-отзыва. Поэтому страница оформляется как исторический видео-архив, а не как пустая учебная программа.",
+        "translation": "El texto de la antigua página de PsiTrends apenas se conserva en la actualidad, pero el archivo de migración confirma tres testimonios públicos en vídeo. Por ello, esta página se presenta como archivo histórico de vídeos, no como un programa de estudios vacío."
+      },
+      {
+        "type": "p",
+        "source": "Отзывы отражают личный опыт участников прежних программ Академии и не являются гарантией результата для других людей.",
+        "translation": "Los testimonios reflejan experiencias personales de participantes de antiguos programas de la Academia y no garantizan resultados para otras personas."
+      }
+    ]
+  },
+  "reiki/free-energy-healing": {
+    "sourceLocale": "en",
+    "sourceUrl": "https://psitrends.com/studies/adv/reiki",
+    "notice": "Traducción al español del original inglés de PsiTrends. Se conservan los fragmentos históricos y simbólicos, no se certifican credenciales, facultades ni efectos clínicos ni se confirma una convocatoria actual.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "SHAMANIC REIKI SCHOOL",
+        "translation": "Escuela de Reiki chamánico"
+      },
+      {
+        "type": "h2",
+        "source": "ACADEMY OF ANCIENT TEMPLE ARTS",
+        "translation": "Academia de artes de los templos antiguos"
+      },
+      {
+        "type": "p",
+        "source": "Tantra Reiki, Kundalini Reiki, Runic Reiki,",
+        "translation": "Tantra Reiki, Kundalini Reiki, Reiki rúnico,"
+      },
+      {
+        "type": "p",
+        "source": "Shamanic Flight & Egyptian Ritual.",
+        "translation": "Vuelo chamánico y ritual egipcio."
+      },
+      {
+        "type": "p",
+        "source": "We want everyone to get the chance to experience the power of Reiki",
+        "translation": "El archivo expresa la intención de que todos puedan conocer lo que denomina el poder del Reiki"
+      },
+      {
+        "type": "p",
+        "source": "and have the opportunity to help others along their path. Activate your",
+        "translation": "y tengan la oportunidad de acompañar a otras personas en su camino. La fuente habla de activar"
+      },
+      {
+        "type": "p",
+        "source": "extra sensual abilities for personal development and mental growth.",
+        "translation": "capacidades extrasensoriales para el desarrollo personal y mental; es una afirmación histórica no comprobada."
+      },
+      {
+        "type": "h2",
+        "source": "Course Structure",
+        "translation": "Estructura del curso"
+      },
+      {
+        "type": "p",
+        "source": "Resources: 15-min video meditation to practice",
+        "translation": "Recursos: meditación en vídeo de 15 minutos para practicar."
+      },
+      {
+        "type": "p",
+        "source": "Examination: 3 questions",
+        "translation": "Evaluación: tres preguntas."
+      },
+      {
+        "type": "p",
+        "source": "Resources: 15-min video meditation to practice",
+        "translation": "Recursos: meditación en vídeo de 15 minutos para practicar."
+      },
+      {
+        "type": "p",
+        "source": "Examination: 3 questions",
+        "translation": "Evaluación: tres preguntas."
+      },
+      {
+        "type": "h2",
+        "source": "ABOUT THE SCHOOL",
+        "translation": "Acerca de la escuela"
+      },
+      {
+        "type": "p",
+        "source": "in shamanic psychotechnologies. Nicolai is",
+        "translation": "Fragmento de la fuente: «en psicotecnologías chamánicas. Nikolái es…»."
+      },
+      {
+        "type": "p",
+        "source": "Mantek Chia",
+        "translation": "La fuente menciona a Mantek Chia."
+      },
+      {
+        "type": "p",
+        "source": "Master Teacher: Reiki Usui Shiki Ryoho, Kundalini",
+        "translation": "Fragmento de credenciales del archivo: maestro docente de Reiki Usui Shiki Ryoho, Kundalini"
+      },
+      {
+        "type": "p",
+        "source": "Reiki, Tantra Reiki, Reiki-Yggdrasil (author of the",
+        "translation": "Reiki, Tantra Reiki y Reiki-Yggdrasil (autor del"
+      },
+      {
+        "type": "p",
+        "source": "system)",
+        "translation": "sistema). La información se conserva como fragmento histórico, no como credencial verificada."
+      },
+      {
+        "type": "p",
+        "source": "Head of the Order of the World Tree.",
+        "translation": "El archivo menciona la dirección de la Orden del Árbol del Mundo."
+      },
+      {
+        "type": "p",
+        "source": "the creation of the system of spiritual",
+        "translation": "Fragmento sobre la creación del sistema de desarrollo espiritual"
+      },
+      {
+        "type": "p",
+        "source": "development \"Reiki Yggdrasil\", issued by the",
+        "translation": "«Reiki Yggdrasil», emitido por la"
+      },
+      {
+        "type": "p",
+        "source": "Scientific European Society, Hannover",
+        "translation": "Sociedad Científica Europea, Hannover, según el texto histórico."
+      },
+      {
+        "type": "p",
+        "source": "Academy is functioning for more than 30",
+        "translation": "El archivo afirmaba que la Academia llevaba más de treinta"
+      },
+      {
+        "type": "p",
+        "source": "years, preparing hundreds of advanced",
+        "translation": "años formando a cientos de especialistas"
+      },
+      {
+        "type": "p",
+        "source": "holistic specialists worldwide.",
+        "translation": "holísticos avanzados en distintos países; no es una verificación independiente."
+      },
+      {
+        "type": "p",
+        "source": "Academy is providing Advanced practical",
+        "translation": "El material histórico describía una formación práctica avanzada"
+      },
+      {
+        "type": "p",
+        "source": "education in",
+        "translation": "en:"
+      },
+      {
+        "type": "p",
+        "source": "- Holistic Shamanic studies.",
+        "translation": "— Estudios chamánicos holísticos."
+      },
+      {
+        "type": "p",
+        "source": "- Temple therapy and rituals.",
+        "translation": "— Estudios y rituales de los templos."
+      },
+      {
+        "type": "p",
+        "source": "enhancement technologies from",
+        "translation": "Técnicas de desarrollo procedentes del"
+      },
+      {
+        "type": "p",
+        "source": "temple magic heritage.",
+        "translation": "patrimonio simbólico de la magia de los templos."
+      },
+      {
+        "type": "p",
+        "source": "The academy uses an initiation",
+        "translation": "La Academia describía un sistema de"
+      },
+      {
+        "type": "p",
+        "source": "system. This progressive learning",
+        "translation": "iniciaciones. Según el texto, este método"
+      },
+      {
+        "type": "p",
+        "source": "method means you can start to use",
+        "translation": "progresivo permitía empezar a utilizar"
+      },
+      {
+        "type": "p",
+        "source": "each skill as you learn it. Students",
+        "translation": "cada habilidad al aprenderla. El autor afirmaba que los estudiantes"
+      },
+      {
+        "type": "p",
+        "source": "following this approach are able to",
+        "translation": "que seguían este enfoque podían"
+      },
+      {
+        "type": "p",
+        "source": "use the key shamanic technologies",
+        "translation": "utilizar las técnicas chamánicas principales."
+      },
+      {
+        "type": "p",
+        "source": "Each initiation requires individual",
+        "translation": "Cada iniciación se describía como un proceso que requería estudio"
+      },
+      {
+        "type": "p",
+        "source": "study, practice with partners and",
+        "translation": "individual, práctica con compañeros y"
+      },
+      {
+        "type": "p",
+        "source": "clients and a final examination.",
+        "translation": "clientes y una evaluación final."
+      },
+      {
+        "type": "h2",
+        "source": "EDUCATION SYSTEM IN ACADEMY. INITIATIONS",
+        "translation": "Sistema educativo e iniciaciones de la Academia"
+      },
+      {
+        "type": "p",
+        "source": "tunings towards the unconscious level.",
+        "translation": "Sintonizaciones dirigidas al nivel inconsciente, según la terminología del archivo."
+      },
+      {
+        "type": "p",
+        "source": "So you are getting able to start using the skills",
+        "translation": "El texto afirmaba que así se podía empezar a usar las habilidades"
+      },
+      {
+        "type": "p",
+        "source": "at once. Through your own practice and",
+        "translation": "de inmediato. Mediante la práctica personal y"
+      },
+      {
+        "type": "p",
+        "source": "seminars you are uncovering the technologies",
+        "translation": "los seminarios, se describía el descubrimiento de las técnicas"
+      },
+      {
+        "type": "p",
+        "source": "transmitted through initiation.",
+        "translation": "transmitidas en la iniciación."
+      },
+      {
+        "type": "p",
+        "source": "This approach allows students to study and use",
+        "translation": "El autor atribuía al método un proceso de estudio y uso"
+      },
+      {
+        "type": "p",
+        "source": "sooner than usually.",
+        "translation": "más rápido de lo habitual; no se promete ese efecto."
+      },
+      {
+        "type": "p",
+        "source": "Reiki Systems are used as the tool, technology",
+        "translation": "Los sistemas de Reiki se describían como medios"
+      },
+      {
+        "type": "p",
+        "source": "to transmit Key Shamanic Temple Initiations",
+        "translation": "de transmitir las iniciaciones simbólicas de los templos chamánicos"
+      },
+      {
+        "type": "p",
+        "source": "towards the students. Wide variety of",
+        "translation": "a los estudiantes. Según el archivo, una amplia variedad de"
+      },
+      {
+        "type": "p",
+        "source": "shamanic, temple traditions and initiations are",
+        "translation": "tradiciones chamánicas y de los templos e iniciaciones"
+      },
+      {
+        "type": "p",
+        "source": "combined within Reiki Yggdrasil system,",
+        "translation": "se combinaban en el sistema Reiki Yggdrasil,"
+      },
+      {
+        "type": "p",
+        "source": "that were developed at the Academy.",
+        "translation": "desarrollado en la Academia."
+      },
+      {
+        "type": "p",
+        "source": "This system uncovers your mental &",
+        "translation": "El autor atribuía al sistema la exploración de capacidades mentales y"
+      },
+      {
+        "type": "p",
+        "source": "extrasensual abilities to enhance your life.",
+        "translation": "extrasensoriales para mejorar la vida. No se trata de facultades o efectos comprobados."
+      },
+      {
+        "type": "p",
+        "source": "Our school is based on tremendous studies of Human Mental abilities and Shamanic psychotechnology that were started during and after the Second World War by Psychic abilities studies institutes of the Governments of formal USSR and USA. After the demolition of USSR these technologies became widely opened by numerous schools. And studies and continuing these days and mastering every year more and more. More information about it you can read in the next documents.",
+        "translation": "El archivo afirmaba que los estudios de capacidades mentales y psicotecnologías chamánicas en los que se basaba la escuela habían comenzado durante y después de la Segunda Guerra Mundial en institutos de investigación psíquica de los gobiernos de la antigua URSS y de los Estados Unidos. Según su relato, tras la disolución de la URSS, distintas escuelas difundieron estas técnicas y la investigación continuó. Se conserva como versión histórica del autor, sin verificar esas afirmaciones ni presentar las capacidades psíquicas como demostradas. El texto remitía a otros documentos."
+      },
+      {
+        "type": "p",
+        "source": "Human Mental abilities and Shamanic",
+        "translation": "Capacidades mentales y psicotecnologías"
+      },
+      {
+        "type": "p",
+        "source": "psychotechnology that were started during",
+        "translation": "chamánicas que, según el relato de la escuela, se empezaron a estudiar durante"
+      },
+      {
+        "type": "p",
+        "source": "and after the Second World War",
+        "translation": "y después de la Segunda Guerra Mundial"
+      },
+      {
+        "type": "p",
+        "source": "by Psychic abilities studies institutes of the",
+        "translation": "en institutos de investigación sobre capacidades psíquicas"
+      },
+      {
+        "type": "p",
+        "source": "Governments of formal USSR and USA.",
+        "translation": "de los gobiernos de la antigua URSS y de los Estados Unidos."
+      },
+      {
+        "type": "p",
+        "source": "After the demolition of USSR these technologies",
+        "translation": "Según el archivo, tras la disolución de la URSS estas técnicas"
+      },
+      {
+        "type": "p",
+        "source": "became widely opened by numerous schools.",
+        "translation": "fueron difundidas por numerosas escuelas."
+      },
+      {
+        "type": "p",
+        "source": "And studies and continuing these days and mastering",
+        "translation": "El autor afirmaba que los estudios continuaban y se perfeccionaban"
+      },
+      {
+        "type": "p",
+        "source": "every year more and more. More information about",
+        "translation": "cada año. El texto remitía a más información"
+      },
+      {
+        "type": "p",
+        "source": "it you can read in the next documents.",
+        "translation": "en otros documentos."
+      },
+      {
+        "type": "h2",
+        "source": "ABOUT YOUR TEACHER",
+        "translation": "Acerca del docente — fragmentos históricos"
+      },
+      {
+        "type": "p",
+        "source": "enhancement technologies from",
+        "translation": "Técnicas de desarrollo procedentes del"
+      },
+      {
+        "type": "p",
+        "source": "temple magic heritage.",
+        "translation": "patrimonio simbólico de la magia de los templos."
+      },
+      {
+        "type": "p",
+        "source": "The academy uses an initiation",
+        "translation": "La Academia describía un sistema de"
+      },
+      {
+        "type": "p",
+        "source": "system. This progressive learning",
+        "translation": "iniciaciones. Según el texto, este método"
+      },
+      {
+        "type": "p",
+        "source": "method means you can start to use",
+        "translation": "progresivo permitía empezar a utilizar"
+      },
+      {
+        "type": "p",
+        "source": "each skill as you learn it. Students",
+        "translation": "cada habilidad al aprenderla. El autor afirmaba que los estudiantes"
+      },
+      {
+        "type": "p",
+        "source": "following this approach are able to",
+        "translation": "que seguían este enfoque podían"
+      },
+      {
+        "type": "p",
+        "source": "use the key shamanic technologies",
+        "translation": "utilizar las técnicas chamánicas principales."
+      },
+      {
+        "type": "p",
+        "source": "Each initiation requires individual",
+        "translation": "Cada iniciación se describía como un proceso que requería estudio"
+      },
+      {
+        "type": "p",
+        "source": "study, practice with partners and",
+        "translation": "individual, práctica con compañeros y"
+      },
+      {
+        "type": "p",
+        "source": "clients and a final examination.",
+        "translation": "clientes y una evaluación final."
+      },
+      {
+        "type": "h2",
+        "source": "Recovered five-initiation introductory path",
+        "translation": "Itinerario introductorio recuperado de cinco iniciaciones"
+      },
+      {
+        "type": "p",
+        "source": "A backup-only Quix version preserves the course structure more clearly than the main extracted page. It lists five introductory practices:",
+        "translation": "Una versión de respaldo en Quix conserva la estructura del curso con mayor claridad que la página principal extraída. Enumera cinco prácticas introductorias:"
+      },
+      {
+        "type": "h3",
+        "source": "1 — Shamanic Flight",
+        "translation": "1 — Vuelo chamánico"
+      },
+      {
+        "type": "p",
+        "source": "Grounding and visualization were used as introductory practices before the later energy-work modules.",
+        "translation": "Se utilizaban ejercicios de conexión con el suelo y visualización como prácticas introductorias antes de los módulos posteriores de trabajo energético."
+      },
+      {
+        "type": "h3",
+        "source": "2 — Tantra Reiki",
+        "translation": "2 — Tantra Reiki"
+      },
+      {
+        "type": "p",
+        "source": "An introductory Osho Tantra Reiki attunement paired with meditation, awareness of sensation and partner practice.",
+        "translation": "Una sintonización introductoria de Osho Tantra Reiki combinada con meditación, atención a las sensaciones y práctica en pareja."
+      },
+      {
+        "type": "h3",
+        "source": "3 — Kundalini Reiki",
+        "translation": "3 — Kundalini Reiki"
+      },
+      {
+        "type": "p",
+        "source": "A historical module combining Reiki and Kundalini/chakra imagery with meditation and partner practice.",
+        "translation": "Módulo histórico que combina Reiki e imágenes de Kundalini y de los chakras con meditación y práctica en pareja."
+      },
+      {
+        "type": "h3",
+        "source": "4 — Runic Reiki Yggdrasil",
+        "translation": "4 — Reiki rúnico Yggdrasil"
+      },
+      {
+        "type": "p",
+        "source": "An introduction to the Runic Reiki Yggdrasil treatment/massage sequence and the course's symbolic intuition exercises.",
+        "translation": "Introducción a la secuencia histórica de tratamiento o masaje Reiki rúnico Yggdrasil y a los ejercicios simbólicos de intuición del curso; no se presenta como tratamiento médico."
+      },
+      {
+        "type": "h3",
+        "source": "5 — Egyptian Ritual",
+        "translation": "5 — Ritual egipcio"
+      },
+      {
+        "type": "p",
+        "source": "An introductory Egyptian-tradition module combining goal reflection, reading, ritual/initiatory symbolism and practice.",
+        "translation": "Módulo introductorio de tradición egipcia que combina reflexión sobre metas, lectura, simbolismo ritual e iniciático y práctica."
+      },
+      {
+        "type": "p",
+        "source": "The backup page also contained old credential, medical/outcome and promotional language. Those claims are not carried forward here.",
+        "translation": "La página de respaldo también contenía antiguas descripciones de credenciales, afirmaciones médicas y de resultados y lenguaje promocional. Esas afirmaciones no se trasladan aquí."
+      }
+    ]
+  },
+  "traditions/greece": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/cat-train-ru/skoly/misterii-gretsii",
+    "notice": "Traducción al español del original ruso de PsiTrends. El contenido histórico y simbólico no implica efectos comprobados ni confirma una convocatoria actual.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Мистерии Греции",
+        "translation": "Misterios de Grecia"
+      },
+      {
+        "type": "p",
+        "source": "Работа в Греческой Традиции",
+        "translation": "Trabajo en la tradición griega"
+      },
+      {
+        "type": "p",
+        "source": "● Эти энергии наполняет ваш мир жизнью, а жизнь любовью.",
+        "translation": "● En el lenguaje esotérico del archivo, se dice que estas energías llenan el mundo de vida y la vida de amor."
+      },
+      {
+        "type": "p",
+        "source": "● Экзорцизм в Греческой Традиции прекрасно работает со связями: распутывает сложные узлы, блоки.",
+        "translation": "● El autor atribuye al exorcismo de la tradición griega la capacidad simbólica de trabajar con los vínculos y desenredar nudos o bloqueos complejos; no se presenta como un efecto comprobado."
+      },
+      {
+        "type": "p",
+        "source": "● Египетская культура держит Канал Связи с предыдущей цивилизацией, цивилизацией Атлантов. И имеет выход на праотцов, архонтов.",
+        "translation": "● Según la interpretación esotérica del texto, la cultura egipcia mantendría un canal de comunicación con una supuesta civilización anterior de la Atlántida y con los antepasados y arcontes; no se trata de un hecho histórico demostrado."
+      },
+      {
+        "type": "p",
+        "source": "● Ты - это те связи, которые ты создаешь, и творчество, которое ты рождаешь.",
+        "translation": "● La persona se describe aquí a través de los vínculos que crea y la creatividad que da a luz."
+      },
+      {
+        "type": "p",
+        "source": "● Вернуть гармонию и красоту в ваши отношения, бизнес, жизнь - помогает Чистка/ экзорцизм в Греческой Традиции.",
+        "translation": "● El archivo atribuye a la limpieza o al exorcismo de la tradición griega la posibilidad de recuperar armonía y belleza en las relaciones, los negocios y la vida. Es una afirmación histórica del autor, no una garantía de resultados."
+      },
+      {
+        "type": "h2",
+        "source": "Включение в Греческую Традицию",
+        "translation": "Incorporación a la tradición griega"
+      },
+      {
+        "type": "p",
+        "source": "1. Надо отличать жреческую работу от магической. Магическая модель: - Я сила и центр Земли. От меня идет влияние. Жреческая модель: - Я пустой проводник. Мудрость Богов течет через меня. Они знают что нужно. Мы работаем именно в жреческом подходе, потому что считаем, что для нас так более корректно и гармонично. 2. Для Посвящений мы берем мистериальную модель работы. Т.е. включение и сонастройка с глифами/ модальностями Канала в шаманском поле. Поле показывает реальное состояние дел и лучше подстраивает адепта, гармонизируя его блоки и травмы. 3. Есть несколько уровней посвящений. * Посвящение 1й ступени: личная сессия. * Посвящение 2й ступени: Курс из 8 сессий. * Посвящение 3й ступени: Курс работы с Хранителями Храмов, опыт личных, исследований, ведения сессий и Мистерий. После 1й ступени: статус Адепта (Практика). После 2й ступени: статус Миста (Мастера). После 3й ступени: статус Мистагога (Учителя). 4. В основе деятельности нашей Академии лежат разработки центра Ассгард Н.Журавлева, плюс личные исследования храмовых культур порядка 20 лет. 5. Направления, по которым мы проводим обучение и инициации сейчас: - Египетская Традиция - Греческая Традиция - Скандинавская культура 6. Ключевые Каналы Античной Греческой Традиции: 1. Канал Диониса (Энергия удовольствия). 2. Канал Деметры и Персефоны (Энергия плодородия и возрождения). 3. Канал Аполлона (Гармония света и порядка) 4. Канал Афродиты (Изысканность чувств) 5. Канал Гермеса (Скорость мышления и предприимчивость). 6. Канал Геркулеса (Личная сила и победа) 7. Канал Афины (Мудрость влияния) 8. Канал Зевса (Влияние и власть). А так же: - Канал Эроса - Канал Психеи - Канал Пана - Каналы Муз - Канал Тихе - Канал Артемиды - Канал Асклепия - Канал Сатурна - Канал Посейдона",
+        "translation": "1. El archivo distingue el trabajo sacerdotal del mágico. Modelo mágico: «Yo soy la fuerza y el centro de la Tierra. De mí procede la influencia». Modelo sacerdotal: «Soy un conducto vacío. La sabiduría de los dioses fluye a través de mí. Ellos saben lo que se necesita». Los autores preferían el enfoque sacerdotal por considerarlo más adecuado y armónico. 2. Para las iniciaciones utilizaban un modelo de misterios: incorporación y sintonización con los glifos o modalidades del canal en un campo chamánico. Atribuían a ese campo la capacidad de mostrar la situación y armonizar los bloqueos y traumas del adepto; esto es lenguaje esotérico de la fuente, no tratamiento ni efecto clínico demostrado. 3. Se describen varios niveles de iniciación: primer grado, sesión individual; segundo grado, curso de ocho sesiones; tercer grado, curso de trabajo con los guardianes de los templos y experiencia personal, de investigación y de conducción de sesiones y misterios. Tras el primer grado, estatus de adepto o practicante; tras el segundo, de mista o maestro; tras el tercero, de mistagogo o docente. 4. La actividad de la Academia se basaba, según el texto, en los trabajos del Centro Asgard de N. Zhuravlev y en unos veinte años de investigación propia sobre culturas de los templos. 5. Las áreas de formación e iniciación enumeradas entonces eran la tradición egipcia, la tradición griega y la cultura escandinava. 6. Principales canales simbólicos de la tradición griega antigua: Dioniso (placer), Deméter y Perséfone (fertilidad y renacimiento), Apolo (armonía de la luz y el orden), Afrodita (refinamiento de los sentimientos), Hermes (rapidez de pensamiento e iniciativa), Hércules (fuerza personal y victoria), Atenea (sabiduría de la influencia) y Zeus (influencia y poder). Además: Eros, Psique, Pan, las musas, Tique, Artemisa, Asclepio, Saturno y Poseidón. Se conserva la descripción histórica y simbólica, sin afirmar efectos ni disponibilidad actuales."
+      },
+      {
+        "type": "p",
+        "source": "Магическая модель:",
+        "translation": "Modelo mágico:"
+      },
+      {
+        "type": "p",
+        "source": "- Я сила и центр Земли.",
+        "translation": "— «Yo soy la fuerza y el centro de la Tierra»."
+      },
+      {
+        "type": "p",
+        "source": "От меня идет влияние.",
+        "translation": "«De mí procede la influencia»."
+      },
+      {
+        "type": "p",
+        "source": "Жреческая модель:",
+        "translation": "Modelo sacerdotal:"
+      },
+      {
+        "type": "p",
+        "source": "- Я пустой проводник. Мудрость Богов течет через меня. Они знают что нужно.",
+        "translation": "— «Soy un conducto vacío. La sabiduría de los dioses fluye a través de mí. Ellos saben lo que se necesita»."
+      },
+      {
+        "type": "p",
+        "source": "Мы работаем именно в жреческом подходе, потому что считаем, что для нас так более корректно и гармонично.",
+        "translation": "Los autores preferían el enfoque sacerdotal por considerarlo más adecuado y armónico."
+      },
+      {
+        "type": "p",
+        "source": "2. Для Посвящений мы берем мистериальную модель работы.",
+        "translation": "2. Para las iniciaciones utilizaban un modelo de trabajo con misterios."
+      },
+      {
+        "type": "p",
+        "source": "Т.е. включение и сонастройка с глифами/ модальностями Канала в шаманском поле.",
+        "translation": "Es decir, incorporación y sintonización con los glifos o modalidades del canal en un campo chamánico."
+      },
+      {
+        "type": "p",
+        "source": "Поле показывает реальное состояние дел и лучше подстраивает адепта, гармонизируя его блоки и травмы.",
+        "translation": "El autor atribuye a ese campo la capacidad de mostrar la situación y de sintonizar al adepto, armonizando sus bloqueos y traumas. Se conserva esta idea como concepto esotérico histórico, no como diagnóstico ni tratamiento comprobado."
+      },
+      {
+        "type": "p",
+        "source": "3. Есть несколько уровней посвящений.",
+        "translation": "3. Se describen varios niveles de iniciación."
+      },
+      {
+        "type": "p",
+        "source": "* Посвящение 1й ступени: личная сессия.",
+        "translation": "* Iniciación de primer grado: sesión individual."
+      },
+      {
+        "type": "p",
+        "source": "* Посвящение 2й ступени: Курс из 8 сессий.",
+        "translation": "* Iniciación de segundo grado: curso de ocho sesiones."
+      },
+      {
+        "type": "p",
+        "source": "* Посвящение 3й ступени: Курс работы с Хранителями Храмов, опыт личных, исследований, ведения сессий и Мистерий.",
+        "translation": "* Iniciación de tercer grado: curso de trabajo con los guardianes de los templos, experiencia personal y de investigación y conducción de sesiones y misterios."
+      },
+      {
+        "type": "p",
+        "source": "После 1й ступени: статус Адепта (Практика).",
+        "translation": "Tras el primer grado: estatus de adepto (practicante)."
+      },
+      {
+        "type": "p",
+        "source": "После 2й ступени: статус Миста (Мастера).",
+        "translation": "Tras el segundo grado: estatus de mista (maestro)."
+      },
+      {
+        "type": "p",
+        "source": "После 3й ступени: статус",
+        "translation": "Tras el tercer grado: estatus de"
+      },
+      {
+        "type": "p",
+        "source": "Мистагога (Учителя).",
+        "translation": "mistagogo (docente)."
+      },
+      {
+        "type": "p",
+        "source": "4. В основе деятельности нашей Академии лежат разработки центра Ассгард Н.Журавлева, плюс личные исследования храмовых культур порядка 20 лет.",
+        "translation": "4. Según la fuente, la actividad de la Academia se basaba en los trabajos del Centro Asgard de N. Zhuravlev y en unos veinte años de investigación propia sobre culturas de los templos."
+      },
+      {
+        "type": "p",
+        "source": "5. Направления, по которым мы проводим обучение и инициации сейчас:",
+        "translation": "5. Las áreas de formación e iniciación que el archivo enumeraba entonces eran:"
+      },
+      {
+        "type": "p",
+        "source": "- Египетская Традиция",
+        "translation": "— Tradición egipcia"
+      },
+      {
+        "type": "p",
+        "source": "- Греческая Традиция",
+        "translation": "— Tradición griega"
+      },
+      {
+        "type": "p",
+        "source": "- Скандинавская культура",
+        "translation": "— Cultura escandinava"
+      },
+      {
+        "type": "p",
+        "source": "6. Ключевые Каналы Античной Греческой Традиции:",
+        "translation": "6. Principales canales simbólicos de la tradición griega antigua:"
+      },
+      {
+        "type": "p",
+        "source": "1. Канал Диониса",
+        "translation": "1. Canal de Dioniso"
+      },
+      {
+        "type": "p",
+        "source": "(Энергия удовольствия).",
+        "translation": "(Energía del placer)."
+      },
+      {
+        "type": "p",
+        "source": "2. Канал Деметры и Персефоны",
+        "translation": "2. Canal de Deméter y Perséfone"
+      },
+      {
+        "type": "p",
+        "source": "(Энергия плодородия и возрождения).",
+        "translation": "(Energía de la fertilidad y el renacimiento)."
+      },
+      {
+        "type": "p",
+        "source": "3. Канал Аполлона",
+        "translation": "3. Canal de Apolo"
+      },
+      {
+        "type": "p",
+        "source": "(Гармония света и порядка)",
+        "translation": "(Armonía de la luz y el orden)."
+      },
+      {
+        "type": "p",
+        "source": "4. Канал Афродиты",
+        "translation": "4. Canal de Afrodita"
+      },
+      {
+        "type": "p",
+        "source": "(Изысканность чувств)",
+        "translation": "(Refinamiento de los sentimientos)."
+      },
+      {
+        "type": "p",
+        "source": "5. Канал Гермеса",
+        "translation": "5. Canal de Hermes"
+      },
+      {
+        "type": "p",
+        "source": "(Скорость мышления и предприимчивость).",
+        "translation": "(Rapidez de pensamiento e iniciativa)."
+      },
+      {
+        "type": "p",
+        "source": "6. Канал Геркулеса",
+        "translation": "6. Canal de Hércules"
+      },
+      {
+        "type": "p",
+        "source": "(Личная сила и победа)",
+        "translation": "(Fuerza personal y victoria)."
+      },
+      {
+        "type": "p",
+        "source": "7. Канал Афины",
+        "translation": "7. Canal de Atenea"
+      },
+      {
+        "type": "p",
+        "source": "(Мудрость влияния)",
+        "translation": "(Sabiduría de la influencia)."
+      },
+      {
+        "type": "p",
+        "source": "8. Канал Зевса",
+        "translation": "8. Canal de Zeus"
+      },
+      {
+        "type": "p",
+        "source": "(Влияние и власть).",
+        "translation": "(Influencia y poder)."
+      },
+      {
+        "type": "p",
+        "source": "А так же:",
+        "translation": "Además:"
+      },
+      {
+        "type": "p",
+        "source": "- Канал Эроса",
+        "translation": "— Canal de Eros"
+      },
+      {
+        "type": "p",
+        "source": "- Канал Психеи",
+        "translation": "— Canal de Psique"
+      },
+      {
+        "type": "p",
+        "source": "- Канал Пана",
+        "translation": "— Canal de Pan"
+      },
+      {
+        "type": "p",
+        "source": "- Каналы Муз",
+        "translation": "— Canales de las musas"
+      },
+      {
+        "type": "p",
+        "source": "- Канал Тихе",
+        "translation": "— Canal de Tique"
+      },
+      {
+        "type": "p",
+        "source": "- Канал Артемиды",
+        "translation": "— Canal de Artemisa"
+      },
+      {
+        "type": "p",
+        "source": "- Канал Асклепия",
+        "translation": "— Canal de Asclepio"
+      },
+      {
+        "type": "p",
+        "source": "- Канал Сатурна",
+        "translation": "— Canal de Saturno"
+      },
+      {
+        "type": "p",
+        "source": "- Канал Посейдона",
+        "translation": "— Canal de Poseidón"
+      }
+    ]
+  },
+  "applied/sexual-energy-greek-gods": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12449",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados ni confirma una convocatoria actual.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Сексуальная энергетика и Греческие Боги Любви",
+        "translation": "Energía sexual y dioses griegos del amor"
+      },
+      {
+        "type": "p",
+        "source": "Семимодульный исторический курс с греческими архетипами как символическим языком жизненности, отношений и творчества.",
+        "translation": "Curso histórico de siete módulos que utiliza los arquetipos griegos como lenguaje simbólico de la vitalidad, las relaciones y la creatividad."
+      },
+      {
+        "type": "h2",
+        "source": "7 модулей",
+        "translation": "Siete módulos"
+      },
+      {
+        "type": "li",
+        "source": "Асклепий и Гигея",
+        "translation": "Asclepio e Higía"
+      },
+      {
+        "type": "li",
+        "source": "Дионис",
+        "translation": "Dioniso"
+      },
+      {
+        "type": "li",
+        "source": "Пан и Эрос",
+        "translation": "Pan y Eros"
+      },
+      {
+        "type": "li",
+        "source": "Аполлон и Афродита",
+        "translation": "Apolo y Afrodita"
+      },
+      {
+        "type": "li",
+        "source": "Деметра и Лето",
+        "translation": "Deméter y Leto"
+      },
+      {
+        "type": "li",
+        "source": "Музы и вакханки",
+        "translation": "Las musas y las bacantes"
+      },
+      {
+        "type": "li",
+        "source": "Приап — историческая амулетная и сексуальная символика",
+        "translation": "Príapo — simbolismo histórico de los amuletos y la sexualidad"
+      },
+      {
+        "type": "p",
+        "source": "Заявления о здоровье, потенции, омоложении и гарантированном воздействии исключены.",
+        "translation": "Se han excluido las afirmaciones sobre la salud, la potencia sexual, el rejuvenecimiento y la garantía de efectos."
+      }
+    ]
+  },
+  "applied/tantric-healing": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12060",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados ni confirma una convocatoria actual.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Тантрическое целительство",
+        "translation": "Sanación tántrica"
+      },
+      {
+        "type": "p",
+        "source": "Историческая исследовательская программа телесно-ориентированных и символических практик; название источника сохраняется, но курс не представлен как медицинское лечение.",
+        "translation": "Programa histórico de investigación sobre prácticas orientadas al cuerpo y prácticas simbólicas. Se conserva el título de la fuente, pero el curso no se presenta como tratamiento médico."
+      },
+      {
+        "type": "h2",
+        "source": "7 этапов",
+        "translation": "Siete etapas"
+      },
+      {
+        "type": "li",
+        "source": "Контакт с собой, чувствами и желаниями",
+        "translation": "Contacto consigo mismo, con los sentimientos y con los deseos"
+      },
+      {
+        "type": "li",
+        "source": "Контакт с миром и потребностями внутреннего ребёнка",
+        "translation": "Contacto con el mundo y con las necesidades del niño interior"
+      },
+      {
+        "type": "li",
+        "source": "Мужской и женский круг",
+        "translation": "Círculo masculino y femenino"
+      },
+      {
+        "type": "li",
+        "source": "Практики в паре и границы",
+        "translation": "Prácticas en pareja y límites"
+      },
+      {
+        "type": "li",
+        "source": "Творческая / сексуальная энергия",
+        "translation": "Energía creativa y sexual"
+      },
+      {
+        "type": "li",
+        "source": "Архетипы Египта и Греции",
+        "translation": "Arquetipos de Egipto y Grecia"
+      },
+      {
+        "type": "li",
+        "source": "Манифестация жизненности",
+        "translation": "Manifestación de la vitalidad"
+      },
+      {
+        "type": "h2",
+        "source": "4 модуля",
+        "translation": "Cuatro módulos"
+      },
+      {
+        "type": "li",
+        "source": "Египетская традиция",
+        "translation": "Tradición egipcia"
+      },
+      {
+        "type": "li",
+        "source": "Дионисийские мистерии",
+        "translation": "Misterios dionisíacos"
+      },
+      {
+        "type": "li",
+        "source": "Северные мистерии",
+        "translation": "Misterios del Norte"
+      },
+      {
+        "type": "li",
+        "source": "Ведическая тантра",
+        "translation": "Tantra védico"
+      }
+    ]
+  },
+  "mysteries/hypno-love": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/cat-train-ru/advanced-ru/hypno-love-ru",
+    "notice": "Traducción al español del original ruso de PsiTrends. El contenido histórico y simbólico no implica efectos comprobados ni confirma una convocatoria actual.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Гипно-коучинг любви — структура курса",
+        "translation": "Hipnocoaching del amor — estructura del curso"
+      },
+      {
+        "type": "p",
+        "source": "Архив PsiTrends описывает курс как цикл из восьми и более встреч, где жизненные стадии исследуются через архетипы греческой традиции, расстановочную работу и образные практики.",
+        "translation": "El archivo de PsiTrends describe un ciclo de ocho encuentros o más en el que se exploran las etapas de la vida mediante arquetipos de la tradición griega, constelaciones y prácticas con imágenes."
+      },
+      {
+        "type": "h3",
+        "source": "1. Зарождение — Эрос",
+        "translation": "1. Origen — Eros"
+      },
+      {
+        "type": "p",
+        "source": "Тема начала жизненного импульса, желания жить и контакта с Эросом как символом зарождения.",
+        "translation": "Tema del comienzo del impulso vital, del deseo de vivir y del contacto con Eros como símbolo del origen."
+      },
+      {
+        "type": "h3",
+        "source": "2. Рождение — Кибела и Зевс",
+        "translation": "2. Nacimiento — Cibeles y Zeus"
+      },
+      {
+        "type": "p",
+        "source": "Фундамент личности, право существовать и образы Великой Матери и Великого Отца как внутренних опор.",
+        "translation": "Fundamentos de la personalidad, derecho a existir e imágenes de la Gran Madre y el Gran Padre como apoyos interiores."
+      },
+      {
+        "type": "h3",
+        "source": "3. Желание — Деметра, Персефона, Психея",
+        "translation": "3. Deseo — Deméter, Perséfone y Psique"
+      },
+      {
+        "type": "p",
+        "source": "Право желать, понимать собственные потребности, принимать заботу и исследовать образ внутреннего ребёнка и души.",
+        "translation": "Derecho a desear, comprender las propias necesidades, aceptar los cuidados y explorar la imagen del niño interior y del alma."
+      },
+      {
+        "type": "h3",
+        "source": "4. Автономия — Артемида",
+        "translation": "4. Autonomía — Artemisa"
+      },
+      {
+        "type": "p",
+        "source": "Контакт со своими интересами, границами и способностью выбирать собственное направление.",
+        "translation": "Contacto con los intereses propios, los límites personales y la capacidad de elegir la propia dirección."
+      },
+      {
+        "type": "h3",
+        "source": "5. Воля — Афина",
+        "translation": "5. Voluntad — Atenea"
+      },
+      {
+        "type": "p",
+        "source": "Способность действовать, добиваться выбранного и доводить начатое до результата.",
+        "translation": "Capacidad de actuar, alcanzar lo elegido y llevar a término lo iniciado."
+      },
+      {
+        "type": "h3",
+        "source": "6. Любовь и сексуальность — Афродита и Дионис",
+        "translation": "6. Amor y sexualidad — Afrodita y Dioniso"
+      },
+      {
+        "type": "p",
+        "source": "Темы любви к себе, отношений, привлекательности, мужского и женского образа и права проявляться.",
+        "translation": "Temas de amor propio, relaciones, atractivo, imágenes de lo masculino y lo femenino y derecho a expresarse."
+      },
+      {
+        "type": "h3",
+        "source": "7. Ценность — Геката",
+        "translation": "7. Valor — Hécate"
+      },
+      {
+        "type": "p",
+        "source": "Исследование собственного голоса, взглядов, талантов и способности быть услышанным.",
+        "translation": "Exploración de la propia voz, las opiniones, los talentos y la capacidad de ser escuchado."
+      },
+      {
+        "type": "h3",
+        "source": "8. Признание — Гера и Гестия",
+        "translation": "8. Reconocimiento — Hera y Hestia"
+      },
+      {
+        "type": "p",
+        "source": "Принадлежность, уважение, место в группе и способность быть в связи с другими, не теряя себя.",
+        "translation": "Pertenencia, respeto, lugar dentro del grupo y capacidad de vincularse con otras personas sin perder la propia identidad."
+      }
+    ]
+  },
+  "videos/energy-pump-ups": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/%D1%81ourse-swap",
+    "notice": "Traducción al español del original ruso de PsiTrends. Solo se traduce el texto del catálogo; las grabaciones conservan su idioma y disponibilidad originales.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Видео-курс «Подкачки» — сохранившаяся структура",
+        "translation": "Videocurso «Recargas energéticas» — estructura conservada"
+      },
+      {
+        "type": "p",
+        "source": "На исходной странице PsiTrends сами встроенные материалы сейчас технически не загружаются, но сохранилось оглавление курса. Holistic House сохраняет его как исторический индекс и не придумывает отсутствующие описания уроков.",
+        "translation": "Los materiales integrados en la página original de PsiTrends actualmente no se cargan por motivos técnicos, pero se conserva el índice del curso. Holistic House lo preserva como índice histórico y no inventa las descripciones de las lecciones que faltan."
+      },
+      {
+        "type": "h3",
+        "source": "Солнечные медитации",
+        "translation": "Meditaciones solares"
+      },
+      {
+        "type": "h3",
+        "source": "Жизненная сила",
+        "translation": "Fuerza vital"
+      },
+      {
+        "type": "h3",
+        "source": "Защита и деньги",
+        "translation": "Protección y dinero"
+      },
+      {
+        "type": "h3",
+        "source": "Сила огня",
+        "translation": "Fuerza del fuego"
+      },
+      {
+        "type": "h3",
+        "source": "Круг огня",
+        "translation": "Círculo de fuego"
+      },
+      {
+        "type": "h3",
+        "source": "Планетарные подкачки",
+        "translation": "Recargas planetarias"
+      },
+      {
+        "type": "h3",
+        "source": "Связь с учителем",
+        "translation": "Conexión con el maestro"
+      },
+      {
+        "type": "p",
+        "source": "Это архивное оглавление. Доступность оригинальных видео требует отдельного восстановления источников; сломанные технические блоки PsiTrends не переносятся.",
+        "translation": "Este es un índice de archivo. La disponibilidad de los vídeos originales requiere una recuperación independiente de las fuentes; no se trasladan los componentes técnicos de PsiTrends que han dejado de funcionar."
+      }
+    ]
+  },
+  "videos/planetary-power": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/video-kursy/kurs-sila-planet",
+    "notice": "Traducción al español del original ruso de PsiTrends. Solo se traduce el texto del catálogo; las grabaciones conservan su idioma y disponibilidad originales.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Курс Сила Планет",
+        "translation": "Curso El poder de los planetas"
+      },
+      {
+        "type": "p",
+        "source": "Академия архетипического консалтинга",
+        "translation": "Academia de consultoría arquetípica"
+      },
+      {
+        "type": "p",
+        "source": "Откройте для себя наш обширный спектр программ",
+        "translation": "La página original invitaba a descubrir su amplia variedad de programas."
+      },
+      {
+        "type": "h2",
+        "source": "Понедельник. Луна. Связь с учителем.",
+        "translation": "Lunes. Luna. Conexión con el maestro."
+      },
+      {
+        "type": "h2",
+        "source": "Вторник. Марс. Сила Огня.",
+        "translation": "Martes. Marte. Fuerza del fuego."
+      },
+      {
+        "type": "h2",
+        "source": "Марс. Круг Огня.",
+        "translation": "Marte. Círculo de fuego."
+      },
+      {
+        "type": "h2",
+        "source": "Марс. Защита и Активизация.",
+        "translation": "Marte. Protección y activación."
+      },
+      {
+        "type": "h2",
+        "source": "Среда. Меркурий. Деньги.",
+        "translation": "Miércoles. Mercurio. Dinero."
+      },
+      {
+        "type": "h2",
+        "source": "Меркурий. Круг Денег.",
+        "translation": "Mercurio. Círculo del dinero."
+      },
+      {
+        "type": "h2",
+        "source": "Четверг. Юпитер. Власть.",
+        "translation": "Jueves. Júpiter. Poder."
+      },
+      {
+        "type": "h2",
+        "source": "Пятница. Венера. Любовь.",
+        "translation": "Viernes. Venus. Amor."
+      },
+      {
+        "type": "h2",
+        "source": "Суббота. Сатурн. Сила Жизни.",
+        "translation": "Sábado. Saturno. Fuerza de la vida."
+      },
+      {
+        "type": "h2",
+        "source": "Сатурн. Жизненая Сила.",
+        "translation": "Saturno. Fuerza vital."
+      },
+      {
+        "type": "h2",
+        "source": "Воскресенье. Солнце. Полет к Солнцу.",
+        "translation": "Domingo. Sol. Vuelo hacia el Sol."
+      }
+    ]
+  },
+  "videos/strength-protection": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/video-kursy/meditatsii-sily-i-zashchity",
+    "notice": "Traducción al español del original ruso de PsiTrends. Solo se traduce el texto del catálogo; las grabaciones conservan su idioma y disponibilidad originales.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Медитации Силы и Защиты",
+        "translation": "Meditaciones de fuerza y protección"
+      },
+      {
+        "type": "p",
+        "source": "Академия архетипического консалтинга",
+        "translation": "Academia de consultoría arquetípica"
+      },
+      {
+        "type": "p",
+        "source": "Откройте для себя наш обширный спектр программ",
+        "translation": "La página original invitaba a descubrir su amplia variedad de programas."
+      },
+      {
+        "type": "h2",
+        "source": "Марс. Круг Огня.",
+        "translation": "Marte. Círculo de fuego."
+      },
+      {
+        "type": "h2",
+        "source": "Марс. Защита и Активизация.",
+        "translation": "Marte. Protección y activación."
+      },
+      {
+        "type": "h2",
+        "source": "Сатурн. Жизненая Сила.",
+        "translation": "Saturno. Fuerza vital."
+      },
+      {
+        "type": "h2",
+        "source": "Меркурий. Круг Денег.",
+        "translation": "Mercurio. Círculo del dinero."
+      },
+      {
+        "type": "h2",
+        "source": "Медитации на Солнце 1.",
+        "translation": "Meditaciones sobre el Sol 1."
+      },
+      {
+        "type": "h2",
+        "source": "Медитации на Солнце 2.",
+        "translation": "Meditaciones sobre el Sol 2."
+      },
+      {
+        "type": "h2",
+        "source": "Медитации на Солнце 3.",
+        "translation": "Meditaciones sobre el Sol 3."
+      }
+    ]
+  },
+  "videos/egypt-osiris": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/video-kursy/kurs-zhrechestvo-egipta-osiris",
+    "notice": "Traducción al español del original ruso de PsiTrends. Solo se traduce el texto del catálogo; las grabaciones conservan su idioma y disponibilidad originales.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Курс Жречество Египта. Осирис",
+        "translation": "Curso del sacerdocio de Egipto. Osiris"
+      },
+      {
+        "type": "p",
+        "source": "Академия архетипического консалтинга",
+        "translation": "Academia de consultoría arquetípica"
+      },
+      {
+        "type": "p",
+        "source": "Откройте для себя наш обширный спектр программ",
+        "translation": "La página original invitaba a descubrir su amplia variedad de programas."
+      },
+      {
+        "type": "h2",
+        "source": "Жречество Древнего Египта. Модуль 1. Осирис. День 1",
+        "translation": "Sacerdocio del antiguo Egipto. Módulo 1. Osiris. Día 1"
+      },
+      {
+        "type": "h2",
+        "source": "Жречество Древнего Египта. Модуль 1. Осирис. День 2",
+        "translation": "Sacerdocio del antiguo Egipto. Módulo 1. Osiris. Día 2"
+      },
+      {
+        "type": "h2",
+        "source": "Жречество Древнего Египта. Модуль 1. Осирис. День 3",
+        "translation": "Sacerdocio del antiguo Egipto. Módulo 1. Osiris. Día 3"
+      },
+      {
+        "type": "h2",
+        "source": "Жречество Древнего Египта. Модуль 1. Осирис. День 4",
+        "translation": "Sacerdocio del antiguo Egipto. Módulo 1. Osiris. Día 4"
+      },
+      {
+        "type": "h2",
+        "source": "Жречество Древнего Египта. Модуль 1. Осирис. День 5",
+        "translation": "Sacerdocio del antiguo Egipto. Módulo 1. Osiris. Día 5"
+      },
+      {
+        "type": "h2",
+        "source": "Жречество Древнего Египта. Модуль 1. Осирис. День 6",
+        "translation": "Sacerdocio del antiguo Egipto. Módulo 1. Osiris. Día 6"
+      },
+      {
+        "type": "h2",
+        "source": "Жречество Древнего Египта. Модуль 1. Осирис. День 7",
+        "translation": "Sacerdocio del antiguo Egipto. Módulo 1. Osiris. Día 7"
+      }
+    ]
+  },
+  "videos/greek-mysteries-demeter": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/video-kursy/kurs-grecheskie-misterii-kanal-demetry",
+    "notice": "Traducción al español del original ruso de PsiTrends. Solo se traduce el texto del catálogo; las grabaciones conservan su idioma y disponibilidad originales.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Курс Греческие Мистерии. Канал Деметры.",
+        "translation": "Curso de misterios griegos. El canal de Deméter."
+      },
+      {
+        "type": "p",
+        "source": "Академия архетипического консалтинга",
+        "translation": "Academia de consultoría arquetípica"
+      },
+      {
+        "type": "p",
+        "source": "Откройте для себя наш обширный спектр программ",
+        "translation": "La página original invitaba a descubrir su amplia variedad de programas."
+      },
+      {
+        "type": "h2",
+        "source": "1. Три этапа ритуала: Анодос, Нестея, Калигения.",
+        "translation": "1. Tres etapas del ritual: ánodos, nesteía y caligeneia."
+      },
+      {
+        "type": "h2",
+        "source": "2. Канал Деметры. Посейдон, Пан, Мойры, Деспина и Арион.",
+        "translation": "2. Canal de Deméter. Poseidón, Pan, las Moiras, Despoina y Arión."
+      },
+      {
+        "type": "h2",
+        "source": "3. Канал Деметры. Келей, Печь, Амрита, Колесница, Триптолем.",
+        "translation": "3. Canal de Deméter. Céleo, el horno, amrita, el carro y Triptólemo."
+      },
+      {
+        "type": "h2",
+        "source": "4. Канал Деметры. Гелиус, Геката и Факел, Элизиум, Аид, Персефона.",
+        "translation": "4. Canal de Deméter. Helios, Hécate y la antorcha, el Elíseo, Hades y Perséfone."
+      },
+      {
+        "type": "h2",
+        "source": "5. Канал Деметры: Колос, Кролик, Голубь, Гранат, Мак, Нарцисс.",
+        "translation": "5. Canal de Deméter: la espiga, el conejo, la paloma, la granada, la amapola y el narciso."
+      }
+    ]
+  },
+  "videos/greek-mysteries-dionysus": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/video-kursy/kurs-misterii-dionisa",
+    "notice": "Traducción al español del original ruso de PsiTrends. Solo se traduce el texto del catálogo; las grabaciones conservan su idioma y disponibilidad originales.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Курс Мистерии Диониса",
+        "translation": "Curso de los misterios de Dioniso"
+      },
+      {
+        "type": "p",
+        "source": "Академия архетипического консалтинга",
+        "translation": "Academia de consultoría arquetípica"
+      },
+      {
+        "type": "p",
+        "source": "Откройте для себя наш обширный спектр программ",
+        "translation": "La página original invitaba a descubrir su amplia variedad de programas."
+      },
+      {
+        "type": "h2",
+        "source": "Мистерии Греции. Дионис. Модуль 1. Введение.",
+        "translation": "Misterios de Grecia. Dioniso. Módulo 1. Introducción."
+      },
+      {
+        "type": "h2",
+        "source": "Мистерии Греции. Дионис. Модуль 1. День 2.",
+        "translation": "Misterios de Grecia. Dioniso. Módulo 1. Día 2."
+      },
+      {
+        "type": "h2",
+        "source": "Мистерии Греции. Дионис. Модуль 1. День 3.",
+        "translation": "Misterios de Grecia. Dioniso. Módulo 1. Día 3."
+      },
+      {
+        "type": "h2",
+        "source": "Мистерии Греции. Дионис. Модуль 1. День 4.",
+        "translation": "Misterios de Grecia. Dioniso. Módulo 1. Día 4."
+      },
+      {
+        "type": "h2",
+        "source": "Мистерии Греции. Дионис. Модуль 1. День 5. Сатиры и менады.",
+        "translation": "Misterios de Grecia. Dioniso. Módulo 1. Día 5. Sátiros y ménades."
+      },
+      {
+        "type": "h2",
+        "source": "Мистерии Греции. Дионис. Модуль 1. День 6. Музыка Диониса.",
+        "translation": "Misterios de Grecia. Dioniso. Módulo 1. Día 6. Música de Dioniso."
+      },
+      {
+        "type": "h2",
+        "source": "Мистерии Греции. Дионис. Модуль 1. День 7. Любовь и друзья.",
+        "translation": "Misterios de Grecia. Dioniso. Módulo 1. Día 7. Amor y amigos."
+      }
+    ]
+  },
+  "videos/maya-archetypes": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psitrends.com/ru/video-kursy/arkhetipy-majya",
+    "notice": "Traducción al español del original ruso de PsiTrends. Solo se traduce el texto del catálogo; las grabaciones conservan su idioma y disponibilidad originales.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Архетипы Майя",
+        "translation": "Arquetipos mayas"
+      },
+      {
+        "type": "p",
+        "source": "Академия архетипического консалтинга",
+        "translation": "Academia de consultoría arquetípica"
+      },
+      {
+        "type": "p",
+        "source": "Откройте для себя наш обширный спектр программ",
+        "translation": "La página original invitaba a descubrir su amplia variedad de programas."
+      },
+      {
+        "type": "h2",
+        "source": "1 неделя - Рождение Кетцалькоатля.",
+        "translation": "Semana 1 — Nacimiento de Quetzalcóatl."
+      },
+      {
+        "type": "h2",
+        "source": "1 неделя - Принципы работы",
+        "translation": "Semana 1 — Principios de trabajo."
+      },
+      {
+        "type": "h2",
+        "source": "1 неделя - Настройка на Кетцалькоатля.",
+        "translation": "Semana 1 — Sintonización con Quetzalcóatl."
+      },
+      {
+        "type": "h2",
+        "source": "2 неделя - Канал Шолотля.",
+        "translation": "Semana 2 — Canal de Xólotl."
+      },
+      {
+        "type": "h2",
+        "source": "3 неделя- Бог Солнца Майя и Ацтеков",
+        "translation": "Semana 3 — Dios del Sol de los mayas y los aztecas."
+      },
+      {
+        "type": "h2",
+        "source": "4 неделя - Бог Жизни Юм Кааш",
+        "translation": "Semana 4 — Dios de la vida Yum Kaax."
+      }
+    ]
+  },
+  "archive/constellations-of-love": {
+    "sourceLocale": "en",
+    "sourceUrl": "https://psitrends.com/fest-program-2",
+    "notice": "Traducción al español del original inglés de PsiTrends. Programa histórico; no confirma una convocatoria actual ni implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Constellations of Love — historical program",
+        "translation": "Constelaciones del amor — programa histórico"
+      },
+      {
+        "type": "p",
+        "source": "The surviving PsiTrends page describes an experiential constellation program using relationship themes and archetypal imagery to explore desire, closeness, autonomy and personal history.",
+        "translation": "La página conservada de PsiTrends describe un programa experiencial de constelaciones que utiliza temas de las relaciones e imágenes arquetípicas para explorar el deseo, la cercanía, la autonomía y la historia personal."
+      },
+      {
+        "type": "h2",
+        "source": "Program themes",
+        "translation": "Temas del programa"
+      },
+      {
+        "type": "h3",
+        "source": "Session 1 — Eros and hidden desire",
+        "translation": "Sesión 1 — Eros y el deseo oculto"
+      },
+      {
+        "type": "p",
+        "source": "Exploration of attraction, neglected wishes and the parts of oneself that may be difficult to acknowledge.",
+        "translation": "Exploración de la atracción, los deseos desatendidos y las partes de uno mismo que pueden ser difíciles de reconocer."
+      },
+      {
+        "type": "h3",
+        "source": "Session 2 — Love and sex",
+        "translation": "Sesión 2 — Amor y sexo"
+      },
+      {
+        "type": "p",
+        "source": "Fears, limitations, pleasure, vitality and permission to experience intimacy.",
+        "translation": "Miedos, limitaciones, placer, vitalidad y permiso para experimentar la intimidad."
+      },
+      {
+        "type": "h3",
+        "source": "Session 3 — Yin & Yang / feminine and masculine",
+        "translation": "Sesión 3 — Yin y Yang / lo femenino y lo masculino"
+      },
+      {
+        "type": "p",
+        "source": "Receiving and acting, openness to love, creativity, sensitivity and inner masculine/feminine qualities.",
+        "translation": "Recibir y actuar, apertura al amor, creatividad, sensibilidad y cualidades internas masculinas y femeninas."
+      },
+      {
+        "type": "h3",
+        "source": "Session 4 — Love and rejection",
+        "translation": "Sesión 4 — Amor y rechazo"
+      },
+      {
+        "type": "p",
+        "source": "Expectations of acceptance or rejection and how those expectations can shape relationships.",
+        "translation": "Expectativas de aceptación o rechazo y cómo pueden influir en las relaciones."
+      },
+      {
+        "type": "h3",
+        "source": "Session 5 — Freedom and connection",
+        "translation": "Sesión 5 — Libertad y conexión"
+      },
+      {
+        "type": "p",
+        "source": "The tension between wanting closeness and protecting autonomy.",
+        "translation": "La tensión entre buscar cercanía y proteger la autonomía."
+      },
+      {
+        "type": "h3",
+        "source": "Session 6 — Life and death",
+        "translation": "Sesión 6 — Vida y muerte"
+      },
+      {
+        "type": "p",
+        "source": "Change, endings, transition and making room for a new phase of life.",
+        "translation": "Cambios, finales, transiciones y apertura de espacio para una nueva etapa de la vida."
+      },
+      {
+        "type": "h2",
+        "source": "Inner-child framing in the original archive",
+        "translation": "Marco del niño interior en el archivo original"
+      },
+      {
+        "type": "p",
+        "source": "The page also links eye contact and constellation work with reflection on early experiences of acceptance, trust, autonomy and desire. Holistic House preserves this as the historical conceptual framing of the program, not as a diagnostic or guaranteed therapeutic claim.",
+        "translation": "La página también vincula el contacto visual y el trabajo de constelaciones con la reflexión sobre las experiencias tempranas de aceptación, confianza, autonomía y deseo. Holistic House conserva este marco conceptual histórico del programa, no como diagnóstico ni como garantía terapéutica."
+      }
+    ]
+  },
+  "archive/festival": {
+    "sourceLocale": "en",
+    "sourceUrl": "https://psitrends.com/fest",
+    "notice": "Traducción al español del original inglés de PsiTrends. Programa histórico; no confirma una convocatoria actual ni implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "London Festival of Holistic Temple Arts — historical archive",
+        "translation": "Festival de Londres de Artes Holísticas de los Templos — archivo histórico"
+      },
+      {
+        "type": "p",
+        "source": "This archived PsiTrends page documented a week-long London gathering held 9–15 July, bringing together Reiki, constellations, imagery work, symbolic traditions and body-oriented practices.",
+        "translation": "Esta página archivada de PsiTrends documentaba un encuentro de una semana celebrado en Londres del 9 al 15 de julio, que reunía Reiki, constelaciones, trabajo con imágenes, tradiciones simbólicas y prácticas orientadas al cuerpo."
+      },
+      {
+        "type": "h2",
+        "source": "Historical program",
+        "translation": "Programa histórico"
+      },
+      {
+        "type": "h3",
+        "source": "Sunday",
+        "translation": "Domingo"
+      },
+      {
+        "type": "p",
+        "source": "Reiki Therapy Club followed by Shamanic Constellations: Temple of Love & Money.",
+        "translation": "Club de terapia Reiki, seguido de Constelaciones chamánicas: Templo del amor y el dinero."
+      },
+      {
+        "type": "h3",
+        "source": "Monday",
+        "translation": "Lunes"
+      },
+      {
+        "type": "p",
+        "source": "Dreams Temple / Imagerial Hypnotherapy.",
+        "translation": "Templo de los sueños / hipnoterapia mediante imágenes."
+      },
+      {
+        "type": "h3",
+        "source": "Wednesday",
+        "translation": "Miércoles"
+      },
+      {
+        "type": "p",
+        "source": "Shamanic Constellations: Animal of Your Power.",
+        "translation": "Constelaciones chamánicas: animal de tu poder."
+      },
+      {
+        "type": "h3",
+        "source": "Thursday",
+        "translation": "Jueves"
+      },
+      {
+        "type": "p",
+        "source": "Money Magic Club with Runic Reiki as part of the historical program.",
+        "translation": "Club de magia del dinero con Reiki rúnico como parte del programa histórico."
+      },
+      {
+        "type": "h3",
+        "source": "Friday",
+        "translation": "Viernes"
+      },
+      {
+        "type": "p",
+        "source": "Tarot Mysteries School, including a class around the Star / 17th Arcana.",
+        "translation": "Escuela de misterios del tarot, con una clase sobre La Estrella / arcano XVII."
+      },
+      {
+        "type": "h3",
+        "source": "Saturday",
+        "translation": "Sábado"
+      },
+      {
+        "type": "p",
+        "source": "Family Constellations, Love Magic Club / Tantra Reiki, a Temple Mysteries session around Eros or Aphrodite, and Shamanic Bodywork.",
+        "translation": "Constelaciones familiares, Club de magia del amor / Tantra Reiki, una sesión de misterios de los templos sobre Eros o Afrodita y trabajo corporal chamánico."
+      },
+      {
+        "type": "h2",
+        "source": "What the festival was intended to connect",
+        "translation": "Qué pretendía conectar el festival"
+      },
+      {
+        "type": "p",
+        "source": "The source describes a meeting point for enthusiasts of ancient temple traditions, family and business constellations, imagery psychotherapy/hypnotherapy, Reiki systems, bodywork and experiential group formats.",
+        "translation": "La fuente describe un punto de encuentro para personas interesadas en las antiguas tradiciones de los templos, las constelaciones familiares y empresariales, la psicoterapia e hipnoterapia mediante imágenes, los sistemas de Reiki, el trabajo corporal y las experiencias grupales."
+      }
+    ]
+  },
+  "archive/festival-details": {
+    "sourceLocale": "en",
+    "sourceUrl": "https://psitrends.com/fest-details",
+    "notice": "Traducción al español del original inglés de PsiTrends. Programa histórico; no confirma una convocatoria actual ni implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Festival details — historical program notes",
+        "translation": "Detalles del festival — notas del programa histórico"
+      },
+      {
+        "type": "h3",
+        "source": "Kundalini Reiki introduction",
+        "translation": "Introducción a Kundalini Reiki"
+      },
+      {
+        "type": "p",
+        "source": "The Sunday program introduced Kundalini Reiki as a combination of Reiki practice and Kundalini-oriented energy imagery, intended as an entry point before more advanced Academy material.",
+        "translation": "El programa del domingo presentaba Kundalini Reiki como una combinación de la práctica de Reiki y las imágenes energéticas de Kundalini, a modo de introducción al material más avanzado de la Academia."
+      },
+      {
+        "type": "h3",
+        "source": "Love & Money constellations",
+        "translation": "Constelaciones del amor y el dinero"
+      },
+      {
+        "type": "p",
+        "source": "Systemic constellations were presented in a theatre-like group format for exploring questions around money, relationships and the underlying structure of a situation.",
+        "translation": "Las constelaciones sistémicas se presentaban en un formato grupal semejante al teatro para explorar cuestiones relacionadas con el dinero, las relaciones y la estructura subyacente de una situación."
+      },
+      {
+        "type": "h3",
+        "source": "Dreams Temple",
+        "translation": "Templo de los sueños"
+      },
+      {
+        "type": "p",
+        "source": "Imagery / hypnotherapy themes focused on inner images, dreams and symbolic sources of personal strength.",
+        "translation": "Los temas de trabajo con imágenes e hipnoterapia se centraban en imágenes interiores, sueños y fuentes simbólicas de fuerza personal."
+      },
+      {
+        "type": "h3",
+        "source": "Animal of Power",
+        "translation": "Animal de poder"
+      },
+      {
+        "type": "p",
+        "source": "A shamanic-constellation session used the 'animal of power' image as a symbolic resource and reflection tool.",
+        "translation": "Una sesión de constelaciones chamánicas utilizaba la imagen del «animal de poder» como recurso simbólico y herramienta de reflexión."
+      },
+      {
+        "type": "h3",
+        "source": "Money Magic / Runic Reiki",
+        "translation": "Magia del dinero / Reiki rúnico"
+      },
+      {
+        "type": "p",
+        "source": "A historical session combined money-related reflection with the symbolic language of Runic Reiki.",
+        "translation": "Una sesión histórica combinaba la reflexión sobre el dinero con el lenguaje simbólico del Reiki rúnico."
+      },
+      {
+        "type": "h3",
+        "source": "Tarot Mysteries — The Star",
+        "translation": "Misterios del tarot — La Estrella"
+      },
+      {
+        "type": "p",
+        "source": "A Tarot-focused class explored the Star / 17th Arcana and symbolic forces of nature.",
+        "translation": "Una clase de tarot exploraba La Estrella / arcano XVII y las fuerzas simbólicas de la naturaleza."
+      },
+      {
+        "type": "h3",
+        "source": "Love Magic / Tantra Reiki and Eros or Aphrodite",
+        "translation": "Magia del amor / Tantra Reiki y Eros o Afrodita"
+      },
+      {
+        "type": "p",
+        "source": "The Saturday material combined Tantra Reiki themes with a Temple Mysteries session centred on Eros or Aphrodite.",
+        "translation": "El material del sábado combinaba temas de Tantra Reiki con una sesión de misterios de los templos centrada en Eros o Afrodita."
+      }
+    ]
+  },
+  "applied/imagery-therapy/mirrorland": {
+    "sourceLocale": "ru",
+    "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12308",
+    "notice": "Traducción al español del original ruso de PsiMaster. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h1",
+        "source": "Образная терапия — Зазеркалье",
+        "translation": "Terapia mediante imágenes — Al otro lado del espejo"
+      },
+      {
+        "type": "p",
+        "source": "Четырёхступенчатая историческая программа PsiMaster по эмоционально-образной работе. Сохраняется как образовательный curriculum без старых терапевтических гарантий, отзывов-обещаний и цен.",
+        "translation": "Programa histórico de PsiMaster en cuatro etapas sobre el trabajo con emociones e imágenes. Se conserva como currículo educativo, sin las antiguas garantías terapéuticas, testimonios que prometían resultados ni precios."
+      },
+      {
+        "type": "h2",
+        "source": "Ступень 1. Дорога к Себе",
+        "translation": "Etapa 1. El camino hacia uno mismo"
+      },
+      {
+        "type": "li",
+        "source": "Мужчина и Женщина",
+        "translation": "El hombre y la mujer"
+      },
+      {
+        "type": "li",
+        "source": "Круг Счастья",
+        "translation": "El círculo de la felicidad"
+      },
+      {
+        "type": "li",
+        "source": "Сила Духа",
+        "translation": "La fuerza del espíritu"
+      },
+      {
+        "type": "li",
+        "source": "Законы Богатства",
+        "translation": "Las leyes de la riqueza"
+      },
+      {
+        "type": "h2",
+        "source": "Ступень 2. Зазеркалье — Возврат силы",
+        "translation": "Etapa 2. Al otro lado del espejo — Recuperación de la fuerza"
+      },
+      {
+        "type": "li",
+        "source": "Страшный лес — образ Тени и страхов",
+        "translation": "El bosque temible: imagen de la sombra y los miedos"
+      },
+      {
+        "type": "li",
+        "source": "Животное в цепях — привязанности",
+        "translation": "El animal encadenado: los apegos"
+      },
+      {
+        "type": "li",
+        "source": "Источник силы / вектор развития",
+        "translation": "La fuente de fuerza / dirección del desarrollo"
+      },
+      {
+        "type": "li",
+        "source": "Мужской и женский поток",
+        "translation": "El flujo masculino y femenino"
+      },
+      {
+        "type": "h2",
+        "source": "Ступень 3. Сборка личности",
+        "translation": "Etapa 3. Integración de la personalidad"
+      },
+      {
+        "type": "li",
+        "source": "Хорошее Я — Плохое Я",
+        "translation": "El yo bueno y el yo malo"
+      },
+      {
+        "type": "li",
+        "source": "Больное и здоровое животное",
+        "translation": "El animal enfermo y el animal sano"
+      },
+      {
+        "type": "li",
+        "source": "Уставшее Я и творческое Я",
+        "translation": "El yo cansado y el yo creativo"
+      },
+      {
+        "type": "li",
+        "source": "Несчастное Я и Счастливое Я",
+        "translation": "El yo desdichado y el yo feliz"
+      },
+      {
+        "type": "h2",
+        "source": "Ступень 4. Большие фигуры",
+        "translation": "Etapa 4. Grandes figuras"
+      },
+      {
+        "type": "li",
+        "source": "Жизнь — Смерть",
+        "translation": "La vida y la muerte"
+      },
+      {
+        "type": "li",
+        "source": "Секс, страсть и ненависть",
+        "translation": "Sexo, pasión y odio"
+      },
+      {
+        "type": "li",
+        "source": "Доверие и Контроль / Любовь и Власть",
+        "translation": "Confianza y control / amor y poder"
+      },
+      {
+        "type": "li",
+        "source": "Я и Они / предназначение",
+        "translation": "El yo y los demás / propósito vital"
+      },
+      {
+        "type": "li",
+        "source": "Счастье и Свобода",
+        "translation": "Felicidad y libertad"
+      }
+    ]
+  },
+  "path/magister-archetypal-therapies": {
+    "sourceLocale": "en",
+    "sourceUrl": "https://psitrends.com/studies/magister-sham-trpi",
+    "notice": "Traducción al español del original inglés de PsiTrends. El contenido histórico y simbólico no implica efectos comprobados.",
+    "blocks": [
+      {
+        "type": "h2",
+        "source": "Magister of Shamanic Therapies — program map",
+        "translation": "Magíster de terapias chamánicas — mapa del programa"
+      },
+      {
+        "type": "h2",
+        "source": "Eight study areas",
+        "translation": "Ocho áreas de estudio"
+      },
+      {
+        "type": "li",
+        "source": "Greek heritage and temple mysteries",
+        "translation": "Patrimonio griego y misterios de los templos"
+      },
+      {
+        "type": "li",
+        "source": "Ancient Egyptian heritage",
+        "translation": "Patrimonio del antiguo Egipto"
+      },
+      {
+        "type": "li",
+        "source": "Indian and Vedic heritage",
+        "translation": "Herencia india y védica"
+      },
+      {
+        "type": "li",
+        "source": "Scandinavian runes and the Yggdrasil tradition",
+        "translation": "Runas escandinavas y tradición de Yggdrasil"
+      },
+      {
+        "type": "li",
+        "source": "Western European tradition, Kabbalah and Tarot",
+        "translation": "Tradición de Europa occidental, cábala y tarot"
+      },
+      {
+        "type": "li",
+        "source": "Taoism and Chinese medicine",
+        "translation": "Taoísmo y medicina china"
+      },
+      {
+        "type": "li",
+        "source": "Slavic magic and shamanic imagery",
+        "translation": "Magia eslava e imágenes chamánicas"
+      },
+      {
+        "type": "li",
+        "source": "American shamanism and Toltec material",
+        "translation": "Chamanismo americano y material tolteca"
+      },
+      {
+        "type": "h2",
+        "source": "Module 1 — Master of Runic Reiki Yggdrasil",
+        "translation": "Módulo 1 — Maestro de Reiki rúnico Yggdrasil"
+      },
+      {
+        "type": "p",
+        "source": "The archived levels move from health, intuition and protection into clearing, symbolic money themes, personal power, sexuality and intellect, then to extrasensory vision/regression imagery and a final master-level connection-with-gods theme.",
+        "translation": "Los niveles archivados pasan de temas de salud, intuición y protección a la purificación simbólica, el dinero, el poder personal, la sexualidad y el intelecto; después abordan la visión extrasensorial y las imágenes de regresión, hasta llegar a un tema final de conexión con las deidades. Son conceptos del archivo, no facultades o efectos demostrados."
+      },
+      {
+        "type": "h2",
+        "source": "Module 2 — Advanced Energy Healing",
+        "translation": "Módulo 2 — Sanación energética avanzada"
+      },
+      {
+        "type": "p",
+        "source": "Historical sub-levels include advanced healing, life-force and planetary imagery, masculine/feminine and relationship themes, money-stream symbolism, energy management / Fireball, and sexual-energy practice.",
+        "translation": "Los subniveles históricos incluyen sanación avanzada, imágenes de fuerza vital y planetarias, temas masculinos y femeninos y de relaciones, el simbolismo del flujo del dinero, la gestión energética o Fireball y la práctica de la energía sexual."
+      },
+      {
+        "type": "h2",
+        "source": "Module 3 — Temple Studies",
+        "translation": "Módulo 3 — Estudios de los templos"
+      },
+      {
+        "type": "p",
+        "source": "The source lists egregor/religious-symbol study, Ancient Egyptian temple therapy, zodiac and planetary symbolism, Kundalini material and Tantra Reiki.",
+        "translation": "La fuente enumera el estudio de los egregores y símbolos religiosos, la terapia de los templos del antiguo Egipto, el simbolismo zodiacal y planetario, material de Kundalini y Tantra Reiki."
+      },
+      {
+        "type": "h3",
+        "source": "3.1 — Egregors and symbolic communities",
+        "translation": "3.1 — Egregores y comunidades simbólicas"
+      },
+      {
+        "type": "p",
+        "source": "Historical material explored religious, professional, business, shamanic and healing communities as symbolic collective systems.",
+        "translation": "El material histórico exploraba comunidades religiosas, profesionales, empresariales, chamánicas y de sanación como sistemas colectivos simbólicos."
+      },
+      {
+        "type": "h3",
+        "source": "3.2 — Ancient Egypt Temple Therapy",
+        "translation": "3.2 — Terapia de los templos del antiguo Egipto"
+      },
+      {
+        "type": "p",
+        "source": "Egyptian tradition, ritual symbolism and the mythic language of Egyptian deities were studied as part of the temple-therapy curriculum.",
+        "translation": "La tradición egipcia, el simbolismo ritual y el lenguaje mítico de las deidades egipcias se estudiaban como parte del currículo de terapia de los templos."
+      },
+      {
+        "type": "h3",
+        "source": "3.3 — Zodiac and planetary symbolism",
+        "translation": "3.3 — Simbolismo zodiacal y planetario"
+      },
+      {
+        "type": "p",
+        "source": "The archived course connected Greek/Roman heritage, Hermetic ideas, zodiac imagery and planetary symbolism.",
+        "translation": "El curso archivado vinculaba el patrimonio grecorromano, las ideas herméticas, las imágenes zodiacales y el simbolismo planetario."
+      },
+      {
+        "type": "h3",
+        "source": "3.4 — Indian heritage / Kundalini",
+        "translation": "3.4 — Herencia india / Kundalini"
+      },
+      {
+        "type": "p",
+        "source": "A historical module used Kundalini and Vedic imagery to explore vitality, transformation and masculine/feminine archetypal themes.",
+        "translation": "Un módulo histórico utilizaba imágenes de Kundalini y de la tradición védica para explorar la vitalidad, la transformación y temas arquetípicos masculinos y femeninos."
+      },
+      {
+        "type": "h3",
+        "source": "3.5 — Tantra Reiki / Beauty of Love",
+        "translation": "3.5 — Tantra Reiki / La belleza del amor"
+      },
+      {
+        "type": "p",
+        "source": "The backup version explicitly linked Tantra Reiki with Greek love archetypes, Dionysian imagery, sensuality and emotional expression.",
+        "translation": "La versión de respaldo relacionaba expresamente el Tantra Reiki con los arquetipos griegos del amor, las imágenes dionisíacas, la sensualidad y la expresión emocional."
+      },
+      {
+        "type": "h2",
+        "source": "Module 4 — Scandinavian Runes",
+        "translation": "Módulo 4 — Runas escandinavas"
+      },
+      {
+        "type": "p",
+        "source": "Runic healing, runic prediction and the worlds of the Yggdrasil tree form the core of the Northern-tradition module.",
+        "translation": "La sanación rúnica, la predicción mediante runas y los mundos del árbol Yggdrasil constituyen los temas centrales del módulo de tradición nórdica."
+      },
+      {
+        "type": "h2",
+        "source": "Module 5 — Western European Tradition: Tarot",
+        "translation": "Módulo 5 — Tradición de Europa occidental: tarot"
+      },
+      {
+        "type": "p",
+        "source": "Great Arcana, elemental symbolism, the Sephiroth tree, higher Tarot material and prediction practice are grouped here as one symbolic-study sequence.",
+        "translation": "Los arcanos mayores, el simbolismo de los elementos, el árbol de las sefirot, el material de tarot avanzado y la práctica de la predicción se agrupan en una secuencia de estudio simbólico."
+      },
+      {
+        "type": "h2",
+        "source": "Module 6 — Taoism and Chinese Heritage",
+        "translation": "Módulo 6 — Taoísmo y herencia china"
+      },
+      {
+        "type": "p",
+        "source": "This part of the archive connects holistic Chinese-medicine principles, body–mind harmony, Chinese forecasting and I Ching study.",
+        "translation": "Esta parte del archivo reúne los principios holísticos de la medicina china, la armonía entre cuerpo y mente, la predicción china y el estudio del I Ching."
+      },
+      {
+        "type": "h2",
+        "source": "Module 7 — Slavic Magic & Shamanism",
+        "translation": "Módulo 7 — Magia y chamanismo eslavos"
+      },
+      {
+        "type": "p",
+        "source": "Myths, legends, fairy-tale imagery, dream material and transformational mystery work form the Slavic-study module.",
+        "translation": "Los mitos, las leyendas, las imágenes de los cuentos de hadas, el material de los sueños y los misterios de transformación forman el módulo de estudios eslavos."
+      },
+      {
+        "type": "h2",
+        "source": "Module 8 — American Shamanism / Toltec Material",
+        "translation": "Módulo 8 — Chamanismo americano / material tolteca"
+      },
+      {
+        "type": "p",
+        "source": "The advanced archive lists a symbolic 'Machinery Room' or place-of-power practice, ritual helpers, Toltec material, historical money-magic modules and Sufi material.",
+        "translation": "El archivo avanzado enumera una práctica simbólica llamada «Sala de máquinas» o lugar de poder, ayudantes rituales, material tolteca, módulos históricos de magia del dinero y material sufí."
+      }
+    ]
+  },
   "applied/energy-massage": {
     "sourceLocale": "ru",
     "sourceUrl": "https://psimaster.net/service?shs_term_node_tid_depth=12362",

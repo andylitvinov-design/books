@@ -1,3 +1,4 @@
+import {registeredCoachAccount} from '../lib/app/coach-practice-access.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -23,7 +24,7 @@ async function project(){
 }
 function fixture({remaining=2700,onReserve,reservationSnapshot={},administrator=false}={}){
  let time=1000000
- const calls=[],leases=new Map(),actor={id:randomUUID(),claims:{}}
+ const calls=[],leases=new Map(),actor={id:randomUUID(),isAnonymous:false,claims:{role:'authenticated',session_id:randomUUID()}}
  actor.claims.sub=actor.id
  const db={query:async(sql,params)=>{
   calls.push({sql,params})
@@ -37,6 +38,11 @@ function fixture({remaining=2700,onReserve,reservationSnapshot={},administrator=
    const expires=time+(seconds+delay)*1000
    leases.set(operationId,{protocol,seconds,expires,verified:null,unlimited:true})
    return {rows:[{expires_ms:expires,reserved_seconds:seconds}]}
+  }
+  if(sql.startsWith('select coalesce(sum(coalesce(verified_seconds,reserved_seconds))')){
+   assert.equal(params[0],actor.id)
+   const seconds=[...leases.values()].filter(l=>l.protocol===params[1]).reduce((n,l)=>n+(l.verified??l.seconds),0)
+   return {rows:[{seconds}]}
   }
   if(sql.includes('reserve_coaching_free_allowance')){
    if([...leases.values()].some(row=>row.verified===null))return{rows:[{result:'busy'}]}
@@ -72,7 +78,8 @@ function fixture({remaining=2700,onReserve,reservationSnapshot={},administrator=
   ['sharedFreeCoachingAllowanceEnabled','reserveTrustedFreeCoachingTime','reserveUnlimitedOwnerCoachingTime','settleTrustedFreeCoachingTime'],
   {AppError,isMyCoachProtocolId,transaction,verifiedCoachingQuotaOwner,lockCourseOwner:async(_db,selected)=>assert.equal(selected,actor),COACHING_FREE_DAILY_SECONDS:2700,process:{env:{}}})
  const adapter=loadSourceModule('lib/app/acquaintance-free-allowance.js',['createAcquaintanceFreeAllowance'],{
-  randomUUID,AppError,isMyCoachProtocolId,consumeVerifiedAcquaintanceFreeProject,consumeNativeOwnerDirectAdmission,transaction,verifiedCoachingQuotaOwner,...quota,process:{env:{}}})
+  lockCourseOwner:async(_db,selected)=>assert.equal(selected,actor),STANDARD_MODULE_SEGMENT_SECONDS:600,STANDARD_MODULE_LIVE_SECONDS:1200,
+  registeredCoachAccount,randomUUID,AppError,isMyCoachProtocolId,consumeVerifiedAcquaintanceFreeProject,consumeNativeOwnerDirectAdmission,transaction,verifiedCoachingQuotaOwner,...quota,process:{env:{}}})
  const config={test:true},env={HH_COACH_SHARED_FREE_ALLOWANCE_ENABLED:'true'}
  return {calls,leases,actor,config,env,adapter,lane:adapter.createAcquaintanceFreeAllowance(config,actor,{env}),
   now:()=>time,move:value=>{time=value},remaining:()=>remaining,rollbacks:()=>rollbacks}
@@ -227,7 +234,11 @@ test('direct owner-native admission ignores exhausted daily allowance without Cl
  const env={...f.env,HH_GEMINI_FREE_API_KEY:'AIza'+'x'.repeat(35),HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true',HH_MY_COACH_ANTI_STRESS_PUBLIC_LIVE_ENABLED:'true'}
  const direct=()=>authorizeNativeOwnerDirectFreeProject({env,country:'CA',program,owner})
  const ordinary=fixture({remaining:0})
- assert.throws(()=>ordinary.adapter.createAcquaintanceFreeAllowance(ordinary.config,ordinary.actor,{env,nativeProgram:program}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
+ const metered=ordinary.adapter.createAcquaintanceFreeAllowance(ordinary.config,ordinary.actor,{env,nativeProgram:program})
+ await assert.rejects(metered.reserveConnection({project:direct(),protocolId:randomUUID(),maxSeconds:180}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
+ const ownProof=authorizeNativeOwnerDirectFreeProject({env,country:'CA',program,owner:ordinary.actor.id})
+ await assert.rejects(metered.reserveConnection({project:ownProof,protocolId:randomUUID(),maxSeconds:180}),{code:'COACHING_FREE_DAILY_LIMIT'})
+ assert.equal(ordinary.leases.size,0)
  const lane=f.adapter.createAcquaintanceFreeAllowance(f.config,f.actor,{env,nativeProgram:program})
  const protocolId=randomUUID()
  await assert.rejects(f.lane.reserveConnection({project:direct(),protocolId,maxSeconds:180}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
@@ -250,4 +261,47 @@ test('direct owner-native admission ignores exhausted daily allowance without Cl
  assert.equal(f.remaining(),0)
  await assert.rejects(lane.reserveConnection({project:receipt,protocolId,maxSeconds:180}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
  assert.throws(()=>f.adapter.createAcquaintanceFreeAllowance(f.config,f.actor,{env,nativeProgram:'clarity',nativeClarity:false}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
+})
+
+test('ordinary standard voice uses the account ledger and the same protocol across reconnects',async()=>{
+ const f=fixture({remaining:700}),program='standard',owner=f.actor.id,protocolId=randomUUID()
+ const env={...f.env,HH_GEMINI_FREE_API_KEY:'AIza'+'x'.repeat(35),HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',
+  HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true',HH_MY_COACH_STANDARD_MODULE_LIVE_ENABLED:'true'}
+ const lane=f.adapter.createAcquaintanceFreeAllowance(f.config,f.actor,{env,nativeProgram:program})
+ const reserve=()=>lane.reserveConnection({project:authorizeNativeOwnerDirectFreeProject({env,country:'CA',program,owner}),protocolId,maxSeconds:600})
+ const first=await reserve()
+ assert.equal(first.reservedSeconds,600)
+ assert.equal(lane.snapshot().unlimited,undefined)
+ assert.equal(f.remaining(),100)
+ f.move(f.now()+512000)
+ await lane.settleConnection(first,{elapsedMs:500000,observedEndMs:f.now()})
+ assert.equal(f.remaining(),200)
+ const last=await reserve()
+ assert.equal(last.reservedSeconds,200)
+ assert.equal(last.protocolId,protocolId)
+ assert.equal(f.remaining(),0)
+ assert.equal(f.calls.some(q=>q.sql.startsWith('insert into app_private.coaching_free_allowance_leases')),false)
+})
+
+test('direct voice only mints against a complete daily window and lets the transaction roll back short grants',async()=>{
+ const src=source('lib/app/owner-native-direct-token.js')
+ const body=src.slice(src.indexOf('async function reserve('),src.indexOf('// A definitive local pre-mint'))
+ const actor={id:'member'},written=[]
+ for(const seconds of [100,270]){
+  const deps={transaction:(_config,_actor,work)=>work({query:async(sql,args)=>{
+   if(sql.startsWith('select possible_expires'))return {rows:[]}
+   assert.match(sql,/insert into app_private.coaching_direct_live_windows/)
+   written.push(args[0]);return {rows:[{possible_expires_at_ms:args[1]}]}
+  }}),lockCourseOwner:async()=>{},clock:Date.now,directCoachingWindowActive:async()=>false,
+  consumeNativeOwnerDirectAdmission:()=>({expiresAtMs:Date.now()+30000}),randomUUID,AppError,
+  verifiedCoachingQuotaOwner:()=>false,reserveUnlimitedOwnerCoachingTime:()=>assert.fail('unlimited grant'),
+  reserveTrustedFreeCoachingTime:(_db,_id,_protocol,max,options)=>{
+   assert.equal(max,270);assert.equal(options.withReservation,true)
+   return {reservedSeconds:seconds,expiresAtMs:Date.now()+seconds*1000}
+  }}
+  const reserve=Function(...Object.keys(deps),body+';return reserve')(...Object.values(deps))
+  if(seconds===100)await assert.rejects(reserve({},actor,{},'acquaintance',270),{code:'COACHING_FREE_DAILY_LIMIT'})
+  else assert.equal((await reserve({},actor,{},'acquaintance',270)).reservedSeconds,270)
+ }
+ assert.deepEqual(written,['member'])
 })
