@@ -129,14 +129,15 @@ for(const [locale,reply] of [
 
 const row=(transcript,isFinal=true)=>({isFinal,length:1,0:{transcript}})
 async function scenario(events,locale='en'){
- let instance,aborts=0;const states=[],drafts=[],calls=[]
+ let aborts=0;const instances=[],states=[],drafts=[],calls=[]
  class FakeSpeech{
   static async available(config){calls.push(config);assert.equal(config.processLocally,true);return 'available'}
-  start(){instance=this;assert.equal(this.processLocally,true);assert.equal(this.maxAlternatives,1)}
+  start(){instances.push(this);assert.equal(this.processLocally,true);assert.equal(this.maxAlternatives,1)}
   abort(){aborts++;this.onend?.()}
  }
  const stop=await choosePrivateTensionVoice({Speech:FakeSpeech,locale,current:()=>true,onDraft:value=>drafts.push(value),onState:state=>states.push(state)})
- for(const e of events)instance.onresult(e)
+ assert.equal(instances.length,1)
+ for(const e of events)instances[0].onresult(e)
  stop?.()
  return {states,drafts,aborts,calls}
 }
