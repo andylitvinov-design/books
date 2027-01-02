@@ -44,3 +44,18 @@ test('distinct short Portuguese captions cannot be silently accepted in English'
  for(const text of ['Errei. Tá bom.','Errei. Ta bom.','Tá bom.','Está bom.'])assert.equal(suspectSpokenLanguage(text,'en'),true,text);
  for(const text of ["I'm good.","I'm okay.",'Fine.','Tom','I feel good'])assert.equal(suspectSpokenLanguage(text,'en'),false,text);
 });
+
+test('standalone language evidence preserves contractions without treating mixed answers or typed text as foreign',()=>{
+ for(const text of ["I don't know.","I don’t know.", "I DON’T KNOW!"]){
+  assert.equal(suspectSpokenLanguage(text,'es'),true,text)
+  assert.equal(suspectSpokenLanguage(text,'en'),false,text)
+ }
+ for(const text of ["I don't know, pero quiero intentarlo.", "I don’t know, gracias.", "No sé.", "Tom O’Neil", "No"]){
+  assert.equal(suspectSpokenLanguage(text,'es'),false,text)
+ }
+ assert.equal(suspectSpokenLanguage("I don't know.",'ru'),true)
+ assert.equal(suspectSpokenLanguage("Я не знаю, I don't know.",'ru'),false)
+ const live=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ assert.match(live,/suspectSpokenLanguage\(value,r.locale,evidence\?\.inputLanguage\)/)
+ assert.match(live,/suspectSpokenLanguage\(preview,r.locale,frame.inputLanguage\)/)
+})

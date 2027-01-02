@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {getVisibleCoachPrograms,getCoachProgramComparison,COACH_VISIBLE_PROGRAM_IDS} from '../lib/coach-program-comparison.mjs'
-import {expressRelaxSessionHref} from '../lib/coaching/express-relax-completion.mjs'
+import {expressRelaxSessionHref,expressRelaxLandingStart} from '../lib/coaching/express-relax-completion.mjs'
 import {coachCourseLaunchHref,getCoachCourseLaunch,normalizeLaunchCoach} from '../lib/coach-course-launch.mjs'
 import {coachCourseSessionSummary} from '../lib/coaching/course-session-display.mjs'
 import {coachCourseOffer} from '../lib/commerce/course-cart.mjs'
@@ -71,7 +71,7 @@ test('Express Relax preserves the chosen lesson through both start links without
  assert.ok(shared.includes('data-express-landing-finish><SessionLink href={startHref}'))
  const expression=course.match(/ const start=([^\n]+)/)?.[1]
  assert.ok(expression)
- const select=Function('rows','coach','return '+expression)
+ const select=Function('rows','coach','lang','expressRelaxLandingStart','return '+expression)
  for(const lang of ['ru','en','es']){
   const {programs}=getVisibleCoachPrograms(lang)
   const lessons=programs.find(p=>p.id==='express-relax').rows.map(({coachId})=>({coachId,href:expressRelaxSessionHref(lang,coachId)}))
@@ -79,7 +79,7 @@ test('Express Relax preserves the chosen lesson through both start links without
   for(const coach of order){
    const item=coachCourseMenuEntries(lang,coach,programs).find(row=>row.id==='express-relax')
    const query=new URL(item.href,'https://example.test').searchParams
-   const start=select(lessons,normalizeLaunchCoach(query.get('coach')))
+   const start=select(lessons,normalizeLaunchCoach(query.get('coach')),lang,expressRelaxLandingStart)
    const href=new URL(start.href,'https://example.test')
    assert.equal(href.searchParams.get('coach'),coach)
    assert.equal(href.searchParams.get('expressRelax'),coach)
@@ -87,7 +87,16 @@ test('Express Relax preserves the chosen lesson through both start links without
   }
   assert.equal(order.includes('caesar'),lang!=='es')
   for(const coach of [undefined,'not-a-coach',['harry','mira']])
-   assert.equal(select(lessons,normalizeLaunchCoach(coach)),lessons[0])
+   assert.equal(select(lessons,normalizeLaunchCoach(coach),lang,expressRelaxLandingStart),lessons[0])
+  for(const coach of ['carmen','cleopatra','dion']){
+   const selected=select(lessons,coach,lang,expressRelaxLandingStart)
+   if(lang==='es'){assert.equal(selected,null);continue}
+   assert.equal(selected.standalone,true)
+   assert.equal(selected.coachId,coach)
+   assert.equal(selected.href,expressRelaxSessionHref(lang,coach))
+   assert.equal(order.includes(coach),false)
+  }
+  assert.equal(select(lessons,'diana',lang,expressRelaxLandingStart),null)
   assert.deepEqual(lessons.map(row=>row.coachId),order)
  }
 })
@@ -105,8 +114,9 @@ test('relaxation and psychosomatics courses reuse one mobile landing without cha
  for(const source of [express,deep,psycho,read('self-discovery-course.jsx'),read('inner-power-course.jsx')])assert.match(source,/<CourseLanding /)
  assert.ok(express.includes('offer.rows.map'))
  assert.ok(express.includes('expressRelaxSessionHref(lang,row.coachId)'))
- assert.ok(express.includes('startHref={start.href}'))
- assert.ok(express.includes("startLabel={t.start+' · '+start.coachName}"))
+ assert.ok(express.includes('startHref={start?.href}'))
+ assert.ok(express.includes("startLabel={start?(start.standalone?t.startStandalone:t.start)+' · '+start.coachName:undefined}"))
+ assert.ok(express.includes("unavailableLabel={!start?t.unavailable:null}"))
  assert.ok(deep.includes('if(deep)return <CourseLanding'))
  assert.ok(deep.includes('startHref={startHref}'))
  assert.match(psycho,/<CourseLanding[^>]+ preview /)

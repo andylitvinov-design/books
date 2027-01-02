@@ -42,18 +42,23 @@ async function mirror(item){
  const url='https://commons.wikimedia.org/wiki/Special:FilePath/' +
   encodeURIComponent(item.file).replaceAll('%20','_')+'?width='+item.width
  let lastError
- for(let attempt=1;attempt<=3;attempt++){
+ // A transient Commons failure must not strand unrelated production changes.
+ // Try the same approved asset from our last live release once, then retry
+ // Commons. Never follow redirects from the first-party fallback.
+ const live='https://holistichouse.vercel.app'+item.path
+ const sources=[url,live,url,url]
+ for(const [index,source] of sources.entries()){
   const temp=target+'.part-'+process.pid
   try{
-   const response=await fetch(url,{
-    redirect:'follow',
+   const response=await fetch(source,{
+    redirect:source===live?'error':'follow',
     headers:{
      'Accept':'image/jpeg,image/png',
      'User-Agent':'HolisticHouseHistoricalCourseMedia/1.0 (https://holistichouse.vercel.app)'
     },
     signal:AbortSignal.timeout(16000)
    })
-   if(!response.ok)throw new Error('Commons HTTP '+response.status)
+   if(!response.ok)throw new Error((source===live?'Live':'Commons')+' HTTP '+response.status)
    const mime=response.headers.get('content-type')||''
    if(!/^image\/(?:jpeg|png)(?:;|$)/i.test(mime))
     throw new Error('Non-photo response: '+mime)
@@ -66,7 +71,7 @@ async function mirror(item){
   }catch(error){
    lastError=error
    await rm(temp,{force:true})
-   if(attempt<3)await new Promise(done=>setTimeout(done,300*attempt))
+   if(index+1<sources.length)await new Promise(done=>setTimeout(done,300*index))
   }
  }
  throw new Error('Could not mirror '+item.file+': '+lastError?.message)
