@@ -547,3 +547,46 @@
    border-right:1px solid #e8dfd0}
  .serviceCanvas>.contentCanvas{grid-area:content;height:100%}
 }
+
+.kindCards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .375rem;
+  min-inline-size: 0;
+  padding: .5rem;
+  border: 1px solid #dfd3c5;
+  border-radius: .75rem;
+}
+
+.kindCards legend { padding-inline: .25rem; font-weight: 700; }
+
+.kindCards button {
+  min-height: 44px;
+  min-width: 0;
+  padding: .375rem;
+  border: 1px solid #ded2c4;
+  border-radius: .5rem;
+  background: #faf5ee;
+  color: #493a31;
+  overflow-wrap: anywhere;
+}
+
+.kindCards button[aria-pressed="true"],
+.kindCards button[aria-expanded="true"] {
+  border-color: #347362;
+  background: #e8f3eb;
+  color: #214d43;
+}
+
+.diagnosticChoices {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .375rem;
+}
+
+.diagnosticChoices p { grid-column: 1 / -1; margin: 0; font-size: .8125rem; }
+
+@media (max-width: 355px) {
+  .kindCards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
