@@ -101,7 +101,7 @@ function Picker({accountId,locale,disabled,onDraft,onClose,placement,purpose,vis
  const message=!deck||needsTopic&&!topicPresent?null:reading?tarotPickerMessage(input,purpose==='checkpoint'):
   (purpose==='checkpoint'?tarotCheckpointAnswer:tarotDiscussionDraft)(input)
  const meaningLabel=({ru:'Традиционная символика',en:'Traditional symbolism',es:'Simbolismo tradicional'})[locale]
- const insertLabel=purpose==='checkpoint'?({ru:'Использовать выбранные карты',en:'Use selected cards',es:'Usar cartas elegidas'})[locale]:t.insert
+ const insertLabel=purpose==='checkpoint'?(placement==='meditation'?({ru:'Отправить карты коучу',en:'Send cards to coach',es:'Enviar cartas al coach'})[locale]:({ru:'Использовать выбранные карты',en:'Use selected cards',es:'Usar cartas elegidas'})[locale]):t.insert
  return <section className={styles.panel} data-coach-tarot-picker data-placement={placement} hidden={!visible} aria-label={t.title}>
   <header><strong>{t.title}</strong><button type="button" aria-label={t.close} onClick={()=>onClose(true)}>×</button></header>
   {error?<div role="status">{t.error} <button type="button" onClick={()=>{setError(false);setCatalog(null);setSelected([]);setAttempt(v=>v+1)}}>{t.retry}</button></div>:!catalog?<p role="status">{t.loading}</p>:!deck?<p>{t.empty}</p>:<>

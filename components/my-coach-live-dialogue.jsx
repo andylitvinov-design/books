@@ -27,6 +27,7 @@ import dynamic from 'next/dynamic'
 const AntiStressMiniLive=dynamic(()=>import('./anti-stress-mini-live'),{ssr:false})
 import {TAROT_SESSION_ID,TAROT_REQUEST_FIELD_ID,TAROT_SELECTION_FIELD_ID} from '@/lib/coaching/coach-tarot-session-id.mjs'
 import {tarotGateReading,tarotQuestionForPicker,tarotOfflineReply} from '@/lib/coaching/coach-tarot-reading.mjs'
+import {captureTarotLivePrompt,currentTarotLivePrompt} from '@/lib/coaching/coach-tarot-live-picker.mjs'
 const CoachTarotLauncher=dynamic(()=>import('./coach-tarot-picker'),{ssr:false})
 const CoachTarotConfirmedSelection=dynamic(()=>import('./coach-tarot-picker').then(m=>m.CoachTarotConfirmedSelection),{ssr:false})
 import {ArrowLeft,ChevronDown,ArrowRight,Heart,Home,Keyboard,Leaf,Languages,LockKeyhole,MessageCircle,Pencil,Send,ShieldCheck,Sparkles,Target,UserRound,Video,Volume2,Play,LoaderCircle,Zap,Download,Printer,FileText,Maximize2,Minimize2,Pause,PhoneOff,VolumeX,Plus} from 'lucide-react'
@@ -521,7 +522,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   },[personaId,conversationLang])
   const [showCaptions,setShowCaptions]=useState(false)
   const [turns,setTurns]=useState([])
-  const turnsRef=useRef(turns)
+  const turnsRef=useRef(turns),tarotLivePromptRef=useRef(null)
   const [traversal,setTraversal]=useState(null)
   const traversalStart=traversal?.startTurnIndex??0
   const activeTurns=traversalStart?turns.slice(traversalStart):turns
@@ -2494,6 +2495,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     if(active){pending.current=null;active.abort();setBusy(false)}
   }
   function handleVoiceStateChange(next){
+    if(['idle','paused','loading'].includes(next.phase))tarotLivePromptRef.current=null
     const wasPaused=voicePauseRef.current
     if(reviewVoiceStart&&!liveVoiceSelected&&next.phase==='listening'){
       setResumePending(false);setPaused(false)
@@ -4233,16 +4235,29 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         </section>}
   </section>:null
   const tarotInteraction=standardScenarioInteraction(selectedCourseId,'tarot-selection-v1')
-  // The admitted native voice lane has already completed the explicit
-  // private S00/Play consent. The generic name/focus interview is not a
-  // prerequisite for displaying optional symbolic cards.
-  const nativeTarotPresentation=Boolean(tarotInteraction&&standardLiveTranscriptReview)
-  const nativeTarotPicker=Boolean(nativeTarotPresentation&&['listening','thinking','speaking'].includes(voiceState.phase)&&speechRef.current?.isConnected?.()===true)
-  const tarotAvailable=Boolean(protocolOwnerReady&&protocolOwnerRef.current&&greetingAccepted&&(openingProgress.completed||nativeTarotPicker)&&!openingProgress.declined&&(selectedCourseId===INTRODUCTORY_COACH_SESSION_ID||Boolean(tarotInteraction))&&!courseUnavailable&&!acquaintanceEntry&&(!privateTextOnly||standardModuleVoiceAdmitted&&geminiLiveConsent&&liveVoiceReady)&&!resumePending&&!entryRecoveryVisible&&!paused&&!voicePaused&&!protocolOpen&&!protocolSaved&&!protocolSaving&&!earlyExit&&!ratingOpen&&!courseGateRequired&&!courseGate&&!courseGateBusy&&!courseGateAttemptRef.current&&!freshPrivateProfile&&!freshProfileAwaiting&&!profileV3Active&&!profileV3Busy&&!profileV3Fault&&!nameCorrectionRef.current&&(!writtenChatEntry||writtenChannelReady))
+  // Card browsing remains optional in an admitted call. Auto-open and
+  // submit only at the actual fresh card question, not at the greeting,
+  // generic introduction, or a saved question from another attempt.
+  const nativeTarotPresentation=Boolean(tarotInteraction&&(standardLiveTranscriptReview||standardModuleVoiceAdmitted&&liveVoiceSelected))
+  const nativeTarotPicker=Boolean(nativeTarotPresentation&&standardLiveTranscriptReview&&geminiLiveConsent&&['listening','thinking','speaking'].includes(voiceState.phase)&&speechRef.current?.isConnected?.()===true)
+  const tarotLiveScope={owner:protocolOwnerRef.current,protocol:protocolIdRef.current,coach:personaId,locale:conversationLang,course:selectedCourseId}
+  const nativeTarotPrompt=voiceState.phase==='listening'&&!speechPreview&&!courseReviewInvalid
+    ?currentTarotLivePrompt(tarotLivePromptRef.current,tarotLiveScope,turns):null
+  const tarotAvailable=Boolean(protocolOwnerReady&&protocolOwnerRef.current&&greetingAccepted&&(nativeTarotPresentation?nativeTarotPicker:openingProgress.completed)&&!openingProgress.declined&&(selectedCourseId===INTRODUCTORY_COACH_SESSION_ID||Boolean(tarotInteraction))&&!courseUnavailable&&!acquaintanceEntry&&(!privateTextOnly||standardModuleVoiceAdmitted&&geminiLiveConsent&&liveVoiceReady)&&!resumePending&&!entryRecoveryVisible&&!paused&&!voicePaused&&!protocolOpen&&!protocolSaved&&!protocolSaving&&!earlyExit&&!ratingOpen&&!courseGateRequired&&!courseGate&&!courseGateBusy&&!courseGateAttemptRef.current&&!freshPrivateProfile&&!freshProfileAwaiting&&!profileV3Active&&!profileV3Busy&&!profileV3Fault&&!nameCorrectionRef.current&&(!writtenChatEntry||writtenChannelReady))
   const tarotCanChoose=tarotAvailable&&!busy&&!authRequired
-  const tarotCanInsert=tarotCanChoose&&openingProgress.completed&&!draft.trim()
+  const tarotCanInsert=tarotCanChoose&&(nativeTarotPresentation?Boolean(nativeTarotPrompt&&nativeTarotPicker):openingProgress.completed)&&!draft.trim()
   const insertTarotDraft=text=>{
     if(!tarotCanInsert||typeof text!=='string'||!text||text.length>1200)return false
+    if(nativeTarotPresentation){
+      // The picker submits only its literal versioned card selection, with
+      // no copied private question/history and no hidden text fallback.
+      const current=currentTarotLivePrompt(tarotLivePromptRef.current,{...tarotLiveScope,owner:protocolOwnerRef.current,protocol:protocolIdRef.current},turnsRef.current)
+      if(!current||current!==nativeTarotPrompt||voicePauseRef.current||courseGateRef.current||courseGateAttemptRef.current||courseGateBusyRef.current)return false
+      if(speechRef.current?.sendTarotSelection?.(text,current.turn.content)!==true){
+        setPlaybackNotice(({ru:'Дождитесь окончания реплики или завершите свой ответ, затем отправьте карты.',en:'Wait for the current turn to finish, then send the cards.'})[conversationLang]||moduleVoiceNotice);return false
+      }
+      tarotLivePromptRef.current=null;setPlaybackNotice('');setError('');return true
+    }
     setDraft(previous=>previous.trim()?previous:text);setError('');toggleComposer();return true
   }
   const tarotReading=selectedCourseId===TAROT_SESSION_ID
@@ -4316,6 +4331,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             onPrivateRecallRequest={acquaintanceEntry?undefined:handlePrivateLiveRecall}
             onUnconfirmedInput={acquaintanceEntry?undefined:text=>setDraft(previous=>previous.trim()?previous:text)}
             onSessionStart={()=>{
+              tarotLivePromptRef.current=null
               if(reviewVoiceStart){setResumePending(false);setPaused(false)}
               setLastSpeechReviewModel('');setGeminiLiveConsent(true);setSessionClockStarted(true);setIntroComplete(true)
             }}
@@ -4339,6 +4355,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               setSpeechReviews(rows=>rows.map(row=>row.id===id?(row.observationOnly&&!activeOrdinaryReview?null:observeSpeechCandidate({...row,model:actualModel},text)):row).filter(Boolean))
             }}
             onInputFinal={(text,details)=>{
+              tarotLivePromptRef.current=null
               if(acquaintanceEntry){appendLiveTranscript('user',text);return false}
               // Lifecycle drainage keeps the actual final caption without
               // restarting dialogue, granting consent or scheduling a provider.
@@ -4424,8 +4441,13 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               return false
             }}
             onOutputInterim={setStreamingPreview}
-            onOutputFinal={(text,details)=>appendLiveTranscript('assistant',text,{interrupted:details?.interrupted===true,requestedSavedContext:details?.requestedSavedContext===true})}
-            onInterrupted={()=>{setStreamingPreview('');setPlaybackNotice('')}}
+            onOutputFinal={(text,details)=>{
+              const captured=appendLiveTranscript('assistant',text,{interrupted:details?.interrupted===true,requestedSavedContext:details?.requestedSavedContext===true})
+              tarotLivePromptRef.current=captured&&standardModuleVoiceAdmitted&&liveVoiceSelected&&selectedCourseId===TAROT_SESSION_ID
+                ?captureTarotLivePrompt(turnsRef.current.at(-1),courseSchema?.checkpoints.find(row=>row.id===TAROT_SELECTION_FIELD_ID),{owner:protocolOwnerRef.current,protocol:protocolIdRef.current,coach:personaId,locale:conversationLang,course:selectedCourseId}):null
+              return captured
+            }}
+            onInterrupted={()=>{tarotLivePromptRef.current=null;setStreamingPreview('');setPlaybackNotice('')}}
             onDirectorProgress={setLiveDirectorProgress}
             onEmotionProgress={applyEmotionResponse}
             onNotice={setPlaybackNotice}
@@ -4735,7 +4757,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           }}>{({ru:'Подвести итог',en:'Reflect & close',es:'Resumir y cerrar'}[lang])}</button>
         </div>}
       {!writtenChatEntry&&switchChannelId&&<Link href={channelHref('written-chat',switchChannelId)} prefetch={false} onClick={navigateBackToCoaches} data-coach-switch-channel>{writtenChatEntry?({ru:'Начать звонок',en:'Start a call',es:'Iniciar llamada'})[lang]:({ru:'Продолжить в чате',en:'Continue in chat',es:'Continuar en chat'})[lang]}</Link>}
-      {tarotAvailable&&!writtenChatEntry&&<CoachTarotLauncher key={protocolOwnerRef.current+':'+personaId+':'+conversationLang+':'+(protocolIdRef.current||'new')} accountId={protocolOwnerRef.current} locale={conversationLang} reading={tarotReading} question={tarotQuestion} disabled={nativeTarotPicker?!tarotCanChoose:!tarotCanInsert} submitDisabled={!tarotCanInsert} placement={nativeTarotPresentation?'meditation':'dock'} initialOpen={nativeTarotPicker} revealOnPick={nativeTarotPresentation} onDraft={insertTarotDraft}/>}
+      {tarotAvailable&&!writtenChatEntry&&<CoachTarotLauncher key={protocolOwnerRef.current+':'+personaId+':'+conversationLang+':'+(protocolIdRef.current||'new')} accountId={protocolOwnerRef.current} locale={conversationLang} reading={tarotReading} question={tarotQuestion} disabled={nativeTarotPicker?!tarotCanChoose:!tarotCanInsert} submitDisabled={!tarotCanInsert} placement={nativeTarotPresentation?'meditation':'dock'} purpose={nativeTarotPresentation?'checkpoint':'dialogue'} initialOpen={Boolean(nativeTarotPrompt&&nativeTarotPicker)} revealOnPick={nativeTarotPresentation} onDraft={insertTarotDraft}/>}
       {!writtenChatEntry&&!callModule&&<div className={`${styles.voiceControls} ${callStyles.dock}`} data-coach-inline-voice data-coach-call-dock>
         <div className={`${styles.voiceCenter} ${callStyles.center}`} data-voice-active={voiceState.phase!=='idle'?'true':undefined}>
           {voiceControl}
