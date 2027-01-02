@@ -5,6 +5,7 @@ import {useRouter} from 'next/navigation'
 import {ArrowLeft,ArrowRight,MessageCircle} from 'lucide-react'
 import {COURSE_CHAT_IDS,courseChatCourse,isCourseChatStartCommand} from '@/lib/app/course-chat.mjs'
 import styles from './course-chat.module.css'
+import TestCourseChat,{TestChatCard} from './test-course-chat'
 
 const COPY={
  ru:{label:'Чаты курсов',open:'Открыть чат',back:'К курсам',checking:'Проверяю, на каком занятии вы остановились…',yourNext:'Предлагаю пройти следующее занятие:',resume:'Предлагаю продолжить занятие:',lesson:'Занятие',go:'Пройти занятие',continue:'Продолжить занятие',input:'Ваш ответ',placeholder:'Напишите «пройти»',send:'Отправить',help:'Чтобы открыть это занятие, напишите «пройди» или «пройти».',login:'Войдите, чтобы я мог предложить ваше следующее занятие.',unknown:'Не удалось подтвердить следующее занятие.',none:'Сейчас нет подтверждённого следующего занятия. Проверьте программу курса.',retry:'Проверить снова',overview:'Открыть программу'},
@@ -78,11 +79,18 @@ function CourseThread({id,locale,accountId,onBack}){
  </article>
 }
 
-export default function CourseChats({locale,accountId}){
+export default function CourseChats({locale,accountId,testChatRequest=0}){
  const [selected,setSelected]=useState(null)
+ const seenTestRequest=useRef(testChatRequest)
+ useEffect(()=>{
+  if(seenTestRequest.current===testChatRequest)return
+  seenTestRequest.current=testChatRequest;setSelected('tests')
+ },[testChatRequest])
  const t=COPY[locale]
+ if(selected==='tests')return <TestCourseChat key={accountId||'guest'} accountId={accountId} locale={locale} onBack={()=>setSelected(null)}/>
  if(selected)return <CourseThread key={selected} id={selected} accountId={accountId} locale={locale} onBack={()=>setSelected(null)}/>
  return <section className={styles.directory} aria-label={t.label}>
+  <TestChatCard locale={locale} onOpen={()=>setSelected('tests')}/>
   {COURSE_CHAT_IDS.map(id=>{
    const course=courseChatCourse(id,locale)
    return <button className={styles.row} type="button" key={id} data-course-chat-open={id} aria-label={t.open+' · '+course.title} onClick={()=>setSelected(id)}>

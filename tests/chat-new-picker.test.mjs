@@ -6,7 +6,10 @@ import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 
 for(const locale of ['ru','en','es'])test('new course and new written chat remain separate in '+locale,()=>{
  const courses=chatNewCourseOptions(locale),coaches=chatNewCoachOptions(locale)
- assert.deepEqual(courses.slice(0,2).map(x=>x.id),['self-discovery','business-efficiency'])
+ assert.deepEqual(courses.slice(0,3).map(x=>x.id),['tests','self-discovery','business-efficiency'])
+ assert.equal(courses[0].openTestChat,true)
+ assert.equal(courses[0].href,'/'+locale+'/app/tests')
+ assert.notEqual(courses[0].resolveNext,true)
  assert.equal(courses.filter(x=>x.resolveNext===true).length,2)
  assert.equal(new Set(courses.map(x=>x.href)).size,courses.length)
  assert.ok(courses.every(x=>x.title&&x.href.startsWith('/'+locale+'/')))
