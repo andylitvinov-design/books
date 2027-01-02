@@ -589,6 +589,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const freshRecoveryRef=useRef(null)
   const freshRecoveryAttempt=useRef(null)
   const standardOutputRef=useRef(null)
+  const standardRelayScopeRef=useRef(null),standardRelayAttemptRef=useRef(null)
   const continuationOpened=useRef(false)
   const [resumePending,setResumePending]=useState(false)
   const [restoredQuestion,setRestoredQuestion]=useState(null)
@@ -1041,6 +1042,11 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const recoverySalutation=greetingIdentity.status==='ready'&&greetingIdentity.owner===protocolOwnerRef.current&&
     ['confirmed_preference','protocol'].includes(greetingIdentity.nameSource)?coachSessionNameSalutation(greetingIdentity.name,conversationLang):''
   const standardModule=standardScenarioTopic(selectedCourseId)
+  useLayoutEffect(()=>{
+    const scope={personaId,locale:conversationLang,courseSessionId:selectedCourseId}
+    standardRelayScopeRef.current=scope
+    return ()=>{if(standardRelayScopeRef.current===scope)standardRelayScopeRef.current=null}
+  },[personaId,conversationLang,selectedCourseId])
   const privateSalutation=standardModule?'':[coachReturningSalutation(coachSessionNameSalutation(greetingIdentity.name,conversationLang),greetingIdentity.hasPreviousProtocol,conversationLang),entryRecall].filter(Boolean).join(' ')
   const introduction=[privateSalutation,coachSessionOpeningLine(personaId,conversationLang,'',openingScope)].filter(Boolean).join(' ')
   const privateEntry=greetingIdentity.owner===protocolOwnerRef.current
@@ -4303,21 +4309,44 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               },onClose:receipt=>{
                 if(!receipt.terminalVerified&&receipt.reason!=='detached'&&protocolOwnerRef.current===acquaintanceEntry.accountId)setAcquaintanceError(acquaintanceUnavailable)
               }}:null}
-            standardModuleLive={standardModuleVoiceAdmitted?{mode:'standard',unavailable:moduleVoiceNotice,prepare:async signal=>{
-              const origin=directRecoveryOrigin.current
-              const scope={personaId,courseSessionId:selectedCourseId,courseScenarioVersion:sessionContract.scenarioVersion,protocolId:protocolIdRef.current,...(restoredDraft?origin:{})}
-              const owner=protocolOwnerRef.current,templateVersion=sessionContract.template?.templateVersion
-              if(restoredDraft&&(!restoredStandardVoice||!['continue','restart'].includes(scope.mode)||scope.draftId!==scope.protocolId))throw Error('COACH_RECOVERY_REQUIRED')
-              // Called only after a trusted voice action, with the explicit owner
-              // recovery choice already committed. No archived text is sent.
-              const h=restoredDraft?await directRecovery.current.headers(scope):await directRecovery.current.authorizedHeaders(scope)
-              if(signal.aborted||!owner||protocolOwnerRef.current!==owner||protocolIdRef.current!==scope.protocolId||!templateVersion||origin!==directRecoveryOrigin.current)throw Error('COACH_RECOVERY_REQUIRED')
-              return {type:'hh_standard_module_enter',accountId:owner,personaId,locale:conversationLang,courseSessionId:scope.courseSessionId,courseScenarioVersion:scope.courseScenarioVersion,templateVersion,protocolId:scope.protocolId,sessionId:h['X-HH-Coach-Session-ID'],recoveryProof:h['X-HH-Coach-Recovery'],adult:true,nonpersonalOnly:true,voiceConsent:true,trainingUseConsent:true,...(restoredDraft?{draftId:scope.draftId,recoveryMode:scope.mode}:{})}
-            },onClose:receipt=>{
-              const failure=standardVoiceNotice(receipt.reason,conversationLang)
-              if(failure||!receipt.terminalVerified)setPlaybackNotice(failure||moduleVoiceNotice)
-              void autoSaveQueueRef.current?.flush()
-            }}:null}
+            standardModuleLive={standardModuleVoiceAdmitted?(()=>{
+              // Scope each terminal receipt to the exact entry object returned
+              // for that relay, even if this descriptor is reused. A delayed
+              // receipt cannot touch a replacement attempt or another view.
+              const receipts=new WeakMap()
+              const descriptorOwner=protocolOwnerRef.current,descriptorProtocol=protocolIdRef.current,descriptorOrigin=directRecoveryOrigin.current
+              const current=attempt=>Boolean(attempt&&standardRelayAttemptRef.current===attempt&&draftMountedRef.current&&
+                protocolOwnerRef.current===attempt.owner&&protocolIdRef.current===attempt.protocolId&&
+                directRecoveryOrigin.current===attempt.origin&&standardRelayScopeRef.current?.personaId===personaId&&
+                standardRelayScopeRef.current?.locale===conversationLang&&standardRelayScopeRef.current?.courseSessionId===selectedCourseId)
+              return {mode:'standard',unavailable:moduleVoiceNotice,prepare:async signal=>{
+                const origin=directRecoveryOrigin.current
+                const scope={personaId,courseSessionId:selectedCourseId,courseScenarioVersion:sessionContract.scenarioVersion,protocolId:protocolIdRef.current,...(restoredDraft?origin:{})}
+                const owner=protocolOwnerRef.current,templateVersion=sessionContract.template?.templateVersion
+                if(restoredDraft&&(!restoredStandardVoice||!['continue','restart'].includes(scope.mode)||scope.draftId!==scope.protocolId))throw Error('COACH_RECOVERY_REQUIRED')
+                if(signal.aborted||!owner||!scope.protocolId||!templateVersion||!draftMountedRef.current||
+                  owner!==descriptorOwner||scope.protocolId!==descriptorProtocol||origin!==descriptorOrigin||
+                  standardRelayScopeRef.current?.personaId!==personaId||standardRelayScopeRef.current?.locale!==conversationLang||
+                  standardRelayScopeRef.current?.courseSessionId!==selectedCourseId)throw Error('COACH_RECOVERY_REQUIRED')
+                const attempt={owner,protocolId:scope.protocolId,origin}
+                standardRelayAttemptRef.current=attempt
+                // Called only after a trusted voice action, with the explicit owner
+                // recovery choice already committed. No archived text is sent.
+                const h=restoredDraft?await directRecovery.current.headers(scope):await directRecovery.current.authorizedHeaders(scope)
+                if(signal.aborted||!current(attempt))throw Error('COACH_RECOVERY_REQUIRED')
+                const entry={type:'hh_standard_module_enter',accountId:owner,personaId,locale:conversationLang,courseSessionId:scope.courseSessionId,courseScenarioVersion:scope.courseScenarioVersion,templateVersion,protocolId:scope.protocolId,sessionId:h['X-HH-Coach-Session-ID'],recoveryProof:h['X-HH-Coach-Recovery'],adult:true,nonpersonalOnly:true,voiceConsent:true,trainingUseConsent:true,...(restoredDraft?{draftId:scope.draftId,recoveryMode:scope.mode}:{})}
+                receipts.set(entry,attempt)
+                return entry
+              },onClose:(receipt,entry)=>{
+                const attempt=receipts.get(entry)
+                if(!current(attempt))return
+                receipts.delete(entry)
+                standardRelayAttemptRef.current=null
+                const failure=standardVoiceNotice(receipt.reason,conversationLang)
+                if(failure||!receipt.terminalVerified)setPlaybackNotice(failure||moduleVoiceNotice)
+                void autoSaveQueueRef.current?.flush()
+              }}
+            })():null}
             clarityRelaySelection={clarityCourseActive&&(selectedClarityTemplate||legacyClarityAllowed)&&protocolOwnerReady&&(!restoredDraft||restoredRelay)?{accountId:protocolOwnerRef.current,personaId,day:clarityCourseDay(selectedCourseId),runId:activeCourseRunId||null,protocolId:protocolIdRef.current,...(selectedClarityTemplate?{expectedTemplateVersion:selectedClarityTemplate.templateVersion}:{}),minimumElapsedMs:relayClockRef.current?.elapsedMs||0}:null}
             onClarityRelayClock={acceptClarityRelayClock}
             methodSession={methodSession} prepareMethodSession={ensureCoachMethodSession}

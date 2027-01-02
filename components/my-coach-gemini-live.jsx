@@ -1825,7 +1825,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
               finishCourseMedia(r,'idle')
               if(!receipt.terminalVerified)notify(t.connection)
             }
-            live.onClose?.(receipt)
+            // Pass the exact local entry identity, never as new provider data.
+            if(live.mode==='standard')live.onClose?.(receipt,entry)
+            else live.onClose?.(receipt)
           }
           if(!current()||!r.modelTurnComplete||!r.player?.playing||r.context?.state!=='running'||
              document.visibilityState!=='visible')return close()
