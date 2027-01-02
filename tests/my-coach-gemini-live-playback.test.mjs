@@ -247,3 +247,41 @@ test('reentrant append from the optional observer does not duplicate the same pe
  assert.equal(ends,1);assert.equal(player.bufferedSamples,0);
  assert.deepEqual(sound.heard,[...new Array(GEMINI_LIVE_OUTPUT_RATE/2).fill(1/32768),...new Array(GEMINI_LIVE_OUTPUT_RATE/2).fill(42/32768)]);
 });
+
+import {readFileSync as readPhaseSource} from 'node:fs'
+import {runInNewContext as runPhaseSource} from 'node:vm'
+function phaseFixture({wakeThrows=false,parentThrows=false,paused=false}={}){
+ const ui=readPhaseSource(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ const start=ui.indexOf('const phaseChange=value=>{'),end=ui.indexOf('\n  function silence(',start)
+ assert.ok(start>=0&&end>start)
+ const states=[],notices=[],wake=[]
+ const r={currentPhase:'listening',paused,ended:false,screenWakeLock:{setActive(value){wake.push(value);if(wakeThrows)throw Error('optional wake lock')}}}
+ const runtime={current:r},propsRef={current:{onVoiceStateChange:value=>{notices.push(value.phase);if(parentThrows)throw Error('optional parent presentation')}}}
+ const phase=runPhaseSource(ui.slice(start,end)+'\nphaseChange',{runtime,propsRef,coachScreenNeedsWake:()=>true,setPhase:value=>states.push(value)})
+ return {phase,r,states,notices,wake}
+}
+test('throwing parent phase observer cannot drop a successfully scheduled voice reply',()=>{
+ const sound=audioClock(),f=phaseFixture({parentThrows:true});let finished=0
+ const player=new GeminiLivePcmPlayer(sound.context,{onStart:()=>f.phase('speaking'),onEnd:()=>{f.phase('listening');finished++}})
+ assert.equal(player.append(pcm(.25,42)),true)
+ sound.advanceTo(.4);assert.equal(finished,1);assert.deepEqual(f.states,['speaking','listening'])
+ assert.equal(sound.heard.length,GEMINI_LIVE_OUTPUT_RATE/4);assert.equal(player.bufferedSamples,0)
+ assert.equal(player.append(pcm(.25,43)),true);sound.advanceTo(.8);assert.equal(finished,2)
+ assert.equal(sound.heard.length,GEMINI_LIVE_OUTPUT_RATE/2)
+})
+test('optional wake-lock failure cannot block required local phase or parent notification',()=>{
+ const f=phaseFixture({wakeThrows:true});assert.doesNotThrow(()=>f.phase('speaking'))
+ assert.equal(f.r.currentPhase,'speaking');assert.deepEqual(f.states,['speaking']);assert.deepEqual(f.notices,['speaking'])
+})
+test('a failed presentation callback on drain cannot prevent next-turn continuation',()=>{
+ const sound=audioClock(),f=phaseFixture({parentThrows:true});let drains=0
+ const player=new GeminiLivePcmPlayer(sound.context,{onEnd:()=>{f.phase('listening');drains++}})
+ assert.equal(player.append(pcm(.25,42)),true);assert.doesNotThrow(()=>sound.advanceTo(.4))
+ assert.equal(player.playing,false);assert.equal(drains,1)
+ assert.equal(player.append(pcm(.25,43)),true);sound.advanceTo(.8);assert.equal(drains,2)
+})
+test('paused and duplicate speaking phase retain existing presentation gates',()=>{
+ const f=phaseFixture({paused:true});f.phase('speaking');assert.equal(f.r.pausedPhase,'speaking');assert.deepEqual(f.states,[])
+ f.r.paused=false;f.phase('speaking');f.phase('speaking')
+ assert.deepEqual(f.states,['speaking']);assert.deepEqual(f.notices,['speaking']);assert.equal(f.wake.length,1)
+})
