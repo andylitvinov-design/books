@@ -95,6 +95,9 @@ import {coachSessionOpeningAudioPath,findAcquaintanceGreeting,startDirectCoachIn
 import CoachingAvatar from '@/components/app/coaching-avatar'
 import MyCoachMotionMedia from '@/components/my-coach-motion-media'
 import MyCoachGreetingGate from './my-coach-greeting-gate'
+import {CaesarVideoEntry,CaesarVideoLayer,CaesarMotionPortrait} from './caesar-video-layer'
+import {createCaesarVideoHttp} from '@/lib/coaching/caesar-video-http.mjs'
+import {reviewedCaesarOutput,bindCaesarOutput} from '@/lib/coaching/caesar-video-dialogue-binding.mjs'
 import CoachExpressPanel from './my-coach-express-panel'
 import {markCoachGreetingConnected} from '@/lib/coaching/coach-greeting-visit.mjs'
 import MyCoachCourseJourney from './my-coach-course-journey'
@@ -393,7 +396,7 @@ function CoachCheckpointMemory({accountId,id,revision,promptId,locale}){
   </aside>
 }
 
-export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',personaId='mira',settings={},methodPreference,onClose,onGuided,initialGoalCourseId=null,initialBusinessCourseId=null,businessRunId=null,continueAcquaintance=false,clarityDay=null,courseRunId=null,channelEntry=null}){
+export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',personaId='mira',reviewedCaesarAudio=null,settings={},methodPreference,onClose,onGuided,initialGoalCourseId=null,initialBusinessCourseId=null,businessRunId=null,continueAcquaintance=false,clarityDay=null,courseRunId=null,channelEntry=null}){
   const writtenChatEntry=channelEntry?.kind==='written-chat'
   const exactChannelDraftId=channelEntry?.draftId||null
   const lang=copy[locale]?locale:'en',t=copy[lang]
@@ -429,6 +432,14 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     sync();window.addEventListener('hashchange',sync)
     return()=>window.removeEventListener('hashchange',sync)
   },[personaId,lang])
+  const caesarVideo=useRef(null),caesarRequest=useRef(0)
+  const [caesarMotion,setCaesarMotion]=useState(null),[motionLive,setMotionLive]=useState(false)
+  const [caesarChoice,setCaesarChoice]=useState(null)
+  const [caesarState,setCaesarState]=useState('idle')
+  const [caesarNotice,setCaesarNotice]=useState('')
+  useEffect(()=>{caesarRequest.current++;setCaesarChoice(null);setCaesarNotice('');setCaesarState('idle')
+    return ()=>{caesarRequest.current++}
+  },[personaId,locale])
   const greetingEntered=useRef(false)
   const [expressOpen,setExpressOpen]=useState(false)
   const startFreshVoiceRef=useRef(null)
@@ -4100,6 +4111,43 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     ...(emotionRelease?{emotionDecision}:{}),
     ...(emotionRelease&&emotionSuspended?{kind:'hold',reason:'emotion-release-disabled'}:{})}
   const visualScene=reactionIntent.scene
+  const caesarOwner=protocolOwnerReady?protocolOwnerRef.current:null
+  const caesarProtocol=protocolIdRef.current
+  useEffect(()=>{
+    if(paused||outputMuted||!modulePortrait||protocolOpen||earlyExit||['idle','ended','error'].includes(voiceState.phase)){
+      void caesarVideo.current?.stop()
+      if(caesarState==='playing'||caesarState==='connecting')setCaesarChoice(null)
+    }
+  },[paused,outputMuted,modulePortrait,protocolOpen,earlyExit,voiceState.phase,caesarState])
+  const caesarBound=Boolean(greetingAccepted&&personaId==='caesar'&&caesarChoice?.owner===caesarOwner&&(!caesarChoice.protocol||caesarChoice.protocol===caesarProtocol)&&
+    reviewedCaesarOutput(reviewedCaesarAudio,caesarOwner,caesarProtocol))
+  useEffect(()=>{
+    if(!caesarBound||outputMuted||caesarState!=='playing')return
+    const scope={accountId:caesarOwner,protocolId:caesarProtocol,
+      isCurrent:()=>protocolOwnerRef.current===caesarOwner&&protocolIdRef.current===caesarProtocol}
+    const detach=bindCaesarOutput(reviewedCaesarAudio,caesarVideo.current,scope)
+    if(!detach)void caesarVideo.current?.stop()
+    return detach||undefined
+  },[caesarBound,caesarState,caesarOwner,caesarProtocol,reviewedCaesarAudio,outputMuted])
+  async function requestCaesarVideo(){
+    const attempt=++caesarRequest.current
+    const unavailable={en:'Live video is unavailable for this conversation.',
+      ru:'Видео для этой беседы сейчас недоступно.',
+      es:'El vídeo no está disponible para esta conversación.'}[conversationLang]
+    setCaesarNotice('')
+    if(personaId!=='caesar')return
+    try{
+      const status=await createCaesarVideoHttp().requestStatus()
+      if(attempt!==caesarRequest.current)return
+      if(!status?.approvedForConsent||clarityDay||businessRunId||courseRunId||ANTI_STRESS_SESSION_IDS.includes(selectedCourseId)||!caesarOwner||protocolOwnerRef.current!==caesarOwner||
+        reviewedCaesarAudio?.personaId!=='caesar'||reviewedCaesarAudio.accountId!==caesarOwner||
+        typeof reviewedCaesarAudio.subscribeReviewedAssistantPcm!=='function'||reviewedCaesarAudio.isApproved?.()!==true){
+        setCaesarNotice(unavailable);return
+      }
+      setCaesarChoice({owner:caesarOwner})
+      offerFreshSession(goalTopic?.id||INTRODUCTORY_COACH_SESSION_ID)
+    }catch{if(attempt===caesarRequest.current)setCaesarNotice(unavailable)}
+  }
   const portraitCaption=trainingEntry?(trainingView?.turns?.at(-1)?.role==='assistant'?trainingView.turns.at(-1).content:''):latestCoachText
   const speakerLabel=outputMuted?({ru:'Включить звук коуча',en:'Unmute coach audio',es:'Activar sonido del coach'})[lang]:({ru:'Выключить звук коуча',en:'Mute coach audio',es:'Silenciar al coach'})[lang]
   const hangupLabel=({ru:'Завершить диалог',en:'End conversation',es:'Finalizar conversación'})[lang]
@@ -4268,7 +4316,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               onClick={()=>replayCoachReply(coachSessionOpeningLine(personaId,conversationLang,'',openingScope),{freshOpening:true,archiveOnly:true})}>
               <Volume2 size={20} aria-hidden="true"/><span>{hearOpening}</span>
             </button>
-          </div>:courseVoiceUnavailable?<span data-coach-course-text-only>{({ru:'Текст',en:'Text',es:'Texto'})[lang]}</span>:liveVoiceSelected&&liveVoiceReady?<MyCoachGeminiLive ref={speechRef} outputMuted={outputMuted} contextRevision={contextRevision}
+          </div>:courseVoiceUnavailable?<span data-coach-course-text-only>{({ru:'Текст',en:'Text',es:'Texto'})[lang]}</span>:liveVoiceSelected&&liveVoiceReady?<MyCoachGeminiLive ref={speechRef}
+            onCaesarMotion={setCaesarMotion} caesarVideoBinding={caesarBound?{accountId:caesarOwner,protocolId:caesarProtocol,layer:caesarVideo}:null} outputMuted={outputMuted} contextRevision={contextRevision}
             locale={conversationLang} personaId={personaId} settings={settings}
             courseSessionId={acquaintanceEntry?null:selectedCourseId} courseScenarioVersion={acquaintanceEntry?null:conversationalScenarioVersion} dialogueRelease={dialogueRelease}
             nativeAcquaintance={acquaintanceEntry?{prepare:prepareAcquaintanceSession,unavailable:acquaintanceUnavailable,
@@ -4432,6 +4481,18 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           />:standardModuleVoiceUnavailable?<button type="button" className={styles.keyboardControl} data-coach-standard-live-retry disabled={busy||protocolOpen} onClick={()=>setEngineAttempt(attempt=>attempt+1)}>{({ru:"Проверить голосовую связь",en:"Retry live voice",es:"Volver a comprobar la voz"})[lang]}</button>:<span data-coach-free-live-unavailable role="status" aria-label={courseVoiceOffline}>{({ru:'Нет связи',en:'Offline',es:'Sin conexión'})[lang]}</span>
   const preparingModule=entryRecoveryVisible&&pendingStandardModule
   const callModule=!writtenChatEntry&&(greetingAccepted?standardModule:preparingModule)
+  // Same active protocol and media owner on the mobile scenario portrait
+  // (including the Tarot picker) and the original dialogue screen.
+  const caesarPortraitLayer=(!callModule||modulePortrait)&&!paused&&!protocolOpen&&!earlyExit&&
+    !writtenChatEntry&&['listening','speaking','thinking'].includes(voiceState.phase)?<>
+      {personaId==='caesar'&&greetingAccepted&&!outputMuted&&standardModuleVoiceAdmitted&&!caesarBound&&caesarMotion&&
+        <CaesarMotionPortrait source={caesarMotion} locale={conversationLang} onLive={setMotionLive}/>}
+      {greetingAccepted&&!caesarBound&&personaId==='caesar'&&liveVoiceSelected&&liveVoiceReady&&!outputMuted&&
+        reviewedCaesarOutput(reviewedCaesarAudio,caesarOwner,caesarProtocol)&&
+        <div style={{position:'absolute',top:74,right:12,zIndex:3,pointerEvents:'auto'}}><CaesarVideoEntry personaId={personaId} locale={conversationLang} onRequest={()=>setCaesarChoice({owner:caesarOwner,protocol:caesarProtocol})}/></div>}
+      {caesarBound&&!outputMuted&&<CaesarVideoLayer ref={caesarVideo} available requested locale={conversationLang} identity={caesarOwner+'|'+caesarProtocol}
+        onState={next=>{setCaesarState(next);if(['ended','failed','unavailable','unconfirmed'].includes(next))setCaesarChoice(null)}} onCancel={()=>setCaesarChoice(null)}/>}
+    </>:null
   const legacyDionOptions=!callModule&&!writtenChatEntry&&liveVoiceSelected&&liveVoiceReady&&!entryRecoveryVisible&&!trainingEntry?dionCallVideoOptions(personaId):[]
   const legacyDionChoice=dionCallVideoChoice(legacyDionOptions,legacyDionVideoStyle)
   const moduleRemaining=Math.max(0,STANDARD_SCENARIO_SECONDS-Math.floor(greetingAccepted?activeSessionSeconds:0))
@@ -4556,7 +4617,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       nativePracticeAccess={entryAccess?.allowed??null} nativeFreeOwner={entryAccess?.quotaOwner??null} accessFailure={entryAccess?.failure} onRetryAccess={retryEntryAccess}
       clarityPreparation={preparedGreetingClarity} onPrepareClaritySession={(id,options)=>{void greetingClarityReader.current.prepare(id,options)}}
       personaId={personaId} locale={conversationLang} pageLocale={lang} onRestoreLocale={setSpeechLocale} name={name}
-      onRetryGreetingIdentity={retryGreetingIdentity}
+      onRetryGreetingIdentity={retryGreetingIdentity} onRequestCaesarVideo={reviewedCaesarAudio?requestCaesarVideo:undefined} caesarVideoNotice={caesarNotice}
       methodId={visibleMethodId} onStart={acceptGreetingIntent} onRelaxStart={acceptRelaxIntent} expressAvailable={expressAvailable&&!clarityDay&&!courseRunId} onExpressStart={async({personaId:expressPersonaId})=>{
         const response=await fetch('/api/app/my-coach/express-token?personaId='+encodeURIComponent(expressPersonaId),{credentials:'same-origin',cache:'no-store'})
         if(!response.ok)return false
@@ -4637,7 +4698,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           pending={Boolean(preparingModule)} waveRef={micWaveRef}
           hangupDisabled={!preparingModule&&Boolean(protocolOpen||earlyExit)}
           onHangup={preparingModule?closeFreshRecovery:openHangupMenu} hangupLabel={hangupLabel}
-          media={dionVideoStyle=>modulePortrait?<MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={emotionRelease} dionVideoStyle={dionVideoStyle}/>:
+          showLiveVideo={Boolean(caesarPortraitLayer&&(motionLive||caesarBound&&caesarState==='playing'))} hideVideo={({ru:'Скрыть видео',en:'Hide video',es:'Ocultar vídeo'})[lang]}
+          media={dionVideoStyle=>modulePortrait?<><MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={emotionRelease} dionVideoStyle={dionVideoStyle}/>{caesarPortraitLayer}</>:
             <div className={nativeStyles.nativePortraitOff}><UserRound size={36}/></div>}
           picker={<NativeSessionTypePicker key={personaId+'|'+conversationLang+'|'+callModule.id} locale={conversationLang} personaId={personaId} currentName={moduleTitle}
             currentId={callModule.id} live={['listening','speaking'].includes(voiceState.phase)}
@@ -4684,6 +4746,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         <MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={trainingEntry?null:emotionRelease} dionVideoStyle={legacyDionChoice?.style} />
       </div>
       <div className={styles.sessionHeroShade} aria-hidden="true"/>
+      {caesarPortraitLayer}
       <button type="button" className={styles.heroViewToggle} data-coach-view-toggle
         aria-label={videoViewLabel} title={videoViewLabel} aria-pressed={viewExpanded}
         onClick={()=>{

@@ -16,7 +16,7 @@
 - `lib/coaching/lukas-video-quota.mjs`: deterministic quota policy, conservative settlement, RU/EN/ES messages.
 - `lib/coaching/lukas-video-auth.mjs`: server helper using verified Supabase auth and linked Google identity (must be called by the future route, not a client).
 - `lib/coaching/lukas-video-quota-store.mjs`: draft integration adapter to existing `transaction(config,actor,fn)`, transaction-scoped global advisory lock, ledger reservation and reconciliation, trusted provider evidence freshness and replay denial. Customer path only; shared owner/coach starts still need wiring before activation. `receipt.verified` is an internal trust contract, NOT a signature verifier. Never pass arbitrary HTTP payloads here.
-- `docs/coaching/lukas-video-quota-schema.proposal.sql`: proposed private table, RLS backend-only policy, single-active-session unique index. No migration generated/applied; verify app_private/schema access, backend role and RLS in isolated database first. Retention and operator reconciliation need review. No direct browser grants.
+- `supabase/migrations/20261130165814_hh_simli_video_reservations.sql` defines the private ledger, backend-only RLS policy and single-active-session unique index. Account erasure drops the actor association while retaining unresolved provider charges.
 - `tests/*.test.mjs`: deterministic and mocked transaction checks. Run `node --test tests/*.test.mjs` from this directory. No real Postgres, Supabase, OAuth, Simli, browser, or full Next build test executed.
 
 ## Remaining integration and release acceptance
@@ -38,4 +38,60 @@ Only the existing verified single-owner account (server `practitionerEmailAllowe
 ## Read-only application integration
 `GET /api/holistic-agent/video-access` uses the existing server-side Supabase session, verified linked Google identity, active app account, adult/necessary onboarding, and existing single-owner check. It exposes only the authenticated caller's entitlement and ledger-derived personal balance when available. A missing ledger returns unknown balance (not 300 usable seconds); all states have `videoAvailable:false` until the separately verified provider mint/reconciliation integration is implemented. No provider or TTS requests, automatic video start, customer data transfer, or new costs. This safe foundation can merge independently of #5638.
 
-The owner has `personalLimitSeconds:null`, not unlimited provider funds. The 300-second allowance applies only to ordinary Google-verified clients. One concurrent channel and the verified aggregate free plan balance always apply, including owner calls. All 48 local Node tests passed; the SQL proposal remains unexecuted and production activation is not claimed. Follow-up: integrate the shared ledger migration (isolated DB verification), all token mint paths, trusted provider billing/end evidence, and the existing chat's explicit voice fallback. The earlier pilot's 55/60 second engineering test limits stay in effect until separately verified.
+The owner has `personalLimitSeconds:null`, not unlimited provider funds. The 300-second allowance applies only to ordinary Google-verified clients. One concurrent channel and the verified aggregate free plan balance always apply, including owner calls. All 48 local Node tests passed; this was prior to registration of the video migration. Follow-up: integrate the shared ledger migration (isolated DB verification), all token mint paths, trusted provider billing/end evidence, and the existing chat's explicit voice fallback. The earlier pilot's 55/60 second engineering test limits stay in effect until separately verified.
+
+
+## Caesar app connection
+
+The first-party POST endpoint checks the existing app session, same origin,
+account eligibility and explicit Caesar video consent. A start uses Simli's
+independent quota and the single global provider channel. It never reads,
+reserves, settles or depends on the Gemini Live Free daily allowance. The
+private `simli_video_free_approval` table ships empty. Its release operator
+records the verified contract and current free cycle for the configured
+credential. The application has read access. A missing, expired or mismatched
+approval stops the request before any provider telemetry or token mint.
+
+An end can stay pending until the token safety window has elapsed. A subsequent
+eligible Caesar start checks the expired reservation before trying to acquire
+the global channel. The server settles only the Simli video reservation using
+matching final provider history. The check also works if the original client
+logged out or deleted their account. An expired reservation whose mint was
+never attempted can be released without a provider receipt. If a mint may have
+happened and the final history is missing or ambiguous, the hold remains in
+place for operator review.
+
+The registered paired-window function can bind one verified video reservation
+to the same account and a fresh coaching protocol, within the video deadline
+and the 300-second maximum. It retains the one-time mint, stop, ownership and
+Clarity/direct-window exclusion checks without a Gemini allowance dependency.
+This database capability does not authorize a voice provider or supply a
+reviewed audio producer. It is not wired into the disabled legacy private
+`my-coach/live-token` endpoint.
+
+The shared host accepts only an independently reviewed, non-identifying
+assistant PCM source bound to the current account and protocol. Its default
+`reviewedCaesarAudio` remains null until that real source is available. Generic
+model PCM is never treated as approved audio, and a Simli grant never reopens
+private Gemini Free admission. Native SQL/browser verification, current Simli
+provider/privacy/free-cap approval and actual audiovisual acceptance remain
+required before customer activation.
+
+
+### Caesar Smart Start — provider contract review, 2026-12-26
+
+Simli now publishes a [Gemini Live starter](https://docs.simli.com/api-reference/samples/gemini) and [browser SDK contract](https://docs.simli.com/api-reference/javascript). The starter's short-lived single-use statement refers to the separate **Gemini** ephemeral token, not the Simli Compose token. The [Compose endpoint](https://docs.simli.com/api-reference/compose-session-token) documents lifetime/idle controls and an opaque session aggregator, while the [raw streaming contract](https://docs.simli.com/api-reference/simli-webrtc) describes a five-minute token validity window and transport-level terminal messages. Neither establishes provider-enforced single usage or server revocation for a browser-held token. The SDK resolves start on its first video frame; this is a real-video acceptance signal rather than permission to allocate. Its recommended burst input is mono PCM16 at 16 kHz, with silence handling enabled and buffered speech clearable on interruption. Keep the existing approved voice, face, and reviewed assistant-only PCM boundary; never forward the user's microphone to the avatar provider. A legacy-face rejection is documented but has not been observed for Caesar in this audit.
+
+The [session-history API](https://docs.simli.com/api-reference/retrieve-session-history) includes aggregate duration, end reason, startup metrics and an **estimated** billed-duration/cost object; account active count alone or browser stop cannot certify settlement. The current release gate remains fail-closed until exact units, finalization/replay/lease and free plan entitlement are independently evidenced. A first-party server-held stream broker is a design option, not an established no-cost production service. No provider requests or credential reads were performed. The [Google Gemini terms](https://ai.google.dev/gemini-api/terms), effective 2026-03-23, restrict unpaid sensitive/personal/confidential inputs and require paid services to serve users in the EEA, Switzerland and UK; the starter also warns about production gating. This does not authorize a model/voice change, paid tier, customer video entitlement, or public voice expansion. Smart Start remains a separate non-admitted video mode in current protected source; existing explicitly authorized owner-only pilot boundaries are unchanged.
+
+## Caesar customer video · 2027-01-01 · Draft, release blocked
+
+Smart Start runs in MyCoachSmartStart and MyCoachSmartGuide. Its selector and the standard modules, including Tarot, use the native server relay. The direct-window table by itself cannot authorize those sessions. Bind portrait access to the signed Caesar admission for the actual operation, protocol and account in coaching_free_allowance_leases. Recheck the lease before allocation, before connecting upstream and every 15 seconds thereafter. End locally on voice teardown, hidden portrait, page exit, cancellation or provider failure. Reconciliation keeps unconfirmed holds. The browser never receives a customer Compose token.
+
+The owner selected approximate lip movement. The existing player is the only speaker. Its playback hook reduces the audio to one of four movement states per 80 ms. The broker accepts only a bounded movement code or interruption once the receive-only peer is connected. It creates fixed, synthetic, nonverbal PCM16 for Simli. No incoming microphone, model speech, conversation text or profile is used as renderer audio. A separate button, inline consent and signed voice admission are required. The control stays hidden without authenticated server readiness. Treat timing as data and disclose processing. A gesture is an approximation of mouth movement. It cannot establish accurate articulation or backend attestation of what the user heard.
+
+A server-only approval variant requires a matching, independently reviewed isolation record for this transport, replay, forced stop, concurrency and synthetic-only use. It records vendor single use as false. Existing vendor single-use rules for all browser credentials, the Lukas admission, opt-out, free balance, billing, account history and settlement requirements remain in force. The operator-only approval row and deployment pin must agree. HH_CAESAR_MOTION_PREVIEW and HH_CAESAR_BROKER_REVIEW_SHA alone cannot enable the feature. No approval row, key, setting, provider call or production schema change was made here.
+
+Wait for authoritative account capacity and billing, suitable production terms, an independent review and the existing release checks. The video lease covers one signed voice segment within 1,750 seconds. Standard voice currently grants at most 600 seconds per segment of a 1,200-second logical session. Continued voice segments cannot inherit video consent or an expired grant. Insufficient capacity rejects a full reservation. Separate owner starts and external account usage must be included in account evidence. Continuous production video across segments, actual Simli output, lip sync, iOS background/return and full mobile dialogue acceptance remain unverified.
+
+Local tests used synthetic credentials and temporary PostgreSQL. Four concurrent starts from two accounts admitted one simulated provider allocation. The real consent component rendered in Chromium at 320, 390 and 430 CSS pixels. A local TURN/WebRTC peer presented advancing frames with muted sound, accepted five movement packets and detached on voice shutdown. This test did not use a real avatar. Keep this change in Draft.

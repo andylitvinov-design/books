@@ -22,6 +22,7 @@ const CarmenSessionPresence=dynamic(()=>import('./carmen-session-presence'),{ssr
 import {coachContextualPresence,contextualPresenceRole,contextualPresenceMetadataMatches} from '@/lib/coaching/coach-contextual-presence.mjs'
 import {selectCoachReactionCameraGroup,ownerSessionCameraPreference} from '@/lib/coaching/coach-reaction-camera.mjs'
 import {qualityScreenedReactionMedia,qualityScreenedPublicPresence,coachPresentationReturn} from '@/lib/coaching/coach-reaction-quality.mjs'
+import {caesarPresentation} from '@/lib/coaching/caesar-greeting-video.mjs'
 import {withStagedV8Reactions,stagedV8Presentation,stagedV8Return} from '@/lib/coaching/coach-reaction-v8.mjs'
 import {withBalancedReactions} from '@/lib/coaching/coach-balanced-reactions.mjs'
 
@@ -145,7 +146,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const neutralOnly=directorActive&&reactionIntent.kind==='empathy'
   const clip=personaId==='harry'?coachVisualClip(state,visualScene):coachNaturalTake(state,visualScene)
   const samirTake=isGenie?(neutralOnly?'idle':samirMotionTake(state,visualScene)):null
-  const fallbackPoster=isModuleMotion?moduleMotion.poster:moduleStatic?(context==='card'?moduleStatic.directoryPortrait:moduleStatic.poster):supported?(personaId==='harry'?MEDIA_ROOT+'harry-soft-still.webp':isGenie?MEDIA_ROOT+'genie-natural-opening-v2.webp':personaId==='caesar'?MEDIA_ROOT+'caesar-emblem.svg':MEDIA_ROOT+personaId+'-still.webp'):null
+  const fallbackPoster=isModuleMotion?moduleMotion.poster:moduleStatic?(context==='card'?moduleStatic.directoryPortrait:moduleStatic.poster):supported?(personaId==='harry'?MEDIA_ROOT+'harry-soft-still.webp':isGenie?MEDIA_ROOT+'genie-natural-opening-v2.webp':personaId==='caesar'?(caesarPresentation(personaId)?.poster||MEDIA_ROOT+'caesar-emblem.svg'):MEDIA_ROOT+personaId+'-still.webp'):null
   const harryClip=state==='listening'?'attentive':'calm'
   const greetingSrc=state==='greeting'&&(personaId==='merlin'||personaId==='harry')
     ?MEDIA_ROOT+personaId+'-greeting-real-v2.mp4':null

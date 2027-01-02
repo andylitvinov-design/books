@@ -19,6 +19,10 @@ import MyCoachMotionMedia from './my-coach-motion-media'
 import CoachChatPortrait from './app/coach-chat-portrait'
 import SimliDialoguePilot from './simli-dialogue-pilot'
 import {syntheticNativeCaesarAllowed,syntheticNativeCaesarPreconnectAllowed,ownerSimliPhaseAllowsVideo,ownerSimliPhaseAllowsConnection} from '@/lib/coaching/simli-speech-relay.mjs'
+import {createCaesarMotionSource} from '@/lib/coaching/caesar-motion.mjs'
+import {CaesarVideoLayer,CaesarMotionPortrait} from './caesar-video-layer'
+import {createCaesarVideoHttp} from '@/lib/coaching/caesar-video-http.mjs'
+import {reviewedCaesarOutput,bindCaesarOutput} from '@/lib/coaching/caesar-video-dialogue-binding.mjs'
 import {CAESAR_VIDEO_OPENING_BUDGET_MS,nativeCaesarVideoOpeningStatus,waitForNativeCaesarVideoOpening} from '@/lib/coaching/native-caesar-video-opening.mjs'
 import {coachReactionIntent} from '@/lib/coaching/coach-reaction-director.mjs'
 import {selectCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
@@ -273,7 +277,7 @@ export function nativeVoiceStartNotice(locale,personaId){
   if(personaId!=='caesar'||process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT!=='true')return base
   return base+(locale==='ru'?" Для видео вы разрешаете передать Simli только речь ИИ до 3 мин, не ваш микрофон или историю.":" For video, starting the session also consents to sending only non-personal AI speech to Simli (3 min max), not your microphone or history.")
 }
-export default forwardRef(function AntiStressNativeRehearsal({accountId,personaId,locale,program='anti-stress',initialTopic=null,handoff=null,onBack},ref){
+export default forwardRef(function AntiStressNativeRehearsal({accountId,personaId,locale,program='anti-stress',initialTopic=null,handoff=null,onBack,reviewedCaesarAudio=null},ref){
  const mini=program==='anti-stress'&&initialTopic===ANTI_STRESS_MINI_SESSION_ID
  const t=words[locale],ids=mini?miniTopics:topics[program],active=useRef(null)
  const title=mini?(locale==='ru'?'Экспресс-релакс':'Express Relax'):t?.titles[program]
@@ -342,6 +346,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const protocolReviewRef=useRef(null)
  const [reviewPrompt,setReviewPrompt]=useState('')
  const [endActionsOpen,setEndActionsOpen]=useState(false),[endSaving,setEndSaving]=useState(false),[endError,setEndError]=useState(false)
+ const caesarVideo=useRef(null),caesarRequest=useRef(0),caesarCurrent=useRef(null)
+ const [caesarChoice,setCaesarChoice]=useState(null),[caesarState,setCaesarState]=useState('idle'),[caesarNotice,setCaesarNotice]=useState('')
  const endBusyRef=useRef(false),pendingCoachSwitchRef=useRef(false),pendingSessionSwitchRef=useRef(null)
  const [sessionSwitchRetry,setSessionSwitchRetry]=useState(null)
  // Keep the chosen target across the explicit review of this exact stopped session.
@@ -380,7 +386,39 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  ownerSimliScope.current={enabled:process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT==='true',mini,visible:portraitVisible&&!outputMuted&&ownerSimliPhaseAllowsConnection(phase),accountId,personaId,locale,program,courseSessionId:topic}
  const ownerSimliEligible=Boolean(!active.current?.ownerSimliOpeningDisabled&&active.current?.view===viewRef.current&&syntheticNativeCaesarPreconnectAllowed(ownerSimliScope.current,active.current))
  const ownerSimliReceiptRun=ownerSimliEligible?active.current:null
- const showLiveVideo=ownerSimliEligible&&ownerSimliReceipt?.status==='live'
+ // Video follows the current registered voice run across scenario types. Never forward
+ // unreviewed Gemini PCM, raw microphone, captions or private history.
+ const [motionLive,setMotionLive]=useState(false)
+ const caesarRun=active.current
+ const caesarEligible=Boolean(!ownerSimliEligible&&!outputMuted&&personaId==='caesar'&&running&&caesarRun?.view===viewRef.current&&caesarRun.accountId===accountId&&Boolean(topic)&&caesarRun.courseSessionId===topic&&caesarRun.personaId===personaId&&caesarRun.locale===locale&&caesarRun.entryReady===true&&!caesarRun.earlyCompleted&&caesarRun.started&&caesarRun.ready&&!caesarRun.closed&&!caesarRun.parked&&reviewedCaesarOutput(reviewedCaesarAudio,accountId,caesarRun.videoProtocolId))
+ const caesarBound=Boolean(caesarEligible&&portraitVisible&&caesarChoice===caesarRun)
+ caesarCurrent.current={run:caesarRun,eligible:caesarEligible&&portraitVisible,source:reviewedCaesarAudio,accountId,locale}
+ useEffect(()=>{if(!portraitVisible){caesarRequest.current++;setCaesarChoice(null);void caesarVideo.current?.stop()}},[portraitVisible])
+ useEffect(()=>{
+  if(!caesarBound){caesarRequest.current++;void caesarVideo.current?.stop();return}
+  if(caesarState!=='playing')return
+  const scope={accountId,protocolId:caesarRun.videoProtocolId,isCurrent:()=>caesarCurrent.current?.eligible===true&&caesarCurrent.current.run===caesarRun&&caesarCurrent.current.source===reviewedCaesarAudio&&active.current===caesarRun&&caesarRun.view===viewRef.current&&caesarRun.ready&&!caesarRun.closed&&!caesarRun.parked}
+  const detach=bindCaesarOutput(reviewedCaesarAudio,caesarVideo.current,scope)
+  if(!detach)void caesarVideo.current?.stop()
+  return detach||undefined
+ },[caesarBound,caesarState,caesarRun,accountId,reviewedCaesarAudio])
+ useEffect(()=>()=>{caesarRequest.current++;void caesarVideo.current?.stop()},[accountId,personaId,locale,program,topic])
+ async function requestCaesarVideo(){
+  const request=++caesarRequest.current
+  setCaesarNotice('')
+  if(!caesarEligible||!portraitVisible)return
+  try{
+   const status=await createCaesarVideoHttp().requestStatus()
+   const latest=caesarCurrent.current
+   if(request!==caesarRequest.current||!latest?.eligible||latest.run!==caesarRun||latest.source!==reviewedCaesarAudio||latest.accountId!==accountId||latest.locale!==locale||active.current!==caesarRun||caesarRun.view!==viewRef.current||!caesarRun.ready||caesarRun.parked||caesarRun.closed)return
+   if(!status?.approvedForConsent||!reviewedCaesarOutput(reviewedCaesarAudio,accountId,caesarRun.videoProtocolId))throw Error('UNAVAILABLE')
+   setCaesarChoice(caesarRun)
+  }catch{if(request===caesarRequest.current)setCaesarNotice(({ru:'Видео сейчас недоступно. Продолжайте голосом.',en:'Video is currently unavailable. Continue by voice.',es:'El vídeo no está disponible. Continúa por voz.'})[locale]||'Video is currently unavailable. Continue by voice.')}
+ }
+ const motionActive=Boolean(!ownerSimliEligible&&!caesarEligible&&personaId==='caesar'&&portraitVisible&&!outputMuted&&running&&
+  caesarRun?.view===viewRef.current&&caesarRun.accountId===accountId&&caesarRun.courseSessionId===topic&&caesarRun.locale===locale&&
+  caesarRun.motion&&caesarRun.entryReady&&!caesarRun.earlyCompleted&&!caesarRun.parked&&!caesarRun.closed&&caesarRun.ready)
+ const showLiveVideo=motionActive&&motionLive||ownerSimliEligible&&ownerSimliReceipt?.status==='live'||caesarBound&&caesarState==='playing'
  const ownerSimliUnavailable=personaId==='caesar'&&portraitVisible&&ownerSimliPhaseAllowsVideo(phase)&&!ownerSimliEligible
  const awaitingAudibleReply=phase==='listening'&&!micReady&&!micMuted&&Boolean(active.current?.inputGate?.coachPending||active.current?.inputGate?.userSpeech)
  const replyLabel=({ru:'Коуч готовит ответ…',en:'Preparing a reply…',es:'Preparando una respuesta…'})[locale]
@@ -438,6 +476,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   try{finishDraftWriter(r)}catch{draftReady=false}
   r.autoSaveProtocol=false
   r.pendingBackgroundAccent=null
+  try{r.view?.stopCaesarVideo?.()}catch{}
   r.closed=true;r.ready=false
   try{r.view?.stopOwnerSimli?.()}catch{}
   try{r.screenWakeLock?.release()}catch{}
@@ -449,7 +488,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(r.visibilityHandler){document.removeEventListener('visibilitychange',r.visibilityHandler);window.removeEventListener('pagehide',r.visibilityHandler)}
   if(r.ownedRelay&&r.socket&&!r.relayEndObserved)finishOwnedSocket(r,r.socket)
   else try{r.socket?.close(1000,'practice ended')}catch{}
-  r.token=null;r.resumeHandle=null
+  r.motion?.close();r.token=null;r.resumeHandle=null
   if(r.node?.port)r.node.port.onmessage=null
   if(r.node)r.node.onaudioprocess=null
   for(const node of [r.node,r.source,r.sink])try{node?.disconnect()}catch{}
@@ -546,6 +585,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   r.pendingBackgroundAccent=null
   clearTimeout(r.completionFarewellTimer);r.completionFarewellPending=false
   try{r.view?.stopOwnerSimli?.()}catch{}
+  try{r.view?.stopCaesarVideo?.()}catch{}
   r.earlyCompleted=true;r.ready=false;r.resumeHandle=null
   clearInterval(r.interval);clearTimeout(r.reconnectTimer);clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.inputCompletionTimer)
   r.reconnectTimer=null
@@ -581,7 +621,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    (!r.turnDirector||r.turnDirector.allowPacing())&&r.practicePacer?.pauseAtBoundary(Date.now())===true
   if(hold)r.practiceHoldSocket=r.socket
   else clearPracticeHold(r)
-  r.view?.stopOwnerSimli?.();r.parked=true;r.resuming=false;r.pauseGeneration=(r.pauseGeneration||0)+1;r.pendingParkedContinuation=null
+  r.view?.stopOwnerSimli?.();r.view?.stopCaesarVideo?.();r.parked=true;r.resuming=false;r.pauseGeneration=(r.pauseGeneration||0)+1;r.pendingParkedContinuation=null
   r.screenWakeLock?.release()
   clearTimeout(r.reconnectTimer);r.reconnectTimer=null
   clearTimeout(r.inputCompletionTimer);r.inputCompletionTimer=null
@@ -888,7 +928,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(nativeWindow&&nativeWindow.accountId!==accountId)nativeWindow.stop()
   for(const task of pendingDraftWriters)if(task.accountId!==accountId)retirePendingDraftWriter(task)
   if(!accountId||!t||!ids?.length)return
-  const view={active,waveRef,setTopic,refreshWindow,ownerSimliPilot,ownerSimliPortrait:()=>ownerSimliPortraitNode.current,ownerSimliPreconnectAllowed:r=>!r.ownerSimliOpeningDisabled&&syntheticNativeCaesarPreconnectAllowed(ownerSimliScope.current,r),ownerSimliAllowed:r=>!r.ownerSimliOpeningDisabled&&syntheticNativeCaesarAllowed(ownerSimliScope.current,r),stopOwnerSimli:()=>ownerSimliPilot.current?.stop(),setters:{meditationLockAllowed:setMeditationLockAllowed,guidedPracticeActive:setGuidedPracticeActive,practiceQuiet:setPracticeQuiet,practicePauseSeconds:setPracticePauseSeconds,practiceSilent:setPracticeSilent,autoSaveProtocol:setAutoSaveProtocol,draftSaveStatus:setDraftSaveStatus,phase:setPhase,endActionsOpen:setEndActionsOpen,notice:setNotice,turns:setTurns,drafts:setDrafts,remaining:setRemaining,sampleProtocol:setSampleProtocol,protocolOpen:setProtocolOpen,elapsed:setElapsed,navigationElapsed:setNavigationElapsed,matchedStageId:setMatchedStageId,micMuted:setMicMuted,outputMuted:setOutputMuted,captionIssue:setCaptionIssue,micReady:setMicReady,reviewAvailable:setReviewAvailable,reviewEnabled:setReviewEnabled,reviewStatus:setReviewStatus,turnTiming:setTurnTiming,turnAccounting:setTurnAccounting,recoveryChoice:setRecoveryChoice,previousProtocol:setPreviousProtocol}}
+  const view={active,waveRef,setTopic,refreshWindow,ownerSimliPilot,ownerSimliPortrait:()=>ownerSimliPortraitNode.current,ownerSimliPreconnectAllowed:r=>!r.ownerSimliOpeningDisabled&&syntheticNativeCaesarPreconnectAllowed(ownerSimliScope.current,r),ownerSimliAllowed:r=>!r.ownerSimliOpeningDisabled&&syntheticNativeCaesarAllowed(ownerSimliScope.current,r),stopOwnerSimli:()=>ownerSimliPilot.current?.stop(),stopCaesarVideo:()=>{caesarRequest.current++;void caesarVideo.current?.stop();setCaesarChoice(null)},setters:{meditationLockAllowed:setMeditationLockAllowed,guidedPracticeActive:setGuidedPracticeActive,practiceQuiet:setPracticeQuiet,practicePauseSeconds:setPracticePauseSeconds,practiceSilent:setPracticeSilent,autoSaveProtocol:setAutoSaveProtocol,draftSaveStatus:setDraftSaveStatus,phase:setPhase,endActionsOpen:setEndActionsOpen,notice:setNotice,turns:setTurns,drafts:setDrafts,remaining:setRemaining,sampleProtocol:setSampleProtocol,protocolOpen:setProtocolOpen,elapsed:setElapsed,navigationElapsed:setNavigationElapsed,matchedStageId:setMatchedStageId,micMuted:setMicMuted,outputMuted:setOutputMuted,captionIssue:setCaptionIssue,micReady:setMicReady,reviewAvailable:setReviewAvailable,reviewEnabled:setReviewEnabled,reviewStatus:setReviewStatus,turnTiming:setTurnTiming,turnAccounting:setTurnAccounting,recoveryChoice:setRecoveryChoice,previousProtocol:setPreviousProtocol}}
   viewRef.current=view
   view.setters.assessment=setAssessment
   if(nativeWindow)retireExpiredPrevious(nativeWindow)
@@ -1090,7 +1130,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   }
   r.pendingBackgroundAccent=null
   r.turnTiming?.discard();clearSemanticNavigation(r);r.recoveryAck?.abort();const preserveQuestion=r.inputGate.resetTransport(performance.now())
-  r.view?.stopOwnerSimli?.();pauseAttempt(r);r.ready=false;r.practicePacer?.reset();r.turnDirector?.reset();r.player?.stop();r.protocolCapture?.resetBoundary({preserveQuestion});r.captionCapture?.reset();r.safetyGuard?.reset();r.reviewCapture?.reset();r.reviewCapture=null;publish(r,{captionIssue:false,micReady:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''}})
+  r.view?.stopOwnerSimli?.();r.view?.stopCaesarVideo?.();pauseAttempt(r);r.ready=false;r.practicePacer?.reset();r.turnDirector?.reset();r.player?.stop();r.protocolCapture?.resetBoundary({preserveQuestion});r.captionCapture?.reset();r.safetyGuard?.reset();r.reviewCapture?.reset();r.reviewCapture=null;publish(r,{captionIssue:false,micReady:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''}})
   clearTimeout(r.inputCompletionTimer);r.inputCompletionTimer=null
   if(r.attunedRelax&&r.entryReady&&!r.pendingRecovery&&!r.parked){
    if(r.checkpointCurrent===false){
@@ -1638,6 +1678,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      sessionId,attemptId:crypto.randomUUID(),revision:attunedResume?attunedResume.revision+1:1,
      readinessVerified:(trusted===true||Boolean(primed))&&(['new','restart'].includes(r.entryData.action)||r.resumeNavigationConfirmed===true)}:undefined
     r.completionGate=createNativeCompletionGate(locale,{deepRest:r.attunedRelax||isDeepRestSpec(captureSpec),coaching:program==='clarity'||program==='acquaintance'})
+    r.videoProtocolId=sessionId
     r.protocolCapture=createNativeRehearsalCapture(sessionId,captureSpec,{attunedScope,attunedResume,readHumanSpeech:()=>r.inputGate.userSpeech,resumeCursor:r.resumeCursor??null,progress:r.resumeProgress,navigationConfirmed:r.resumeNavigationConfirmed})
     r.pendingBackgroundAccent=null;r.lastBackgroundAccent=null
    if(program==='anti-stress')r.practiceCueWatchdog=createNativePracticeCueWatchdog()
@@ -1845,9 +1886,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(current()&&r.entryReady&&!r.pendingRecovery&&!r.parked&&!r.outputMuted)r.turnTiming.playbackStart(performance.now())
      const view=r.view
      const canSend=()=>current()&&r.view===view&&view?.active.current===r&&document.visibilityState==='visible'&&view.ownerSimliAllowed(r)
+     r.motion?.playback(samples,startAt,context)
      if(canSend())view.ownerSimliPilot.current?.schedule(samples,startAt,context,canSend)
     },
-    onPlaybackClear:()=>{r.turnTiming.discard();r.view?.ownerSimliPilot.current?.clear()},
+    onPlaybackClear:()=>{r.turnTiming.discard();r.motion?.clear();r.view?.ownerSimliPilot.current?.clear()},
     onStart:()=>{if(current()&&!r.parked){if(!r.inputGate.playing){r.duplex.reset();r.player.setVolume(1)}r.inputGate.playbackStart();r.practiceCueWatchdog?.audible();r.practicePacer?.playbackStart(Date.now());publish(r,{phase:'speaking',micReady:false})}},onEnd:()=>{if(current()){if(r.earlyCompleted){stop(r);return}if(r.parkedAudioDrain){r.parkedAudioDrain.finish(true);return}if(r.entryReady&&!r.pendingRecovery&&!r.parked&&!r.outputMuted)r.turnTiming.playbackEnd(performance.now());r.inputGate.playbackEnd(performance.now());if(r.pendingRecovery)r.inputGate.notePhaseZeroProgress(performance.now());r.recoveryAck?.playbackEnd();if(r.ready&&!r.parked){r.practicePacer?.playbackEnd(Date.now());publish(r,{phase:r.resolvingRecovery||!r.entryReady&&!r.pendingRecovery?'thinking':'listening'})}}},onError:()=>{if(r.earlyCompleted||r.completionGate?.confirmed()){stop(r);return}if(r.parkedAudioDrain){r.parkedAudioDrain.finish(false);return}if(!r.parked)stop(r,'error','playback')}
    })
    r.player.setMuted(r.outputMuted)
@@ -1976,6 +2018,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      else r.configureDirector()
     }
     r.player?.setVoicePreferences(token.voicePreferences);r.token=Object.freeze(token);r.expiresAtMs=token.expiresAtMs;r.expiryMonotonic=performance.now()+Math.max(0,token.expiresAtMs-now)
+    if(!token.caesarVideoGrant&&token.motionTicket&&r.personaId==='caesar')
+     r.motion=createCaesarMotionSource(token.motionTicket,()=>current()&&r.ready&&r.entryReady&&!r.parked&&!r.outputMuted&&!r.earlyCompleted)
     r.ownerSimliOpeningStartedAt=performance.now();r.ownerSimliOpeningDeadline=Math.min(r.ownerSimliOpeningStartedAt+CAESAR_VIDEO_OPENING_BUDGET_MS,r.expiryMonotonic)
    
    const tick=()=>{if(current()&&!r.earlyCompleted){
@@ -2291,7 +2335,11 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    media={dionVideoStyle=><>
    {portraitVisible?showLiveVideo?null:<MyCoachMotionMedia personaId={personaId} phase={phase==='speaking'||phase==='listening'||phase==='thinking'?phase:'idle'} reactionIntent={reactionIntent} context="session" dionVideoStyle={dionVideoStyle}/>:<div className={styles.nativePortraitOff}><VideoOff size={36} aria-hidden="true"/><span>{controls.video}</span></div>}
    {personaId==='caesar'&&process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT==='true'&&<div ref={setOwnerSimliPortrait} style={{position:'absolute',inset:0,zIndex:0,pointerEvents:'none'}}/>}
-    {ownerSimliUnavailable&&<small role="status" data-caesar-video-status="voice-only" style={{position:'absolute',top:66,left:12,right:12,zIndex:2,color:'white',textShadow:'0 1px 4px #000',fontSize:12}}>{active.current?.ownerSimliOpeningResult==='timeout'?({ru:'Видео не успело подключиться · продолжаем голосом',en:'Video did not become ready · continuing with voice',es:'El vídeo no está listo · seguimos con voz'})[locale]:({ru:'Только голос · живое видео недоступно для этого режима.',en:'Voice only · live video is unavailable for this session mode.',es:'Solo voz · vídeo en directo no disponible en este modo.'})[locale]||'Voice only · live video unavailable.'}</small>}
+   {motionActive&&<CaesarMotionPortrait source={caesarRun.motion} locale={locale} onLive={setMotionLive}/>}
+   {caesarBound&&<CaesarVideoLayer ref={caesarVideo} available requested locale={locale} identity={accountId+'|'+caesarRun.videoProtocolId} onState={next=>{setCaesarState(next);if(['ended','failed','unavailable','unconfirmed'].includes(next))setCaesarChoice(null)}} onCancel={()=>setCaesarChoice(null)}/>}
+   {caesarEligible&&portraitVisible&&!caesarBound&&<button type="button" style={{position:'absolute',right:12,top:76,zIndex:3,pointerEvents:'auto',minHeight:44,padding:'8px 12px',borderRadius:24,background:'#06563d',color:'white'}} data-native-caesar-video-entry onClick={()=>void requestCaesarVideo()}>{({ru:'Включить живое видео',en:'Enable live video',es:'Activar vídeo en directo'})[locale]||'Enable live video'}</button>}
+  {caesarNotice&&<p role="status">{caesarNotice}</p>}
+    {ownerSimliUnavailable&&!caesarEligible&&!motionActive&&<small role="status" data-caesar-video-status="voice-only" style={{position:'absolute',top:66,left:12,right:12,zIndex:2,color:'white',textShadow:'0 1px 4px #000',fontSize:12}}>{active.current?.ownerSimliOpeningResult==='timeout'?({ru:'Видео не успело подключиться · продолжаем голосом',en:'Video did not become ready · continuing with voice',es:'El vídeo no está listo · seguimos con voz'})[locale]:({ru:'Только голос · живое видео недоступно для этого режима.',en:'Voice only · live video is unavailable for this session mode.',es:'Solo voz · vídeo en directo no disponible en este modo.'})[locale]||'Voice only · live video unavailable.'}</small>}
    </>}
    picker={<NativeSessionTypePicker key={accountId+'|'+personaId+'|'+locale+'|'+program+'|'+topic} locale={locale} personaId={personaId} currentName={sessionName} currentId={mini?'express-relax':null} live={phase==='listening'||phase==='speaking'} badgeClass={styles.nativeHeroBadge} disabled={endSaving||switchOpen||Boolean(pendingSessionSwitchRef.current)} onConfirm={requestSessionTypeSwitch}/>}
    timer={phase!=='ended'&&<time className={styles.nativePortraitStatus} role="timer" data-coach-clock-mode={selecting?'entry':'practice'}>{timerText}</time>}

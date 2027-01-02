@@ -548,3 +548,6 @@ test('catalog guest detection recognizes actual SDK session cookies, not OAuth v
  assert.equal(hasAppSessionCookie([{name:'hh-app-auth.0',value:'chunk'},{name:'hh-app-auth.1',value:'chunk'}]),true)
  assert.equal(hasAppSessionCookie([{name:'hh-app-auth.fake',value:'v'},{name:'hh-app-authenticated',value:'v'}]),false)
 })
+
+// Keep the server-only paired voice proof in this existing react-server App entry.
+import './caesar-paired-voice.test.mjs'

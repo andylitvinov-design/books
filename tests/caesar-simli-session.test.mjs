@@ -5,7 +5,7 @@ import {parseCaesarVideoAction,parseLukasVideoAction,startCaesarVideoSession,end
 
 const actor={id:'11111111-1111-4111-8111-111111111111'}
 const id='22222222-2222-4222-8222-222222222222'
-const contract={validUntilSeconds:9000,customerUseApproved:true,privacyApproved:true,freeHardStopVerified:true,singleUseVerified:true,accountHistoryComplete:true,billingSecondsVerified:true,durationSecondsVerified:true,finalHistoryVerified:true,sharedStartsVerified:true,tokenTtlSeconds:300,caesarCoachingAudioApproved:true}
+const contract={validUntilSeconds:9000,customerUseApproved:true,privacyApproved:true,freeHardStopVerified:true,singleUseVerified:true,accountHistoryComplete:true,billingSecondsVerified:true,durationSecondsVerified:true,finalHistoryVerified:true,sharedStartsVerified:true,tokenTtlSeconds:300,caesarCoachingAudioApproved:true,caesarModelImprovementOptOutVerified:true,caesarComposeTokenPolicy:'provider-enforced-single-use'}
 const body={action:'start',nonSensitiveConsent:true,privacyConsentVersion:'caesar-video-v1'}
 const state={contract,providerRemaining:2800,cycleEndSeconds:5000,monthEndSeconds:5000,freeOnly:true,providerCycleVerified:true,channelActiveCount:0,providerCycle:'cycle',overheadSeconds:5,apiKey:'synthetic'}
 const reservation={allowed:true,sessionId:id,videoSeconds:300,providerReserved:305,createdAtSeconds:1000,latestPossibleEndSeconds:1635}
@@ -19,10 +19,10 @@ test('server entrypoint pins role and consent; browser cannot choose face, durat
   assert.equal(parseLukasVideoAction(body),null)
   for(const x of [{...body,privacyConsentVersion:'lukas-video-v1'},{...body,nonSensitiveConsent:false},{...body,target:'coach'},{...body,faceId:SIMLI_LUKAS_FACE},{...body,maxVideoSeconds:300}])assert.equal(parseCaesarVideoAction(x),null)
 })
-test('Caesar face and aggregator are pinned; no reservation above 300 seconds',()=>{
+test('Caesar face and aggregator are pinned; reject grants above the relay lifetime',()=>{
   const r=simliTokenRequest({...reservation,faceId:SIMLI_LUKAS_FACE},'coach')
   assert.equal(r.faceId,SIMLI_CAESAR_FACE);assert.equal(r.sessionAggregator,'hh-caesar-'+id);assert.equal(r.maxSessionLength,300)
-  assert.throws(()=>simliTokenRequest({...reservation,videoSeconds:301},'coach'),/INVALID_RESERVATION/)
+  assert.throws(()=>simliTokenRequest({...reservation,videoSeconds:1751,providerReserved:1756},'coach'),/INVALID_RESERVATION/)
   assert.throws(()=>simliTokenRequest(reservation,'unknown'),/INVALID_RESERVATION/)
 })
 test('missing independent Caesar audio approval blocks before any reserve or mint',async()=>{
@@ -45,14 +45,61 @@ test('mock provider receives only fixed Caesar configuration and duration, never
   const calls=[]
   const result=await mintReservedSimliToken({reservation,contract,target:'coach',nowSeconds:1000,apiKey:'synthetic',cycleEndSeconds:5000,monthEndSeconds:5000,issueDeadlineSeconds:1030,fetcher:async(url,init)=>{calls.push({url,init});return {ok:true,json:async()=>url.endsWith('/ratelimiter/sessions')?{currentUsage:0}:{session_token:'synthetic-token'}}}})
   assert.equal(result.target,'coach');assert.equal(result.maxVideoSeconds,300);assert.equal(calls.length,2)
-  assert.deepEqual(JSON.parse(calls[1].init.body),{faceId:SIMLI_CAESAR_FACE,apiVersion:'v2',sessionAggregator:'hh-caesar-'+id,maxSessionLength:300,maxIdleTime:30,handleSilence:true,audioInputFormat:'pcm16'})
+  assert.deepEqual(JSON.parse(calls[1].init.body),{faceId:SIMLI_CAESAR_FACE,apiVersion:'v2',sessionAggregator:'hh-caesar-'+id,maxSessionLength:300,maxIdleTime:300,handleSilence:true,audioInputFormat:'pcm16'})
 })
 test('settlement requires actual Caesar history, not Lukas or duplicate cross-role evidence',async()=>{
   const proof={reservation,contract,nowSeconds:1800,rows:[row],activeCount:0,target:'coach'}
-  assert.deepEqual(providerSettlementEvidence(proof),{sessionId:id,verified:true,ended:true,videoSeconds:40,providerSeconds:43})
+  assert.deepEqual(providerSettlementEvidence(proof),{sessionId:id,verified:true,ended:true,videoSeconds:40,providerSeconds:43,providerEndedAtSeconds:row.endTime})
   const wrong={...row,face_id:SIMLI_LUKAS_FACE,sessionAggregator:'hh-lukas-'+id}
   for(const rows of [[wrong],[row,wrong],[row,{...row}],[{...row,face_id:SIMLI_LUKAS_FACE}]])assert.equal(providerSettlementEvidence({...proof,rows}),null)
   assert.equal(providerSettlementEvidence({...proof,nowSeconds:1634}),null)
   const c=ctx();c.body={action:'end',sessionId:id};c.now=()=>1800
   assert.deepEqual(await endCaesarVideoSession(c),{allowed:true,state:'settled',videoCharged:40,providerCharged:43});assert.ok(c.calls.includes('settled'))
+})
+
+test('Caesar reports only its own video limit even if a stale reservation contains a Gemini Free exhaustion hint',async()=>{
+ const c=ctx()
+ const reserve=c.reserve
+ c.reserve=async options=>({...await reserve(options),dailyAllowanceEnds:true})
+ const result=await startCaesarVideoSession(c)
+ assert.equal(result.allowed,true)
+ assert.equal(result.maxVideoSeconds,300)
+ assert.equal(Object.hasOwn(result,'dailyAllowanceEnds'),false)
+ assert.deepEqual(c.calls,['rate',['reserve',305,false],'begin',['mint','coach'],['hold',true]])
+})
+
+test('Caesar denies reusable or unknown provider tokens and unverified opt-out even with legacy singleUseVerified=true',async()=>{
+  for(const evidence of [
+    {caesarComposeTokenPolicy:'reusable'},
+    {caesarComposeTokenPolicy:undefined},
+    {caesarComposeTokenPolicy:'first-party-single-mint-only'},
+    {caesarModelImprovementOptOutVerified:undefined},
+    {caesarModelImprovementOptOutVerified:false},
+    {billingSecondsVerified:false},
+    {accountHistoryComplete:false}
+  ]){
+    const rejected={...contract,...evidence}
+    for(const owner of [false,true]){
+      const c=ctx({providerState:{...state,contract:rejected},owner})
+      assert.deepEqual(await startCaesarVideoSession(c),{allowed:false,code:'UNAVAILABLE'})
+      assert.deepEqual(c.calls,['rate'])
+    }
+    let called=0
+    await assert.rejects(mintReservedSimliToken({reservation,contract:rejected,target:'coach',nowSeconds:1000,apiKey:'synthetic',cycleEndSeconds:5000,monthEndSeconds:5000,issueDeadlineSeconds:1030,fetcher:async()=>{called++;throw Error('unexpected')}}))
+    assert.equal(called,0)
+    assert.equal(providerSettlementEvidence({reservation,contract:rejected,nowSeconds:1800,rows:[row],activeCount:0,target:'coach'}),null)
+  }
+})
+
+test('an active long scenario supports silent reflection; client-supplied limits still fail',async()=>{
+ const long={...reservation,videoSeconds:1200,providerReserved:1205}
+ const body=simliTokenRequest(long,'coach')
+ assert.equal(body.maxIdleTime,1200)
+ assert.equal(body.maxSessionLength,1200)
+ assert.equal(simliTokenRequest(long,'chatbot').maxIdleTime,30)
+ for(const voiceWindowSeconds of [0,-1,1751,Infinity,'1200']){
+  const f=ctx({providerState:{...state,voiceWindowSeconds}})
+  assert.equal((await startCaesarVideoSession(f)).code,'UNAVAILABLE')
+  assert.deepEqual(f.calls,['rate'])
+ }
 })

@@ -21,7 +21,7 @@ const labels={
 }
 export const smartGuideLabels=lang=>labels[lang]||labels.en
 
-export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options,contextScenarioId,onPick,onBack,onVoicePhase,renderSession,wave,ref,directVoice,actionTitle,destinationVoiceNotice,onStartChoice}){
+export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options,contextScenarioId,onPick,onBack,onVoicePhase,onCaesarMotion,renderSession,wave,ref,directVoice,actionTitle,destinationVoiceNotice,onStartChoice}){
  const w=smartGuideLabels(lang),notice=useId(),voice=mode==='voice'
  const [consent,setConsent]=useState(false),[message,setMessage]=useState(''),[turns,setTurns]=useState([])
  const [pending,setPending]=useState(false),[problem,setProblem]=useState(''),[suggestion,setSuggestion]=useState(null)
@@ -192,7 +192,7 @@ export default function MyCoachSmartGuide({accountId,personaId,lang,mode,options
  const match=chat&&message.trim()?smartStartTextSelection(message,lang,options):null
  const choices=match?.kind==='direction'?smartStartRankedOptions(options,match.direction).filter(item=>item.href&&item.credits===0).slice(0,3):
    match?options.filter(item=>item.id===match.id&&item.sessionId===match.sessionId&&item.href&&item.credits===0):[]
- const microphone=<MyCoachGeminiLive ref={speech} locale={lang} personaId={personaId} courseSessionId={scenario.id}
+ const microphone=<MyCoachGeminiLive ref={speech} onCaesarMotion={onCaesarMotion} locale={lang} personaId={personaId} courseSessionId={scenario.id}
     voiceName={lockedCoachSessionVoice(personaId,lang)} nativeAcquaintance={adapter} playNoticeId={speaking?null:notice}
     onMicLevel={value=>wave.current?.style.setProperty('--coach-mic-level',String(Math.min(1,Math.max(0,Number(value)||0)*3)))}
     enabled={consent} canStart={!closing} onSessionStart={deadline=>{if(alive.current&&Number.isFinite(deadline)&&deadline>Date.now()){setRemaining(Math.ceil((deadline-Date.now())/1000));setDeadlineAt(deadline)}}} onVoiceStateChange={({phase})=>{

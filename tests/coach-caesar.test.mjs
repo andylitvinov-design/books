@@ -87,6 +87,19 @@ import './caesar-capture-archive.test.mjs'
 // Adapter cancellation/retry regressions run in the existing required Core.
 import './my-coach-live-avatar-pilot.test.mjs'
 
+import './coach-caesar-greeting-video.test.mjs'
+import './caesar-capture-start.test.mjs'
+import './caesar-video-http.test.mjs'
+import './caesar-video-service.test.mjs'
+import './caesar-simli-provider-state.test.mjs'
+import './caesar-simli-session.test.mjs'
+import './caesar-video-reconcile.test.mjs'
+import './caesar-video-session-client.test.mjs'
+import './lukas-simli-lifecycle.test.mjs'
+import './lukas-video-quota-store.test.mjs'
+import './lukas-video-session-db.test.mjs'
+import './caesar-video-dialogue-binding.test.mjs'
+
 import {syntheticNativeCaesarAllowed,syntheticNativeCaesarPreconnectAllowed,ownerSimliPhaseAllowsVideo,ownerSimliPhaseAllowsConnection,createSimliSpeechRelay} from '../lib/coaching/simli-speech-relay.mjs'
 test('native Caesar stays mounted across thinking and preserves shutdown boundaries',()=>{
  for(const phase of ['listening','thinking','speaking','thinking','listening'])assert.equal(ownerSimliPhaseAllowsVideo(phase),true)
@@ -580,3 +593,6 @@ test('fresh Caesar Mini and shared Express voice windows bind exact account, rel
   for(const delta of [{ownedRelay:false},{token:{...run.token,token:'unexpected'}},{token:{...run.token,caesarVideoGrant:null}},{reconnects:1},{reviewCapture:{}}])assert.equal(syntheticNativeCaesarPreconnectAllowed(scope,{...run,...delta},1001000),false)
  }
 })
+import './caesar-video-relay.test.mjs'
+import './caesar-voice-window.test.mjs'
+import './caesar-video-relay-client.test.mjs'
