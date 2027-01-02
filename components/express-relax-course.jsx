@@ -1,4 +1,4 @@
-import {expressRelaxSessionHref} from '@/lib/coaching/express-relax-completion.mjs'
+import {expressRelaxSessionHref,expressRelaxLandingStart} from '@/lib/coaching/express-relax-completion.mjs'
 import {getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import CourseLanding from './course-landing'
@@ -11,6 +11,8 @@ const copy={
     "program": "The Art of Relaxation",
     "subtitle": "Choose a coach and a way to rest.",
     "start": "Start free course",
+    "startStandalone": "Start free session",
+    "unavailable": "This coach’s relaxation session is not available in this language. Choose another coach below.",
     "open": "Open coach",
     "archive": "My relaxation notes & progress",
     "steps": [
@@ -35,6 +37,8 @@ const copy={
     "program": "Искусство расслабления",
     "subtitle": "Выберите коуча и подходящий способ отдохнуть.",
     "start": "Начать бесплатно",
+    "startStandalone": "Начать бесплатную сессию",
+    "unavailable": "Сессия расслабления с этим коучем пока недоступна на этом языке. Выберите другого коуча ниже.",
     "open": "Открыть коуча",
     "archive": "Мои записи и прогресс релакса",
     "steps": [
@@ -59,6 +63,8 @@ const copy={
     "program": "Siete artes de la relajación",
     "subtitle": "Siete formas de descansar, cada una con su coach y su técnica.",
     "start": "Empezar gratis",
+    "startStandalone": "Iniciar sesión gratis",
+    "unavailable": "La sesión de relajación con este coach no está disponible en este idioma. Elige otro coach abajo.",
     "open": "Abrir coach",
     "archive": "Mis notas y progreso",
     "steps": [
@@ -84,6 +90,6 @@ export default function ExpressRelaxCourse({locale='en',coach}){
   const persona=getCoachPersona(row.coachId)
   return {...row,id:'express_relax_'+row.coachId,coachName:localCoachText(persona.name,lang),href:expressRelaxSessionHref(lang,row.coachId),actionLabel:t.open}
  })
- const start=rows.find(row=>row.coachId===coach)??rows[0]
- return <CourseLanding lang={lang} id="express-relax" title={offer.title} badge={t.badge} tagline={t.tagline} description={t.description} price={offer.price} count={rows.length} minutes={offer.durationMinutes} rows={rows} programTitle={t.program} programSubtitle={t.subtitle} startHref={start.href} startLabel={t.start+' · '+start.coachName} steps={t.steps} showExample archiveHref={'/'+lang+'/app/daybook?program=express-relax'} archiveLabel={t.archive}/>
+ const start=expressRelaxLandingStart(lang,coach,rows)
+ return <CourseLanding lang={lang} id="express-relax" title={offer.title} badge={t.badge} tagline={t.tagline} description={t.description} price={offer.price} count={rows.length} minutes={offer.durationMinutes} rows={rows} programTitle={t.program} programSubtitle={t.subtitle} startHref={start?.href} startLabel={start?(start.standalone?t.startStandalone:t.start)+' · '+start.coachName:undefined} unavailableLabel={!start?t.unavailable:null} steps={t.steps} showExample archiveHref={'/'+lang+'/app/daybook?program=express-relax'} archiveLabel={t.archive}/>
 }
