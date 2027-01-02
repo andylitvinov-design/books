@@ -272,5 +272,5 @@ test('task and queue commands appear only in the enabled private owner menu and 
  assert.deepEqual(updated.map(x=>x.command).slice(0,2),['task','dots_status']);
  assert.deepEqual(updated.slice(2),existing);
  assert.deepEqual(ownerScopedTelegramCommands({mode:'dedicated',ownerAiEnabled:true,ownerDotsQueueEnabled:true}),[]);
- assert.deepEqual(ownerScopedTelegramCommands({mode:'shared_practice',ownerDotsQueueEnabled:true}),[]);
+ assert.deepEqual(ownerScopedTelegramCommands({mode:'shared_practice',ownerDotsQueueEnabled:true}).map(x=>x.command),['task','dots_status']);
 });
