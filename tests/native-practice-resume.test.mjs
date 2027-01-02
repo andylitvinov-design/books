@@ -245,3 +245,53 @@ test('warm resume cue can return to exactly one known unresolved question withou
  assert.match(msg(),/PHASE_ZERO_CLOSED=1/)
  assert.match(msg(),/still-required work or practice permission/)
 })
+
+// The presentation's trusted Chat click must not disappear if the previous
+// conversation completes just before start() sees it. Execute the exact
+// previous-window branch and the real server-readiness gate, without media.
+test('one trusted next-coach entry retires only an already completed previous window and waits for authoritative admission',async()=>{
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const offer=source.slice(source.indexOf(' function offerPrevious(r){'),source.indexOf(' function endPrevious(){'))
+ const prefix=source.slice(source.indexOf(' async function start(trusted,'),source.indexOf('  const primed=playback?.take()'))
+ const readiness=source.slice(source.indexOf('const verified=await readiness;'),source.indexOf('// The account-scoped preference read'))
+ assert.ok(offer&&prefix&&readiness)
+ const {canEndPreviousNativeWindow,nativeVoiceWaitSeconds}=await import('../lib/coaching/native-voice-window.mjs')
+ const run=new Function('scenario','canEndPreviousNativeWindow','nativeVoiceWaitSeconds',`
+   const {trusted=true,completed=true,confirmed=false,ownership='mine',busy=false,available=true,matching=false,replace=false,refreshOnStop=false}=scenario
+   const calls=[],accountId='mine',personaId='carmen',locale='ru',program='anti-stress',topic='mini',handoff=null,ids=['mini']
+   const document={visibilityState:'visible'},deferredSessionSwitchRef={current:null},endBusyRef={current:false}
+   const viewRef={current:{}},active={current:null},switchRef={current:null},waitRef={current:null}
+   const ready={available,model:'gemini-3.1-flash-live-preview',voiceWindow:{busy:scenario.unknown?undefined:busy}}
+   const readinessRef={current:Promise.resolve({available:false,voiceWindow:{busy:true}})}
+   const refreshWindow=()=>{calls.push('read');readinessRef.current=Promise.resolve(ready)}
+   const previous={accountId:ownership,earlyCompleted:completed,completionGate:{confirmed:()=>confirmed},parked:true,
+     stop(){calls.push('close');nativeWindow=replace?{accountId:'mine'}:null;if(refreshOnStop)refreshWindow()},
+     resume(){calls.push('resume')}}
+   let nativeWindow=previous
+   const retireExpiredPrevious=()=>false,matchesWindow=()=>matching
+   const attachView=()=>calls.push('attach'),setSwitchTarget=value=>{if(value)calls.push('choice')},setNotice=()=>{},busyLabel='busy'
+   const checkingWindow=false,capability=null,performance={now:()=>1},closedReview=null,choice=null
+   const reviewBeforeLeave=()=>false,setReviewPrompt=()=>{},skillPreference={status:'ready',busy:false}
+   const current=()=>true,stop=(_r,phase)=>calls.push(phase),r={},safeError=(_t,code)=>code,t={}
+   ${offer}
+   ${prefix}
+   ${readiness}
+   calls.push('admitted')
+   }
+   return start(trusted,topic,null,true).then(()=>calls)
+ `)
+ const cases=[
+  [{},['close','read','admitted']],
+  [{refreshOnStop:true},['close','read','admitted']],
+  [{completed:false,confirmed:true},['close','read','admitted']],
+  [{busy:true},['close','read','idle']],
+  [{unknown:true},['close','read','idle']],
+  [{available:false},['close','read','error']],
+  [{completed:false},['choice']],
+  [{ownership:'foreign'},[]],
+  [{trusted:false},[]],
+  [{matching:true},['attach','resume']],
+  [{replace:true},['close']],
+ ]
+ for(const [scenario,expected] of cases)assert.deepEqual(await run(scenario,canEndPreviousNativeWindow,nativeVoiceWaitSeconds),expected,JSON.stringify(scenario))
+})

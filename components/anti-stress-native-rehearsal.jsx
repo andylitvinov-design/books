@@ -837,9 +837,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   return nativeWindow!==previous
  }
  function offerPrevious(r){
-  if(!canEndPreviousNativeWindow(r,nativeWindow,accountId))return
-  if(r.earlyCompleted||r.completionGate?.confirmed()){r.stop();return}
+  if(!canEndPreviousNativeWindow(r,nativeWindow,accountId))return false
+  if(r.earlyCompleted||r.completionGate?.confirmed()){r.stop();return !nativeWindow}
   switchRef.current=r;setSwitchTarget(r);setNotice(busyLabel)
+  return false
  }
  function endPrevious(){
   const previous=switchRef.current
@@ -1486,15 +1487,22 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   // Only a deliberate Start may acquire a new microphone. Retiring an already
   // expired detached runtime does not authorize a new credential.
   const beforeRetirementRead=readinessRef.current
-  const retired=Boolean(nativeWindow&&retireExpiredPrevious(nativeWindow))
+  let retired=Boolean(nativeWindow&&retireExpiredPrevious(nativeWindow))
   if(retired){switchRef.current=null;setSwitchTarget(null);setNotice(old=>old===busyLabel?'':old);if(readinessRef.current===beforeRetirementRead)refreshWindow()}
   if(explicitEntry&&active.current?.parked&&matchesWindow(active.current,accountId,personaId,locale,program,selectedTopic,handoff)){void active.current.resume(trusted,true);return}
   if(active.current){if(active.current.parked)void active.current.resume(trusted);return}
   if(nativeWindow){
    if(matchesWindow(nativeWindow,accountId,personaId,locale,program,selectedTopic,handoff)&&viewRef.current&&(!nativeWindow.view||nativeWindow.parked)){
     attachView(nativeWindow,viewRef.current);void nativeWindow.resume(trusted,explicitEntry)
-   }else offerPrevious(nativeWindow)
-   return
+    return
+   }
+   // Completion can race the trusted Chat tap. Only an already completed
+   // previous window may retire here; then re-read the authoritative allowance
+   // before opening the next microphone. Unfinished and foreign windows never
+   // advance, and a browser-held token stays reserved until the server says free.
+   if(!offerPrevious(nativeWindow))return
+   retired=true;switchRef.current=null;setSwitchTarget(null);setNotice(old=>old===busyLabel?'':old)
+   if(readinessRef.current===beforeRetirementRead)refreshWindow()
   }
   const closedRestart=Boolean(decision?.closedDraftKey&&closedReview?.key===decision.closedDraftKey&&closedReview.spec.courseSessionId===selectedTopic)
   if(decision?.closedDraftKey&&!closedRestart)return
