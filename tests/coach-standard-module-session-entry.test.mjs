@@ -370,3 +370,61 @@ test('direct and topic-dialog launch require the exact visible voice notice and 
  assert.match(gate,/data-coach-greeting-start[^\n]+choosePrimarySession\(true,true\)/)
  assert.match(gate,/hh-direct-module-status/)
 })
+
+test('standard relay honors the S00 durable owner protocol binding, not the mutable published head',async()=>{
+ const {randomUUID,randomBytes}=await import('node:crypto')
+ const {AppError}=await import('../lib/assessments/contracts.js')
+ const {authoredStandardScenarioTemplates}=await import('../lib/coaching/protocol-template-seed.mjs')
+ const {thematicScenarioVersion}=await import('../lib/coaching/session-blueprint.mjs')
+ const {prepareDirectCoachRecovery,confirmDirectCoachRecovery}=await import('../lib/coaching/coach-session-recovery.mjs')
+ const {readStandardModuleEntry,standardModuleEntryScope}=await import('../lib/coaching/standard-module-live.mjs')
+ const {resolveProtocolTemplate}=await import('../lib/app/protocol-template-registry.js')
+ const {isBoundariesSession,requireBoundariesAccess}=await import('../lib/commerce/personal-boundaries-access.mjs')
+ const id='module_tarot_session_v1',courseScenarioVersion=thematicScenarioVersion(id)
+ const template=authoredStandardScenarioTemplates().find(x=>x.template.sessionId===id).template
+ const newer={...template,templateVersion:'studio-test-next-edition'}
+ const actor={id:randomUUID(),isAnonymous:false,claims:{role:'authenticated',session_id:randomUUID()}}
+ actor.claims.sub=actor.id
+ const config={encryptionKey:randomBytes(32)},protocolId=randomUUID()
+ const scope={personaId:'mira',courseSessionId:id,courseScenarioVersion,protocolId,sessionId:randomUUID()}
+ const auth={actor,key:config.encryptionKey,templateVersion:template.templateVersion}
+ const challenge=prepareDirectCoachRecovery(scope,auth).challenge
+ const recoveryProof=confirmDirectCoachRecovery(scope,challenge,{...auth,confirmed:true})
+ const frame={type:'hh_standard_module_enter',accountId:actor.id,...scope,recoveryProof,locale:'ru',templateVersion:template.templateVersion,adult:true,voiceConsent:true,nonpersonalOnly:true,trainingUseConsent:true}
+ const binder=readFileSync(new URL('../lib/app/course-protocol-run-template.js',import.meta.url),'utf8')
+ const bindSource=binder.slice(binder.indexOf('const conflict='),binder.indexOf('export function historicalThematicSchemaVersion')).replace('export async function','async function')
+ const bindCourseProtocolTemplate=new Function('AppError','isBoundariesSession','requireBoundariesAccess','resolveProtocolTemplate',bindSource+'\nreturn bindCourseProtocolTemplate')(AppError,isBoundariesSession,requireBoundariesAccess,resolveProtocolTemplate)
+ let stored={course_run_id:protocolId,session_id:id,release_id:'',template_version:template.templateVersion},queries=[],transactions=0
+ const db={query:async(sql,params)=>{
+  queries.push(sql)
+  if(sql.startsWith('set local')||sql.includes('pg_advisory_xact_lock'))return{rows:[]}
+  if(sql.includes('from app_private.protocol_template_run_bindings')){
+   assert.deepEqual(params,[actor.id,protocolId]);return {rows:stored?[stored]:[]}
+  }
+  if(sql.includes('from app_private.protocol_templates')){
+   assert.equal(params[0],id);assert.equal(params[1],'')
+   return {rows:[{payload:params[2]===template.templateVersion?template:newer}]}
+  }
+  assert.fail('unexpected entry SQL: '+sql)
+ }}
+ const transaction=async(_config,who,work)=>{assert.equal(who,actor);transactions++;return work(db)}
+ const deps={isBoundariesSession,requireBoundariesAccess,readStandardModuleEntry,standardModuleEntryScope,resolveProtocolTemplate,bindCourseProtocolTemplate,
+  lockCoachDraft:async()=>null,lockedCoachDraftValue:()=>null,readDirectThematicDecisionIds:async()=>[],standardModuleResumeDecision:async()=>assert.fail('not a saved draft'),transaction}
+ const source=readFileSync(new URL('../lib/app/standard-module-live.js',import.meta.url),'utf8').replace(/^import[^\n]*\n/gm,'').replace('export async function','async function')
+ const prepare=new Function(...Object.keys(deps),source+'\nreturn prepareStandardModuleEntry')(...Object.values(deps))
+ const entry=row=>prepare(JSON.stringify(row),config,actor)
+ // The registry head is newer, but the exact immutable version was already
+ // approved and pinned during S00. The normal relay must not reselect it.
+ const selected=await entry(frame);assert.equal(selected.template.templateVersion,template.templateVersion)
+ assert.ok(queries.some(sql=>sql.includes('protocol_template_run_bindings')))
+ assert.ok(!queries.some(sql=>sql.includes('join app_private.protocol_template_heads')))
+ await assert.rejects(entry({...frame,templateVersion:newer.templateVersion}),{code:'PROTOCOL_TEMPLATE_BINDING_CONFLICT'})
+ stored=null
+ await assert.rejects(entry(frame),{code:'PROTOCOL_TEMPLATE_BINDING_CONFLICT'})
+ stored={course_run_id:protocolId,session_id:'another-session',release_id:'',template_version:template.templateVersion}
+ await assert.rejects(entry(frame),{code:'PROTOCOL_TEMPLATE_BINDING_CONFLICT'})
+ const before=transactions
+ await assert.rejects(entry({...frame,recoveryProof:'not-signed'}))
+ assert.equal(transactions,before,'invalid bearer cannot reach the database')
+ assert.ok(!queries.some(sql=>/^(insert|update|delete)\b/i.test(sql)),'voice admission never creates or rewrites the pin')
+})
