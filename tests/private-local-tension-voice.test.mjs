@@ -8,7 +8,7 @@ function setup(available='available',reply='семь',final=true){
   static async available(config){assert.equal(config.processLocally,true);return available}
   get processLocally(){return this.local}
   set processLocally(v){this.local=v}
-  start(){assert.equal(this.processLocally,true);started++;queueMicrotask(()=>this.onresult({results:[{isFinal:final,0:{transcript:reply}}]}))}
+  start(){assert.equal(this.processLocally,true);started++;queueMicrotask(()=>this.onresult({resultIndex:0,results:[{isFinal:final,length:1,0:{transcript:reply}}]}))}
   abort(){}
  }
  return {Speech,stats:()=>[created,started]}
@@ -83,7 +83,7 @@ test('a cancelled active recognizer cannot publish a late score',async()=>{
  // A replacement can start immediately without a late idle event resetting it.
  const replacement=setup('available','ten'),replacementStates=[],replacementDrafts=[]
  await choosePrivateTensionVoice({Speech:replacement.Speech,locale:'en',current:()=>true,onState:s=>replacementStates.push(s),onDraft:v=>replacementDrafts.push(v)})
- sendResult({results:[{isFinal:true,0:{transcript:'seven'}}]})
+ sendResult({resultIndex:0,results:[{isFinal:true,length:1,0:{transcript:'seven'}}]})
  cleanup?.()
  assert.deepEqual(seen,['listening'])
  assert.equal(aborted,1)
@@ -125,4 +125,48 @@ for(const [locale,reply] of [
  const f=setup('available',reply),states=[]
  await choosePrivateTensionVoice({Speech:f.Speech,locale,current:()=>true,onDraft:()=>assert.fail('nonrating'),onState:s=>states.push(s)})
  assert.deepEqual(states,['listening','retry'])
+})
+
+const row=(transcript,isFinal=true)=>({isFinal,length:1,0:{transcript}})
+async function scenario(events,locale='en'){
+ let aborts=0;const instances=[],states=[],drafts=[],calls=[]
+ class FakeSpeech{
+  static async available(config){calls.push(config);assert.equal(config.processLocally,true);return 'available'}
+  start(){instances.push(this);assert.equal(this.processLocally,true);assert.equal(this.maxAlternatives,1)}
+  abort(){aborts++;this.onend?.()}
+ }
+ const stop=await choosePrivateTensionVoice({Speech:FakeSpeech,locale,current:()=>true,onDraft:value=>drafts.push(value),onState:state=>states.push(state)})
+ assert.equal(instances.length,1)
+ for(const e of events)instances[0].onresult(e)
+ stop?.()
+ return {states,drafts,aborts,calls}
+}
+test('multiple ASR alternatives, even identical, cannot be trusted as a single result',async()=>{
+ for(const other of ['six','five']){
+  const r=await scenario([{resultIndex:0,results:[{isFinal:true,length:2,0:{transcript:'five'},1:{transcript:other}}]}])
+  assert.deepEqual(r.drafts,[]);assert.deepEqual(r.states,['listening','retry']);assert.equal(r.aborts,1)
+ }
+})
+test('missing/invalid result-index or alternative cardinality cannot become a rating',async()=>{
+ for(const event of [{results:[row('five')]},{resultIndex:null,results:[row('five')]},{resultIndex:'0',results:[row('five')]},{resultIndex:0,results:[{isFinal:true,0:{transcript:'five'}}]},{resultIndex:0,results:[{isFinal:true,length:0,0:{transcript:'five'}}]}]){
+  const r=await scenario([event]);assert.deepEqual(r.drafts,[]);assert.deepEqual(r.states,['listening','retry']);assert.equal(r.aborts,1)
+ }
+})
+test('non-Boolean finality is not an explicit completed utterance',async()=>{
+ for(const flag of ['false',1,null,undefined]){
+  const malformed={...row('five'),isFinal:flag}
+  const r=await scenario([{resultIndex:0,results:[malformed]}]);assert.deepEqual(r.drafts,[]);assert.deepEqual(r.states,['listening','retry']);assert.equal(r.aborts,1)
+ }
+})
+test('a real interim-shaped receipt followed by one exact completed number remains usable',async()=>{
+ for(const [locale,txt,score] of [['en','zero',0],['ru','десять',10],['en','I would rate it at five out of ten.',5],['ru','Ну, я бы сказала, на семь из десяти.',7]]){
+  const r=await scenario([{resultIndex:0,results:[row('tentative',false)]},{resultIndex:0,results:[row(txt)]}],locale)
+  assert.deepEqual(r.drafts,[score]);assert.deepEqual(r.states,['listening','confirm']);assert.equal(r.aborts,1)
+  assert.deepEqual(r.calls,[{langs:[locale==='ru'?'ru-RU':'en-US'],processLocally:true}])
+ }
+})
+test('ambiguous receipt aborts before a later contradictory final answer and next independent attempt can start',async()=>{
+ const r=await scenario([{resultIndex:0,results:[{isFinal:true,length:2,0:{transcript:'five'},1:{transcript:'six'}}]},{resultIndex:0,results:[row('ten')]}])
+ assert.deepEqual(r.drafts,[]);assert.equal(r.aborts,1)
+ const next=await scenario([{resultIndex:0,results:[row('ten')]}]);assert.deepEqual(next.drafts,[10]);assert.equal(next.aborts,1)
 })

@@ -87,7 +87,7 @@ function recognitionFixture({deferred=false}={}){
   abort(){this.aborts++;this.onend?.()}
  }
  Speech.available=options=>{requests.push(options);return deferred?new Promise(resolve=>settle=resolve):Promise.resolve('available')}
- const result=(instance,transcript)=>instance.onresult({resultIndex:0,results:[{0:{transcript},isFinal:true}]})
+ const result=(instance,transcript)=>instance.onresult({resultIndex:0,results:[{0:{transcript},isFinal:true,length:1}]})
  return {Speech,instances,requests,result,settle:value=>settle(value)}
 }
 test('synchronous cancel in listening notification cannot start a retired local recognizer',async()=>{

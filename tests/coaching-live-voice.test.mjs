@@ -42,11 +42,12 @@ function currentSessionStart(reviewVoiceStart){
   const from=ui.indexOf(marker),to=ui.indexOf('\n            onVoiceStateChange=',from)
   assert.ok(from>=0&&to>from,'inspect the actual native session-start callback')
   const expression=ui.slice(from+marker.length,to).trim().slice(0,-1)
-  const calls=[],bindings={reviewVoiceStart}
+  const calls=[],tarotLivePromptRef={current:{scope:'previous-voice-attempt'}},bindings={reviewVoiceStart,tarotLivePromptRef}
   for(const name of ['setResumePending','setPaused','setLastSpeechReviewModel',
     'setGeminiLiveConsent','setSessionClockStarted','setIntroComplete','setCloudAgreed'])
-    bindings[name]=value=>calls.push([name,value])
+    bindings[name]=value=>{assert.equal(tarotLivePromptRef.current,null,'stale card prompt clears before the session starts');calls.push([name,value])}
   Function(...Object.keys(bindings),'return ('+expression+')')(...Object.values(bindings))()
+  assert.equal(tarotLivePromptRef.current,null)
   return calls
 }
 function replayFixture(overrides={}){
@@ -251,7 +252,7 @@ test('My Coach persona dialogue keeps consented Free Live, text, owner and model
   assert.match(loop,/if\(result\.mode==='identity'\)\{\s*if\(!playDeviceFallback\(true\)\)/)
   assert.match(loop,/if\(localOnly&&!localVoice\)return false/)
   assert.match(ui,/onInputInterim=\{setSpeechPreview\}/)
-  assert.match(ui,/onOutputFinal=\{\(text,details\)=>appendLiveTranscript\('assistant',text,/)
+  assert.match(ui,/onOutputFinal=\{\(text,details\)=>\{\s*const captured=appendLiveTranscript\('assistant',text,/)
   assert.match(ui,/enabled=\{liveVoiceReady\}/)
   assert.match(ui,/data-coach-free-live-unavailable role="status"/)
   assert.match(ui,/const activeSpeechReviewConsent=false/)
@@ -411,7 +412,7 @@ test('approved live-session visual hierarchy keeps a real voice pipeline, readab
     'showCaptions&&','className={styles.captionMore}','data-coach-language-control','onChange={event=>setSpeechLocale(event.target.value)}','setShowCaptions(value=>!value)',
     'data-coach-finish-with-protocol','className={styles.liveTranscript}','data-coach-inline-voice data-coach-call-dock',
     'className={styles.textComposer} open','<details className={styles.quickGoals}>',
-    'onInputInterim={setSpeechPreview}',"onOutputFinal={(text,details)=>appendLiveTranscript('assistant',text,",'data-coach-free-live-unavailable']) assert.ok(ui.includes(token),token)
+    'onInputInterim={setSpeechPreview}','onOutputFinal={(text,details)=>{',"const captured=appendLiveTranscript('assistant',text,",'data-coach-free-live-unavailable']) assert.ok(ui.includes(token),token)
   for(const token of ['.heroSubtitle','.transcriptFeed','.sessionBottomNav{display:none}',
     '.voiceCenter :global([data-my-coach-voice] button)','@media(max-width:350px)',
     '@media(max-width:699px) and (max-height:680px)']) assert.ok(css.includes(token),token)
@@ -848,8 +849,8 @@ test('Gemini Live is the default and Basic/Pro returns to a two-way Free stream 
  assert.match(toggle,/setGeminiVoiceConsent\(freeTtsReady\)/)
  assert.match(ui,/data-coach-pro-same-tap-disclosure/)
  assert.match(ui,/data-consent-on-play/)
- assert.match(ui,/onSessionStart=\{\(\)=>\{\s*if\(reviewVoiceStart\)\{setResumePending\(false\);setPaused\(false\)\}\s*setLastSpeechReviewModel\(''\);setGeminiLiveConsent\(true\)/)
- assert.match(ui,/onOutputFinal=\{\(text,details\)=>appendLiveTranscript\('assistant',text,\{interrupted:details\?\.interrupted===true,requestedSavedContext:details\?\.requestedSavedContext===true\}\)\}/)
+ assert.match(ui,/onSessionStart=\{\(\)=>\{\s*tarotLivePromptRef\.current=null\s*if\(reviewVoiceStart\)\{setResumePending\(false\);setPaused\(false\)\}\s*setLastSpeechReviewModel\(''\);setGeminiLiveConsent\(true\)/)
+ assert.match(ui,/onOutputFinal=\{\(text,details\)=>\{\s*const captured=appendLiveTranscript\('assistant',text,\{interrupted:details\?\.interrupted===true,requestedSavedContext:details\?\.requestedSavedContext===true\}\)\s*tarotLivePromptRef\.current=captured[\s\S]*?return captured\s*\}\}/)
  const finalTranscript=ui.slice(ui.indexOf('function appendLiveTranscript('),ui.indexOf('function markCoachSpeechInterrupted('))
  assert.match(finalTranscript,/\.\.\.\(interrupted\?\{interrupted:true\}:\{\}\)/)
  assert.match(finalTranscript,/\.\.\.\(requestedSavedContext\?\{requestedSavedContext:true\}:\{\}\)/)

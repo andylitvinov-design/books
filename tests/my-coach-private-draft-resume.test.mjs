@@ -466,7 +466,7 @@ test('Play can confirm an owner-bound voice resume while the timer waits for a r
  const restore=ui.slice(ui.indexOf('  async function restorePrivateDraft('),ui.indexOf('  function beginRestoredConversation('))
  assert.doesNotMatch(restore,/startSession\?\.|getUserMedia|live-token/)
  assert.match(restore,/setResumePending\(true\);setPaused\(true\)/)
- assert.match(ui,/onSessionStart=\{\(\)=>\{\s*if\(reviewVoiceStart\)\{setResumePending\(false\);setPaused\(false\)\}/)
+ assert.match(ui,/onSessionStart=\{\(\)=>\{\s*tarotLivePromptRef\.current=null\s*if\(reviewVoiceStart\)\{setResumePending\(false\);setPaused\(false\)\}/)
  assert.match(live,/if\(frame\.setupComplete\)[\s\S]*?propsRef\.current\.onSessionStart\?\.\(\)/)
  assert.match(live,/ack\.status==='active'[\s\S]*?propsRef\.current\.onSessionStart\?\.\(\)/)
  assert.match(ui,/localRecoveryTurns=\{restoredDraft\?\[\]:standardModule\?\[\]/)

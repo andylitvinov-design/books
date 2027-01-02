@@ -22,6 +22,7 @@ import {connectAntiStressBrowserRelay} from '@/lib/coaching/anti-stress-relay-cl
 
 import {waitForCoachRelayPlayback} from '@/lib/coaching/coach-relay-playback-drain.mjs'
 import {connectSmartStartRelay} from '@/lib/coaching/smart-start-browser-relay.mjs'
+import {tarotLiveRelayCanSend} from '@/lib/coaching/coach-tarot-live-picker.mjs'
 import {captureAfterCoachVoiceAdmission} from '@/lib/coaching/native-voice-window.mjs'
 import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react'
 import {beginPrivateCoachSalutation} from '@/lib/coaching/coach-private-greeting.mjs'
@@ -2126,7 +2127,11 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     phaseChange('thinking')
     return true
   }
-  useImperativeHandle(ref,()=>({startSession,startStandardSession:(output,scope)=>startPreparedSession(output,scope),startPreparedAnalysis,stop,sendText,interrupt,pauseSession,finishCourseSegment,
+  function sendTarotSelection(selection,expected){
+    if(!tarotLiveRelayCanSend(runtime.current,selection,expected))return false
+    return sendText(selection)
+  }
+  useImperativeHandle(ref,()=>({startSession,startStandardSession:(output,scope)=>startPreparedSession(output,scope),startPreparedAnalysis,stop,sendText,sendTarotSelection,interrupt,pauseSession,finishCourseSegment,
     finishStandardSession,
     finishAcquaintance:()=>stopAcquaintanceMedia(runtime.current,'idle',true),
     getTurnTiming:()=>runtime.current?.turnTiming?.snapshot()??[],
