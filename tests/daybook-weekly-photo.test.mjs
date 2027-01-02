@@ -63,3 +63,41 @@ test('one weekly photo per ISO-week uses private ledger; old daily remains isola
  assert.match(ui,/WEEKDAYS\[lang\]\.map/)
  assert.match(ui,/DAYBOOK_WEEKLY_CONSENT_VERSION/)
 })
+
+import {runInNewContext} from 'node:vm'
+async function syntheticWeekly({finish=true,receipt='123',ready=true,enabled=true}={}){
+ const steps=[],finishes=[];let sends=0
+ const worker=runInNewContext(read('lib/app/daybook-weekly-dispatch.js').replace(/^import .*\n/gm,'').replace(/^export /gm,'')+'\ndispatchDaybookWeekly',{
+  process:{env:{}},telegramClientSendReady:()=>enabled,
+  transaction:async(_c,_a,fn)=>fn({query:async(sql,args)=>{
+   const key=sql.match(/daybook_weekly_(\w+)/)[1];steps.push(key)
+   if(key==='due_candidates')return {rows:[{account_id:'synthetic',local_day:'2026-12-29'}]}
+   if(key==='claim')return {rows:[{claimed:true}]}
+   if(key==='ready')return {rows:ready?[{chat_ciphertext:'chat',title_ciphertext:'title',goal_id:goalId,locale:'en',focus_axis:'anchor'}]:[]}
+   if(key==='finish'){finishes.push(args.slice(2));return {rows:finish===null?[]:[{daybook_weekly_finish:finish,ok:finish}]}}
+   throw Error('unexpected mocked query')
+  }}),
+  openSealed:(data)=>data==='chat'?{chatId:'12345'}:'Synthetic goal',
+  daybookWeeklyMessage:()=>({message:'Synthetic message',button:'Open goal'}),
+  daybookWeeklyPhoto:()=>({imageUrl:'https://example.invalid/photo'}),
+  sendDaybookWeeklyTelegramMessage:async()=>{sends++;return {accepted:true,providerMessageId:receipt}}
+ })
+ const summary=await worker({},{VERCEL_ENV:'production',HH_DAYBOOK_WEEKLY_SEND_APPROVED:'true'})
+ return {summary:{...summary},sends,steps,finishes}
+}
+test('weekly acceptance requires exact durable ledger finish, never a second transport',async()=>{
+ for(const finish of [false,null]){
+  const r=await syntheticWeekly({finish});assert.equal(r.summary.accepted,0);assert.equal(r.summary.unknown,1)
+  assert.equal(r.sends,1);assert.deepEqual(r.steps,['due_candidates','claim','ready','finish'])
+ }
+ const good=await syntheticWeekly();assert.equal(good.summary.accepted,1)
+ const suppressed=await syntheticWeekly({ready:false});assert.equal(suppressed.summary.suppressed,1);assert.equal(suppressed.sends,0)
+ const lost=await syntheticWeekly({ready:false,finish:false});assert.equal(lost.summary.unknown,1);assert.equal(lost.sends,0)
+ const disabled=await syntheticWeekly({enabled:false});assert.equal(disabled.steps.length,0);assert.equal(disabled.sends,0)
+})
+test('weekly invalid provider receipt stays unknown and is never resent',async()=>{
+ for(const receipt of [null,'0','-1','x','',123]){
+  const r=await syntheticWeekly({receipt});assert.equal(r.summary.accepted,0);assert.equal(r.summary.unknown,1);assert.equal(r.sends,1)
+  assert.deepEqual([...r.finishes[0]],['unknown',null])
+ }
+})

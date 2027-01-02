@@ -63,3 +63,46 @@ test('guest can save privately and return to the optional subscription step',asy
  const now=Date.now(); const handoff=energyworkReadFirstLessonHandoff(energyworkCreateFirstLessonHandoff(answers,'en',now,'hints'),'en',now)
  assert.equal(handoff.afterSave,'hints');assert.deepEqual(handoff.answers,answers)
 })
+
+import {runInNewContext} from 'node:vm'
+async function syntheticDispatch({finish=true,receipt='123',enabled=true,ready=true}={}){
+ const source=readFileSync(new URL('../lib/app/reiki-hints-dispatch.js',import.meta.url),'utf8')
+ const steps=[];let sends=0;const results=[]
+ const dispatch=runInNewContext(source.replace(/^import .*\n/gm,'').replace('export async function','async function')+'\ndispatchReikiHints',{
+  process:{env:{}},
+  reikiHintsDeliveryReady:()=>enabled,
+  transaction:async(_c,_a,fn)=>fn({query:async(sql,args)=>{
+   const key=sql.match(/reiki_hints_(\w+)/)[1];steps.push(key)
+   if(key==='due')return {rows:[{account_id:'synthetic',local_day:'2026-12-29'}]}
+   if(key==='claim')return {rows:[{ok:true}]}
+   if(key==='ready')return {rows:ready?[{chat_ciphertext:'synthetic',chat_hash:'hash',slot:1,locale:'en'}]:[]}
+   if(key==='finish'){results.push(args.slice(2));return {rows:finish===null?[]:[{ok:finish,reiki_hints_finish:finish}]}}
+   throw Error('unexpected mocked query')
+  }}),
+  openSealed:()=>({chatId:'12345'}),operationHash:()=> 'hash',
+  sendReikiHintsTelegramMessage:async()=>{sends++;return {accepted:true,providerMessageId:receipt}}
+ })
+ const summary=await dispatch({},{});return {summary:{...summary},steps,sends,results}
+}
+test('accepted provider receipt is counted only after exact durable finish confirmation',async()=>{
+ for(const finish of [false,null]){
+  const r=await syntheticDispatch({finish})
+  assert.equal(r.summary.accepted,0);assert.equal(r.summary.unknown,1)
+  assert.equal(r.sends,1)
+  assert.deepEqual(r.steps,['due','claim','ready','finish'])
+ }
+ const valid=await syntheticDispatch()
+ assert.equal(valid.summary.accepted,1);assert.equal(valid.summary.unknown,0)
+ const noDelivery=await syntheticDispatch({ready:false,finish:true})
+ assert.equal(noDelivery.summary.suppressed,1);assert.equal(noDelivery.sends,0)
+ const disabled=await syntheticDispatch({enabled:false})
+ assert.equal(disabled.sends,0);assert.equal(disabled.steps.length,0)
+})
+test('invalid provider receipt cannot count as accepted, and never triggers another send',async()=>{
+ for(const receipt of [null,'0','-1','x','',123]){
+  const r=await syntheticDispatch({receipt})
+  assert.equal(r.summary.accepted,0);assert.equal(r.summary.unknown,1)
+  assert.equal(r.sends,1)
+  assert.deepEqual([...r.results[0]],['unknown',null])
+ }
+})

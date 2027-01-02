@@ -6,6 +6,8 @@ import {
   getTantraPdfOriginalMaterials,
 } from "../lib/academy/reiki-guide-pdf.js";
 
+import { TANTRA_REIKI_SPANISH_PDF } from "../data/academy/tantra-reiki-ru-es-pdf.mjs";
+
 const normal = (s) => s.normalize("NFC").replace(/\s+/gu, " ").trim();
 
 function extractPdfUnicodeText(pdf) {
@@ -24,11 +26,26 @@ function extractPdfUnicodeText(pdf) {
 for (const locale of ["en", "ru", "es"]) {
   test("Tantra PDF retains every original author paragraph and all nine traditional settings (" + locale + ")", async () => {
     const materials = getTantraPdfOriginalMaterials(locale);
-    const author = locale === "ru"
-      ? JSON.parse(await readFile("data/academy/tantra-reiki-full.generated.json", "utf8")).blocks.ru
-      : JSON.parse(await readFile("data/academy/tantra-reiki-ru-en.generated.json", "utf8")).blocks;
+    const russian = JSON.parse(await readFile("data/academy/tantra-reiki-full.generated.json", "utf8")).blocks.ru;
+    const english = JSON.parse(await readFile("data/academy/tantra-reiki-ru-en.generated.json", "utf8")).blocks;
+    const translated = locale === "es" ? TANTRA_REIKI_SPANISH_PDF : null;
+    const author = locale === "ru" ? russian : locale === "es" ? Object.values(translated.blocks) : english;
+    if (translated) {
+      assert.equal(translated.source, "data/academy/tantra-reiki-full.generated.json");
+      for (const [id, block] of Object.entries(translated.blocks)) {
+        assert.equal(block.sourceRu, russian[id].text, "Spanish translation must remain pinned to exact Russian source block " + id);
+        assert.equal(block.type, russian[id].type);
+      }
+    }
     assert.equal(materials.levels.length, 9);
-    assert.equal(materials.authorLanguage, locale === "ru" ? "ru" : "en");
+    assert.equal(materials.authorLanguage, locale);
+    if (locale === "es") {
+      const original = getTantraPdfOriginalMaterials("ru");
+      assert.deepEqual(materials.levels.map(l => [l.research.length, l.settings.length]),
+        original.levels.map(l => [l.research.length, l.settings.length]), "No missing research or settings in Spanish");
+      assert.deepEqual(materials.masterProgramme, original.masterProgramme, "English historical archive is immutable");
+      assert.match(materials.levels[2].research.join(" "), /Océano/);
+    }
     assert.equal(materials.masterProgramme.length, 63);
     assert.ok(materials.masterProgramme.some((b) => b.text.includes("Attunement (attunement of a person")));
     assert.ok(materials.masterProgramme.some((b) => b.text.includes("Unity (deeper energy")));
@@ -58,6 +75,12 @@ for (const locale of ["en", "ru", "es"]) {
     assert.ok(decoded.includes("HOLISTIC HOUSE"));
     assert.ok(decoded.includes("MASTER TEACHER OF TANTRA REIKI"));
     assert.ok(decoded.includes("TANTRA REIKI TUNINGS"));
+    if (locale === "es") {
+      assert.ok(decoded.includes("DESCRIPCIÓN ORIGINAL COMPLETA (TRADUCCIÓN DEL RUSO)"));
+      assert.ok(decoded.includes("SINTONIZACIONES ORIGINALES (TRADUCCIÓN DEL RUSO)"));
+      assert.ok(decoded.includes("Programa histórico Master Teacher (original inglés)"),
+        "The unaltered English Master Teacher archive must remain explicitly labeled");
+    }
     assert.ok((pdf.toString("latin1").match(/\/Type \/Page \/Parent/g) ?? []).length >= 16,
       "Nine stage cards plus complete original materials must paginate without truncation");
   });
@@ -76,4 +99,14 @@ test("Two historical settings sequences stay explicitly distinct rather than sil
   const generator = await readFile("lib/academy/reiki-guide-pdf.js", "utf8");
   assert.match(generator, /alternative list|alternative English|two original source variants|different Level 2–3/);
   assert.match(generator, /originalMaterials\.masterProgramme/);
+});
+
+
+test("Spanish PDF source mismatch returns the complete honestly labeled English fallback", () => {
+  const stale = structuredClone(TANTRA_REIKI_SPANISH_PDF);
+  stale.blocks[75].sourceRu += " changed";
+  assert.deepEqual(getTantraPdfOriginalMaterials("es", { spanishSource: stale }), getTantraPdfOriginalMaterials("en"));
+  const incomplete = structuredClone(TANTRA_REIKI_SPANISH_PDF);
+  delete incomplete.blocks[12];
+  assert.deepEqual(getTantraPdfOriginalMaterials("es", { spanishSource: incomplete }), getTantraPdfOriginalMaterials("en"));
 });

@@ -186,12 +186,12 @@ test('standard relay preserves marker-only unfinished state and does not expose 
  assert.equal(standardModuleProviderPacket({audio:[]},{inputTranscription:{finished:true,text:{injected:true}}}),null)
 })
 
-test('integrated browser and server relay retain two real-format synthetic mic turns for each registered standard topic and admitted new coach',async()=>{
+test('integrated browser and server relay retain two real-format synthetic mic turns for each registered standard topic and every admitted public coach',async()=>{
  const {connectSmartStartRelay}=await import('../lib/coaching/smart-start-browser-relay.mjs')
  const {readGeminiLiveServerMessage,geminiLivePcmMessage}=await import('../lib/coaching/gemini-live-transport.mjs')
  const {createAntiStressObservedTranscript}=await import('../lib/coaching/anti-stress-observed-transcript.mjs')
  let exercised=0
- for(const {id:selected} of STANDARD_SCENARIO_TOPICS)for(const persona of ['mira','carmen','cleopatra','dion','diana'])for(const locale of ['ru','en']){
+ for(const {id:selected} of STANDARD_SCENARIO_TOPICS)for(const persona of new Set([...PUBLIC_COACH_PERSONA_IDS,'diana']))for(const locale of ['ru','en']){
   const voice=lockedCoachSessionVoice(persona,locale)
   if(!voice||!coachModuleVoiceLocaleAllowed(persona,locale,voice)){assert.equal(persona,'diana');continue}
   const template=authoredStandardScenarioTemplates().find(row=>row.template.sessionId===selected).template
@@ -236,5 +236,5 @@ test('integrated browser and server relay retain two real-format synthetic mic t
   assert.equal(receipts.length,1);assert.deepEqual(outcomes,[{terminalVerified:true,status:'closed',reason:null}])
   exercised++
  }
- assert.ok(exercised>=STANDARD_SCENARIO_TOPICS.length*8)
+ assert.equal(exercised,STANDARD_SCENARIO_TOPICS.length*PUBLIC_COACH_PERSONA_IDS.length*2)
 })

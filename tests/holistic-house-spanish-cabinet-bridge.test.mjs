@@ -75,3 +75,14 @@ test('Spanish My Coach first-login consent is translated without changing the EN
  const copy=read('lib/app/spanish-coach-onboarding.mjs')
  for(const phrase of ['Crear mi espacio privado','Tengo 18 años o más','Acepto el tratamiento privado','autorizas expresamente'])assert.ok(copy.includes(phrase))
 })
+
+test('Spanish bridge mirrors every supported protected EN/RU catch-all root including wallet',()=>{
+  const route=read('app/[locale]/app/[[...path]]/page.jsx')
+  const match=route.match(/!\[(.*?)\]\.includes\(path\[0\]\)/)
+  assert.ok(match,'canonical route allowlist must be discoverable')
+  const roots=[...match[1].matchAll(/'([a-z-]+)'/g)].map(x=>x[1])
+  assert.ok(roots.includes('wallet')&&roots.includes('portrait'))
+  for(const root of roots)assert.equal(englishCabinetTarget([root]),'/en/app/'+root)
+  assert.equal(englishCabinetTarget(['wallet'],{section:'history'}),'/en/app/wallet?section=history')
+  assert.equal(englishCabinetTarget(['billing-admin']),null)
+})

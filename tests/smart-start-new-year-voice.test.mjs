@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {runInNewContext} from 'node:vm'
 import {test} from 'node:test'
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {exactSmartStartVoiceGesture} from '../lib/coaching/smart-start-standard-gesture.mjs'
 const gate = readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
 const smart = readFileSync(new URL('../components/my-coach-smart-start.jsx',import.meta.url),'utf8')
@@ -44,7 +45,7 @@ function fixture({...o}={},locale='ru',personaId='dion'){
  const actual=navigate(choiceId,scenario,!o.synthetic,o.voice!==false,o.playback?{}:null,o.missingEvent?null:event)
  return {actual,calls}
 }
-for(const locale of ['ru','en'])for(const coach of ['dion','carmen','cleopatra']){
+for(const locale of ['ru','en'])for(const coach of PUBLIC_COACH_PERSONA_IDS){
  test('fresh '+locale+' '+coach+' keeps the trusted gesture on the exact New Year module',()=>{
   assert.deepEqual(fixture({},locale,coach),{actual:true,calls:['voice','dismiss']})
  })
@@ -69,7 +70,7 @@ test('actual Smart Start UI renders a scenario-bound description and forwards it
  assert.match(smart,/standardNotice\?event.nativeEvent:null/)
 })
 
-for(const locale of ['ru','en'])for(const coach of ['dion','carmen','cleopatra']){
+for(const locale of ['ru','en'])for(const coach of PUBLIC_COACH_PERSONA_IDS){
  test('fresh '+locale+' '+coach+' starts the exact disclosed Tarot module',()=>{
   assert.deepEqual(fixture({tarot:true},locale,coach),{actual:true,calls:['voice','dismiss']})
  })

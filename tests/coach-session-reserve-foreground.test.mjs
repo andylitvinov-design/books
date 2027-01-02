@@ -14,7 +14,7 @@ function fixture({publicHero=false,opening=null,enabled=true}={}){
  const document={...target(),visibilityState:'visible'},window=target()
  let plays=0,pauses=0,cleanup,failures=0
  const video={...target(),paused:true,readyState:4,seeking:false,ended:false,currentTime:2.35,play(){plays++;this.paused=false;return Promise.resolve()},pause(){pauses++;this.paused=true}}
- const context={document,window,presenceRef:{current:video},returnRef:{current:null},openingRef:{current:null},active:{src:'/own.mp4'},currentSource:'/own.mp4',role:'presence',failed:{},fail(){failures++},playbackEpoch:{current:0},activeRoleRef:{current:null},progressRef:{current:null},visibleRef:{current:'presence'},returnStarted:{current:false},enabled,renderLayers:true,watchdog:false,publicGreeting:false,publicHero,opening,returnClip:null,onOpeningDone(){},onReturnDone(){},coachVideoSourceMatches:()=>true,coachPresentationMetadataMatches:()=>true,COACH_VIDEO_STARTUP_MS:5000,useEffect(fn){cleanup=fn()}}
+ const context={document,window,presenceRef:{current:video},returnRef:{current:null},openingRef:{current:null},active:{src:'/own.mp4'},currentSource:'/own.mp4',role:'presence',failed:{},fail(){failures++},playbackEpoch:{current:0},activeRoleRef:{current:null},progressRef:{current:null},visibleRef:{current:'presence'},returnStarted:{current:false},enabled,renderLayers:true,watchdog:false,publicGreeting:false,publicHero,opening,returnClip:null,onOpeningDone(){},onReturnDone(){},coachVideoSourceMatches:()=>true,presenceRetryGeneration:0,metadataMatches:()=>true,COACH_VIDEO_STARTUP_MS:5000,useEffect(fn){cleanup=fn()}}
  runInNewContext(effect,context)
  return {video,document,window,read:()=>({plays,pauses,failures}),close:()=>cleanup?.()}
 }

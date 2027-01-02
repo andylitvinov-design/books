@@ -4,6 +4,7 @@ import {previewRegisteredStudioScenario} from './release-actions'
 export default function DynamicRuntimePreview({entry}){
  const [locale,setLocale]=useState('ru'),[preview,setPreview]=useState(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('')
  const request=useRef(0)
+ const tarotLabel={ru:'Выбор карт Таро',en:'Tarot card selection',es:'Selección de cartas del tarot'}[locale]
  function choose(event){request.current++;setLocale(event.target.value);setPreview(null);setBusy(false);setMessage('')}
  async function load(){
   const turn=++request.current
@@ -26,7 +27,7 @@ export default function DynamicRuntimePreview({entry}){
   </select></label>{' '}<button type="button" onClick={load} disabled={busy}>Проверить сценарий</button>
   <p role="status">{busy?'Проверяем точную версию…':message}</p>
   {preview&&<><p>Проверенная регистрация: {Math.round(preview.durationSeconds/60)} мин. Только просмотр, голос не запускается.</p>
-   {preview.stages.map(stage=><div key={stage.id}><h4>{stage.label}</h4><ol>{stage.questions.map(field=><li key={field.id}>{field.question}</li>)}</ol></div>)}
+   {preview.stages.map(stage=><div key={stage.id}><h4>{stage.label}</h4><ol>{stage.questions.map(field=><li key={field.id}>{field.interaction==='tarot-selection-v1'?tarotLabel+' — '+field.question:field.question}</li>)}</ol></div>)}
   </>}
  </section>
 }

@@ -16,11 +16,12 @@ const route=compile('lib/coaching/meditation-live-entry.mjs',{
  './public-persona-ids.mjs':{PUBLIC_COACH_PERSONA_IDS:coaches},
  './standard-scenario-public.mjs':{standardScenarioTopic:id=>id===aliases.NEW_YEAR_DREAM_LIVE_ID?{id}:null,DREAMS_PROGRAM:null},
  './coach-tarot-session-id.mjs':{TAROT_SESSION_ID:'module_tarot_session_v1'},
- './new-year-dream-session.mjs':aliases
+ './new-year-dream-session.mjs':aliases,
+ '../commerce/personal-boundaries-offer.mjs':{boundariesLessons:[],boundariesTrial:()=>false}
 })
-function harness(locale,coach,overrides={}){
+function harness(locale,coach,overrides={},beforeConfirm=null){
  const slots=[],calls=[];let i=0
- const React={useState:v=>{const n=i++;if(!(n in slots))slots[n]=v;return [slots[n],x=>slots[n]=typeof x==='function'?x(slots[n]):x]},useRef:v=>{const n=i++;if(!(n in slots))slots[n]={current:v};return slots[n]},useId:()=>String(i++),useEffect:()=>{i++}}
+ const React={Fragment:'fragment',useState:v=>{const n=i++;if(!(n in slots))slots[n]=v;return [slots[n],x=>slots[n]=typeof x==='function'?x(slots[n]):x]},useRef:v=>{const n=i++;if(!(n in slots))slots[n]={current:v};return slots[n]},useId:()=>String(i++),useEffect:()=>{i++}}
  const jsx=(type,props)=>({type,props})
  const legacy='/'+locale+'/my-coach/programs/'+aliases.NEW_YEAR_DREAM_ID+'?coach='+encodeURIComponent(coach)
  const row={id:aliases.NEW_YEAR_DREAM_ID,title:'New Year Meditation',status:null,href:legacy,...overrides}
@@ -39,7 +40,7 @@ function harness(locale,coach,overrides={}){
  const button=attr=>walk(tree).find(x=>x.type==='button'&&x.props[attr]!==undefined)
  render();button('data-native-session-type-trigger').props.onClick();render()
  const option=button('data-native-session-type-option')
- if(!option.props.disabled){option.props.onClick();render();button('data-native-session-type-confirm-yes').props.onClick({});}
+ if(!option.props.disabled){option.props.onClick();beforeConfirm?.(row);render();button('data-native-session-type-confirm-yes').props.onClick({});}
  return {legacy,calls,disabled:option.props.disabled}
 }
 for(const locale of ['ru','en'])for(const coach of coaches)test('native header selects canonical New Year voice '+locale+' '+coach,()=>{
@@ -65,5 +66,12 @@ test('actual registered New Year catalogue row routes directly for every public 
   assert.equal(row.href,original)
   assert.equal(nativeVoicePickerEntry({...row,status:'Unavailable'},locale,coach).href,original)
   assert.equal(nativeVoicePickerEntry({...row,available:false},locale,coach).href,original)
+ }
+})
+
+test('a stale switch dialog cannot end a running call when the offer changes',()=>{
+ for(const change of [{href:null},{available:false},{status:'Closed'},{href:'/ru/other'},{title:'Changed'}]){
+  const h=harness('ru','cleopatra',{},row=>Object.assign(row,change))
+  assert.deepEqual(h.calls,[])
  }
 })

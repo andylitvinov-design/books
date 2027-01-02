@@ -107,6 +107,11 @@ test('registered runtime preview sends only exact active selection and discards 
  const stale=find('button').props.onClick();render()
  resolvers[2](result({...calls[2],activeRevision:1},'Stale question'));await stale;render()
  assert.equal(find('li'),undefined)
+ const tarot=find('button').props.onClick()
+ const response=result(calls[3],'Choose a card')
+ response.stages[0].questions[0].interaction='tarot-selection-v1'
+ resolvers[3](response);await tarot;render()
+ assert.equal(find('li').props.children,'Tarot card selection — Choose a card')
 })
 
 test('late refresh cannot restore superseded release history or override a newer action',async()=>{

@@ -1,7 +1,9 @@
+import {studioScenarioStorageBytes} from '../lib/coaching/studio-standard-draft.mjs'
 import pg from 'pg'
 import test from 'node:test'
 import {readFile} from 'node:fs/promises'
-import {randomUUID} from 'node:crypto'
+import {prepareStudioRehearsal,runStudioRehearsal} from '../lib/app/studio-director-rehearsal.mjs'
+import {randomBytes,randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {compileStandardScenario} from '../lib/coaching/standard-scenario-contract.mjs'
 import {standardScenarioCandidateTemplate} from '../lib/coaching/protocol-template-seed.mjs'
@@ -23,6 +25,8 @@ const loc=x=>({ru:'RU '+x,en:'EN '+x,es:'ES '+x})
 const source={slug:'synthetic_studio_fresh',edition:1,published:false,title:loc('Title'),description:loc('Description'),stages:['situation','method','insight','support','integration'].map(id=>({id,label:loc(id),fields:[{key:id,label:loc(id),question:loc('Question '+id)}]}))}
 const read=async name=>readFile(new URL(name,import.meta.url),'utf8')
 try{
+ const example={...source,title:loc('字🌿\n"привет'),interactions:[]}
+ assert.equal(studioScenarioStorageBytes(example),(await client.query('select octet_length($1::jsonb::text) as bytes',[example])).rows[0].bytes)
  for(const role of ['anon','authenticated','service_role','hh_app_inbox','hh_crm_backend','hh_app_backend']){
   if(!(await client.query('select 1 from pg_roles where rolname=$1',[role])).rowCount)
    await client.query('create role '+role+' nologin nobypassrls')
@@ -67,6 +71,16 @@ try{
  assert.deepEqual(Object.keys(catalog1[0]).sort(),['slug','releaseId','revision','activeRevision','sessionId','templateVersion','title','description','admitted'].sort())
  assert.deepEqual(await run(other,t=>listActiveStudioScenarioCatalogInTransaction(t,other),false),[])
  const previewScope={slug:source.slug,releaseId,activeRevision:1,sessionId:saved.sessionId,templateVersion:saved.templateVersion,locale:'ru'}
+ const owner={...actor,claims:{sub:actor.id,session_id:randomUUID()}}
+ const key=randomBytes(32)
+ for(const locale of ['ru','en']){
+  const selection={...previewScope,revision:1,personaId:'mira',locale}
+  const receipt=await run(owner,t=>prepareStudioRehearsal(t,owner,selection,key),false)
+  const turn=await run(owner,t=>runStudioRehearsal(t,owner,selection,key,receipt),false)
+  assert.equal(turn.admitted,false)
+  assert.equal(turn.question,source.stages[0].fields[0].question[locale])
+  await assert.rejects(run(other,t=>runStudioRehearsal(t,owner,selection,key,receipt),false))
+ }
  const preview=await run(actor,t=>readRegisteredStudioScenarioRuntimeInTransaction(t,actor,previewScope),false)
  assert.equal(preview.admitted,false);assert.equal(preview.durationSeconds,1200)
  assert.equal(preview.stages.flatMap(stage=>stage.questions)[0].question,source.stages[0].fields[0].question.ru)

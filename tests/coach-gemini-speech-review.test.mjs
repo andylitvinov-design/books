@@ -1,3 +1,4 @@
+import {registeredCoachAccount} from '../lib/app/coach-practice-access.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -55,7 +56,7 @@ test('dedicated engine capability route preserves exact URL, authentication, rat
  // Exercise the actual exported GET body: stale secondary-provider flags
  // cannot reopen private review, TTS or unrestricted microphone metadata.
  async function probe(env={},options={}){
-  const calls=[],config={},actor={id:'synthetic-owner'},privateHeaders={'Cache-Control':'private, no-store'}
+  const calls=[],config={},actor={id:'synthetic-owner',isAnonymous:options.anonymous===true,claims:{role:'authenticated',session_id:'session',sub:'synthetic-owner'}},privateHeaders={'Cache-Control':'private, no-store'}
   let providerCalls=0
   class ErrorResponse extends Error{
    constructor(code,status){super(code);this.code=code;this.status=status}
@@ -63,7 +64,7 @@ test('dedicated engine capability route preserves exact URL, authentication, rat
   const moduleSource=route.replace(/^import[^\n]*\n/gm,'').replace(/^export const /gm,'const ')
    .replace(/^export \{handle as GET,handle as HEAD,handle as POST\}\s*$/m,'return {GET:handle}')
   const factory=new Function('NextResponse','getAppConfig','requireSameOrigin','requestOrigin','createRequestAuth',
-   'consumeRate','PRIVATE_HEADERS','safeError','AppError','geminiCoachTextConfigForBrain','clarityLiveRelayConfig','acquaintanceFreePilotReadiness','practitionerEmailAllowed','standardModuleLiveUnavailableReason','process','fetch',moduleSource)
+   'consumeRate','PRIVATE_HEADERS','safeError','AppError','geminiCoachTextConfigForBrain','clarityLiveRelayConfig','acquaintanceFreePilotReadiness','practitionerEmailAllowed','standardModuleLiveUnavailableReason','registeredCoachAccount','process','fetch',moduleSource)
   const exported=factory(
    {json:(body,{status=200,headers}={})=>({body,status,headers})},
    ()=>config,
@@ -83,7 +84,7 @@ test('dedicated engine capability route preserves exact URL, authentication, rat
    (request,actualConfig,actualActor)=>{calls.push('training');assert.equal(actualConfig,config);assert.equal(actualActor,actor)
     assert.equal(request.method,'GET');return options.training||{available:false,model:null,reason:'feature_disabled'}},
    actualActor=>{assert.equal(actualActor,actor);return options.nativeOwner===true},
-   (request,actualConfig,actualActor)=>{calls.push('standard');assert.equal(actualConfig,config);assert.equal(actualActor,actor);assert.equal(request.method,'GET');return !options.nativeOwner?'owner_required':options.standardApproved?null:'audio_processing_unapproved'},{env},
+   (request,actualConfig,actualActor)=>{calls.push('standard');assert.equal(actualConfig,config);assert.equal(actualActor,actor);assert.equal(request.method,'GET');return !registeredCoachAccount(actualActor)?'login':options.standardApproved?null:'audio_processing_unapproved'},registeredCoachAccount,{env},
    ()=>{providerCalls++;throw Error('Capability GET must not contact a provider')})
   assert.equal(typeof exported.GET,'function')
   const response=await exported.GET({method:options.method||'GET',
@@ -115,7 +116,8 @@ test('dedicated engine capability route preserves exact URL, authentication, rat
    'gemini_tts_free','gemini_tts_paid','gemini_live_free','standard_module_live','live'])assert.equal(response.body[key],false,key)
   assert.equal(response.body.gemini_live_reason,'eligible_training_entry_required')
   assert.equal(response.body.native_free_owner,false)
-  assert.equal(response.body.standard_module_live_reason,'owner_required')
+  assert.equal(response.body.native_practice_access,true)
+  assert.equal(response.body.standard_module_live_reason,'audio_processing_unapproved')
   assert.deepEqual(response.body.gemini_live_free_training,{available:false,model:null,reason:'feature_disabled'})
   assert.doesNotMatch(JSON.stringify(response.body),/synthetic-free-key|synthetic-paid-key|synthetic-transcription-key/)
   assert.equal(response.body.gemini_free,env.HH_COACHING_BRAIN_ENABLED==='true')
@@ -135,7 +137,15 @@ test('dedicated engine capability route preserves exact URL, authentication, rat
  assert.equal(standard.response.body.standard_module_live,true)
  assert.equal(standard.response.body.standard_module_live_reason,null)
  assert.equal(standard.response.body.gemini_live_free,false)
- assert.equal((await probe(stale,{standardApproved:true})).response.body.standard_module_live,false)
+ const member=await probe(stale,{standardApproved:true})
+ assert.equal(member.response.body.native_free_owner,false)
+ assert.equal(member.response.body.native_practice_access,true)
+ assert.equal(member.response.body.standard_module_live,true)
+ assert.equal(member.response.body.gemini_live_free,false)
+ const anonymous=await probe(stale,{standardApproved:true,anonymous:true})
+ assert.equal(anonymous.response.body.native_practice_access,false)
+ assert.equal(anonymous.response.body.standard_module_live,false)
+ assert.equal(anonymous.response.body.standard_module_live_reason,'login')
  for(const [options,status,code,expectedCalls] of [
   [{badOrigin:true},403,'ORIGIN_NOT_ALLOWED',['origin']],
   [{signedOut:true},401,'SIGN_IN_REQUIRED',['origin','auth','verified']],

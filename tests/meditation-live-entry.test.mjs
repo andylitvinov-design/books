@@ -40,9 +40,9 @@ test('program page offers unsupported-language notice, redirects active modules,
  const src=read('app/[locale]/my-coach/programs/[program]/page.jsx')
  assert.match(src,/meditationLiveEntry\(program,locale,coach\)/)
  assert.match(src,/query\?\.view!=='archive'/)
- assert.match(src,/redirect\(live.href\)/)
+ assert.match(src,/redirect\(standardCoachPortraitHref\(locale,coach,live.target\)\|\|live.href\)/)
  assert.match(src,/data-coach-module-voice-unavailable/)
- assert.ok(src.indexOf('redirect(live.href)')<src.indexOf('return <Renderer'))
+ assert.ok(src.indexOf('redirect(standardCoachPortraitHref(')<src.indexOf('return <Renderer'))
  assert.doesNotMatch(src,/getUserMedia|sessionStorage|publishTemplate/)
 })
 

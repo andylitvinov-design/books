@@ -36,15 +36,14 @@ ru: {
   },
 } as const;
 
-export function TelegramDiagnosticEntry({ locale }: { locale: PublicLocale }) {
+export function TelegramDiagnosticEntry({ locale, compact = false }: { locale: PublicLocale; compact?: boolean }) {
   const t = copy[locale];
   const telegramUrl = telegramExpressReviewHandoff(locale);
   const whatsappUrl = whatsappExpressReviewHandoff(locale);
   return (
-    <aside className={styles.entry} data-express-review-messenger-choice={locale} lang={locale} aria-label={t.title}>
+    <aside className={compact ? styles.entry + " " + styles.compact : styles.entry} data-express-review-messenger-choice={locale} lang={locale} aria-label={t.title}>
       <div className={styles.content}>
-        <h3>{t.title}</h3>
-        <p>{t.intro}</p>
+        {!compact && <><h3>{t.title}</h3><p>{t.intro}</p></>}
         <small>{t.note}</small>
       </div>
       <div className={styles.channels}>
@@ -53,7 +52,7 @@ export function TelegramDiagnosticEntry({ locale }: { locale: PublicLocale }) {
             referrerPolicy="no-referrer" data-express-review-channel="telegram"
             data-channel-locale={locale} data-telegram-route="ali-free-diagnostic-v3" className={styles.action}>
             <span className={styles.icon} aria-hidden="true"><Send size={21} strokeWidth={2.2} /></span>
-            <span className={styles.actionText}><strong>{t.telegram}</strong><small>{t.telegramHint}</small></span>
+            <span className={styles.actionText}><strong>{compact ? "Telegram" : t.telegram}</strong>{!compact && <small>{t.telegramHint}</small>}</span>
           </a>
         ) : null}
         {whatsappUrl ? (
@@ -61,7 +60,7 @@ export function TelegramDiagnosticEntry({ locale }: { locale: PublicLocale }) {
             referrerPolicy="no-referrer" data-express-review-channel="whatsapp-manual"
             data-channel-locale={locale} className={styles.manualAction}>
             <span className={styles.icon} aria-hidden="true"><MessageCircle size={22} strokeWidth={2.2} /></span>
-            <span className={styles.actionText}><strong>{t.whatsapp}</strong><small>{t.whatsappHint}</small></span>
+            <span className={styles.actionText}><strong>{compact ? "WhatsApp" : t.whatsapp}</strong>{!compact && <small>{t.whatsappHint}</small>}</span>
           </a>
         ) : null}
         {whatsappUrl ? <small className={styles.manualNote}>{t.manual}</small> : null}

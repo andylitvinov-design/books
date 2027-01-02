@@ -167,14 +167,14 @@ test("Shamanic Main shares dependent Academy navigation without changing legacy 
  const {academyGroups,academyHref,academySelection}=await import("../lib/academy-navigation.mjs");
  assert.ok(client.includes('!business && (!service || service === "guidance") ? <ShamanicMainNavigation locale={locale} advice={service === "guidance"} />'));
  assert.ok(client.includes('data-shamanic-business-link'));
- assert.deepEqual(academyGroups.map(g=>[g.label,g.children.map(c=>c.label)]),[["Diagnostics",["TAO Advice","Free Reading","Deep Analyses"]],["Study",["FREE","Master","Pro","Special"]],["Artifacts",["Egyptian","Taoist"]],["MyVideo",[]]]);
+ assert.deepEqual(academyGroups.map(g=>[g.label,g.children.map(c=>c.label)]),[["Diagnostics",["Free Reading","TAO Advice","Deep Analyses"]],["Study",["FREE","Master","Pro","Special"]],["Mysteries",["Initiations","Love","Business","Egyptian","Greek","Tantra","Norse","Energy"]],["MyVideo",[]]]);
  assert.ok(nav.includes('active?.children.length')&&nav.includes('data-academy-primary')&&nav.includes('data-academy-secondary'));
  assert.ok(routes.includes('"/academy/principles-of-energywork"')&&routes.includes('"section=" + section'));
  assert.deepEqual(academySelection("free","ai-advice"),{group:"diagnostics",child:"tao-advice"});
  for(const locale of ["en","ru","es"]){
   const all=academyGroups.flatMap(g=>g.children.length?g.children.map(c=>c.id):["myvideo"]);
   const urls=all.map(id=>academyHref(locale,id));
-  assert.equal(new Set(urls).size,10);
+  assert.equal(new Set(urls).size,16);
   assert.ok(urls.every(url=>url.startsWith("/"+locale+"/")));
  }
 });

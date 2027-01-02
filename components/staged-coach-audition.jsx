@@ -7,6 +7,9 @@ import {GeminiLiveSpeakerGuard} from '@/lib/coaching/gemini-live-echo.mjs'
 import {prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,restoreCoachIos27LiveDuplex} from '@/lib/personal-coaching/coach-ios-live-duplex.mjs'
 import {acceptStagedAuditionToken} from '@/lib/coaching/staged-audition-response.mjs'
 import {selectStagedAuditionPersona} from '@/lib/coaching/staged-audition-navigation.mjs'
+import CarmenSessionPresence from './carmen-session-presence'
+import {ownerDianaContextualPresence,contextualPresenceRole,contextualPresenceMetadataMatches} from '@/lib/coaching/coach-contextual-presence.mjs'
+import motionStyles from './my-coach-motion-media.module.css'
 
 const endpoint='/api/app/my-coach/native-live-token?mode=coach-audition'
 const words={
@@ -27,6 +30,25 @@ function clean(r){
   restoreCoachIos27LiveDuplex(navigator)
  }
 }
+// The existing verified-owner discovery is the only entrance. The visual
+// mirror observes neutral audition phases, without touching audio or tokens.
+function DianaAuditionMotion({pack,phase,opening}){
+ const [allowed,setAllowed]=useState(false),[ready,setReady]=useState(false)
+ useEffect(()=>{
+  const preference=window.matchMedia?.('(prefers-reduced-motion: reduce)')
+  const sync=()=>setAllowed(!preference?.matches&&document.visibilityState!=='hidden')
+  sync();preference?.addEventListener?.('change',sync);document.addEventListener('visibilitychange',sync)
+  return()=>{preference?.removeEventListener?.('change',sync);document.removeEventListener('visibilitychange',sync)}
+ },[])
+ const kind=phase==='speaking'?(opening?'greeting':'understanding'):'listening'
+ const role=contextualPresenceRole(pack,{kind})
+ return <div style={{position:'relative',aspectRatio:'1 / 1',maxWidth:320,width:'100%',overflow:'hidden',borderRadius:12}}>
+  <span className={motionStyles.media} data-coach-motion-media="diana" data-coach-owner-audition-motion={role} data-coach-motion-ready={ready?'true':'false'} aria-hidden="true">
+   <img src={pack.poster} className={motionStyles.poster} alt="" draggable={false}/>
+   <CarmenSessionPresence clips={pack.clips} metadataMatches={contextualPresenceMetadataMatches} desired={role} enabled={allowed&&Boolean(role)&&!['ended','failed'].includes(phase)} onReady={setReady}/>
+  </span>
+ </div>
+}
 export default function StagedCoachAudition({locale,initialPersonaId=null,studioDraftId=null,studioChoice=null}){
  const studio=Boolean(studioDraftId)
  const selectedEndpoint=studio?'/api/admin/my-coach/coaches/audition':endpoint
@@ -46,6 +68,7 @@ export default function StagedCoachAudition({locale,initialPersonaId=null,studio
   return()=>{controller.abort();clean(active.current);active.current=null}
  },[locale,initialPersonaId,studio])
  const selected=studio?studioChoice:access?.choices.find(c=>c.personaId===choice)
+ const visualPack=!studio&&access&&selected?ownerDianaContextualPresence(selected.personaId,selected.presentationVersion):null
  const busy=['microphone','connecting','ready','speaking'].includes(phase)
  const studioError={
   NATIVE_TOKEN_STUDIO_REVISION_CHANGED:['Ревизия коуча изменилась.','The coach revision changed.'],
@@ -148,6 +171,7 @@ export default function StagedCoachAudition({locale,initialPersonaId=null,studio
   {access&&<><label>{t.choose}<select disabled={busy} value={choice} onChange={e=>setChoice(e.target.value)} style={{display:'block',width:'100%',padding:12}}>{access.choices.map(c=><option key={c.personaId} value={c.personaId}>{c.name} · {c.voiceName} {c.presentationVersion}</option>)}</select></label>
   {selected&&!busy&&<label>{t.archive}<audio key={choice} controls preload="none" src={'/api/coaching/intro/'+locale+'/'+choice+'-'+selected.presentationVersion} style={{display:'block',width:'100%'}}/></label>}
   </>}
+  {visualPack&&<DianaAuditionMotion key={selected.personaId} pack={visualPack} phase={phase} opening={active.current?.opening===true}/>}
   {(access||studio)&&<>
   <label><input type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/> {t.consent}</label>
   {!busy?<button type="button" disabled={!consent||!selected} onClick={start} style={{padding:14}}>{t.start}</button>:<>

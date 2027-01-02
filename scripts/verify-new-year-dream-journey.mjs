@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {getCoachPersona,localCoachText} from '../lib/coaching/persona-registry-public.mjs'
 import {dreamLocalSteps,dreamYes,dreamStatusChoices} from '../lib/coaching/new-year-dream-local.mjs'
 import {normalizeMyCoachProtocol} from '../lib/personal-coaching/session-protocol.mjs'
-import {NEW_YEAR_DREAM_ID} from '../lib/coaching/new-year-dream-session.mjs'
+import {NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_RELEASE} from '../lib/coaching/new-year-dream-session.mjs'
 
 const account='12345678-1234-4234-8234-123456789012'
 const anotherAccount='22345678-1234-4234-8234-123456789012'
@@ -18,7 +18,7 @@ export async function verifyNewYearGuidedJourney(browser,origin,locale){
  assert.ok(['localhost','127.0.0.1','[::1]'].includes(new URL(origin).hostname),'Synthetic recovery must run on a local test server')
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'})
  const t=labels[locale],failures=[],providerRequests=[],narrations=[],accountReads=[],archives=new Map()
- let currentAccount=account,holdScripts=true
+ let currentAccount=account,holdScripts=false
  const pendingScripts=[]
  const releaseScripts=()=>{holdScripts=false;pendingScripts.splice(0).forEach(resume=>resume())}
  let page
@@ -79,26 +79,50 @@ export async function verifyNewYearGuidedJourney(browser,origin,locale){
    },{expected,account})
    await page.waitForFunction(text=>document.querySelector('[data-guided-progress] [role="status"]')?.textContent===text,t.saved)
   }
-  const startButton=()=>button(shell,t.start)
-  const begin=async()=>{await startButton().click();await shell.locator('[data-guided-welcome], [data-guided-recovery]').waitFor()}
-  const readyAfterServerEntry=async()=>{
-   await startButton().waitFor()
-   assert.equal(await startButton().isDisabled(),true,'Server-rendered Start must wait for its real React handler')
-   releaseScripts()
-  }
-  const reload=async()=>{holdScripts=true;await page.reload({waitUntil:'commit'});await readyAfterServerEntry();await begin();await shell.locator('[data-guided-recovery]').waitFor()}
-  const resume=async()=>{await button(shell.locator('[data-guided-recovery]'),t.resume).click()}
-
-  // A shared URL must become a bound canonical entry before the auth action.
+  // The archive is recovery-only. Seed two consented legacy welcome
+  // snapshots, without reintroducing a way to start a new silent session.
+  const fixtureUrl=origin+'/local-archive-fixture'
+  await page.route(fixtureUrl,route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Local archive fixture</title>'}))
+  await page.goto(fixtureUrl)
+  await page.evaluate(async({account,locale,scenarioId,release})=>{
+   const name='hh-coach-encrypted-pending-v1',encode=value=>new TextEncoder().encode(JSON.stringify(value))
+   const db=await new Promise((resolve,reject)=>{
+    const r=indexedDB.open(name,1)
+    r.onupgradeneeded=()=>r.result.createObjectStore('operations',{keyPath:'recordKey'}).createIndex('ownerScope','ownerScope')
+    r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)
+   })
+   try{
+    for(const personaId of ['mira','dion']){
+     const id=crypto.randomUUID(),now=new Date().toISOString(),ownerScope=JSON.stringify(['interactive-guided-progress-v1',account])
+     const identity=JSON.stringify([id,scenarioId,release,personaId,locale]),revision=1
+     const value={version:'hh-interactive-guided-progress-v1',scenarioId,release,personaId,locale,id,startedAt:now,updatedAt:now,elapsedSeconds:0,stepId:'welcome',turns:[],input:'',candidate:null,stopped:false,completedAt:null}
+     const recordKey=JSON.stringify([ownerScope,identity,revision]),operationId=crypto.randomUUID()
+     const cryptoKey=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']),iv=crypto.getRandomValues(new Uint8Array(12))
+     const ciphertext=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encode([name,ownerScope,recordKey,operationId])},cryptoKey,encode(value))
+     await new Promise((resolve,reject)=>{
+      const tx=db.transaction('operations','readwrite')
+      tx.objectStore('operations').put({recordKey,ownerScope,identity,revision,operationId,cryptoKey,iv,ciphertext})
+      tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)
+     })
+    }
+   }finally{db.close()}
+  },{account,locale,scenarioId:NEW_YEAR_DREAM_ID,release:NEW_YEAR_DREAM_RELEASE})
+  const recovery=shell.locator('[data-guided-recovery]')
+  const resume=async()=>{await button(recovery,t.resume).click()}
+  const reload=async()=>{await page.reload({waitUntil:'domcontentloaded'});await recovery.waitFor()}
+  holdScripts=true
   await page.goto(origin+'/'+locale+'/my-coach/programs/new-year-dream-session?view=archive',{waitUntil:'commit',timeout:90000})
-  await shell.waitFor()
   assert.equal(new URL(page.url()).searchParams.get('coach'),'mira')
-  assert.equal(new URL(page.url()).searchParams.get('view'),'archive','Coach canonicalization keeps the private archive path')
-  await readyAfterServerEntry()
-  await begin()
+  assert.equal(new URL(page.url()).searchParams.get('view'),'archive')
+  assert.equal(await button(shell,t.start).count(),0,'No new practice without a microphone')
+  releaseScripts()
+  await recovery.waitFor()
+  await resume()
   assert.ok((await shell.locator('[data-guided-welcome]').textContent()).includes(localCoachText(getCoachPersona('mira').approach,locale)))
   const localConsent=shell.locator('[data-guided-progress] input[type="checkbox"]')
-  assert.equal(await localConsent.isChecked(),false)
+  assert.equal(await localConsent.isChecked(),true,'Recovered consented draft')
+  await localConsent.uncheck()
+  await shell.locator('[data-guided-progress] input[type="checkbox"]:not(:checked)').waitFor()
   await localConsent.check();await saved({stepId:'welcome'})
   await button(shell.locator('[data-guided-welcome]'),t.next).click()
   for(const width of [320,430,390]){
@@ -148,7 +172,7 @@ export async function verifyNewYearGuidedJourney(browser,origin,locale){
    currentAccount=account;await reload()
    currentAccount=anotherAccount
    await button(shell.locator('[data-guided-recovery]'),action).click()
-   await startButton().waitFor()
+   await page.locator('p[role=alert]').first().waitFor()
    assert.equal(await shell.locator('[data-guided-recovery], [data-guided-welcome], textarea').count(),0)
   }
   // Finish the stopped practice and reopen its canonical archive. The browser
@@ -183,7 +207,7 @@ export async function verifyNewYearGuidedJourney(browser,origin,locale){
   // A different coach must survive the complete guided client path into the
   // archive. The client deliberately adapts by skipping optional guidance.
   await page.goto(origin+'/'+locale+'/my-coach/programs/new-year-dream-session?coach=dion&view=archive',{waitUntil:'domcontentloaded',timeout:90000})
-  await begin();await button(shell.locator('[data-guided-welcome]'),t.next).click()
+  await resume();await button(shell.locator('[data-guided-welcome]'),t.next).click()
   for(const step of dreamLocalSteps(locale)){
    if(step.kind==='finish')break
    const current=stage(step.id);await current.waitFor()

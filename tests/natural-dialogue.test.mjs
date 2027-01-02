@@ -233,3 +233,23 @@ test("Ali rejects a repeated generated question without a second model call",asy
  assert.equal(calls,1);assert.equal(answer.modelUsed,false);
  assert.equal(repeatedDialogueQuestion({reply:answer.text,history,locale:"en"}).repeated,false);
 });
+
+// Short interrogative regression fixtures (synthetic only).
+const history=q=>[{role:'assistant',text:q},{role:'user',text:'Synthetic answer'}];
+for(const [locale,questions] of [['en',['Why?','What happened?','How so?']],['ru',['Почему?','Что случилось?','Как именно?']],['es',['¿Por qué?','¿Qué pasó?','¿Cómo así?']]]){
+ test(`${locale}: short interrogatives may not repeat after an answer`,()=>{
+  for(const q of questions){assert.equal(repeatedDialogueQuestion({locale,reply:q,history:history(q)}).repeated,true,q);assert.equal(repairRepeatedDialogueQuestion({locale,reply:q,history:history(q),alternative:''}).changed,true,q)}
+ });
+}
+test('respect explicit repeat requests and different questions',()=>{
+ for(const [locale,reply,message] of [['en','Why?','Repeat the question'],['ru','Почему?','Повтори вопрос'],['es','¿Por qué?','Repite la pregunta']])assert.equal(repeatedDialogueQuestion({locale,reply,message,history:history(reply)}).reason,'explicit_repeat_requested');
+ assert.equal(repeatedDialogueQuestion({reply:'Why now?',history:history('Why?')}).repeated,false);
+});
+test('short acknowledgments, confirmation words and user history are not mistaken for interrogative repeats',()=>{
+ for(const reply of ['OK?','Yes?','Да?','¿Sí?','Really?'])assert.equal(repeatedDialogueQuestion({reply,history:history(reply)}).repeated,false);
+ assert.equal(repeatedDialogueQuestion({reply:'Why?',history:[{role:'user',text:'Why?'}]}).repeated,false);
+});
+test('existing exact and generic multiword detection is preserved',()=>{
+ assert.equal(repeatedDialogueQuestion({reply:'What matters most to you?',history:history('What would you like to focus on?')}).reason,'generic_question_loop');
+ assert.equal(repeatedDialogueQuestion({reply:'What happened at work?',history:history('What happened at work?')}).reason,'same_question');
+});
