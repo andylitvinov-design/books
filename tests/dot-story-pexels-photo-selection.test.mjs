@@ -70,7 +70,7 @@ test('external origins, unreviewed JPEGs, wrong IDs, invalid tags and altered UR
 test('credit source is bound to actual SHA256 JPEG and survives editing and YouTube publication',()=>{
  const plot=resolveTelegramStoryPlot('morning-energy-s1-p6');
  const chosen=rankDotStoryPexelsPhotos(plot,rows)[0];
- const photos=chosen.map(x=>verifiedDotPexelsCredit(x,'a'.repeat(64)));
+ const photos=chosen.map((x,i)=>verifiedDotPexelsCredit(x,i.toString(16).repeat(64)));
  const credits=requiredStoryPhotoCredits(photos);
  assert.match(credits,/https:\/\/www\.pexels\.com\/photo\//);
  assert.match(credits,/Pexels License/);

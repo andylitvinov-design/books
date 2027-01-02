@@ -90,10 +90,10 @@ test('stage-specific 9:16 and 16:9 candidates never cross output orientations',(
 test('YouTube credits preserve actual photographed sources, diverse licenses and SHA256 after edits',()=>{
  const photos=[originalRows[0],originalRows[2],
   commons(3,1,700123,'cc_by_2_0','https://creativecommons.org/licenses/by/2.0'),
-  filmed(4,2)].map(row=>{
+  filmed(4,2)].map((row,i)=>{
    const p=validatedDotStoryV3Photo(row,'landscape');
    assert.ok(p);
-   return dotStoryV3VerifiedCredit(p,'a'.repeat(64));
+   return dotStoryV3VerifiedCredit(p,i.toString(16).repeat(64));
  });
  const credits=requiredStoryPhotoCredits(photos);
  assert.match(credits,/Pexels License/);
