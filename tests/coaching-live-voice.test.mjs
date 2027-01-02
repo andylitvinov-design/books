@@ -3,6 +3,7 @@ import './coach-standard-module-live.test.mjs'
 import './coach-standard-module-session-entry.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import vm from 'node:vm'
 import {
   coachingVoiceEnabled,spokenLocale,normalizeVoiceTurn,toCoachingBrainRequest,
   restrictVoiceOpenRouterPayload,voiceReplyFromBrain,VOICE_INPUT_LIMIT,
@@ -963,3 +964,48 @@ test('channel links carry validated navigation intent, not a provider grant',asy
  assert.match(ui,/const writtenChannelReady=geminiEngineReady&&\(!restoredDraft\|\|restoredGeminiChatAuthorized\)/)
  assert.match(route,/geminiMode==='gemini_free'&&request.headers.get\('x-hh-coach-draft-id'\)/)
 })
+
+// Exercise the actual Free/Pro button body and explicit retirement on stale identity.
+{
+const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+const isCandidate=source.includes('const checkAttempt={owner:checkOwner')
+const pro=source.indexOf('data-coach-basic-pro-toggle')
+const start=source.indexOf('onClick={async ()=>{',pro)+'onClick={async ()=>{'.length
+const end=source.indexOf('          }}>\n          <Zap',start)
+assert.ok(start>pro&&end>start,'Extract actual async provider-check branch')
+const body=source.slice(start,end)
+const retire=source.match(/  function retireGeminiAvailabilityCheck\(\)\{[\s\S]*?\n  \}/)?.[0]
+function deferred(){let resolve,reject;let promise=new Promise((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject}}
+const ok={kind:'ok',capabilities:{gemini_free:true,gemini_tts_free:false,gemini_live_free:false,standard_module_live:true}}
+function make(){
+ const effects=[],calls=[],timers=[]
+ const scope={geminiAvailabilityInFlightRef:{current:isCandidate?null:false},protocolOwnerRef:{current:'owner-A'},protocolIdRef:{current:'session-1'},draftMountedRef:{current:true},
+   engineManuallySelectedRef:{current:false},speechRef:{current:{stop:()=>effects.push(['stop']),pauseForTypedTurn:()=>false,resumeAfterTypedFailure:()=>effects.push(['resume'])}},
+   voiceState:{phase:'listening'},latestCoachText:'',freeWrittenChatAllowed:true,selectedGeminiEngine:false,liveVoiceSelected:false,lang:'en',AbortController,
+   setTimeout(fn){timers.push(fn);return timers.length},clearTimeout(){},
+   readGeminiEngineStatus(signal,owner){const d=deferred();calls.push({signal,owner,...d});return d.promise},
+   cancelPendingCoachTurn:()=>effects.push(['cancel']),markCoachSpeechInterrupted:()=>effects.push(['interrupt'])
+ }
+ for(const key of ['setPlaybackNotice','setAuthRequired','setGeminiCapabilities','setCoachEngine','setGeminiConsent','setGeminiVoiceTier','setGeminiVoiceConsent','setGeminiLiveConsent','setLiveDirectorProgress'])scope[key]=v=>effects.push([key,v])
+ if(!retire)scope.retireGeminiAvailabilityCheck=()=>{};
+ const context=vm.createContext(scope)
+ vm.runInContext((retire||'')+'\n async function clickPro(){'+body+'}',context)
+ return {scope,context,calls,effects,timers,click:()=>context.clickPro(),retire:()=>context.retireGeminiAvailabilityCheck(),acted:()=>effects.some(([x])=>!['setPlaybackNotice'].includes(x)),provider:()=>effects.filter(([x])=>x==='setCoachEngine').map(x=>x[1])}
+}
+
+test('same-account current verified Free result preserves normal Pro selection and explicit consent',async()=>{const h=make();const p=h.click();assert.deepEqual(h.calls.map(x=>x.owner),['owner-A']);assert.equal(h.acted(),false);h.calls[0].resolve(ok);await p;assert.deepEqual(h.provider(),['gemini_free']);assert.ok(h.effects.some(x=>x[0]==='setGeminiConsent'&&x[1]===true))})
+test('ordinary login result shows login without provider or audio changes',async()=>{const h=make();const p=h.click();h.calls[0].resolve({kind:'login'});await p;assert.deepEqual(h.provider(),[]);assert.ok(h.effects.some(x=>x[0]==='setAuthRequired'&&x[1]===true));assert.equal(h.effects.some(x=>['cancel','stop'].includes(x[0])),false)})
+test('current unavailable response never silences Basic',async()=>{const h=make();const p=h.click();h.calls[0].resolve({kind:'unavailable'});await p;assert.equal(h.acted(),false)})
+test('same scope duplicate clicks retain exactly one metadata request',async()=>{const h=make();const p=h.click();await h.click();assert.equal(h.calls.length,1);h.calls[0].resolve(ok);await p;assert.deepEqual(h.provider(),['gemini_free'])})
+test('late previous-account success cannot set capabilities, consent or audio state',async()=>{const h=make();const p=h.click();h.scope.protocolOwnerRef.current='owner-B';h.calls[0].resolve(ok);await p;assert.equal(h.acted(),false)})
+test('late previous-account login cannot invalidate the new account',async()=>{const h=make();const p=h.click();h.scope.protocolOwnerRef.current='owner-B';h.calls[0].resolve({kind:'login'});await p;assert.equal(h.acted(),false)})
+test('late response for previous conversation cannot select provider in the new conversation',async()=>{const h=make();const p=h.click();h.scope.protocolIdRef.current='session-2';h.calls[0].resolve(ok);await p;assert.equal(h.acted(),false)})
+test('unmounted component cannot act on late successful metadata response',async()=>{const h=make();const p=h.click();h.scope.draftMountedRef.current=false;h.calls[0].resolve(ok);await p;assert.equal(h.acted(),false)})
+test('expired metadata response cannot grant consent even if transport ignores abort',async()=>{const h=make();const p=h.click();h.timers[0]();assert.equal(h.calls[0].signal.aborted,true);h.calls[0].resolve(ok);await p;assert.equal(h.acted(),false)})
+test('replacement scope may start new request; old completion cannot clear or publish it',async()=>{const h=make();const p=h.click();h.scope.protocolOwnerRef.current='owner-B';h.scope.protocolIdRef.current='session-2';const q=h.click();assert.equal(h.calls.length,2);assert.equal(h.calls[0].signal.aborted,true);h.calls[0].resolve(ok);await p;assert.equal(h.acted(),false);assert.ok(h.scope.geminiAvailabilityInFlightRef.current);h.calls[1].resolve(ok);await q;assert.deepEqual(h.provider(),['gemini_free'])})
+test('explicit retirement aborts and rejects same-account reauthentication result',async()=>{const h=make();const p=h.click();h.retire();assert.equal(h.calls[0].signal.aborted,true);h.calls[0].resolve(ok);await p;assert.equal(h.acted(),false)})
+test('live current source wires retirement into account retry, identity replacement, logout and unmount',()=>{assert.ok(/function retryGreetingIdentity\(\)\{[^]*?retireGeminiAvailabilityCheck\(\)\s*protocolOwnerRef.current=null/.test(source));assert.ok(/if\(protocolOwnerRef.current!==id\)\{\s*retireGeminiAvailabilityCheck\(\)/.test(source));assert.ok(/draftMountedRef.current=false;retireGeminiAvailabilityCheck\(\)/.test(source));assert.ok(/error.status===401\|\|error.status===409\)\{\s*directRecovery.current.reset\(\)\s*retireGeminiAvailabilityCheck\(\)/.test(source))})
+
+test('an explicit return to Basic cancels pending Pro selection even if its response arrives late',async()=>{const h=make();const p=h.click();h.scope.liveVoiceSelected=true;await h.click();assert.deepEqual(h.provider(),['groq_stream']);assert.equal(h.calls[0].signal.aborted,true);h.calls[0].resolve(ok);await p;assert.deepEqual(h.provider(),['groq_stream'])})
+
+}
