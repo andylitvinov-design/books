@@ -5,7 +5,7 @@ import {geminiOwnerPracticeSetup,geminiLiveStartMessage} from '../lib/coaching/g
 import {issueOwnerNativeDirectToken} from '../lib/coaching/owner-native-direct-token.mjs'
 import {readFileSync} from 'node:fs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
-import {chooseResume,directResumeAcknowledgementText,directResumeAcknowledgementMatches,reuseNativeNavigationAcknowledgement,createResumeAcknowledgement,resumeLiveNavigationCue,resumeChoiceInstruction} from '../lib/coaching/native-resume-voice-choice.mjs'
+import {chooseResume,directResumeAcknowledgementText,directResumeAcknowledgementMatches,reuseNativeNavigationAcknowledgement,createResumeAcknowledgement,resumeLiveNavigationCue,resumeChoiceInstruction,resumeNavigationContext} from '../lib/coaching/native-resume-voice-choice.mjs'
 
 const socket={}
 const ctx={pending:true,humanSpeech:true,allowContinue:true,ready:true,socket,generation:1}
@@ -507,4 +507,45 @@ test('Phase 0 prefers actual voice with an optional manual disclosure and truthf
  const css=readFileSync(new URL('../components/my-coach-greeting-gate.module.css',import.meta.url),'utf8')
  assert.match(css,/\.phaseZeroManualChoice summary\{min-height:44px/)
  assert.match(css,/\.nativeRehearsal \.phaseZeroManualChoice button\{[\s\S]*?min-height:44px/)
+})
+
+
+// Keep S00 metadata bounded to a verified prior checkpoint, not private content.
+test("S00 rejects malformed prior navigation evidence in both native cue paths",()=>{
+ const recovery={kind:'resume',entry:{id:'private-note',revision:4,text:'PRIVATE_HISTORY'},cursor:'practice_feedback',remaining:95};
+ const preview={id:'private-note',revision:4,fields:[{id:'one'},{id:'two'}],rows:[{fieldId:'one',status:'candidate',value:'PRIVATE_ANSWER',label:'PRIVATE_LABEL'}]};
+ const expected={checkpoint:'practice_feedback',savedAnswerCount:1,total:2};
+ const cases=[
+  ['valid counts',()=>[recovery,preview,expected]],
+  ['valid zero counts',()=>[recovery,{...preview,rows:[]},{...expected,savedAnswerCount:0}]],
+  ['zero revision allowed',()=>[{...recovery,entry:{...recovery.entry,revision:0}},{...preview,revision:0},expected]],
+  ['foreign revision',()=>[recovery,{...preview,revision:3},null]],
+  ['private cursor',()=>[{...recovery,cursor:'PRIVATE_CURSOR'},preview,null]],
+  ['duplicate rows',()=>[recovery,{...preview,rows:[preview.rows[0],preview.rows[0]]},null]],
+  ['duplicate field identity',()=>[recovery,{...preview,fields:[{id:'one'},{id:'one'}]},null]],
+  ['missing field identity',()=>[recovery,{...preview,fields:[{id:'one'},{}]},null]],
+  ['null field',()=>[recovery,{...preview,fields:[{id:'one'},null]},null]],
+  ['field id number',()=>[recovery,{...preview,fields:[{id:'one'},{id:2}]},null]],
+  ['blank field',()=>[recovery,{...preview,fields:[{id:'one'},{id:'  '}]},null]],
+  ['whitespace field',()=>[recovery,{...preview,fields:[{id:'one'},{id:' two '}]},null]],
+  ['control in field',()=>[recovery,{...preview,fields:[{id:'one'},{id:'tw'+String.fromCharCode(10)+'o'}]},null]],
+  ['oversized field',()=>[recovery,{...preview,fields:[{id:'one'},{id:'x'.repeat(129)}]},null]],
+  ['absent revisions',()=>[{...recovery,entry:{id:'private-note'}},{...preview,revision:undefined},null]],
+  ['negative revisions',()=>[{...recovery,entry:{id:'private-note',revision:-1}},{...preview,revision:-1},null]],
+  ['fractional revisions',()=>[{...recovery,entry:{id:'private-note',revision:4.5}},{...preview,revision:4.5},null]],
+  ['non-string id',()=>[{...recovery,entry:{id:7,revision:4}},{...preview,id:7},null]],
+  ['foreign row ID',()=>[recovery,{...preview,rows:[{fieldId:'foreign',status:'candidate'}]},null]],
+  ['untrusted status',()=>[recovery,{...preview,rows:[{fieldId:'one',status:'invented'}]},null]]
+ ];
+ 
+ for(const [name,args] of cases){
+  const [recovery,preview,expected]=args()
+  assert.deepEqual(resumeNavigationContext(recovery,preview),expected,name)
+  for(const locale of ['ru','en'])for(const [cue,coach] of [[resumeLiveNavigationCue,'mira'],[nativeSemanticNavigationCue,'caesar']]){
+   const text=cue(locale,coach,true,false,null,recovery,preview).clientContent.turns[0].parts[0].text
+   assert.doesNotMatch(text,/PRIVATE_|private-note|revision/,name)
+   if(expected)assert.match(text,/"savedAnswerCount":/,name)
+   else assert.doesNotMatch(text,/"savedAnswerCount":|"checkpoint":|"total":/,name)
+  }
+ }
 })
