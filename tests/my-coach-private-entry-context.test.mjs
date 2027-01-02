@@ -63,8 +63,17 @@ function simulateGreetingReads(){
   const pending=[],timers=new Set(),states=[],ready=[],recoveryResets=[],draftChanges=[]
   const owner={current:null},emotionReleaseRef={current:{sessionId:'old-visit'}},visualResets=[]
   let cleanup
-  runInNewContext(ui.slice(start,nextEffect),{
-    AbortController,greetingIdentityAttempt:0,writtenChatEntry:true,
+  const geminiAvailabilityInFlightRef={current:null}
+  const beginCheck=()=>{
+    const controller=new AbortController()
+    geminiAvailabilityInFlightRef.current={controller,owner:owner.current,protocol:'old-protocol'}
+    return controller
+  }
+  const oldCheck=beginCheck()
+  const retire=ui.match(/  function retireGeminiAvailabilityCheck\(\)\{[\s\S]*?\n  \}/)?.[0]
+  assert.ok(retire,'use the actual capability retirement helper')
+  runInNewContext(retire+'\n'+ui.slice(start,nextEffect),{
+    AbortController,greetingIdentityAttempt:0,writtenChatEntry:true,geminiAvailabilityInFlightRef,
     setDraft:value=>draftChanges.push(value),
     useEffect:startEffect=>{cleanup=startEffect()},
     setTimeout:callback=>{timers.add(callback);return callback},
@@ -80,7 +89,7 @@ function simulateGreetingReads(){
       pending.push({path,accountId,signal,resolve,reject})
     }),
   })
-  return {pending,timers,states,ready,owner,cleanup,recoveryResets,emotionReleaseRef,visualResets,draftChanges}
+  return {pending,timers,states,ready,owner,cleanup,recoveryResets,emotionReleaseRef,visualResets,draftChanges,oldCheck,beginCheck,geminiAvailabilityInFlightRef}
 }
 
 const ownerId='10000000-0000-4000-8000-000000000001'
@@ -95,6 +104,8 @@ test('an incomplete Cabinet registration never starts account memory or advertis
     assert.equal(state.owner.current,null)
     assert.deepEqual(state.draftChanges,[])
     assert.deepEqual(state.ready,[false])
+    assert.equal(state.oldCheck.signal.aborted,true)
+    assert.equal(state.geminiAvailabilityInFlightRef.current,null)
     assert.equal(state.states.at(-1).status,'ready')
     assert.equal(state.timers.size,0)
   }
@@ -109,6 +120,8 @@ test('slow account verification and memory loading each get their own bounded ti
   state.pending[1].resolve({account:{id:ownerId,onboardingState:'active'}})
   await nextRead()
   assert.equal(state.pending[2].accountId,ownerId)
+  assert.equal(state.oldCheck.signal.aborted,true)
+  assert.equal(state.geminiAvailabilityInFlightRef.current,null)
   assert.equal(state.emotionReleaseRef.current,null)
   assert.deepEqual(state.visualResets,[['release',null],['decision',null],['suspended',false]])
   ;[...state.timers][0]()
@@ -126,11 +139,14 @@ test('greeting memory stops on account mismatch or unmount',async()=>{
   const changed=simulateGreetingReads()
   changed.pending[0].resolve({account:{id:ownerId,onboardingState:'active'}})
   await nextRead()
+  const currentCheck=changed.beginCheck()
   changed.pending[1].reject(Object.assign(Error('ACCOUNT_CHANGED'),{status:409}))
   await nextRead()
   assert.equal(changed.pending.length,2)
   assert.equal(changed.owner.current,null)
   assert.deepEqual(changed.ready,[true,false])
+  assert.equal(currentCheck.signal.aborted,true)
+  assert.equal(changed.geminiAvailabilityInFlightRef.current,null)
   assert.deepEqual(changed.recoveryResets,[null,ownerId])
   assert.deepEqual(changed.draftChanges,['',''])
   assert.equal(changed.states.at(-1).name,'')

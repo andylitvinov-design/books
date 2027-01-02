@@ -848,15 +848,21 @@ test('retry only rechecks metadata after an outage, but clears the old account b
  const body=source.slice(source.indexOf('  function retryEntryAccess('),source.indexOf('  const [privateRecall,'))
  for(const writtenChatEntry of [true,false])for(const failure of ['unavailable','login']){
   const calls=[],owner={current:'account'},turnsRef={current:[]}
+  const controller=new AbortController(),attempt={owner:'account',protocol:'protocol',controller}
+  const geminiAvailabilityInFlightRef={current:attempt}
   const retry=runInNewContext(body+'\nretryEntryAccess',{
-   greetingAccepted:false,protocolStartedRef:{current:null},turnsRef,entryAccess:{failure},protocolOwnerRef:owner,
+   greetingAccepted:false,protocolStartedRef:{current:null},turnsRef,entryAccess:{failure},protocolOwnerRef:owner,geminiAvailabilityInFlightRef,
    writtenChatEntry,setDraft:draft=>calls.push(['draft',draft]),
    setProtocolOwnerReady:ready=>calls.push(ready),setGeminiCapabilities:c=>calls.push(Object.keys(c).length),
    setNativeOwnerStatus:s=>calls.push(s),setEngineAttempt:fn=>calls.push('probe'+fn(0)),
    setGreetingIdentity:v=>calls.push(v.status),setGreetingIdentityAttempt:fn=>calls.push('identity'+fn(0)),
   })
   turnsRef.current.push({});retry();assert.deepEqual(calls,[])
+  assert.equal(controller.signal.aborted,false)
+  assert.equal(geminiAvailabilityInFlightRef.current,attempt)
   turnsRef.current=[];retry()
+  assert.equal(controller.signal.aborted,failure==='login')
+  assert.equal(geminiAvailabilityInFlightRef.current,failure==='login'?null:attempt)
   assert.equal(owner.current,failure==='login'?null:'account')
   assert.deepEqual(calls,failure==='login'?[...(writtenChatEntry?[['draft','']]:[]),false,null,0,'loading','identity1']:[null,'probe1'])
  }
