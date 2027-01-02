@@ -111,6 +111,13 @@ export function auditDesignSnapshot(snapshot, { route, variant = 'holistic-light
       examples: tinted.slice(0, 5).map(fmt),
     });
   }
+  const assetCodes=new Set(['BUILD_STYLESHEET_MIME','BUILD_STYLESHEET_HTTP','BUILD_STYLESHEET_REQUEST_FAILED']);
+  const assetFailures=Array.isArray(snapshot.assetErrors)?
+    [...new Set(snapshot.assetErrors.filter(code=>assetCodes.has(code)))]:[];
+  if(assetFailures.length)critical.push({
+    code:'BUILD_STYLESHEET_FAILURE',
+    reason:'First-party Next build stylesheet failed: '+assetFailures.join(', '),
+  });
   if (Array.isArray(snapshot.pageErrors) && snapshot.pageErrors.length) warnings.push({
     code: 'PUBLIC_PAGE_ERRORS', reason: snapshot.pageErrors.length + ' browser runtime error(s); investigate separately',
     examples: snapshot.pageErrors.slice(0, 3).map(x => String(x).slice(0, 180)),

@@ -163,3 +163,19 @@ test('all Video Studio workspaces share one warm neutral contract without erasin
   assert.ok(solidContrast('rgb(255, 255, 255)','rgb(8, 126, 97)')>=4.5,
     'ordinary selected tab/CTA label meets AA');
 });
+
+test('broken build stylesheets prevent a guest design audit from passing even when geometry looks normal',()=>{
+  const page=fixture();
+  page.assetErrors=['BUILD_STYLESHEET_MIME','BUILD_STYLESHEET_REQUEST_FAILED','synthetic-secret'];
+  const result=auditDesignSnapshot(page,specs);
+  assert.equal(result.status,'CRITICAL');
+  assert.ok(result.critical.some(x=>x.code==='BUILD_STYLESHEET_FAILURE'));
+  assert.ok(!JSON.stringify(result).includes('synthetic-secret'));
+});
+test('empty asset errors and legacy snapshots remain review-required, never visually approved',()=>{
+  const page=fixture();
+  page.assetErrors=[];
+  assert.equal(auditDesignSnapshot(page,specs).status,'REVIEW_REQUIRED');
+  delete page.assetErrors;
+  assert.equal(auditDesignSnapshot(page,specs).status,'REVIEW_REQUIRED');
+});

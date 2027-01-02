@@ -9,6 +9,7 @@ const SAFE_ROUTE = /^\/(?:en|ru|es)\/[a-z0-9/_-]+$/;
 const PRIVATE_ROUTE = /(?:^|\/)(?:api|app|admin|client|dashboard|account|auth|checkout|payment|private)(?:\/|$)/i;
 const RANK = {
   VIEW_IDENTITY:[100,"routing","Inspect redirects and page identity before screenshot comparison."],
+  BUILD_STYLESHEET_FAILURE:[98,"infra","Verify failed build asset status and MIME against the serving release. This fresh guest capture does not establish a service worker fault; do not redesign the route."],
   SOLID_CONTROL_CONTRAST:[95,"a11y","Fix foreground/background using existing tokens; recheck WCAG AA in the rendered view."],
   HORIZONTAL_OVERFLOW:[95,"mobile","Fix owning component's layout/width/safe area; test 320/390/430px."],
   PUBLIC_PAGE_ERRORS:[90,"runtime","Trace the browser error and fix the underlying component or API, then retry."],
@@ -53,7 +54,7 @@ export function makeActionPlan(summary) {
         } else {
           grouped.set(key,{key,code,score,kind,action,severity:level,
             family,route:result.route,
-            ownerFile:OWNERS[family]||"Locate existing component in production",
+            ownerFile:code==="BUILD_STYLESHEET_FAILURE"?"First-party build stylesheet delivery; verify release and asset response":OWNERS[family]||"Locate existing component in production",
             explanation:safeText(item.reason||item.message||code,190),
             observations:[observation]});
         }
