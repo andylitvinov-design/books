@@ -496,7 +496,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     gemini_live_free:false,standard_module_live:false,clarity_live_ready:false,speech_review_free:false,speech_review_gemini:false,speech_review_ordinary:false,
   })
   const [nativeOwnerStatus,setNativeOwnerStatus]=useState(null)
-  const geminiAvailabilityInFlightRef=useRef(false)
+  const geminiAvailabilityInFlightRef=useRef(null)
   const [geminiConsent,setGeminiConsent]=useState(false)
   const [geminiLiveConsent,setGeminiLiveConsent]=useState(false)
   const [liveDirectorProgress,setLiveDirectorProgress]=useState(null)
@@ -600,7 +600,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const [autoSaveStatus,setAutoSaveStatus]=useState('idle')
   const autoSaveRef=useRef(false),autoSaveQueueRef=useRef(null),draftMountedRef=useRef(true),draftOutboxRef=useRef(null),draftDiscardOutboxRef=useRef(null)
   const headerBackPendingRef=useRef(false)
-  useEffect(()=>{draftMountedRef.current=true;return()=>{checkpointNowRef.current?.({freeze:true,closing:true});draftMountedRef.current=false}},[])
+  useEffect(()=>{draftMountedRef.current=true;return()=>{checkpointNowRef.current?.({freeze:true,closing:true});draftMountedRef.current=false;retireGeminiAvailabilityCheck()}},[])
   const [courseFieldReview,setCourseFieldReview]=useState(null)
   const [protocolSummary,setProtocolSummary]=useState('')
   const [protocolNextStep,setProtocolNextStep]=useState('')
@@ -710,8 +710,14 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     setNativeOwnerStatus(null)
     setEngineAttempt(attempt=>attempt+1)
   }
+  function retireGeminiAvailabilityCheck(){
+    const pending=geminiAvailabilityInFlightRef.current
+    geminiAvailabilityInFlightRef.current=null
+    pending?.controller.abort()
+  }
   function retryGreetingIdentity(){
     if(greetingAccepted||protocolStartedRef.current||turnsRef.current.length)return
+    retireGeminiAvailabilityCheck()
     protocolOwnerRef.current=null
     if(writtenChatEntry)setDraft('')
     setProtocolOwnerReady(false)
@@ -848,6 +854,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         if(bootstrap?.account?.onboardingState!=='active'){
           // Do not start private reads that would turn an incomplete account
           // into a misleading sign-in failure. The explicit CTA resumes setup.
+          retireGeminiAvailabilityCheck()
           protocolOwnerRef.current=null
           setProtocolOwnerReady(false)
           setGreetingIdentity({status:'ready',name:''})
@@ -859,6 +866,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         }
         owner=id
         if(protocolOwnerRef.current!==id){
+          retireGeminiAvailabilityCheck()
           if(writtenChatEntry)setDraft('')
           directRecovery.current.reset()
           emotionReleaseRef.current=null;setEmotionRelease(null);setEmotionDecision(null);setEmotionSuspended(false)
@@ -874,6 +882,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         if(!active||protocolStartedRef.current||turnsRef.current.length||protocolOwnerRef.current!==owner)return
         if(error.status===401||error.status===409){
           directRecovery.current.reset()
+          retireGeminiAvailabilityCheck()
           protocolOwnerRef.current=null
           if(writtenChatEntry)setDraft('')
           emotionReleaseRef.current=null;setEmotionRelease(null);setEmotionDecision(null);setEmotionSuspended(false)
@@ -5175,6 +5184,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             // Leaving Pro immediately cancels its in-flight model/audio, but
             // simply opening Pro must NEVER silence a healthy Basic microphone.
             if(selectedGeminiEngine){
+              retireGeminiAvailabilityCheck()
               engineManuallySelectedRef.current=true
               if(voiceState.phase==='speaking'&&latestCoachText)
                 markCoachSpeechInterrupted(latestCoachText)
@@ -5191,6 +5201,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               return
             }
             if(liveVoiceSelected){
+              retireGeminiAvailabilityCheck()
               engineManuallySelectedRef.current=true
               speechRef.current?.stop?.()
               cancelPendingCoachTurn()
@@ -5204,18 +5215,25 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               setPlaybackNotice('')
               return
             }
-            if(geminiAvailabilityInFlightRef.current)return
-            geminiAvailabilityInFlightRef.current=true
-            setPlaybackNotice(({ru:'Проверяю Gemini Free…',en:'Checking Gemini Free…',es:'Verificando Gemini gratuito…'})[lang])
+            const checkOwner=protocolOwnerRef.current,checkProtocol=protocolIdRef.current
+            const pendingCheck=geminiAvailabilityInFlightRef.current
+            if(pendingCheck&&pendingCheck.owner===checkOwner&&pendingCheck.protocol===checkProtocol)return
+            if(pendingCheck)retireGeminiAvailabilityCheck()
             const checkController=new AbortController()
+            const checkAttempt={owner:checkOwner,protocol:checkProtocol,controller:checkController}
+            geminiAvailabilityInFlightRef.current=checkAttempt
+            setPlaybackNotice(({ru:'Проверяю Gemini Free…',en:'Checking Gemini Free…',es:'Verificando Gemini gratuito…'})[lang])
             const deadline=setTimeout(()=>checkController.abort(),8000)
             let status
-            try{status=await readGeminiEngineStatus(checkController.signal,protocolOwnerRef.current)}
+            try{status=await readGeminiEngineStatus(checkController.signal,checkOwner)}
             catch{status={kind:'unavailable'}}
-            finally{
-              clearTimeout(deadline)
-              geminiAvailabilityInFlightRef.current=false
-            }
+            finally{clearTimeout(deadline)}
+            // Retired checks may settle after an account or conversation changes.
+            // They cannot choose a provider, grant consent, or stop the new audio.
+            if(geminiAvailabilityInFlightRef.current!==checkAttempt)return
+            geminiAvailabilityInFlightRef.current=null
+            if(!draftMountedRef.current||protocolOwnerRef.current!==checkOwner||protocolIdRef.current!==checkProtocol)return
+            if(checkController.signal.aborted)status={kind:'unavailable'}
             if(status.kind==='login'){
               setAuthRequired(true)
               setPlaybackNotice(({ru:'Для Gemini Free сначала войдите в Holistic House.',en:'Sign in to Holistic House to use Gemini Free.',es:'Inicia sesión para usar Gemini gratuito.'})[lang])
