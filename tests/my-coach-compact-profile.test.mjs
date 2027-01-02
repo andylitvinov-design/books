@@ -102,7 +102,7 @@ test('coach profile stays on greeting; selected courses show authored stages bef
   assert.match(live,/methodStagePosition\(stageIds,stageChecklistTitles,\s*Math\.max\(0,Math\.min\(stageIds\.length-1,visibleStageIndex\)\),progressValid,/)
   assert.match(live,/<SessionProgressRail/)
   assert.match(live,/stagePosition:detailPosition,\s*progressMode,stageGroups:stagePosition\.rows/)
-  assert.match(live,/onSessionStart=\{\(\)=>\{\s*if\(reviewVoiceStart\)\{setResumePending\(false\);setPaused\(false\)\}\s*setLastSpeechReviewModel\(''\);setGeminiLiveConsent\(true\);setSessionClockStarted\(true\);setIntroComplete\(true\)\s*\}\}/)
+  assert.match(live,/onSessionStart=\{\(\)=>\{\s*tarotLivePromptRef\.current=null\s*if\(reviewVoiceStart\)\{setResumePending\(false\);setPaused\(false\)\}\s*setLastSpeechReviewModel\(''\);setGeminiLiveConsent\(true\);setSessionClockStarted\(true\);setIntroComplete\(true\)\s*\}\}/)
   assert.match(compact,/export function MyCoachInlineProfile/)
   assert.match(compact,/function CoachProfileSections/)
   assert.equal((compact.match(/<CoachProfileSections profile=\{profile\} personaId=\{personaId\} t=\{t\}\/>/g)||[]).length,2)

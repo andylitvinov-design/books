@@ -325,7 +325,7 @@ test('actual ordinary parent callback captures raw review candidates and lifecyc
  assert.ok(start>20&&end>start)
  const callback=source.slice(start,end).trim().slice(0,-1)
  const captured=[],reviews=[]
- const context={acquaintanceEntry:null,appendLiveTranscript:(...args)=>{captured.push(args);return true},coachExplicitNameCorrection:()=>'',coachOpeningFirstNameCandidate:()=>'',
+ const context={tarotLivePromptRef:{current:{scope:'prior-voice-attempt'}},acquaintanceEntry:null,appendLiveTranscript:(...args)=>{captured.push(args);return true},coachExplicitNameCorrection:()=>'',coachOpeningFirstNameCandidate:()=>'',
   turnsRef:{current:[]},traversalStart:0,conversationLang:'en',personaId:'mira',localOpeningScope:{},handlePrivateLiveRecall:()=>false,
   shouldReviewSpeech:()=>true,activeSpeechReviewConsent:true,coachingBrainSafety:()=>false,coachingBrainBoundary:()=>false,
   speechReviewSerial:{current:0},protocolIdRef:{current:id},crypto:{randomUUID:()=>id},speechDictionaryRef:{current:null},speechAmendmentsRef:{current:[]},
@@ -334,10 +334,13 @@ test('actual ordinary parent callback captures raw review candidates and lifecyc
  assert.deepEqual(JSON.parse(JSON.stringify(context.input('Synthetic final',{source:'speech',reviewAvailable:true}))),{transcriptReview:1})
  assert.deepEqual(JSON.parse(JSON.stringify(captured)),[['user','Synthetic final',{recognitionUncertain:true}]])
  assert.equal(reviews[0].raw,'Synthetic final')
+ assert.equal(context.tarotLivePromptRef.current,null,'a new voice answer invalidates the previous card question')
  captured.length=0
+ context.tarotLivePromptRef.current={scope:'previous-card-question'}
  context.coachExplicitNameCorrection=()=>assert.fail('lifecycle drain must not advance dialogue')
  assert.equal(context.input('Final on departure',{boundaryOnly:true}),false)
  assert.deepEqual(captured,[['user','Final on departure']])
+ assert.equal(context.tarotLivePromptRef.current,null,'lifecycle drainage cannot replay a card question')
 })
 
 function naturalConfirmedDraft(locale='en',{clarification=false,template}={}){

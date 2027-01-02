@@ -191,9 +191,10 @@ test('The large photo, coach identity and low-distraction closure remain in the 
   assert.ok(start,'the admitted Live transport must report its verified start')
   assert.doesNotMatch(start[1],/setCloudAgreed|captureBasicIntroduction/)
   for(const reviewVoiceStart of [false,true]){
-    const calls=[]
+    const calls=[],tarotLivePromptRef={current:{scope:'previous-voice-attempt'}}
     const setters=['setResumePending','setPaused','setLastSpeechReviewModel','setGeminiLiveConsent','setSessionClockStarted','setIntroComplete']
-    new Function('reviewVoiceStart',...setters,start[1])(reviewVoiceStart,...setters.map(name=>value=>calls.push([name,value])))
+    new Function('reviewVoiceStart','tarotLivePromptRef',...setters,start[1])(reviewVoiceStart,tarotLivePromptRef,...setters.map(name=>value=>{assert.equal(tarotLivePromptRef.current,null);calls.push([name,value])}))
+    assert.equal(tarotLivePromptRef.current,null,'a newly admitted session cannot reopen a stale Tarot question')
     assert.deepEqual(calls,[...(reviewVoiceStart?[['setResumePending',false],['setPaused',false]]:[]),
       ['setLastSpeechReviewModel',''],['setGeminiLiveConsent',true],['setSessionClockStarted',true],['setIntroComplete',true]])
   }
