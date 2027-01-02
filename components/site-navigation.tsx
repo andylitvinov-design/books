@@ -14,7 +14,7 @@ import { useNavigationLocale } from './use-navigation-locale';
 import { HomePersonalSpaceNavEntry } from './home-personal-space';
 import { HeaderCreditProfile } from './header-credit-profile';
 
-type Props = { locale?: PublicLocale; onLocaleChange?: (locale: Locale) => void; compact?: boolean };
+type Props = { locale?: PublicLocale; onLocaleChange?: (locale: Locale) => void; compact?: boolean; languageLinks?: Partial<Record<PublicLocale, string>> };
 
 const shopMenuCopy = { en: 'Shop', ru: 'Магазин', es: 'Tienda' } as const;
 const myCoachMenuCopy = { en: 'My Coach', ru: 'Мой коуч', es: 'Mi coach' } as const;
@@ -40,7 +40,7 @@ const siteMenuCopy = {
   },
 } as const;
 
-export function SiteNavigation({ locale, onLocaleChange, compact = false }: Props) {
+export function SiteNavigation({ locale, onLocaleChange, compact = false, languageLinks }: Props) {
   const pathname = useDocumentPathname();
   const languageRef = useRef<HTMLDetailsElement>(null);
   const siteMenuRef = useRef<HTMLDetailsElement>(null);
@@ -114,6 +114,7 @@ export function SiteNavigation({ locale, onLocaleChange, compact = false }: Prop
   }
 
   function counterpart(next: PublicLocale) {
+    if (languageLinks?.[next]) return languageLinks[next];
     if (pathname === "/books/maya-tradition") return `${pathname}?lang=${next}`;
     return available ? publicCounterpart(pathname, next) : localePath(pathname, next as Locale);
   }

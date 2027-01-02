@@ -8,9 +8,9 @@ const subtitle = {
   es: "sanación · práctica · acompañamiento",
 } as const;
 
-export function PublicSiteHeader({ locale }: { locale: PublicLocale; showAssessmentStrip?: boolean }) {
+export function PublicSiteHeader({ locale, languageLinks }: { locale: PublicLocale; showAssessmentStrip?: boolean; languageLinks?: Partial<Record<PublicLocale, string>> }) {
   return <header className="house-header house-header--services section-site-header">
     <HolisticHouseBrand locale={locale} section={subtitle[locale]} />
-    <SiteNavigation locale={locale} />
+    {languageLinks ? <SiteNavigation locale={locale} languageLinks={languageLinks} /> : <SiteNavigation locale={locale} />}
   </header>;
 }

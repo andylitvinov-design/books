@@ -13,6 +13,8 @@ import { publicLocales, type PublicLocale } from "@/lib/public-locales";
 import { GOAL_COACHING_SCENARIOS, GOAL_COACHING_FRAMING } from "@/lib/goal-coaching-scenarios.mjs";
 import { metadataBaseFor } from "@/data/site-metadata";
 import styles from "./page.module.css";
+import EgyptianHealthCoaching from "@/components/egyptian-health-coaching";
+import { getHealthCoaching, healthCoachingHref } from "@/lib/egyptian-health-coaching.mjs";
 
 const copy = {
   en: { title: "Consulting", extraLead: "Business and personal goal consulting." },
@@ -81,9 +83,15 @@ function BusinessVideoTestimonials({ locale }: { locale: PublicLocale }) {
 type Props = { params: Promise<{ locale: string }>; searchParams?: Promise<{ tab?: string | string[]; tradition?: string | string[]; view?: string | string[] }> };
 function isLocale(value: string): value is PublicLocale { return value === "en" || value === "ru" || value === "es"; }
 export function generateStaticParams() { return publicLocales.map(locale => ({ locale })); }
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return { title: "Not found", robots: { index: false } };
+  const query = await searchParams;
+  if ((query?.tab === "personal-goal" || query?.tab === "advanced") && query?.tradition === "health") {
+    const offer = getHealthCoaching(locale);
+    return { metadataBase: metadataBaseFor(), title: offer.title + " · Holistic House", description: offer.intro,
+      alternates: { canonical: healthCoachingHref(locale), languages: { en: healthCoachingHref("en"), ru: healthCoachingHref("ru"), es: healthCoachingHref("es"), "x-default": healthCoachingHref("en") } } };
+  }
   return { metadataBase: metadataBaseFor(), title: copy[locale].title + " · Holistic House",
     description: copy[locale].extraLead,
     alternates: { canonical: "/" + locale + "/business", languages: { en: "/en/business", ru: "/ru/business", es: "/es/business", "x-default": "/en/business" } } };
@@ -100,9 +108,12 @@ export default async function BusinessPage({ params, searchParams }: Props) {
   const scenarioIndex = typeof query?.tradition === "string" ? GOAL_COACHING_SCENARIOS.findIndex(item => item.id === query.tradition) : -1;
   const scenario = scenarioIndex >= 0 ? GOAL_COACHING_SCENARIOS[scenarioIndex] : null;
   const scenarioCopy = scenario?.[locale];
-  const activeTradition = scenario?.id ?? tradition;
+  const health = format === "advanced" && query?.tradition === "health";
+  const languageLinks = health ? { ru: healthCoachingHref("ru"), en: healthCoachingHref("en"), es: healthCoachingHref("es") } : undefined;
+  const activeTradition = health ? "health" : scenario?.id ?? tradition;
   const traditions = [
     {id:"about",label:{en:"About",ru:"О программе",es:"Acerca de"}[locale]},
+    {id:"health",label:getHealthCoaching(locale).tab},
     ...GOAL_COACHING_SCENARIOS.map(item=>({id:item.id,label:item[locale][0]})),
     {id:"greek",label:{en:"Greek",ru:"Греческая",es:"Griega"}[locale]},
   ];
@@ -110,9 +121,9 @@ export default async function BusinessPage({ params, searchParams }: Props) {
     {formats.map(({id,title,Icon,tab,query})=><Link key={id} href={href+query} data-business-tab={tab} data-business-format-tab={id} aria-current={format===id?"page":undefined} prefetch={false}><Icon size={24} aria-hidden="true"/>{title[locale]}</Link>)}
   </nav>;
   return <main className={styles.page} lang={locale} data-business-landing data-business-active-tab={format==="advanced"?"personal-goal":"consulting"} data-business-format={format} data-business-view={format==="basic"?businessView:undefined}>
-    <PublicSiteHeader locale={locale} showAssessmentStrip={false} />
+    <PublicSiteHeader locale={locale} showAssessmentStrip={false} languageLinks={languageLinks} />
     <div className={supportStyles.root + " " + supportStyles.programRoot + " " + styles.shell}>
-      <SupportBrandBar locale={locale} destination="business" businessAdvanced={format==="advanced"} />
+      <SupportBrandBar locale={locale} destination="business" businessAdvanced={format==="advanced"} languageLinks={languageLinks} />
       <div className={styles.goalNav} data-personal-goal-top-nav={format==="advanced"?true:undefined} data-business-goal-top-nav={format==="basic"?true:undefined}>
         {topTabs}
         {format==="advanced"?<nav className={styles.tabs+" "+styles.traditionTabs} aria-label={{en:"Personal goal program",ru:"Программа личной цели",es:"Programa de meta personal"}[locale]} data-personal-goal-tradition-tabs>
@@ -127,7 +138,7 @@ export default async function BusinessPage({ params, searchParams }: Props) {
           formatTitle={ft.title} formatIntro={ft.intro} formatRequest={ft.request}
           businessOverview={businessView==="summary"?<BusinessBenefits locale={locale}/>:null}/>
         {businessView==="details"&&<BusinessVideoTestimonials locale={locale}/>}
-      </> : <>
+      </> : health ? <EgyptianHealthCoaching locale={locale}/> : <>
         {scenario && scenarioCopy && <section className={styles.scenarioIntro} data-goal-coaching-scenario={scenario.id} aria-labelledby="goal-coaching-scenario-title">
           <p className={styles.scenarioNumber}>{{en:"Course",ru:"Курс",es:"Curso"}[locale]} {scenarioIndex+1}</p>
           {scenario.id==="egyptian"

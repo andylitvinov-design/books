@@ -986,7 +986,7 @@ export function ServicesAssistQuiz({ locale }: { locale: PublicLocale }) {
 
 // Shared with the retired opt-in questionnaire so the visible header and
 // the actual program content stay identical to the approved mobile design.
-export function SupportBrandBar({ locale, destination = "services", extraSupport = false, businessAdvanced = false }: { locale: PublicLocale; destination?: "services" | "business"; extraSupport?: boolean; businessAdvanced?: boolean }) {
+export function SupportBrandBar({ locale, destination = "services", extraSupport = false, businessAdvanced = false, languageLinks }: { locale: PublicLocale; destination?: "services" | "business"; extraSupport?: boolean; businessAdvanced?: boolean; languageLinks?: Partial<Record<PublicLocale, string>> }) {
   const t = copy[locale];
   const v = supportVisualCopy[locale];
   const pagePath = "/" + locale + "/" + destination;
@@ -999,7 +999,7 @@ export function SupportBrandBar({ locale, destination = "services", extraSupport
         <details className={styles.languageMenu}>
           <summary aria-label="Language"><span>{locale.toUpperCase()}</span><ChevronDown size={16} aria-hidden="true" /></summary>
           <div className={styles.languageOptions}>{publicLocales.map(lang =>
-            <Link href={"/" + lang + "/" + destination + tabQuery} prefetch={false} key={lang} lang={lang}
+            <Link href={languageLinks?.[lang] ?? "/" + lang + "/" + destination + tabQuery} prefetch={false} key={lang} lang={lang}
               aria-current={lang === locale ? "page" : undefined}>{lang.toUpperCase()}</Link>)}</div>
         </details>
         <button type="button" className={styles.help} data-services-ihelp-trigger aria-haspopup="dialog" disabled={!helpReady}
