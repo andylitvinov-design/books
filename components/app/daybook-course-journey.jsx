@@ -1,16 +1,17 @@
 import Link from 'next/link'
 import {Check,ChevronRight,Headphones,Leaf,Play} from 'lucide-react'
 import styles from './my-page-daybook.module.css'
+import {daybookExpressSessionCaption} from '@/lib/app/my-page-daybook.mjs'
 
 export const JOURNEY_COPY={
- en:{progress:'Course Progress',completed:'completed',journey:'Course Journey',sessions:'sessions',session:'Session',current:'CURRENT',live:'Live Video Session',coach:'With your coach',practice:'Practice Exercises',guided:'Step-by-step practice',done:'Completed',ready:'Ready to start',resume:'Continue',next:'Up next',unknown:'Progress not yet available',retry:'Retry'},
- ru:{progress:'Прогресс курса',completed:'пройдено',journey:'Путь курса',sessions:'занятий',session:'Занятие',current:'ТЕКУЩЕЕ',live:'Видеосессия',coach:'С вашим коучем',practice:'Практические упражнения',guided:'Пошаговая практика',done:'Выполнено',ready:'Можно начать',resume:'Продолжить',next:'Впереди',unknown:'Прогресс пока неизвестен',retry:'Повторить'},
- es:{progress:'Progreso del curso',completed:'completadas',journey:'Tu recorrido',sessions:'sesiones',session:'Sesión',current:'ACTUAL',live:'Sesión de vídeo en vivo',coach:'Con tu coach',practice:'Ejercicios prácticos',guided:'Práctica paso a paso',done:'Completado',ready:'Listo para empezar',resume:'Continuar',next:'A continuación',unknown:'Progreso aún no disponible',retry:'Reintentar'}
+ en:{progress:'Course Progress',completed:'completed',journey:'Course Journey',sessions:'sessions',session:'Session',current:'CURRENT',live:'Coach session',coach:'With your coach',practice:'Practice Exercises',guided:'Step-by-step practice',done:'Completed',ready:'Ready to start',resume:'Continue',next:'Up next',unknown:'Progress not yet available',retry:'Retry'},
+ ru:{progress:'Прогресс курса',completed:'пройдено',journey:'Путь курса',sessions:'занятий',session:'Занятие',current:'ТЕКУЩЕЕ',live:'Сессия с коучем',coach:'С вашим коучем',practice:'Практические упражнения',guided:'Пошаговая практика',done:'Выполнено',ready:'Можно начать',resume:'Продолжить',next:'Впереди',unknown:'Прогресс пока неизвестен',retry:'Повторить'},
+ es:{progress:'Progreso del curso',completed:'completadas',journey:'Tu recorrido',sessions:'sesiones',session:'Sesión',current:'ACTUAL',live:'Sesión con tu coach',coach:'Con tu coach',practice:'Ejercicios prácticos',guided:'Práctica paso a paso',done:'Completado',ready:'Listo para empezar',resume:'Continuar',next:'A continuación',unknown:'Progreso aún no disponible',retry:'Reintentar'}
 }
 const CARD_COPY={
- en:{practice:'Practice',start:'Start',open:'Open',review:'Review',minutes:'3 min',exercises:n=>n+' '+(n===1?'exercise':'exercises'),unknown:'Status unknown'},
- ru:{practice:'Практика',start:'Начать',open:'Открыть',review:'Просмотр',minutes:'3 мин',exercises:n=>n+' '+(n%10===1&&n%100!==11?'упражнение':n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14)?'упражнения':'упражнений'),unknown:'Статус неизвестен'},
- es:{practice:'Práctica',start:'Empezar',open:'Abrir',review:'Revisar',minutes:'3 min',exercises:n=>n+' '+(n===1?'ejercicio':'ejercicios'),unknown:'Estado desconocido'}
+ en:{practice:'Practice',start:'Start',open:'Open',review:'Review',exercises:n=>n+' '+(n===1?'exercise':'exercises'),unknown:'Status unknown'},
+ ru:{practice:'Практика',start:'Начать',open:'Открыть',review:'Просмотр',exercises:n=>n+' '+(n%10===1&&n%100!==11?'упражнение':n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14)?'упражнения':'упражнений'),unknown:'Статус неизвестен'},
+ es:{practice:'Práctica',start:'Empezar',open:'Abrir',review:'Revisar',exercises:n=>n+' '+(n===1?'ejercicio':'ejercicios'),unknown:'Estado desconocido'}
 }
 const PORTRAITS={mira:'mira-still.webp',harry:'harry-soft-still.webp',sofia:'sofia-still.webp',alex:'alex-still.webp',merlin:'merlin-still.webp',genie:'genie-photo.webp',max:'max-still.webp'}
 
@@ -35,7 +36,7 @@ export default function DaybookCourseJourney({locale,sessions,progress,selected,
     {/* Fresh document required for the destination's route-scoped Gemini CSP. */}
     <a href={s.sessionHref} data-express-live-document-entry aria-label={s.title+' · '+t.live+' · '+liveStatus} className={styles.journeyCard+' '+styles.journeyLive} data-journey-step="live" data-complete={status.live===null?'unknown':String(status.live)} data-active-step={liveActive} data-daybook-resume={isSelected?'true':undefined} data-daybook-session-kind="live">
      <span className={styles.journeyPhoto} aria-hidden="true">{portrait&&<img alt="" src={'/images/holistic-house/my-coach-motion/'+portrait} loading={s.number===1?'eager':'lazy'} decoding="async"/>}<JourneyMark done={status.live}/></span>
-     <span className={styles.journeyCopy}><strong>{s.coachName||t.coach}</strong><span>{t.live} · {c.minutes}</span><small>{status.live===null?c.unknown:liveStatus}</small></span>
+     <span className={styles.journeyCopy}><strong>{s.coachName||t.coach}</strong><span>{daybookExpressSessionCaption(locale,s,status)}</span><small>{status.live===null?c.unknown:liveStatus}</small></span>
      <span className={styles.journeyAction}>{liveAction}<ChevronRight size={18} aria-hidden="true"/></span>
     </a>
     {exercise?.href&&<Link href={exercise.href} prefetch={false} aria-label={s.title+' · '+t.practice+' · '+practiceStatus} className={styles.journeyCard+' '+styles.journeyExercise} data-journey-step="practice" data-coach={s.coachId} data-complete={status.practice===null?'unknown':String(status.practice)} data-active-step={practiceActive} data-daybook-task={isSelected?'exercise':undefined} data-goal-practice={exercise.number} data-practice-complete={status.practice===null?'unknown':String(status.practice)}>
