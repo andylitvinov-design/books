@@ -264,3 +264,74 @@ test('a retained sample button for a different current voice language never requ
  assert.equal(h.previewCount(),0)
  assert.equal(h.find('p',p=>p.role==='status'&&Array.isArray(p.children)),undefined)
 })
+
+test('actual rendered editor preserves independent batched skills and methods in the explicit save',async()=>{
+ const h=harness();h.render();await h.settle()
+ h.button('Create coach').props.onClick();h.render()
+ h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Synthetic batched coach'}});h.render()
+ const keyList=skills.COACH_SKILL_KEYS.slice(0,2),methodList=methods.COACH_MODULE_METHODS.filter(m=>m!=='GROW').slice(0,2)
+ assert.equal(keyList.length,2);assert.equal(methodList.length,2)
+ for(const [i,key] of keyList.entries()){
+  const label=h.find('label',p=>Array.isArray(p.children)&&p.children[0]===skills.COACH_SKILL_CATALOG[key].labels.en)
+  assert.ok(label);label.props.children[1].props.onChange({target:{value:String(i+3)}})
+ }
+ for(const method of methodList){
+  const label=h.find('label',p=>Array.isArray(p.children)&&p.children[1]===method)
+  assert.ok(label);label.props.children[0].props.onChange({target:{checked:true}})
+ }
+ h.render();h.find('form').props.onSubmit({preventDefault(){}});h.render()
+ assert.equal(h.saveCount(),1)
+ assert.deepEqual(h.payloads[0].skillScores,{[keyList[0]]:3,[keyList[1]]:4})
+ assert.deepEqual(h.payloads[0].methods,['GROW',...methodList])
+ h.finishSave();await h.settle()
+})
+
+test('actual rendered retained voice selector cannot clear a newer locale or rewrite the previous locale',async()=>{
+ const h=harness();h.render();await h.settle()
+ h.button('Create coach').props.onClick();h.render()
+ h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Synthetic bilingual coach'}});h.render()
+ const en=draftModule.clientCoachVoiceOptions('en')[0].name,ru=draftModule.clientCoachVoiceOptions('ru')[0].name
+ h.find('select',p=>p.value==='').props.onChange({target:{value:en}});h.render()
+ const old=h.find('select',p=>p.value===en)
+ h.find('select',p=>p.value==='en').props.onChange({target:{value:'ru'}});h.render()
+ h.find('select',p=>p.value==='').props.onChange({target:{value:ru}});h.render()
+ old.props.onChange({target:{value:''}});h.render()
+ h.find('form').props.onSubmit({preventDefault(){}});h.render()
+ assert.equal(h.saveCount(),1)
+ assert.deepEqual(h.payloads[0].voices,{en,ru})
+ h.finishSave();await h.settle()
+})
+
+test('actual batched retained checkboxes preserve one valid method and exclude duplicate techniques from save',async()=>{
+ const h=harness();h.render();await h.settle()
+ h.button('Create coach').props.onClick();h.render()
+ h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Synthetic methods'}});h.render()
+ const method=methods.COACH_MODULE_METHODS.find(m=>m!=='GROW')
+ const methodInput=value=>h.find('label',p=>Array.isArray(p.children)&&p.children[1]===value)?.props.children[0]
+ const add=methodInput(method);assert.ok(add)
+ add.props.onChange({target:{checked:true}})
+ add.props.onChange({target:{checked:true}});h.render()
+ const first=methodInput('GROW'),last=methodInput(method);assert.ok(first&&last)
+ first.props.onChange({target:{checked:false}})
+ last.props.onChange({target:{checked:false}});h.render()
+ h.find('form').props.onSubmit({preventDefault(){}});h.render()
+ assert.equal(h.saveCount(),1)
+ assert.deepEqual(h.payloads[0].methods,[method])
+ h.finishSave();await h.settle()
+})
+
+test('actual batched skill clear preserves another valid score and ignores invalid values before save',async()=>{
+ const h=harness();h.render();await h.settle()
+ h.button('Create coach').props.onClick();h.render()
+ h.find('input',p=>p.maxLength===80).props.onChange({target:{value:'Synthetic skills'}});h.render()
+ const [a,b]=skills.COACH_SKILL_KEYS
+ const skillInput=key=>h.find('label',p=>Array.isArray(p.children)&&p.children[0]===skills.COACH_SKILL_CATALOG[key].labels.en)?.props.children[1]
+ skillInput(a).props.onChange({target:{value:'5'}});h.render()
+ const first=skillInput(a),second=skillInput(b);assert.ok(first&&second)
+ second.props.onChange({target:{value:'8'}})
+ first.props.onChange({target:{value:''}})
+ second.props.onChange({target:{value:'11'}});h.render()
+ h.find('form').props.onSubmit({preventDefault(){}});h.render()
+ assert.equal(h.saveCount(),1);assert.deepEqual(h.payloads[0].skillScores,{[b]:8})
+ h.finishSave();await h.settle()
+})
