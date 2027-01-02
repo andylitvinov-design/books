@@ -14,6 +14,7 @@ import {listClarityRuns} from '@/lib/app/clarity-course-runs.js'
 import {summarizeClarityRuns} from '@/lib/app/my-page-courses.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/public-persona-ids.mjs'
 import {projectCoachChats} from '@/lib/app/personal-chats.mjs'
+import {scanCoachChatHistory as scan} from '@/lib/app/coach-chat-scan.mjs'
 import {createDaybookJournalRepository} from '@/lib/app/daybook-journal.js'
 import {projectCoachChatJournal} from '@/lib/app/coach-chat-journal.mjs'
 import {projectCoachChatInbox} from '@/lib/app/coach-chat-inbox.mjs'
@@ -22,23 +23,6 @@ export const dynamic='force-dynamic'
 export const revalidate=0
 export const preferredRegion='yul1'
 
-// Bounded history scan: an incomplete scan can never be called an empty inbox.
-// Owner-verified stores: bounded preview in directory, selected coach only in thread.
-async function scan(read,key,journal=false){
- const rows=[]
- let cursor=journal?null:{}
- try{
-  for(let page=0;page<5;page++){
-   const result=await read(cursor)
-   if(!Array.isArray(result?.[key]))return {rows,partial:true}
-   rows.push(...result[key])
-   if(journal?result.nextCursor===null:result.hasMore===false)return {rows,partial:false}
-   if(!result.nextCursor)return {rows,partial:true}
-   cursor=result.nextCursor
-  }
- }catch{}
- return {rows,partial:true}
-}
 export async function GET(request){
  let auth
  try{
