@@ -152,13 +152,14 @@ test('the accepted card selection is sent as literal text to the already-open st
  const {standardModuleTextPacket}=await import('../lib/coaching/standard-module-live.mjs')
  for(const locale of ['ru','en']){
   const {turn}=fixture(locale),selection=tarotPickerMessage({deck:TAROT_DECKS[0],selected:TAROT_CARDS.slice(0,3).map(x=>x.id),count:3,locale},true)
-  let socket,opened=0,providerCalls=[],received=[]
+  const sockets=[],providerCalls=[],received=[];let opened=0
   class Socket {
-   constructor(url){assert.match(url,/mode=standard-native$/);opened++;socket=this;this.readyState=1;this.bufferedAmount=0}
+   constructor(url){assert.match(url,/mode=standard-native$/);opened++;sockets.push(this);this.readyState=1;this.bufferedAmount=0}
    send(raw){const v=JSON.parse(raw);if(v.type==='hh_standard_module_text')providerCalls.push(standardModuleTextPacket(v))}
    close(){this.readyState=3}
   }
   const relay=connectSmartStartRelay({mode:'standard',entry:{type:'hh_standard_module_enter'},Socket,location:{href:'https://example.invalid/'},onReady:()=>{},onChoice:()=>{},onProvider:p=>received.push(JSON.parse(p)),onClosing:()=>{},onClosed:()=>{}})
+  assert.equal(sockets.length,1);const socket=sockets[0]
   socket.onopen();socket.onmessage({data:JSON.stringify({type:'hh_anti_stress_native_ready',remainingMs:600000})})
   const runtime={nativeAcquaintance:{mode:'standard'},courseSessionId:scenario,ready:true,introSent:true,locale,lastAssistantTurnFinished:true,lastAudibleCaption:turn.content,clarityRelay:relay}
   assert.equal(tarotLiveRelayCanSend(runtime,selection,turn.content),true)

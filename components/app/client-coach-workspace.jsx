@@ -164,7 +164,31 @@ export default function ClientCoachWorkspace({locale='en'}){
   if(!viewIsCurrent()||g.busy||g.pendingSave)return false
   return !editorState.current?.dirty||window.confirm(L('Отменить несохранённые изменения?','Discard unsaved changes?'))
  }
- const change=(key,value)=>{if(!draftIsCurrent())return;guard.current.editStamp++;setDraft(old=>old&&old.id===draft.id&&old.revision===draft.revision?{...old,[key]:value}:old);setDirty(true);setPreview(null)}
+ const change=(key,value)=>{if(!draftIsCurrent())return;guard.current.editStamp++;setDraft(old=>old&&old.id===draft.id&&old.revision===draft.revision?{...old,[key]:typeof value==='function'?value(old[key]):value}:old);setDirty(true);setPreview(null)}
+ // Preserve independent nested edits when React batches updates. The voice
+ // locale ref changes immediately so a retained selector cannot edit an
+ // earlier locale after the user switches it, even before the next render.
+ const changeVoiceLocale=event=>{
+  const next=event.target.value
+  if(!draftIsCurrent()||!['ru','en'].includes(next))return
+  guard.current.editStamp++;editorState.current={...editorState.current,voiceLocale:next,group:'all'}
+  setVoiceLocale(next);setGroup('all');setPreview(null)
+ }
+ const changeVoice=event=>{
+  const selected=event.target.value,lang=voiceLocale
+  if(!draftIsCurrent()||editorState.current?.voiceLocale!==lang||(selected&&!clientCoachVoiceOptions(lang).some(v=>v.name===selected)))return
+  change('voices',old=>{const next={...old};if(selected)next[lang]=selected;else delete next[lang];return next})
+ }
+ const changeMethod=(method,event)=>{
+  const checked=event.target.checked
+  if(!draftIsCurrent()||!COACH_MODULE_METHODS.includes(method)||typeof checked!=='boolean')return
+  change('methods',old=>checked?(old.includes(method)?old:[...old,method]):old.length>1?old.filter(x=>x!==method):old)
+ }
+ const changeSkill=(key,event)=>{
+  const raw=event.target.value
+  if(!draftIsCurrent()||!COACH_SKILL_KEYS.includes(key)||raw!==''&&!/^(?:[1-9]|10)$/.test(raw))return
+  change('skillScores',old=>{const next={...old};if(raw)next[key]=Number(raw);else delete next[key];return next})
+ }
  async function choosePhoto(event){
   const file=event.target.files?.[0];event.target.value=''
   const g=guard.current,epoch=g.epoch;if(!file||!draftIsCurrent()||g.busy)return
@@ -190,14 +214,14 @@ export default function ClientCoachWorkspace({locale='en'}){
     <label>{L('Стиль и характер (без личных данных)','Style and character (no personal data)')}<textarea maxLength={600} value={draft.description} disabled={busy} onChange={e=>change('description',e.target.value.replace(/[\r\n]/g,' '))}/></label>
     <label>{L('Фото (необязательно)','Photo (optional)')}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={choosePhoto}/></label>
     {draft.photoJpeg&&<div><img width="128" height="128" className={styles.portrait} src={'data:image/jpeg;base64,'+draft.photoJpeg} alt={L('Портрет личного коуча','Personal coach portrait')}/><button type="button" disabled={busy} onClick={()=>change('photoJpeg',null)}>{L('Убрать фото','Remove photo')}</button></div>}
-    <label>{L('Язык голоса','Voice language')}<select value={voiceLocale} onChange={e=>{if(!draftIsCurrent())return;guard.current.editStamp++;setVoiceLocale(e.target.value);setGroup('all');setPreview(null)}} disabled={busy}><option value="ru">Русский</option><option value="en">English</option></select></label>
+    <label>{L('Язык голоса','Voice language')}<select value={voiceLocale} onChange={changeVoiceLocale} disabled={busy}><option value="ru">Русский</option><option value="en">English</option></select></label>
     <label>{L('Тембр','Voice register')}<select value={group} onChange={e=>{if(draftIsCurrent())setGroup(e.target.value)}} disabled={busy}><option value="all">{L('Все','All')}</option><option value="feminine">{L('Женский','Feminine')}</option><option value="masculine">{L('Мужской','Masculine')}</option></select></label>
-    <label>{L('Голос Gemini','Gemini voice')}<select value={selectedVoice} onChange={e=>{const next={...draft.voices};if(e.target.value)next[voiceLocale]=e.target.value;else delete next[voiceLocale];change('voices',next)}} disabled={busy}><option value="">{L('Выберите голос','Choose a voice')}</option>{voiceOptions.map(v=><option key={v.name} value={v.name}>{v.name} · {v.register}</option>)}{selectedVoice&&!voiceOptions.some(v=>v.name===selectedVoice)&&<option value={selectedVoice}>{selectedVoice}</option>}</select></label>
+    <label>{L('Голос Gemini','Gemini voice')}<select value={selectedVoice} onChange={changeVoice} disabled={busy}><option value="">{L('Выберите голос','Choose a voice')}</option>{voiceOptions.map(v=><option key={v.name} value={v.name}>{v.name} · {v.register}</option>)}{selectedVoice&&!voiceOptions.some(v=>v.name===selectedVoice)&&<option value={selectedVoice}>{selectedVoice}</option>}</select></label>
     <label>{L('Тон','Tone')}<select value={draft.tone} onChange={e=>change('tone',e.target.value)} disabled={busy}>{CLIENT_COACH_TONES.map((x,i)=><option key={x} value={x}>{ru?['Тёплый','Спокойный','Прямой','Энергичный'][i]:x}</option>)}</select></label>
     <label>{L('Темп','Pace')}<select value={draft.pace} onChange={e=>change('pace',e.target.value)} disabled={busy}>{CLIENT_COACH_PACES.map((x,i)=><option key={x} value={x}>{ru?['Медленный','Средний','Быстрый'][i]:x}</option>)}</select></label>
     <details><summary>{L('Параметры и методики коуча','Coach methods and parameters')}</summary>
-     <fieldset><legend>{L('Методики','Methods')}</legend>{COACH_MODULE_METHODS.map(method=><label className={styles.check} key={method}><input type="checkbox" checked={draft.methods.includes(method)} disabled={busy||draft.methods.length===1&&draft.methods.includes(method)} onChange={e=>change('methods',e.target.checked?[...draft.methods,method]:draft.methods.filter(x=>x!==method))}/>{method}</label>)}</fieldset>
-     {COACH_SKILL_KEYS.map(key=><label key={key}>{COACH_SKILL_CATALOG[key].labels[locale]}<select disabled={busy} value={draft.skillScores[key]??''} onChange={e=>{const values={...draft.skillScores};if(e.target.value)values[key]=Number(e.target.value);else delete values[key];change('skillScores',values)}}>
+     <fieldset><legend>{L('Методики','Methods')}</legend>{COACH_MODULE_METHODS.map(method=><label className={styles.check} key={method}><input type="checkbox" checked={draft.methods.includes(method)} disabled={busy||draft.methods.length===1&&draft.methods.includes(method)} onChange={e=>changeMethod(method,e)}/>{method}</label>)}</fieldset>
+     {COACH_SKILL_KEYS.map(key=><label key={key}>{COACH_SKILL_CATALOG[key].labels[locale]}<select disabled={busy} value={draft.skillScores[key]??''} onChange={e=>changeSkill(key,e)}>
       <option value="">{L('По умолчанию','Default')}</option>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}
      </select></label>)}
     </details>
