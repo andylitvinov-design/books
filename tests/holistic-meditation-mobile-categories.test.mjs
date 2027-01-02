@@ -95,3 +95,32 @@ test("all descriptions and source IDs remain editorial/verified; no fabricated c
   assert.deepEqual((parsed.diagnostics||[]).filter(x=>x.category===ts.DiagnosticCategory.Error)
     .map(x=>ts.flattenDiagnosticMessageText(x.messageText," ")),[]);
 });
+
+test("recording-source labels maintain AA contrast in normal, hover and selected cards", () => {
+  const tokens = read("app/holistic-light-tokens.css");
+  const label = css.match(/\.videoFeedFooter\s*>\s*small\s*\{[^}]*?color:\s*([^;]+);/);
+  assert.ok(label, "actual recording-source label");
+  const value = label[1].trim();
+  const variable = value.match(/^var\((--[\w-]+),\s*(#[\da-f]{6})\)$/i);
+  const foreground = variable ? tokens.match(new RegExp(variable[1] + ":\\s*(#[\\da-f]{6})\\s*;", "i"))?.[1] : value;
+  assert.match(foreground ?? "", /^#[\da-f]{6}$/i);
+  const backgrounds = [
+    [".videoFeedItem", /\.videoFeedItem\s*\{[^}]*?background:\s*(#[\da-f]{6});/i],
+    [".videoFeedItem:hover", /\.videoFeedItem:hover\s*\{[^}]*?background:\s*(#[\da-f]{6});/i],
+    [".videoFeedItem[aria-pressed=true]", /\.videoFeedItem\[aria-pressed="true"\]\s*\{[^}]*?background:\s*(#[\da-f]{6});/i],
+  ];
+  const luminance = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map(n => n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, channel, i) => sum + channel * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => {
+    const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+    return (high + 0.05) / (low + 0.05);
+  };
+  for (const [state, pattern] of backgrounds) {
+    const background = css.match(pattern)?.[1];
+    assert.ok(background, state + " must retain a known opaque surface");
+    assert.ok(contrast(foreground, background) >= 4.5, state + " source-label contrast " + contrast(foreground, background).toFixed(2));
+    if (variable) assert.ok(contrast(variable[2], background) >= 4.5, state + " fallback contrast");
+  }
+  assert.match(ui, /<span className=\{styles\.videoFeedFooter\}>\s*<small>/);
+});
