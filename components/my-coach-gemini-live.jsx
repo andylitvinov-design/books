@@ -213,9 +213,11 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     // transition needs a new parent state object. Keep per-slice echo guards.
     if(value==='speaking'&&r?.currentPhase===value)return
     if(r&&value!=='paused')r.currentPhase=value
-    r?.screenWakeLock?.setActive(coachScreenNeedsWake(value)&&!r.ended&&!r.paused)
+    // Wake-lock and parent presentation are optional observers. Their
+    // failures must not abort accepted PCM or the next-turn drain.
+    try{r?.screenWakeLock?.setActive(coachScreenNeedsWake(value)&&!r.ended&&!r.paused)}catch{}
     setPhase(value)
-    propsRef.current.onVoiceStateChange?.({phase:value,beat:0})
+    try{propsRef.current.onVoiceStateChange?.({phase:value,beat:0})}catch{}
   }
 
   function silence(r){
