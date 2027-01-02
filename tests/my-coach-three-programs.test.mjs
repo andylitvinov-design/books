@@ -66,9 +66,12 @@ test('Express Relax preserves the chosen lesson through both start links without
  const page=readFileSync(new URL('../app/[locale]/my-coach/programs/[program]/page.jsx',import.meta.url),'utf8')
  const course=readFileSync(new URL('../components/express-relax-course.jsx',import.meta.url),'utf8')
  const shared=readFileSync(new URL('../components/course-landing.jsx',import.meta.url),'utf8')
- assert.ok(page.includes('<ExpressRelaxCourse locale={locale} coach={normalizeLaunchCoach(query?.coach)}/>'))
+ assert.ok(page.includes("<ExpressRelaxCourse locale={locale} coach={query?.coach===undefined?undefined:typeof query.coach==='string'?query.coach:''}/>"))
  assert.match(shared,/<SessionLink href=\{startHref\}[^>]*data-course-landing-start/)
  assert.ok(shared.includes('data-express-landing-finish><SessionLink href={startHref}'))
+ const routeExpression=page.match(/if\(program==='express-relax'\)return <ExpressRelaxCourse locale=\{locale\} coach=\{(.+)\}\/>/)?.[1]
+ assert.ok(routeExpression)
+ const routeCoach=Function('query','normalizeLaunchCoach','return '+routeExpression)
  const expression=course.match(/ const start=([^\n]+)/)?.[1]
  assert.ok(expression)
  const select=Function('rows','coach','lang','expressRelaxLandingStart','return '+expression)
@@ -79,15 +82,19 @@ test('Express Relax preserves the chosen lesson through both start links without
   for(const coach of order){
    const item=coachCourseMenuEntries(lang,coach,programs).find(row=>row.id==='express-relax')
    const query=new URL(item.href,'https://example.test').searchParams
-   const start=select(lessons,normalizeLaunchCoach(query.get('coach')),lang,expressRelaxLandingStart)
+   const start=select(lessons,routeCoach({coach:query.get('coach')},normalizeLaunchCoach),lang,expressRelaxLandingStart)
    const href=new URL(start.href,'https://example.test')
    assert.equal(href.searchParams.get('coach'),coach)
    assert.equal(href.searchParams.get('expressRelax'),coach)
    assert.ok(href.pathname.startsWith('/'+lang+'/'))
   }
   assert.equal(order.includes('caesar'),lang!=='es')
+  assert.equal(select(lessons,routeCoach({},normalizeLaunchCoach),lang,expressRelaxLandingStart),lessons[0])
+  for(const coach of ['diana','not-a-coach','',['harry','mira']])
+   assert.equal(select(lessons,routeCoach({coach},normalizeLaunchCoach),lang,expressRelaxLandingStart),null)
+  // Other course routes still retain their existing generic default.
   for(const coach of [undefined,'not-a-coach',['harry','mira']])
-   assert.equal(select(lessons,normalizeLaunchCoach(coach),lang,expressRelaxLandingStart),lessons[0])
+   assert.equal(normalizeLaunchCoach(coach),'mira')
   for(const coach of ['carmen','cleopatra','dion']){
    const selected=select(lessons,coach,lang,expressRelaxLandingStart)
    if(lang==='es'){assert.equal(selected,null);continue}
